@@ -1,0 +1,57 @@
+{
+  "workItemId": "WI-0032",
+  "round": 1,
+  "commit": "b04f9ef7383594b3e13cc414011b9e1d60c19558",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0032-20000000 documentation step; Decisions (\"Other tests that read the documents ... are unaffected by added text\")",
+      "problem": "The Decisions claim that other tests reading the documents are unaffected does not hold for WI-0022-10000000_TC-DOCUMENTATION-CONSISTENCY (tests/request-integration.test.ts:405-420). That test takes the `llm req ` line of `llm --help` and requires README.md and SKILL.md to contain it verbatim. It also requires the first `llm req <request-name> ...` line of requests/README.md to have the same option set. Changing the help line in src/cli/help.ts therefore breaks that test unless all three documents carry the new form exactly. The test passes unchanged when they do, so no re-pin is needed, but the implementation step does not name the constraint.",
+      "fix": "In the WI-0032-20000000 documentation step, name WI-0022-10000000_TC-DOCUMENTATION-CONSISTENCY and say: README.md and SKILL.md contain the new `llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]` line verbatim, and the llm req form line of requests/README.md gains `[--dry-run]` so its option set equals the help line's."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0032-20000000 step \"Accept `--dry-run` among the tokens after the request name in src/cli/arguments.ts\"",
+      "problem": "tests/cli.test.ts:110-111 and tests/request-cli.test.ts:197 assert.deepEqual the whole object that parseCliArgumentsAsync returns for `llm req`. A parsed result that always carries a dry-run property (for example `dryRun: false`) breaks both tests, and tests/cli.test.ts is not in the task's ownedPaths.",
+      "fix": "In that step, add: the parsed `req` result carries the dry-run property only when `--dry-run` is given, so the existing deepEqual assertions in tests/cli.test.ts and tests/request-cli.test.ts stay unchanged."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0032-10000000_TC-VARIANT-SCHEMA; WI-0032-20000000 schema step (\"tool definitions by reference to or in the shape of tool-definition/v1\")",
+      "problem": "A `$ref` to `https://schemas.handschuh.dev/llm/tool-definition/v1` does not resolve when the variant schema is compiled alone in a fresh Ajv 2020 instance, which is how tests/llm.test.ts compiles schemas. The case would then throw at compile time. The step leaves this choice open.",
+      "fix": "In the schema step, either choose the inline shape for `tools` items, or say that TC-VARIANT-SCHEMA adds schemas/tool-definition/v1/tool-definition.schema.json to the Ajv instance before it compiles the variant schema."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "WI-0032_REQ_003; WI-0032-20000000 dry-run resolution step",
+      "problem": "completeRequest (src/request.ts) runs materializeParameterFiles between the validation functions and the provider call. It resolves schema-declared file bindings, so a missing `mode: path` file fails with SOURCE_RESOLUTION_FAILED, and it creates content files. REQ_003 says the dry-run resolves \"as a run does\", but the step lists neither materializing nor skipping that stage. README.md:248 names file materialization as a stage separate from parameter validation, so this is not a gap in a request criterion. It is an unstated behavior that the implementer and reviewer will have to decide.",
+      "fix": "Add one sentence to the dry-run resolution step that states whether a dry-run materializes the schema-declared file bindings (and removes the temporary root, as completeRequest does) or skips them. No test case is needed."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": ["SR-4"],
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": ["SR-2", "SR-3"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "Whether tsc emits each of the four names textually in dist/index.d.ts (it does for named re-exports as src/index.ts uses today, not for `export *`); dist/ is not built in the planning worktree.",
+    "`sdlc work-item validate` fails with EACCES against the read-only installed bundle (already filed as sdlc WI-0337, per the planning commit). It was run with SDLC_CONFIG naming a writable schema copy and reported valid with 5 pending references: .claude/.scratch/WI-0032/strategy-reviewer-wi-validate.json. The test-strategy task validates without the workaround: .claude/.scratch/WI-0032/strategy-reviewer-task-validate.json."
+  ]
+}
