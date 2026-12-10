@@ -1,0 +1,224 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0032",
+  "status": "planned",
+  "title": "Variant digest of a request's resolved inputs, with llm req --dry-run",
+  "type": "feature",
+  "priority": "urgent",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Give every concrete configuration of a request a stable identity: a library function `variantDigest` computes the SHA-256 of a documented canonical serialization of the resolved inputs that define how a request is asked (prompt template, system prompt and output schema before parameter substitution, provider, model, thinking, tool definitions, and limits), `llm req <name> --dry-run [params]` resolves a request without a provider and prints that variant with its digest as JSON under a new versioned schema, and the function is exported from src/index.ts and documented.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0032-variant-digest-dry-run",
+      "created": false,
+      "rationale": "Isolates the variant digest, the --dry-run option, the new schema and the documentation from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision concept \"Variant\": a stable identity for one concrete configuration of a request, so two runs with the same\ndigest were asked the same question in the same way. Nothing computes this today.\n\n- A library function computes the variant digest (SHA-256 over a canonical serialization) of the resolved inputs\n  that define how a request is asked: resolved prompt template text (before parameter substitution), system\n  prompt, output schema, provider, model, thinking level, tool definitions, and limits (maxFailedAttempts,\n  maxIterations, tool-round limits). Parameter values are NOT part of the variant; they are inputs.\n- Canonicalization is documented and deterministic (key order, whitespace of JSON, file encoding); the same\n  bundle and settings always give the same digest, and changing any listed input changes it. Tests pin this.\n- `llm req <name> --dry-run [params]` resolves the request without calling the provider and prints the resolved\n  variant (its fields and digest) as JSON, and exits 0; parameter validation still runs and still fails.\n- Exported from src/index.ts.\n\nDepends on: none.\nUnblocks: WI-0033 (run records carry the digest), WI-0038 (named variants), and transitively everything built on\nthe run store.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "1ffe756cde9e75c0a67ac9810d5e2749d999f191ca44e8e304c076736706a7e1"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "variant-digest",
+      "description": "A new module with `variantDigest`, its canonical serialization, `VARIANT_SCHEMA` and the `VariantInputs` and `RequestVariant` types, exported from src/index.ts.",
+      "reason": "Request, bullets 1, 2 and 4."
+    },
+    {
+      "name": "request-dry-run",
+      "description": "The `--dry-run` token of `llm req <name>`, and the resolution of a request bundle into its variant without a provider, with parameter construction and validation as a run performs them.",
+      "reason": "Request, bullet 3."
+    },
+    {
+      "name": "variant-schema",
+      "description": "The new schema `schemas/variant/v1/variant.schema.json` for the document `--dry-run` prints.",
+      "reason": "Request, common constraint on new emitted shapes."
+    },
+    {
+      "name": "documentation",
+      "description": "README.md, SKILL.md, requests/README.md (its `llm req` CLI form and a passage on --dry-run and the variant), and the `llm req` usage lines of `llm --help` and `llm req -h`.",
+      "reason": "Request, common constraint on documentation."
+    },
+    {
+      "name": "tests",
+      "description": "Marked tests in the new file tests/variant-digest.test.ts and recorded operational runs for the documentation and the gates.",
+      "reason": "Request, bullet 2: \"Tests pin this.\"; the repository adds one test file per work item."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "run-records-and-named-variants",
+      "description": "Do not record runs, store digests, add `--variant` or named variants, selection policies or a variants file: WI-0033 and WI-0038 build on this digest. Do not add the digest to the response envelope.",
+      "reason": "Request: \"Unblocks: WI-0033 (run records carry the digest), WI-0038 (named variants)\"; those are separate work items.",
+      "forbiddenFileWrites": [
+        "schemas/response/",
+        "schemas/request/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "completion-and-provider-behavior",
+      "description": "Do not change how a run without `--dry-run` resolves, completes or prints, the providers, or the tool loop; request bundles get no tool definitions. The per-request help (`llm req <name> -h`) is unchanged.",
+      "reason": "The request adds a dry-run and a digest; it changes no run. Leaving the per-request help usage line as it is keeps the WI-0028 tests that pin it unchanged.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only in its `llm req` CLI form and one added passage on `--dry-run` and the variant digest, as the request asks; requests/decisions.md and the bundled request assets do not change.",
+      "reason": "requests/decisions.md D12 requires operator confirmation before requests/README.md is modified; the request, committed to master by the repository owner, names requests/README.md and requires exactly this update (\"update them in the same item when user-visible behavior changes\"), and confirms nothing beyond it.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "live-provider-checks",
+      "description": "Do not start the real `claude` CLI or call a provider in `npm test`; tests inject a recording provider or rely on tests/fixtures/fake-claude.mjs through tests/support/claude-guard.ts. No live check is added.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider\".",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0032_REQ_001",
+        "name": "variant-digest-function",
+        "description": "A library function `variantDigest(inputs)` returns the variant digest: the SHA-256 of the canonical serialization of the resolved inputs that define how a request is asked. The inputs are the eight members promptTemplate, systemPrompt, outputSchema, provider, model, thinking, tools and limits: the prompt template before parameter substitution (the text of `<name>.prompt.md`, or the parsed object of `<name>.task.json`), the system prompt template before substitution (null when the bundle has none), the output schema before substitution (null when the bundle has none), the provider, model and thinking level, the tool definitions, and `limits` with `maxFailedAttempts`, `maxIterations` and the tool-round limits `maxToolRounds` and `maxToolCalls` (null when no tool options are given). Parameter values are not an input.",
+        "reason": "Request, bullet 1: \"A library function computes the variant digest (SHA-256 over a canonical serialization) of the resolved inputs that define how a request is asked: resolved prompt template text (before parameter substitution), system prompt, output schema, provider, model, thinking level, tool definitions, and limits (maxFailedAttempts, maxIterations, tool-round limits). Parameter values are NOT part of the variant; they are inputs.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_001_AC_001",
+            "description": "`variantDigest` returns 64 lowercase hexadecimal characters equal to the SHA-256 of the UTF-8 bytes of the canonical serialization (WI-0032_REQ_002) of exactly the eight members promptTemplate, systemPrompt, outputSchema, provider, model, thinking, tools and limits; for a fixed input whose template holds a non-ASCII character it returns the digest computed from the hand-written canonical text of that input."
+          },
+          {
+            "id": "WI-0032_REQ_001_AC_002",
+            "description": "Changing any one of promptTemplate, systemPrompt, outputSchema, provider, model, thinking, tools, limits.maxFailedAttempts, limits.maxIterations, limits.maxToolRounds or limits.maxToolCalls, with every other input kept, gives a digest different from the unchanged input's and from each other change's."
+          },
+          {
+            "id": "WI-0032_REQ_001_AC_003",
+            "description": "`llm req <name> --dry-run` for a bundle whose prompt template, system prompt and output schema each contain a parameter placeholder prints the same JSON document, digest included, for two different parameter values, and the printed promptTemplate, systemPrompt and outputSchema hold the placeholders unsubstituted."
+          }
+        ]
+      },
+      {
+        "id": "WI-0032_REQ_002",
+        "name": "canonical-serialization",
+        "description": "The canonical serialization is deterministic and documented: object members sorted by key in ascending UTF-16 code-unit order at every depth, array elements in their given order, no whitespace between JSON tokens, strings and numbers written as `JSON.stringify` writes them, template text exactly as read from its UTF-8 file, JSON assets (`task.json`, `outputSchema.json`) as their parsed values, and the digest taken over the UTF-8 bytes of the serialization. The same bundle and settings always give the same digest.",
+        "reason": "Request, bullet 2: \"Canonicalization is documented and deterministic (key order, whitespace of JSON, file encoding); the same bundle and settings always give the same digest, and changing any listed input changes it. Tests pin this.\" The change half of that sentence is WI-0032_REQ_001_AC_002.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_002_AC_001",
+            "description": "Two inputs that differ only in the insertion order of object members, at the top level and nested, give the same digest; two request bundles that differ only in the key order and whitespace of their `defaults.json` and `outputSchema.json` give the same `--dry-run` digest; and a second `--dry-run` of the same bundle prints the same document."
+          },
+          {
+            "id": "WI-0032_REQ_002_AC_002",
+            "description": "README.md documents the canonicalization: the members hashed, the key order, the whitespace of the JSON, the file encoding of the templates and of the serialization, the digest format, and that parameter values are not part of the variant."
+          }
+        ]
+      },
+      {
+        "id": "WI-0032_REQ_003",
+        "name": "request-dry-run",
+        "description": "`llm req <name> --dry-run [params]` resolves the request as a run does (the bundle, its defaults.json settings, the runtime defaults, and parameter construction and validation) without calling the provider, prints the resolved variant as one JSON document (its fields and digest) on stdout, and exits 0. Parameter validation still runs and a failure still fails the command.",
+        "reason": "Request, bullet 3: \"`llm req <name> --dry-run [params]` resolves the request without calling the provider and prints the resolved variant (its fields and digest) as JSON, and exits 0; parameter validation still runs and still fails.\" The criterion that a run without --dry-run is unchanged is the one allowed existing-behavior criterion.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_003_AC_001",
+            "description": "With valid parameters, `llm req <name> --dry-run` exits 0, writes nothing to stderr, and writes one JSON document to stdout with `schema` `https://schemas.handschuh.dev/llm/variant/v1`, `digest` equal to `variantDigest` of the printed eight members, and the eight members with their resolved values: the settings the bundle's defaults.json gives, and for a bundle without defaults.json the values a run uses (provider `claude`, model `sonnet`, thinking `high`, maxFailedAttempts 3, maxIterations 3); `tools` is `[]` and both tool-round limits are null, because a request bundle declares no tools. The provider's `complete` and `validate` are called zero times."
+          },
+          {
+            "id": "WI-0032_REQ_003_AC_002",
+            "description": "With parameters that fail validation, against the parameters schema or in an `x-llm-req-parameter` validation function, `llm req <name> --dry-run` exits 1, writes nothing to stdout, writes to stderr the same `configuration_error` JSON envelope as the same invocation without `--dry-run`, and calls no provider."
+          },
+          {
+            "id": "WI-0032_REQ_003_AC_003",
+            "description": "`llm req <name>` without `--dry-run` behaves as before: it calls the provider's `complete` exactly once and prints the provider's output, and the existing request CLI tests pass unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0032_REQ_004",
+        "name": "variant-schema",
+        "description": "The JSON document `--dry-run` prints is defined by a new versioned JSON Schema, `schemas/variant/v1/variant.schema.json` with `$id` `https://schemas.handschuh.dev/llm/variant/v1`; no existing schema changes.",
+        "reason": "Request, common constraints: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_004_AC_001",
+            "description": "The `--dry-run` output validates against `schemas/variant/v1/variant.schema.json` with Ajv 2020; the schema requires `schema`, `digest` (64 lowercase hexadecimal characters) and the eight members and allows no other member, its `examples` validate, and its `x-negativeExamples`, among them a document without `digest` and one with an extra member, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0032_REQ_005",
+        "name": "library-export",
+        "description": "src/index.ts exports `variantDigest`, the constant `VARIANT_SCHEMA`, and the types `VariantInputs` (the eight members) and `RequestVariant` (the printed document).",
+        "reason": "Request, bullet 4: \"Exported from src/index.ts.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_005_AC_001",
+            "description": "`variantDigest` and `VARIANT_SCHEMA` imported from src/index.ts are the digest function and the constant `https://schemas.handschuh.dev/llm/variant/v1`, and dist/index.d.ts, built from src/index.ts, exports `variantDigest`, `VARIANT_SCHEMA`, `VariantInputs` and `RequestVariant`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0032_REQ_006",
+        "name": "documentation",
+        "description": "README.md, SKILL.md and requests/README.md describe `llm req --dry-run` and the variant digest as implemented, and the `llm req` usage lines that `llm --help` and `llm req -h` print name `[--dry-run]`.",
+        "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The usage lines describe the same command form (src/cli/help.ts is named by the request as a shared file).",
+        "amends": [
+          {
+            "ref": "WI-0029_REQ_004_AC_003",
+            "kind": "amends",
+            "reason": "WI-0029 limited the changes to requests/README.md to its operator-confirmed requestDirectories passages. This request requires requests/README.md to describe --dry-run, so the file also changes in its llm req CLI form and one added --dry-run passage; the WI-0029 passages, requests/decisions.md and the other files under requests/ are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0032_REQ_006_AC_001",
+            "description": "README.md, SKILL.md and requests/README.md each show `--dry-run` in the `llm req` form and say that it prints the resolved variant with its digest as JSON without calling the provider, exits 0, and still runs parameter validation; README.md names `variantDigest`."
+          },
+          {
+            "id": "WI-0032_REQ_006_AC_002",
+            "description": "The `llm req <request-name>` usage line that `llm --help` prints and the one that `llm req -h` prints each end in `[--debug] [--dry-run]`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0032/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a library export, a new `llm req` option and a new schema; no existing contract changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

@@ -1,0 +1,107 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0032
+taskUid: WI-0032-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0032-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the variant digest and llm req --dry-run
+objective: Independently review the WI-0032 implementation against its requirements, non-goals, and test strategy before merge.
+references:
+  required:
+    - .docs/work-items/WI-0032/work-item.json
+    - .docs/work-items/WI-0032/steps/WI-0032-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0032/steps/WI-0032-20000000-implementation.yaml
+    - src/request.ts
+    - src/cli/arguments.ts
+    - src/cli/request-command.ts
+  informational:
+    - tests/request-cli.test.ts
+    - tests/llm.test.ts
+dependsOn:
+  - WI-0032-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0032/steps/WI-0032-30000000-review.yaml
+  commitSubject: "WI-0032: review(req): inspect the variant digest and llm req --dry-run"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0032
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the digest and its canonicalization, the dry-run path and its failures, the unchanged run, the schema, the exports, the documentation and the traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0032-20000000
+      result:
+        ref: WI-0032-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: variantDigest hashes exactly the eight listed members, before parameter substitution, with the documented canonical serialization, and the marked tests pin the digest against a hand-written canonical text.
+        purpose: Verify the digest and its tests.
+        required: true
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+      - id: CRIT-002
+        statement: "`llm req <name> --dry-run` prints the resolved variant under variant/v1 without calling the provider, invalid parameters fail as in a run, and a run without --dry-run is unchanged."
+        purpose: Verify the dry-run and the unchanged run.
+        required: true
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+      - id: CRIT-003
+        statement: Every changed path is inside the implementation task's ownedPaths and outside every forbiddenFileWrites entry, the documentation matches the behavior, and the gates pass.
+        purpose: Verify scope, documentation and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0032-20000000#result/implementation
+        purpose: Inspect the source, schema, tests, documents and the recorded operational runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0032/steps/WI-0032-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
