@@ -1,0 +1,49 @@
+{
+  "workItemId": "WI-0051",
+  "round": 1,
+  "commit": "a2cb90a5697c8ef9aefe787551c574e3ffbddeba",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0051-10000000_TC-QUALITY-GATES",
+      "problem": "dist/ is gitignored and is built only by `npm run build` (or by `prepare` at install time). The gate command runs `npm test` before `npm run build`. Two things in `npm test` read dist/: the re-pinned tests/wi-0009-coverage.test.ts:137 assertion (`assert.doesNotMatch(read(join(root, 'dist/index.d.ts')), /OpenRouterHttpProjection/u)`) and tests/samples.test.ts, which runs samples that import ../dist/index.js. If dist/ was built before the src/index.ts change, the first run of `npm run typecheck && npm test && npm run build && git diff --check` fails on the re-pinned line, even though the change is correct.",
+      "fix": "Leave the gate string as it is, because WI-0022 pins it in requests/README.md. In the implementation step that records the gates, and in the steps of TC-QUALITY-GATES, run `npm run build` once after the final src/index.ts edit and before the recorded gate command, as the implementation's validationProcedures already order it (typecheck, build, tests)."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT",
+      "problem": "The pass criteria require the keys of package.json `exports` to equal [\".\"]. WI-0051_REQ_001_AC_002 asks only that `exports` gains no subpath for the nine internal symbols, and the request says WI-0052 adds a testing subpath to the curated exports. The exact-equality assertion is stricter than the criterion and will have to be re-pinned when WI-0052 lands.",
+      "fix": "Assert instead that no `exports` key exposes the internal symbols: no key is an internal subpath such as `./internal`, and no target points at normalize, prompt or openrouter-projection. TC-PACKAGE-UNCHANGED already proves that package.json is unchanged by this work item."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0051_REQ_001_AC_001",
+      "problem": "The clause \"every other name it exported before this work item stays exported\" is proven only by the reviewer's confirmation in the pass criteria of TC-ROOT-EXPORTS-PINNED. The executable test pins whatever list the implementer writes, so a name dropped by accident and left out of the pin would pass the test.",
+      "fix": "In the implementation result, record the export list of `git show master:src/index.ts` (values and types) and the set difference against the pinned list, which must be exactly the nine internal names. The reviewer can then check the confirmation against recorded evidence. No test change is needed."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-3"],
+    "2": "pass",
+    "3": ["SR-2"],
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-1"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "With the installed bundle's own schema registry, `sdlc work-item validate --work-item WI-0051 --json` exits 1 with `EACCES: permission denied, unlink '/tmp/sdlc-work-item-validation-*/WI-0051-20000000-schemas/README.md'`. This is the sdlc defect the planner already queued as the proposal-only draft WI-0051-planner-validate-readonly-schema-copy. With a writable copy of the bundle schemas selected through SDLC_CONFIG schemaRegistryRoot, the work item validates (valid true, 8 pending references, no findings): .claude/.scratch/WI-0051/strategy-reviewer-validate.json.",
+    "The test suite, typecheck and build were not run. Planning changes only .docs/work-items/WI-0051/, and executability was judged by reading the cited sources and tests."
+  ]
+}
