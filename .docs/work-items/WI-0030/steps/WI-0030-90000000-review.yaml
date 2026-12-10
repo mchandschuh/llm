@@ -1,0 +1,99 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0030
+taskUid: WI-0030-90000000
+orderKey: "90000000"
+parentTaskUid: WI-0030-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the README agent-skill installer section rewrite
+objective: Review the rewritten "Agent skill installation" section of README.md against scripts/install_agent_skill.mjs, the WI-0030 requirements, and the non-goals.
+references:
+  required:
+    - .docs/work-items/WI-0030/work-item.json
+    - .docs/work-items/WI-0030/work-item-request.md
+    - .docs/work-items/WI-0030/steps/WI-0030-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0030/steps/WI-0030-20000000-implementation.yaml
+    - README.md
+    - scripts/install_agent_skill.mjs
+  informational: []
+dependsOn:
+  - WI-0030-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0030/steps/WI-0030-90000000-review.yaml
+  commitSubject: "WI-0030: review: README agent-skill installer section"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: trace
+      executable: sdlc
+      arguments:
+        - work-item
+        - trace
+        - --work-item
+        - WI-0030
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review that the "Agent skill installation" section of README.md describes the installer once and as scripts/install_agent_skill.mjs behaves, and that nothing else changed.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0030-20000000
+      result:
+        ref: WI-0030-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: The section shows no fixed $HOME/.cline/skills/llm/ link paths and states the installer command, each link, the npm steps, and the rerun and refusal statement exactly once.
+        purpose: Verify WI-0030_REQ_001.
+        required: true
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+      - id: CRIT-002
+        statement: The section's destination argument, links, npm steps, and rerun and refusal behavior agree with scripts/install_agent_skill.mjs.
+        purpose: Verify WI-0030_REQ_002.
+        required: true
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+      - id: CRIT-003
+        statement: The branch changes only README.md, and only its "Agent skill installation" section, and every WI-0030 test case has a recorded passing execution.
+        purpose: Verify WI-0030_REQ_003 and the test strategy.
+        required: true
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0030-20000000#result/implementation
+        purpose: Inspect the README.md diff and the recorded test-case executions.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: scripts/install_agent_skill.mjs
+        purpose: The installer the README section must describe.
+        required: true
+  result: null
