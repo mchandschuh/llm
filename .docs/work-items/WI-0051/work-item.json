@@ -1,0 +1,163 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0051",
+  "status": "planned",
+  "title": "Curate the public library API and document stability tiers",
+  "type": "feature",
+  "objective": "Make the root export of the llm package the intended library API: move the internal symbols (normalizeRequest, composePrompt, composeRequestPrompt, composeCorrectionPrompt and OpenRouterHttpProjection, and the types NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool and OpenRouterMessage) off the root entry, document in a README \"Library API\" section which exports are stable (semver-governed), experimental, or internal, pin the root export list with a test so an accidental addition or removal fails `npm test`, and record package installability outside sibling checkouts and sdlc's choice between library and CLI as a follow-up without changing them.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0051-curate-public-library-api",
+      "created": false,
+      "rationale": "Each work item is processed on its own branch; the slug names the curated public library API."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision gap: \"No supported consumption path\": src/index.ts exports internals (normalizeRequest, prompt composers,\nOpenRouterHttpProjection, ...) beside the intended API, and nothing says what is stable.\n\n- Decide and document (README \"Library API\") the public surface consumers such as sdlc may depend on, in tiers:\n  stable (semver-governed), experimental, and internal. Internal symbols move off the root export (a separate\n  subpath such as `llm/internal` if tests or samples still need them).\n- Add a test that pins the root export list so an accidental addition or removal fails `npm test`.\n- Out of scope, needs a user decision first: making the package installable outside sibling checkouts\n  (`private: true`, `file:../nodejs-common`, `file:../json-schema-authoring` dependencies) and whether sdlc uses\n  the library or only the CLI (vision open question). Record that as a follow-up, do not change it.\n\nDepends on: none.\nUnblocks: WI-0052 (adds a testing subpath to the curated exports), WI-0053.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "f7583f0d636c18c21e3588173c9bcd172bbdae629b7c88ad6f9c760370c8a177"
+  },
+  "scope": [
+    {
+      "name": "root-export-curation",
+      "description": "Remove the internal symbols normalizeRequest, composePrompt, composeRequestPrompt, composeCorrectionPrompt and OpenRouterHttpProjection, and the types NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool and OpenRouterMessage from the root entry src/index.ts; they stay exported from their own source modules, where the tests import them. Every other root export is kept.",
+      "reason": "The request moves internal symbols off the root export; no test or sample imports them through the package entry, so no subpath is needed."
+    },
+    {
+      "name": "stability-tier-documentation",
+      "description": "Add a \"Library API\" section to README.md that defines the stable (semver-governed), experimental and internal tiers, assigns every root export to stable or experimental, and lists the internal symbols; update the public-export list of SKILL.md to match.",
+      "reason": "The request asks to decide and document the public surface in tiers in README \"Library API\"; the vision series keeps README.md and SKILL.md describing behavior as implemented."
+    },
+    {
+      "name": "root-export-pin",
+      "description": "Add a test, run by `npm test`, that pins the complete list of names, values and types, exported from the root entry.",
+      "reason": "The request asks for a test that fails `npm test` on an accidental addition or removal."
+    },
+    {
+      "name": "consumption-follow-up",
+      "description": "State in the README \"Library API\" section that the package is not yet installable outside sibling checkouts and that whether sdlc uses the library or only the CLI is undecided, and queue a request draft for that follow-up work item for the user's approval.",
+      "reason": "The request puts both questions out of scope pending a user decision and asks to record them as a follow-up."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "package-installability",
+      "description": "Do not change `private: true`, the `file:../nodejs-common` and `file:../json-schema-authoring` dependencies, or anything else that decides how the package is installed or consumed, and do not decide whether sdlc uses the library or only the CLI.",
+      "reason": "The request says both need a user decision first and must only be recorded as a follow-up.",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "behavior-of-exports",
+      "description": "Do not change the behavior, signatures or source modules of any exported or moved symbol; only which names the root entry exports changes.",
+      "reason": "The request curates the export surface; it does not change the library's behavior.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-and-live-calls",
+      "description": "Do not add providers, start the real `claude` CLI, or call a provider in `npm test`.",
+      "reason": "Common constraint of the vision series.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0051_REQ_001",
+        "name": "internal-symbols-off-root",
+        "description": "The root entry of the package (src/index.ts, built as dist/index.js and dist/index.d.ts) no longer exports the internal symbols normalizeRequest, composePrompt, composeRequestPrompt, composeCorrectionPrompt and OpenRouterHttpProjection, and the types NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool and OpenRouterMessage; every other name it exported before this work item stays exported.",
+        "reason": "Request: \"Internal symbols move off the root export (a separate subpath such as `llm/internal` if tests or samples still need them).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0051_REQ_001_AC_001",
+            "description": "The names exported from the root entry, values and types, are exactly the names it exported before this work item without the nine internal symbols named in the requirement."
+          },
+          {
+            "id": "WI-0051_REQ_001_AC_002",
+            "description": "The nine internal symbols stay exported from their own source modules; no test or sample imports any of them through the root entry (src/index.ts or dist/index.js), every sample runs unchanged, and package.json `exports` gains no subpath for them."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0009_REQ_007",
+            "kind": "amends",
+            "reason": "OpenRouterHttpProjection stays in its dedicated module src/openrouter-projection.ts but is no longer exported from the package root; WI-0009's coverage audit (tests/wi-0009-coverage.test.ts) pinned its presence in dist/index.d.ts and is re-pinned to its absence."
+          }
+        ]
+      },
+      {
+        "id": "WI-0051_REQ_002",
+        "name": "library-api-tiers-documented",
+        "description": "README.md has a \"Library API\" section that defines the stable (semver-governed), experimental and internal tiers, assigns every root export to exactly one of stable and experimental, and names the internal symbols; SKILL.md describes the curated exports.",
+        "reason": "Request: \"Decide and document (README \\\"Library API\\\") the public surface consumers such as sdlc may depend on, in tiers: stable (semver-governed), experimental, and internal.\" and \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0051_REQ_002_AC_001",
+            "description": "README.md has a `## Library API` section that defines three tiers: stable (semver-governed: a stable export is removed or changed incompatibly only in a major release), experimental (may change or be removed in any release), and internal (not exported from the package entry, with no compatibility promise)."
+          },
+          {
+            "id": "WI-0051_REQ_002_AC_002",
+            "description": "Every name the root entry exports is listed in exactly one of the section's stable and experimental lists, every name in those lists is a root export, and each of the nine internal symbols is listed under internal."
+          },
+          {
+            "id": "WI-0051_REQ_002_AC_003",
+            "description": "SKILL.md no longer presents any of the nine internal symbols as a public export and refers to the README \"Library API\" section for the tiers."
+          }
+        ]
+      },
+      {
+        "id": "WI-0051_REQ_003",
+        "name": "root-export-list-pinned",
+        "description": "A test run by `npm test` pins the root export list, so an accidental addition or removal fails `npm test`.",
+        "reason": "Request: \"Add a test that pins the root export list so an accidental addition or removal fails `npm test`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0051_REQ_003_AC_001",
+            "description": "`npm test` runs a test that compares the complete list of names exported from the root entry, values and types, with a pinned list and fails when a name is added to or removed from the root entry."
+          }
+        ]
+      },
+      {
+        "id": "WI-0051_REQ_004",
+        "name": "consumption-follow-up-recorded",
+        "description": "Package installability outside sibling checkouts and whether sdlc uses the library or only the CLI are recorded as a follow-up and not changed.",
+        "reason": "Request: \"Out of scope, needs a user decision first: making the package installable outside sibling checkouts (`private: true`, `file:../nodejs-common`, `file:../json-schema-authoring` dependencies) and whether sdlc uses the library or only the CLI (vision open question). Record that as a follow-up, do not change it.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0051_REQ_004_AC_001",
+            "description": "package.json and package-lock.json are unchanged by this work item: `private: true` and the `file:../nodejs-common` and `file:../json-schema-authoring` dependencies stay as they are."
+          },
+          {
+            "id": "WI-0051_REQ_004_AC_002",
+            "description": "The README \"Library API\" section states that the package is not yet installable outside sibling checkouts and that whether sdlc uses the library or only the CLI is undecided, and a request draft for that follow-up work item is queued for the user's approval, its key named in the implementation result."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0051/steps/",
+  "priority": "medium",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "dependsOn": [],
+  "versionSuggestion": {
+    "impact": "major",
+    "rationale": "Removing names from the root export is a breaking change for any consumer that imports them, and the work item declares the first semver-governed stable tier.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if final changes are larger or more breaking than expected."
+  }
+}

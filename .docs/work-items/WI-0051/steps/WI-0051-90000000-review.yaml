@@ -1,0 +1,114 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0051
+taskUid: WI-0051-90000000
+orderKey: "90000000"
+parentTaskUid: WI-0051-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the curated public library API
+objective: Review the WI-0051 root export curation, stability-tier documentation, pinned export test, and follow-up against the requirements and non-goals.
+references:
+  required:
+    - .docs/work-items/WI-0051/work-item.json
+    - .docs/work-items/WI-0051/work-item-request.md
+    - src/index.ts
+    - README.md
+    - SKILL.md
+    - .docs/work-items/WI-0051/steps/WI-0051-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0051/steps/WI-0051-20000000-implementation.yaml
+    - .docs/work-items/WI-0051/steps/WI-0051-80000000-validation.yaml
+  informational:
+    - tests/wi-0009-coverage.test.ts
+    - package.json
+    - .docs/vision.md
+dependsOn:
+  - WI-0051-20000000
+  - WI-0051-80000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0051/steps/WI-0051-90000000-review.yaml
+  commitSubject: "WI-0051: review(api): review the curated public library API"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: schema-audit
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: full-suite
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the root export curation, the stability tiers in README.md and SKILL.md, the pinned export test, the WI-0009 re-pin, the unchanged manifest, and the follow-up draft.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0051-20000000
+      result:
+        ref: WI-0051-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: The root entry exports exactly its former names without the nine internal symbols, which stay exported from their source modules and are imported through the root entry by no test or sample; no package subpath is added.
+        purpose: Verify WI-0051_REQ_001.
+        required: true
+        evidenceRefs:
+          - WI-0051-20000000#result/implementation
+      - id: CRIT-002
+        statement: README.md "Library API" defines the stable (semver-governed), experimental and internal tiers, classifies every root export in exactly one of stable and experimental with a defensible assignment, lists the internal symbols, and SKILL.md matches.
+        purpose: Verify WI-0051_REQ_002.
+        required: true
+        evidenceRefs:
+          - WI-0051-20000000#result/implementation
+      - id: CRIT-003
+        statement: The test pins the complete root export list, values and types, by exact comparison, and the drift case proves an added value, an added type and a removed name each fail it.
+        purpose: Verify WI-0051_REQ_003.
+        required: true
+        evidenceRefs:
+          - WI-0051-20000000#result/implementation
+      - id: CRIT-004
+        statement: package.json and package-lock.json are unchanged, README states both open consumption questions, the follow-up draft is queued and not filed by an agent, the WI-0009 coverage audit is only re-pinned, every executable case is trace-marked, and the gates pass.
+        purpose: Verify WI-0051_REQ_004 and the quality gates.
+        required: true
+        evidenceRefs:
+          - WI-0051-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0051-20000000#result/implementation
+        purpose: Inspect the root entry, the documentation, the tests, and the re-pin.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, installation outside sibling checkouts, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/vision.md
+        purpose: Check the tier assignment against the vision's open question on how sdlc consumes llm.
+        required: true
+  result: null
