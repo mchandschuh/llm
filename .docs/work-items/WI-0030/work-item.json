@@ -1,0 +1,138 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0030",
+  "status": "planned",
+  "title": "README: remove the duplicated agent-skill installer section",
+  "type": "documentation",
+  "objective": "Rewrite the \"Agent skill installation\" section of README.md so that it describes scripts/install_agent_skill.mjs once and as the script behaves: the destination skills-directory argument, the two links <agent-skills>/llm/SKILL.md and <agent-skills>/llm/schemas, the npm steps it runs, and its rerun and refusal behavior, each stated once, with no fixed $HOME/.cline/skills/llm/ link paths. Only README.md changes.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0030-readme-skill-installer",
+      "created": false,
+      "rationale": "The name identifies the work item and the README installer section it rewrites."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "Phase 1 of .docs/vision.md: a small, self-contained item that proves the sdlc pipeline in llm end to end.\n\nThe \"Agent skill installation\" section of README.md describes the installer twice. The first copy shows fixed\n`$HOME/.cline/skills/llm/...` link paths, although scripts/install_agent_skill.mjs takes the destination skills\ndirectory as its argument; \"The installer is safe to rerun ...\" appears twice (README.md lines 28 and 40).\n\nRewrite the section once, matching what scripts/install_agent_skill.mjs actually does: the destination argument,\nthe two links `<agent-skills>/llm/SKILL.md` and `<agent-skills>/llm/schemas`, the npm steps it runs, and the\nrerun/refusal behavior, each stated once. This item changes only README.md.\n\nDepends on: none.\nUnblocks: none (it can be launched first by hand to pilot the pipeline).\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "9031ad64561f5a1a897487ae0edebec32027f73854da3f15fa3e978a350072a9"
+  },
+  "scope": [
+    {
+      "name": "single-installer-description",
+      "description": "Rewrite the \"Agent skill installation\" section of README.md (from its `## Agent skill installation` heading to the next `## ` heading) once, removing the duplicated installer description and the fixed $HOME/.cline/skills/llm/ link paths.",
+      "reason": "The request reports that the section describes the installer twice and shows fixed link paths, and asks to rewrite it once."
+    },
+    {
+      "name": "match-installer-behavior",
+      "description": "State in that section the destination argument, the two links, the npm steps, and the rerun and refusal behavior as scripts/install_agent_skill.mjs implements them, each once.",
+      "reason": "The request asks for the rewrite to match what scripts/install_agent_skill.mjs actually does."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "installer-behavior",
+      "description": "Do not change scripts/install_agent_skill.mjs or any other source, test, schema, or package file; the README follows the script, not the other way round.",
+      "reason": "The request says this item changes only README.md.",
+      "forbiddenFileWrites": [
+        "scripts/",
+        "src/",
+        "tests/",
+        "schemas/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "other-documentation",
+      "description": "Do not edit SKILL.md, requests/README.md, or any part of README.md outside the \"Agent skill installation\" section.",
+      "reason": "The request is limited to the installer section of README.md and says this item changes only README.md.",
+      "forbiddenFileWrites": [
+        "SKILL.md",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0030_REQ_001",
+        "name": "describe-installer-once",
+        "description": "The \"Agent skill installation\" section of README.md describes the installer once: it shows no fixed $HOME/.cline/skills/llm/ link paths, and states each fact about the installer a single time.",
+        "reason": "Request: \"The \"Agent skill installation\" section of README.md describes the installer twice. The first copy shows fixed `$HOME/.cline/skills/llm/...` link paths, ...; \"The installer is safe to rerun ...\" appears twice\" and \"Rewrite the section once\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0030_REQ_001_AC_001",
+            "description": "The section contains no `.cline/skills` path; the installed links are named only relative to the destination directory, as `<agent-skills>/llm/...`."
+          },
+          {
+            "id": "WI-0030_REQ_001_AC_002",
+            "description": "Within the section, each of the following appears exactly once: the command that runs `./scripts/install_agent_skill.mjs` with the destination argument, the link `<agent-skills>/llm/SKILL.md`, the link `<agent-skills>/llm/schemas`, the description of the npm steps, and the statement that the installer is safe to rerun and refuses to overwrite unexpected paths."
+          }
+        ]
+      },
+      {
+        "id": "WI-0030_REQ_002",
+        "name": "match-installer-script",
+        "description": "The section states what scripts/install_agent_skill.mjs does: its destination argument, the two links it creates, the npm steps it runs, and its rerun and refusal behavior.",
+        "reason": "Request: \"Rewrite the section once, matching what scripts/install_agent_skill.mjs actually does: the destination argument, the two links `<agent-skills>/llm/SKILL.md` and `<agent-skills>/llm/schemas`, the npm steps it runs, and the rerun/refusal behavior, each stated once.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0030_REQ_002_AC_001",
+            "description": "The section states that the installer takes the parent skills directory (`<agent-skills>`) as its only argument and installs the skill in `<agent-skills>/llm/`."
+          },
+          {
+            "id": "WI-0030_REQ_002_AC_002",
+            "description": "The section names the two links the script creates, `<agent-skills>/llm/SKILL.md` pointing to the checkout's `SKILL.md` and `<agent-skills>/llm/schemas` pointing to the checkout's `schemas` directory."
+          },
+          {
+            "id": "WI-0030_REQ_002_AC_003",
+            "description": "The section names the npm steps the script runs, in the script's order: installing dependencies with `npm ci`, building `dist/` with `npm run build`, and registering the package with `npm link` under npm's user-local prefix (`$HOME/.local` by default), after which it verifies the `llm` command; it names no npm step the script does not run."
+          },
+          {
+            "id": "WI-0030_REQ_002_AC_004",
+            "description": "The section states that rerunning the installer is safe when the expected links already exist and that it refuses to overwrite unexpected files, directories, or links to another source."
+          }
+        ]
+      },
+      {
+        "id": "WI-0030_REQ_003",
+        "name": "readme-only",
+        "description": "The work item changes only README.md, and only its \"Agent skill installation\" section.",
+        "reason": "Request: \"This item changes only README.md.\" The section bound is the one criterion that keeps existing documentation otherwise unchanged.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0030_REQ_003_AC_001",
+            "description": "Apart from the work item's own records under `.docs/work-items/WI-0030/`, the context branch changes no path other than README.md relative to the merge target."
+          },
+          {
+            "id": "WI-0030_REQ_003_AC_002",
+            "description": "README.md outside the \"Agent skill installation\" section, that is every line before its `## Agent skill installation` heading and every line from the following `## Development` heading on, is unchanged relative to the merge target."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0030/steps/",
+  "priority": "low",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "dependsOn": [],
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "The change corrects documentation only; no code, contract, or behavior changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change exceeds documentation."
+  }
+}

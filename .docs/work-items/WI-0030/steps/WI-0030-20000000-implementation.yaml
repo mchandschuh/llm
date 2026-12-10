@@ -1,0 +1,112 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0030
+taskUid: WI-0030-20000000
+orderKey: "20000000"
+parentTaskUid: WI-0030-10000000
+taskType: implementation
+processingStatus: unprocessed
+title: Rewrite the README agent-skill installer section
+objective: Rewrite the "Agent skill installation" section of README.md once, matching scripts/install_agent_skill.mjs, and record the inspection and operational evidence of every WI-0030 test case.
+references:
+  required:
+    - .docs/work-items/WI-0030/work-item.json
+    - .docs/work-items/WI-0030/work-item-request.md
+    - .docs/work-items/WI-0030/steps/WI-0030-10000000-test-strategy.yaml
+    - README.md
+    - scripts/install_agent_skill.mjs
+  informational:
+    - package.json
+dependsOn:
+  - WI-0030-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0030/steps/WI-0030-20000000-implementation.yaml
+    - README.md
+  commitSubject: "WI-0030: docs(readme): describe the agent-skill installer once"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: Replace the two installer descriptions in the "Agent skill installation" section of README.md with one description that states the destination argument, the two links, the npm steps, and the rerun and refusal behavior of scripts/install_agent_skill.mjs, each once.
+    changeTypes:
+      - documentation
+    changeIntent: maintenance
+    inputs:
+      - id: WI-0030-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0030#work-item.json#requirement/WI-0030_REQ_001
+        purpose: Implement WI-0030_REQ_001.
+        required: true
+      - id: WI-0030-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0030#work-item.json#requirement/WI-0030_REQ_002
+        purpose: Implement WI-0030_REQ_002.
+        required: true
+      - id: WI-0030-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0030#work-item.json#requirement/WI-0030_REQ_003
+        purpose: Implement WI-0030_REQ_003.
+        required: true
+    objectives:
+      - id: WI-0030-20000000_OBJ-001
+        statement: Describe the installer once in the section, without fixed $HOME/.cline/skills/llm/ link paths.
+        inputRefs:
+          - WI-0030-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-NO-FIXED-PATHS
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-EACH-FACT-ONCE
+      - id: WI-0030-20000000_OBJ-002
+        statement: State the destination argument, the two links, the npm steps, and the rerun and refusal behavior as scripts/install_agent_skill.mjs implements them.
+        inputRefs:
+          - WI-0030-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-DESTINATION-AND-LINKS
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-NPM-STEPS
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-RERUN-REFUSAL
+      - id: WI-0030-20000000_OBJ-003
+        statement: Change only README.md, and only its "Agent skill installation" section.
+        inputRefs:
+          - WI-0030-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0030-10000000#test-case/WI-0030-10000000_TC-README-ONLY
+    ownedPaths:
+      - README.md
+    nonGoals:
+      - Do not change scripts/install_agent_skill.mjs, SKILL.md, requests/, or any source, test, schema, or package file.
+      - Do not edit README.md outside the "Agent skill installation" section.
+      - Do not add a test file or SDLC-TEST-CASE markers; every WI-0030 test case is an inspection or operational case.
+      - Do not run the installer against the user's HOME, skills directories, or npm prefix.
+    steps:
+      - Read scripts/install_agent_skill.mjs (usage, main, installPackage, npmPrefix, verifyNpmLink, installSkill, ensureDirectory, ensureLink) and the current "Agent skill installation" section of README.md.
+      - Rewrite the section between the `## Agent skill installation` heading and the `## Development` heading as one description - one command block that clones the repository and runs `./scripts/install_agent_skill.mjs /path/to/agent-skills`, the npm steps in the script's order, the two links `<agent-skills>/llm/SKILL.md` and `<agent-skills>/llm/schemas` with their targets in the checkout, and one rerun-and-refusal statement - removing the `$HOME/.cline/skills/llm/...` block and the second copy. Keep both headings and every other line of README.md unchanged.
+      - Run each WI-0030 test case (the five inspection cases by reading the section against the script, and WI-0030-10000000_TC-README-ONLY by running its command) and record one verification.tests entry per run, naming its test cases, with the command or inspection performed and its outcome.
+      - Record no testImplementations entry and add no SDLC-TEST-CASE marker; no WI-0030 test case is executable.
+      - Run the repository gates (npm run typecheck, npm test) to show that existing documentation tests that read README.md still pass, and record the run.
+      - If another work item that changes README.md has landed on master first, rebase onto master; when that change moved the installer section or its bounding headings, request the new wording of each criterion or test case that names the old place with `STATE amend-request`.
+  result: null
