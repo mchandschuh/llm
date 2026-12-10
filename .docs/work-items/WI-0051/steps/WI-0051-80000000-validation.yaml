@@ -1,0 +1,131 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0051
+taskUid: WI-0051-80000000
+orderKey: "80000000"
+parentTaskUid: WI-0051-20000000
+taskType: validation
+processingStatus: unprocessed
+title: Validate the curated public library API
+objective: Validate WI-0051 against every required strategy case and scope boundary.
+references:
+  required:
+    - .docs/work-items/WI-0051/work-item.json
+    - .docs/work-items/WI-0051/work-item-request.md
+    - src/index.ts
+    - README.md
+    - SKILL.md
+    - .docs/work-items/WI-0051/steps/WI-0051-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0051/steps/WI-0051-20000000-implementation.yaml
+  informational:
+    - tests/wi-0009-coverage.test.ts
+    - package.json
+dependsOn:
+  - WI-0051-10000000
+  - WI-0051-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0051/steps/WI-0051-80000000-validation.yaml
+  commitSubject: "WI-0051: test(api): validate the curated public library API"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: schema-audit
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: full-suite
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-validation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-validation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-validation/v1#/properties/result
+  intent:
+    summary: Validate WI-0051 against every required strategy case and scope boundary.
+    inputs:
+      - id: WI-0051-80000000_INPUT-STRATEGY
+        kind: testStrategy
+        ref: WI-0051-10000000#result/testCases
+        purpose: Provide required cases and coverage.
+        required: true
+      - id: WI-0051-80000000_INPUT-IMPLEMENTATION
+        kind: implementation
+        ref: WI-0051-20000000#result/implementation
+        purpose: Identify implementation outputs and owned paths.
+        required: true
+    targets:
+      - id: WI-0051-80000000_TARGET-REPOSITORY
+        kind: repositoryState
+        ref: "#repository-state/HEAD"
+        purpose: Inspect the root entry, the documentation, the tests, and the changed paths.
+        required: true
+      - id: WI-0051-80000000_TARGET-IMPLEMENTATION
+        kind: taskResult
+        taskType: implementation
+        ref: WI-0051-20000000#result/implementation
+        purpose: Validate implementation evidence.
+        required: true
+    objectiveRefs: &a1
+      - WI-0051-10000000#objective/WI-0051-10000000_OBJ-001
+      - WI-0051-10000000#objective/WI-0051-10000000_OBJ-002
+      - WI-0051-10000000#objective/WI-0051-10000000_OBJ-003
+      - WI-0051-10000000#objective/WI-0051-10000000_OBJ-004
+    testCaseRefs: &a2
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-LIBRARY-API-DOCS
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-PACKAGE-UNCHANGED
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-FOLLOW-UP-DRAFT
+      - WI-0051-10000000#test-case/WI-0051-10000000_TC-QUALITY-GATES
+    procedures:
+      - id: WI-0051-80000000_VAL-ALL
+        sequence: 1
+        name: validate-all-wi-0051-evidence
+        description: Run the WI-0051 tests and the full package gate, check the pinned list against master's root exports, inspect the manifest diff and the follow-up draft, and review the changed paths.
+        reason: Every requirement needs bounded local evidence, and the curated surface must lose exactly the nine internal symbols.
+        targetRefs:
+          - "#target/WI-0051-80000000_TARGET-REPOSITORY"
+          - "#target/WI-0051-80000000_TARGET-IMPLEMENTATION"
+        objectiveRefs: *a1
+        testCaseRefs: *a2
+        method:
+          executionMode: executable
+          target: Provider-free WI-0051 matrix
+          steps:
+            - Run tests/library-api.test.ts and confirm each executable WI-0051 case passes and has exactly one SDLC-TEST-CASE marker.
+            - Compare the pinned list with the root exports of src/index.ts on master and confirm the difference is exactly the nine internal symbols.
+            - Run git diff --exit-code master...HEAD -- package.json package-lock.json.
+            - Inspect the follow-up draft named in the implementation result.
+            - Run npm run typecheck, npm test, npm run build, and git diff --check.
+            - Inspect the changed paths against the owned paths and the non-goals.
+          command: npm run typecheck && npm test && npm run build && git diff --check
+        expected:
+          outcome: passed
+          exitCode: 0
+          assertions:
+            - All required strategy cases pass, and every executable case is trace-marked.
+            - The root entry loses exactly the nine internal symbols and nothing else.
+            - package.json and package-lock.json are unchanged.
+            - The follow-up draft covers installability and the library-or-CLI question.
+        evidenceTier: cli-audit
+        required: true
+    nonGoals:
+      - Do not change package.json, package-lock.json, or how the package is installed or consumed.
+      - Do not invoke a provider or add live checks to npm test.
+  result: null
