@@ -1,0 +1,205 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0046",
+  "status": "planned",
+  "title": "run_command tool with allowlist, timeout, and output caps",
+  "type": "feature",
+  "priority": "medium",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Add a `run_command` tool to the workspace tool module of WI-0045 (src/workspace-tools.ts). Its arguments are `argv`, an array executed without a shell, and an optional `timeoutMs`; the working directory is the workspace root. Only executables in a caller-supplied allowlist run, anything else is a tool error that spawns nothing, and the default allowlist is empty. A timeout kills the process (`timedOut: true`), stdout and stderr are capped in bytes (`truncated: true`), the result is `{ exitCode, stdout, stderr, timedOut, truncated }`, and a non-zero exit is a result. Library only.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0046-run-command-tool",
+      "created": false,
+      "rationale": "Isolates the run_command tool, its tests and its documentation from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision principle \"Least authority\": commands are allowlisted and sandboxed to a workspace.\n\nAdd a `run_command` tool to the workspace tool module. Arguments: `argv` (array; executed without a shell),\noptional `timeoutMs`. The cwd is the workspace root.\n- Only executables in a caller-supplied allowlist run; anything else is a tool error and nothing is spawned. The\n  default allowlist is empty.\n- Enforces a timeout (process killed, `timedOut: true`) and caps stdout/stderr bytes (`truncated: true`).\n- Result: `{ exitCode, stdout, stderr, timedOut, truncated }`. A non-zero exit is a result, not a tool error.\nLibrary only.\n\nDepends on: WI-0045 (added to that module; uses its workspace root).\nUnblocks: WI-0047, and transitively WI-0048, WI-0049, WI-0050.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "20f66335838752892c0e10dbf58f3507baba344b001dd81c370ac54be82729b4"
+  },
+  "dependsOn": [
+    "WI-0045"
+  ],
+  "scope": [
+    {
+      "name": "run-command-tool",
+      "description": "In src/workspace-tools.ts (created by WI-0045): a fifth tool definition, `run_command` (`argv`, optional `timeoutMs`), performed by the same invoker, and the factory options `allowCommands` (default empty) and `maxOutputBytes` (default 65536).",
+      "reason": "Request: \"Add a `run_command` tool to the workspace tool module\" and its bullets."
+    },
+    {
+      "name": "documentation",
+      "description": "Describe `run_command` in README.md and SKILL.md beside the workspace tools that WI-0045 documents.",
+      "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/workspace-run-command.test.ts on temporary directories, and the re-pin of the expected tool set in tests/workspace-tools.test.ts (created by WI-0045).",
+      "reason": "Repository test policy: every work item adds its own test file; `npm test` runs tests/*.test.ts."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-cli-command",
+      "description": "Add no CLI command, option or help text; `llm agent` and its `--allow-command` are WI-0047.",
+      "reason": "Request: \"Library only.\"",
+      "forbiddenFileWrites": [
+        "src/cli.ts",
+        "src/cli/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-further-sandboxing",
+      "description": "Do not add a shell, check or rewrite the arguments after argv[0], filter the environment, or isolate the command from the file system or the network. The allowlist and the working directory are the boundary the request asks for.",
+      "reason": "The request asks for an allowlist, a timeout, output caps and the workspace root as cwd, and no other restriction.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "completion-contracts-unchanged",
+      "description": "Do not change the tool-calling contracts or the completion loop: `ToolDefinition`, `ToolInvoker`, `ToolResult`, src/complete.ts, src/chat.ts, the providers and the schemas under schemas/.",
+      "reason": "The request adds a tool to the module on the existing ToolInvoker contract.",
+      "forbiddenFileWrites": [
+        "src/types.ts",
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/providers.ts",
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider; the live suite is not run as evidence. Tests use temporary directories only, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider ... Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0046_REQ_001",
+        "name": "run-command-in-workspace-tools",
+        "description": "`createWorkspaceTools` must offer `run_command` beside the four file tools: for `options.root` it returns `{ tools, invoker }` in which `tools` holds exactly the five definitions `read_file`, `write_file`, `list_directory`, `edit_file` and `run_command`, and `invoker` is a `ToolInvoker` that performs each of them in that workspace root. A tool error is a rejected `invoke` promise.",
+        "reason": "Request: \"Add a `run_command` tool to the workspace tool module. Arguments: `argv` (array; executed without a shell), optional `timeoutMs`.\"",
+        "amends": [
+          {
+            "ref": "WI-0045_REQ_001",
+            "kind": "amends",
+            "reason": "The module offers a fifth tool, run_command, so `tools` no longer holds exactly four definitions. The four file tools are unchanged."
+          },
+          {
+            "ref": "WI-0045_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "`tools` holds five definitions. What the criterion states about the four file tool definitions is restated unchanged in WI-0046_REQ_001_AC_001."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0046_REQ_001_AC_001",
+            "description": "`tools` holds exactly five `ToolDefinition`s named `read_file`, `write_file`, `list_directory`, `edit_file` and `run_command`, with or without `allowCommands`, each with a non-empty `description` and an `inputSchema` that is a JSON Schema object serialized as a string. `read_file`, `write_file`, `list_directory` and `edit_file` require `path`, `write_file` also `content`, and `edit_file` also `oldText` and `newText`. `run_command` requires `argv`, an array of strings, and takes an optional integer `timeoutMs`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0046_REQ_002",
+        "name": "run-without-shell-and-result",
+        "description": "`run_command` must execute `argv` without a shell, with the workspace root as the working directory, and resolve to `{ exitCode, stdout, stderr, timedOut, truncated }`. A non-zero exit is a result, not a tool error.",
+        "reason": "Request: \"`argv` (array; executed without a shell) ... The cwd is the workspace root.\" and \"Result: `{ exitCode, stdout, stderr, timedOut, truncated }`. A non-zero exit is a result, not a tool error.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0046_REQ_002_AC_001",
+            "description": "An allowed `argv` starts the executable `argv[0]` with the remaining elements as its arguments, passed literally (no shell expands or splits them), in the workspace root. The call resolves to exactly `{ exitCode, stdout, stderr, timedOut, truncated }`, with the exit code, the text of each output stream, and `timedOut` and `truncated` false. A non-zero exit resolves in the same way with that `exitCode`."
+          },
+          {
+            "id": "WI-0046_REQ_002_AC_002",
+            "description": "An `argv` that is missing, empty, not an array or holds a non-string, a `timeoutMs` that is not a positive integer, and an allowed executable that cannot be started each reject; for an invalid argument nothing is spawned."
+          }
+        ]
+      },
+      {
+        "id": "WI-0046_REQ_003",
+        "name": "command-allowlist",
+        "description": "Only executables in a caller-supplied allowlist, the `allowCommands` option of `createWorkspaceTools`, may run; anything else is a tool error and nothing is spawned. The default allowlist is empty.",
+        "reason": "Request: \"Only executables in a caller-supplied allowlist run; anything else is a tool error and nothing is spawned. The default allowlist is empty.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0046_REQ_003_AC_001",
+            "description": "`argv[0]` runs only when it is exactly equal to an entry of `allowCommands` (a bare name is then found through PATH). Any other `argv[0]`, including a path whose file name is an entry and another path of the same executable, rejects and spawns nothing."
+          },
+          {
+            "id": "WI-0046_REQ_003_AC_002",
+            "description": "When `allowCommands` is omitted or empty, every `run_command` call rejects and spawns nothing."
+          }
+        ]
+      },
+      {
+        "id": "WI-0046_REQ_004",
+        "name": "timeout-and-output-caps",
+        "description": "`run_command` must enforce a timeout, killing the process and reporting `timedOut: true`, and cap the bytes of stdout and stderr, reporting `truncated: true`.",
+        "reason": "Request: \"Enforces a timeout (process killed, `timedOut: true`) and caps stdout/stderr bytes (`truncated: true`).\" and \"optional `timeoutMs`\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0046_REQ_004_AC_001",
+            "description": "A command still running after `timeoutMs` milliseconds, or after 60000 when `timeoutMs` is omitted, is killed even if it ignores SIGTERM, together with the processes it started that stayed in its process group, and the call resolves with `timedOut: true` and `exitCode: null`, without waiting for any process it started that still holds the output."
+          },
+          {
+            "id": "WI-0046_REQ_004_AC_002",
+            "description": "`stdout` and `stderr` each hold at most the first `maxOutputBytes` bytes of the stream (an option of `createWorkspaceTools`, 65536 when omitted); for UTF-8 output neither returned string is longer than that in UTF-8 bytes. `truncated` is true exactly when either stream was longer. The cap does not stop the command: `exitCode` is its own."
+          }
+        ]
+      },
+      {
+        "id": "WI-0046_REQ_005",
+        "name": "documentation-library-only-unchanged",
+        "description": "README.md and SKILL.md must describe `run_command` as implemented; the change is library only, and all other behavior stays unchanged.",
+        "reason": "Request: \"Library only.\" and the common constraint \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The unchanged-behavior criterion is the one allowed beyond the request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0046_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each describe `run_command`: `argv` without a shell, `timeoutMs` and its default, `allowCommands` and its empty default, `maxOutputBytes` and its default, the result `{ exitCode, stdout, stderr, timedOut, truncated }`, that a non-zero exit is a result, and that only the working directory is the workspace root, so an allowed command can reach outside it."
+          },
+          {
+            "id": "WI-0046_REQ_005_AC_002",
+            "description": "The diff changes only the implementation task's ownedPaths and .docs/work-items/WI-0046/, so the CLI's commands and help are unchanged; the only existing test assertions that change are the expected tool set of WI-0045-10000000_TC-DEFINITIONS in tests/workspace-tools.test.ts (a re-pin for WI-0046_REQ_001); and `npm run typecheck`, `npm test` and `npm run build` exit 0 with no `claude` invocation recorded by the test guard."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0046/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a tool and two options to the exported workspace tool factory; no existing export, command, schema or file tool changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
