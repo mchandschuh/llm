@@ -155,7 +155,7 @@ fails.
 `llm req` runs a named request bundle from the configured request directory:
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug]
+llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]
 llm req <request-name> -h|--help
 llm req -h|--help
 ```
@@ -259,6 +259,73 @@ console.log(result.content);
 
 [`requests/README.md`](requests/README.md) is the authoritative contract for
 request bundles, parameters, placeholder substitution, and file bindings.
+
+### Variant digest and `--dry-run`
+
+A variant is one concrete configuration of a request: what it asks and how it
+asks it. Runs with the same variant digest used the same templates, output
+schema, and settings; their parameter values and input files can differ.
+
+```text
+llm req summarize --p-content 'Inline text.' --dry-run
+```
+
+`llm req <request-name> --dry-run` resolves the request without calling the
+provider, prints the resolved variant with its digest as one JSON document on
+stdout, and exits 0. `--format` does not change that document. Parameter
+construction and validation still run, and so do placeholder substitution and
+task-schema validation; a failure exits 1 with the same `configuration_error`
+entry as a run. No provider is created, validated, or called, so a dry-run does
+not check that an adapter is registered for `provider` or that credentials
+exist. The files that file parameters name are not read or written, so a
+missing file fails a run but not a dry-run, unless a validation function checks
+for it.
+
+The document conforms to
+[`schemas/variant/v1/variant.schema.json`](schemas/variant/v1/variant.schema.json).
+It holds `schema`, `digest`, and the eight members that are hashed:
+
+| Member | Value |
+| --- | --- |
+| `promptTemplate` | The text of `<name>.prompt.md`, or the parsed object of `<name>.task.json`, before parameter substitution |
+| `systemPrompt` | The text of `<name>.prompt.system.md` before substitution; `null` when there is none |
+| `outputSchema` | The parsed `<name>.outputSchema.json` before substitution; `null` when there is none |
+| `provider` | The provider a run would use; `claude` by default |
+| `model` | The model a run would use; by default the provider's default model, `sonnet` for claude |
+| `thinking` | The thinking level a run would use; `high` by default |
+| `tools` | The tool definitions; `[]` for a request bundle, which declares none |
+| `limits` | `maxFailedAttempts` and `maxIterations` (3 and 3 by default), and the tool-round limits `maxToolRounds` and `maxToolCalls`, `null` when no tool options are given |
+
+The digest is the SHA-256 of the canonical serialization of those eight
+members, written as 64 lowercase hexadecimal characters. `schema` and `digest`
+are not hashed. The canonical serialization is JSON with:
+
+- object members sorted by key in ascending UTF-16 code-unit order at every
+  depth, and array elements in their given order;
+- no whitespace between JSON tokens;
+- strings and numbers written as `JSON.stringify` writes them;
+- UTF-8 encoding.
+
+Template files are read as UTF-8 and their text is taken exactly as read, line
+endings and trailing newline included. JSON assets (`task.json` and
+`outputSchema.json`) are hashed as their parsed values, so their key order and
+whitespace do not change the digest.
+
+Parameter values are not part of the variant: they are inputs, so a request has
+the same digest for every value. The parameter schema, the task schema, and
+input files are not members either. A run does send the task schema to the
+provider, so two requests that differ only in `taskSchema.json` have the same
+digest.
+
+The library computes the same digest with `variantDigest(inputs)`, where
+`inputs` is a `VariantInputs` object with the eight members. An omitted
+`systemPrompt`, `outputSchema`, or tool-round limit counts as `null`, and
+omitted `tools` as `[]`. The package also exports the `RequestVariant` type of
+the printed document and the `VARIANT_SCHEMA` constant:
+
+```ts
+import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
+```
 
 ## Chat-session store API
 

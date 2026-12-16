@@ -102,7 +102,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -211,4 +211,248 @@ task:
       - "Re-pin the WI-0029 test WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts: it checks that requests/README.md differs from its baseline commit only inside the `confirmed` baseline line ranges, so add to that list the baseline line ranges of the WI-0032 changes to requests/README.md and change nothing else in the test. This is a re-pin of WI-0032_REQ_006 amending WI-0029_REQ_004_AC_003: the test keeps its marker and title and gets no WI-0032 marker."
       - "Mark each executable test with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it for its WI-0032-10000000_TC-* id, with the id in the test title: WI-0032-10000000_TC-DIGEST-CANONICAL, WI-0032-10000000_TC-DIGEST-INPUTS, WI-0032-10000000_TC-PARAMETERS-EXCLUDED, WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC, WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER, WI-0032-10000000_TC-DRY-RUN-CLI, WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS, WI-0032-10000000_TC-RUN-UNCHANGED, WI-0032-10000000_TC-VARIANT-SCHEMA, WI-0032-10000000_TC-EXPORTS, WI-0032-10000000_TC-USAGE-LINES. WI-0032-10000000_TC-DOCUMENTATION and WI-0032-10000000_TC-GATES are recorded, not marked."
       - Run npm ci, npm run typecheck, npm run build, npm test and `sdlc work-item validate --work-item WI-0032 --json` after the final edit, and record TC-DOCUMENTATION and TC-GATES in verification.tests entries with the counts.
-  result: null
+  result:
+    {
+      "status": "implemented",
+      "implementation": {
+        "summary": "variantDigest (src/variant.ts) is the SHA-256 of the canonical serialization of the eight resolved inputs. `llm req <name> --dry-run` resolves a request without creating or calling a provider and prints the variant under schemas/variant/v1. variantDigest, VARIANT_SCHEMA and the two types are exported from src/index.ts, the usage lines name [--dry-run], and README.md, SKILL.md and requests/README.md describe the behavior.",
+        "changes": [
+          {
+            "id": "WI-0032-20000000_CHANGE-001",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0032-20000000_OBJ-001"
+            ],
+            "summary": "Added src/variant.ts (VARIANT_SCHEMA, VariantInputs, RequestVariant, variantDigest with a member-by-member canonical serializer) and exported them from src/index.ts.",
+            "paths": [
+              "src/variant.ts",
+              "src/index.ts"
+            ]
+          },
+          {
+            "id": "WI-0032-20000000_CHANGE-002",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0032-20000000_OBJ-002"
+            ],
+            "summary": "Split completeRequest into the shared loadRequest and bundleRequest steps and added resolveRequestVariant; llm req accepts --dry-run after the request name, and the parsed result has dryRun only when it is given.",
+            "paths": [
+              "src/request.ts",
+              "src/cli/request-command.ts",
+              "src/cli/arguments.ts",
+              "src/cli.ts"
+            ]
+          },
+          {
+            "id": "WI-0032-20000000_CHANGE-003",
+            "type": "schema",
+            "objectiveRefs": [
+              "WI-0032-20000000_OBJ-002"
+            ],
+            "summary": "Added the variant/v1 schema with the inline tool-definition shape, two examples carrying their real digests and four negative examples.",
+            "paths": [
+              "schemas/variant/v1/variant.schema.json"
+            ]
+          },
+          {
+            "id": "WI-0032-20000000_CHANGE-004",
+            "type": "documentation",
+            "objectiveRefs": [
+              "WI-0032-20000000_OBJ-003"
+            ],
+            "summary": "Added [--dry-run] to the two llm req usage lines; documented the variant, its members, the canonicalization and --dry-run in README.md, with shorter passages in SKILL.md and requests/README.md (CLI form and one added passage).",
+            "paths": [
+              "src/cli/help.ts",
+              "src/cli/request-help.ts",
+              "README.md",
+              "SKILL.md",
+              "requests/README.md"
+            ]
+          },
+          {
+            "id": "WI-0032-20000000_CHANGE-005",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0032-20000000_OBJ-001",
+              "WI-0032-20000000_OBJ-002",
+              "WI-0032-20000000_OBJ-003"
+            ],
+            "summary": "Added tests/variant-digest.test.ts with one marked test per executable case, and re-pinned the allowed requests/README.md baseline line ranges of the WI-0029 documentation test (added [528, 529] and [536, 536]).",
+            "paths": [
+              "tests/variant-digest.test.ts",
+              "tests/request-directories.test.ts"
+            ]
+          }
+        ],
+        "testImplementations": [
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-CANONICAL",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DIGEST-CANONICAL variantDigest is the SHA-256 of the documented canonical serialization",
+            "traceMarker": "WI-0032-10000000_TC-DIGEST-CANONICAL"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-INPUTS",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DIGEST-INPUTS changing any one listed input changes the digest",
+            "traceMarker": "WI-0032-10000000_TC-DIGEST-INPUTS"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-ABSENT",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DIGEST-ABSENT an omitted nullable member digests as its null or empty value",
+            "traceMarker": "WI-0032-10000000_TC-DIGEST-ABSENT"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-PARAMETERS-EXCLUDED",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-PARAMETERS-EXCLUDED parameter values change neither the dry-run document nor its digest",
+            "traceMarker": "WI-0032-10000000_TC-PARAMETERS-EXCLUDED"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC the same bundle and settings give the same digest whatever the JSON formatting",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER a dry-run prints the resolved variant of a bundle with defaults.json and never touches the provider",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-CLI",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-CLI llm req <name> --dry-run [params] is accepted by the CLI and shows the runtime defaults",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-CLI"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-JSON-TASK",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-JSON-TASK the template of a task.json bundle is its parsed object before substitution",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-JSON-TASK"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS a dry-run does not read the files that file parameters name",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS a dry-run with invalid parameters fails exactly as a run does",
+            "traceMarker": "WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-RUN-UNCHANGED",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-RUN-UNCHANGED without --dry-run, llm req still calls the provider once and prints its output",
+            "traceMarker": "WI-0032-10000000_TC-RUN-UNCHANGED"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-VARIANT-SCHEMA",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-VARIANT-SCHEMA the dry-run document validates against schemas/variant/v1 and the schema rejects malformed variants",
+            "traceMarker": "WI-0032-10000000_TC-VARIANT-SCHEMA"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-EXPORTS",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-EXPORTS variantDigest, VARIANT_SCHEMA and the variant types are exported from src/index.ts",
+            "traceMarker": "WI-0032-10000000_TC-EXPORTS"
+          },
+          {
+            "testCaseRef": "WI-0032-10000000#test-case/WI-0032-10000000_TC-USAGE-LINES",
+            "path": "tests/variant-digest.test.ts",
+            "selector": "WI-0032-10000000_TC-USAGE-LINES the llm req usage lines of llm --help and llm req -h name --dry-run",
+            "traceMarker": "WI-0032-10000000_TC-USAGE-LINES"
+          }
+        ]
+      },
+      "verification": {
+        "status": "passed",
+        "objectiveRefs": [
+          "WI-0032-20000000_OBJ-001",
+          "WI-0032-20000000_OBJ-002",
+          "WI-0032-20000000_OBJ-003"
+        ],
+        "tests": [
+          {
+            "id": "WI-0032-20000000_EXEC-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-CANONICAL",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-INPUTS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-ABSENT",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-PARAMETERS-EXCLUDED",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-CLI",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-JSON-TASK",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-RUN-UNCHANGED",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-VARIANT-SCHEMA",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-EXPORTS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-USAGE-LINES"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --test tests/variant-digest.test.ts",
+            "status": "passed",
+            "result": "Fail-without-change proof, run with the test file alone added to the unchanged source: 13 of 14 tests failed and 1 passed. DIGEST-CANONICAL, DIGEST-INPUTS, DIGEST-ABSENT: variantDigest is not a function. PARAMETERS-EXCLUDED, DRY-RUN-DETERMINISTIC, DRY-RUN-CLI, DRY-RUN-JSON-TASK: the parser rejected --dry-run with input_invalid. DRY-RUN-NO-PROVIDER and DRY-RUN-INVALID-PARAMETERS: the command ignored dryRun and called the provider; INVALID-PARAMETERS fails at its valid-parameters control, since its two failing invocations behave alike before the change. DRY-RUN-FILE-BINDINGS: the missing file failed the dry-run. VARIANT-SCHEMA: no schema file. EXPORTS: VARIANT_SCHEMA undefined. USAGE-LINES: no [--dry-run]. RUN-UNCHANGED passed, as it pins behavior that does not change."
+          },
+          {
+            "id": "WI-0032-20000000_EXEC-FOCUSED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-CANONICAL",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-INPUTS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DIGEST-ABSENT",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-PARAMETERS-EXCLUDED",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-NO-PROVIDER",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-CLI",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-JSON-TASK",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-RUN-UNCHANGED",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-VARIANT-SCHEMA",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-EXPORTS",
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-USAGE-LINES"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --test tests/variant-digest.test.ts",
+            "status": "passed",
+            "result": "All 14 tests passed after the change."
+          },
+          {
+            "id": "WI-0032-20000000_EXEC-DOCUMENTATION",
+            "type": "inspection",
+            "testCaseRefs": [
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-DOCUMENTATION"
+            ],
+            "status": "passed",
+            "target": "README.md, SKILL.md and requests/README.md on the context branch after the final edit",
+            "result": "REQ_002_AC_002, README.md section \"Variant digest and --dry-run\": members hashed, \"the eight members that are hashed\" with the member table; key order, \"object members sorted by key in ascending UTF-16 code-unit order at every depth\"; whitespace, \"no whitespace between JSON tokens\"; encoding, \"UTF-8 encoding\" and \"Template files are read as UTF-8 and their text is taken exactly as read\"; digest format, \"written as 64 lowercase hexadecimal characters\"; \"Parameter values are not part of the variant\". REQ_006_AC_001, --dry-run in the llm req form: the usage line ending \"[--debug] [--dry-run]\" in README.md and SKILL.md, and \"... [--format=raw|full] [--debug] [--dry-run]\" in requests/README.md. Resolves without the provider, prints the variant and digest as JSON, exits 0: README.md \"resolves the request without calling the provider, prints the resolved variant with its digest as one JSON document on stdout, and exits 0\"; SKILL.md \"resolves the request without calling the provider, prints the resolved variant with its digest as JSON (...), and exits 0\"; requests/README.md \"resolves the request without calling the provider, prints the resolved variant with its digest as one JSON document, and exits 0\". Parameter validation still runs: README.md \"Parameter construction and validation still run\"; SKILL.md \"Parameter validation still runs and fails as in a run\"; requests/README.md \"Parameter construction and validation, placeholder substitution, and task-schema validation still run and fail as in a run\". README.md names variantDigest: \"variantDigest(inputs)\". requests/README.md changes only in its CLI form and one added passage (git diff)."
+          },
+          {
+            "id": "WI-0032-20000000_EXEC-GATES",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0032-10000000#test-case/WI-0032-10000000_TC-GATES"
+            ],
+            "status": "passed",
+            "target": "the context branch after the final edit, each gate through STATE gate-run",
+            "command": "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; sdlc work-item validate --work-item WI-0032 --json",
+            "result": "Every command exited 0. npm test: 218 tests, 218 passed, 0 failed, 0 skipped. No existing test file other than tests/request-directories.test.ts is changed. [ -L node_modules ] || npm ci ran npm ci, because the worktree had no node_modules link."
+          }
+        ]
+      },
+      "limitations": [
+        "The digest does not include taskSchema.json, although composeRequestPrompt sends the task schema to the provider: two requests that differ only in it share a digest. The eight members are the ones the request and WI-0032_REQ_001 list, so the code follows them; README.md and SKILL.md state the gap.",
+        "A dry-run does not materialize file bindings, create a provider or check that an adapter is registered for the provider name, so a run can still fail where a dry-run succeeds.",
+        "requests/README.md still says under \"Additional input files\" that the CLI accepts only --parameters, --p-<path> assignments and the common output flags. The added passage says llm req also accepts --dry-run, but the older sentence itself is unchanged: the request-contract-records non-goal allows only the CLI form and one added passage, so rewording it needs operator confirmation (requests/decisions.md D12).",
+        "The task intent and the strategy summary say eleven marked tests; three cases were added during implementation (DIGEST-ABSENT, DRY-RUN-JSON-TASK, DRY-RUN-FILE-BINDINGS), making fourteen.",
+        "Evidence is local and provider-free."
+      ]
+    }

@@ -533,7 +533,7 @@ any request name specially.
 The CLI form is:
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value> ...] [--format=raw|full] [--debug]
+llm req <request-name> [--parameters <json>] [--p-<path> <value> ...] [--format=raw|full] [--debug] [--dry-run]
 ```
 
 Successful `--format=raw` output is the model output only. `--format=full`
@@ -541,6 +541,20 @@ prints the versioned response envelope. Errors are JSON in either format and
 use existing nonzero exit conventions. Parameter validation failures add
 `parameterPath` and `remediation` fields to their error entries, as described in
 [Validation result objects](#validation-result-objects).
+
+With `--dry-run`, `llm req` resolves the request without calling the provider,
+prints the resolved variant with its digest as one JSON document, and exits 0.
+Parameter construction and validation, placeholder substitution, and
+task-schema validation still run and fail as in a run. The dry-run stops short
+of the file materialization and provider steps of [Processing
+order](#processing-order): it does not read or create the files of file
+bindings. The variant holds the prompt template, system prompt, and output
+schema before substitution, the provider, model, thinking level, tool
+definitions, and limits, and no parameter value. The document conforms to
+`schemas/variant/v1/variant.schema.json`; the repository `README.md` defines
+the canonical serialization behind the digest. `llm req` accepts `--dry-run` in
+addition to the options listed under
+[Additional input files](#additional-input-files).
 
 ## Prompt, schema, and summarize compatibility
 

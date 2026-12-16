@@ -23,6 +23,8 @@ export interface ParsedCliArguments {
   readonly requestName?: string;
   readonly requestParameters?: string;
   readonly requestAssignments?: readonly RequestParameterAssignment[];
+  /** Set only when `llm req <request-name>` was given `--dry-run`. */
+  readonly dryRun?: true;
   readonly usageError?: string;
   /** A request-directory configuration failure or ambiguous request name found while parsing `llm req <request-name>`. */
   readonly configurationError?: string;
@@ -178,8 +180,13 @@ async function parseRequestArguments(args: readonly string[], common: { readonly
   const roots = parameterRoots(loaded.assets.parametersSchema?.value);
   let parameters: string | undefined;
   const assignments: RequestParameterAssignment[] = [];
+  let dryRun = false;
   for (let index = 2; index < args.length; index += 1) {
     const token = args[index]!;
+    if (token === '--dry-run') {
+      dryRun = true;
+      continue;
+    }
     if (token === '--parameters' || token.startsWith('--parameters=')) {
       if (parameters !== undefined) return { ...common, command: 'req', exitCode: 2 };
       parameters = token === '--parameters' ? args[++index] : token.slice('--parameters='.length);
@@ -205,6 +212,7 @@ async function parseRequestArguments(args: readonly string[], common: { readonly
     requestName,
     ...(parameters === undefined ? {} : { requestParameters: parameters }),
     ...(assignments.length === 0 ? {} : { requestAssignments: assignments }),
+    ...(dryRun ? { dryRun: true as const } : {}),
   };
 }
 
