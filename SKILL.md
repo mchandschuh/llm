@@ -154,7 +154,7 @@ exit interface, or promptless chat start.
 ### Dynamic requests
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug]
+llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]
 llm req <request-name> -h|--help
 llm req -h|--help
 llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]
@@ -166,6 +166,16 @@ to see a request's parameters, how to set each one with `--p-<path> <value>`, it
 defaults and constraints, and annotations such as file bindings, before invoking
 it. Help is provider-free and exits 1 with a `configuration_error` entry for an
 unknown or invalid request.
+
+`llm req <request-name> --dry-run [params]` resolves the request without calling
+the provider, prints the resolved variant with its digest as JSON
+(`schemas/variant/v1/variant.schema.json`), and exits 0. Parameter validation
+still runs and fails as in a run. The files that file parameters name are not
+read. The variant is `promptTemplate`, `systemPrompt`, and `outputSchema`
+before parameter substitution, `provider`, `model`, `thinking`, `tools`, and
+`limits`; parameter values are not part of it, and neither is the task schema,
+although a run sends it to the provider. See `README.md` for the
+canonicalization.
 
 `llm req` loads `<request-name>/` from the configured request directories in the
 layered `config.json`: `requestsDirectory` (one absolute path) and
@@ -578,6 +588,8 @@ The public exports also include:
 - `completeRequest({ requestName, parameters, assignments, files, settings, provider })`
   for running a named request bundle with one provider delegation; it returns
   the raw provider result;
+- `variantDigest(inputs)` for the digest of a request variant, with the
+  `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `normalizeRequest` for request preparation and source resolution;
 - `composePrompt`, `composeRequestPrompt`, and `composeCorrectionPrompt`;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;

@@ -8,6 +8,7 @@ import { substituteRequestVariables } from './request-variables.js';
 import { complete } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
+import { variantDigest, VARIANT_SCHEMA, type RequestVariant, type VariantInputs } from './variant.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema } from './schema.js';
 import { boundedMessage, LlmFailure } from './errors.js';
@@ -86,12 +87,8 @@ function providerFor(options: CompleteRequestOptions, providerName: string): Llm
   return options.provider ?? createProvider(providerName);
 }
 
-/**
- * Resolve one request bundle and make exactly one raw provider delegation.
- * Runtime retries, output correction, and terminal response envelopes remain
- * owned by `complete`; this boundary returns the provider-neutral raw result.
- */
-export async function completeRequest(options: CompleteRequestOptions): Promise<ProviderCompletionResponse> {
+/** Load one request bundle, construct its parameters, and run its validation functions. */
+async function loadRequest(options: CompleteRequestOptions) {
   // The one configured directory that holds this request; its schemas resolve only within it.
   const requestsDirectory = options.requestsDirectory
     ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
@@ -109,14 +106,61 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     name: options.requestName,
     directory: loaded.requestDirectory,
   });
+  return { loaded, defaults, parameters };
+}
+
+/** The request a resolved bundle asks, with parameters substituted into its assets. */
+function bundleRequest(
+  { loaded, defaults, parameters }: Awaited<ReturnType<typeof loadRequest>>,
+  settings: CompleteRequestOptions['settings'],
+): LlmRequest {
+  return {
+    schema: 'https://schemas.handschuh.dev/llm/request/v1',
+    ...requestSettings(defaults, settings),
+    ...taskAndSchemas(loaded.assets, parameters),
+  };
+}
+
+/**
+ * Resolve the variant of one request bundle without a provider: everything a
+ * run resolves before provider delegation except the files that file parameters
+ * name, which are inputs and not part of the variant. The templates and the
+ * output schema are the loaded assets, before parameter substitution; the
+ * settings are the ones a run would use.
+ */
+export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant> {
+  const resolved = await loadRequest(options);
+  const { assets, requestDirectory } = resolved.loaded;
+  const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory });
+  const inputs: VariantInputs = {
+    promptTemplate: assets.task.value,
+    systemPrompt: assets.systemPrompt?.value ?? null,
+    outputSchema: assets.outputSchema?.value ?? null,
+    provider: normalized.provider,
+    model: normalized.model,
+    thinking: normalized.thinking,
+    tools: normalized.toolOptions?.tools ?? [],
+    limits: {
+      maxFailedAttempts: normalized.maxFailedAttempts,
+      maxIterations: normalized.maxIterations,
+      maxToolRounds: normalized.toolOptions?.maxRounds ?? null,
+      maxToolCalls: normalized.toolOptions?.maxCalls ?? null,
+    },
+  };
+  return { schema: VARIANT_SCHEMA, digest: variantDigest(inputs), ...inputs };
+}
+
+/**
+ * Resolve one request bundle and make exactly one raw provider delegation.
+ * Runtime retries, output correction, and terminal response envelopes remain
+ * owned by `complete`; this boundary returns the provider-neutral raw result.
+ */
+export async function completeRequest(options: CompleteRequestOptions): Promise<ProviderCompletionResponse> {
+  const resolved = await loadRequest(options);
+  const { loaded, parameters } = resolved;
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
   try {
-    const request: LlmRequest = {
-      schema: 'https://schemas.handschuh.dev/llm/request/v1',
-      ...requestSettings(defaults, options.settings),
-      ...taskAndSchemas(loaded.assets, parameters),
-    };
-    const normalized = await normalizeRequest(request, {
+    const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), {
       configurationRoot: loaded.requestDirectory,
       files: [...declaredFiles.files, ...(options.files ?? [])],
     });

@@ -54,7 +54,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -563,6 +563,53 @@ task:
           - FIX-QUALITY-GATES
         limitations:
           - Local evidence only; no provider is called.
+      - id: WI-0032-10000000_TC-DIGEST-ABSENT
+        title: "An omitted nullable member digests as its null or empty value"
+        type: unit
+        requirementLevel: required
+        purpose: "Added during implementation: Boundary case for WI-0032_REQ_001_AC_001. A JavaScript caller that omits systemPrompt, outputSchema, tools or a tool-round limit must not hash fewer than the eight members."
+        procedure:
+          executionMode: executable
+          target: "`variantDigest`"
+          steps:
+            - "Digest one value with systemPrompt and outputSchema null, tools [] and null tool-round limits, and one that omits those members."
+        expectedOutcome: "Both digests are equal."
+        passCriteria: "The test passes only when the two digests are equal; a serialization that drops an omitted member fails it."
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0032-10000000_TC-DRY-RUN-JSON-TASK
+        title: "The template of a task.json bundle is its parsed object before substitution"
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: Positive case for the task.json half of WI-0032_REQ_001 and WI-0032_REQ_002, which no planned case uses. A substituted or raw-text task must fail."
+        procedure:
+          executionMode: executable
+          target: "`llm req <name> --dry-run` for a bundle with task.json, taskSchema.json and a parameters schema"
+          steps:
+            - "Run `--dry-run` for two bundles whose task.json differ only in key order and whitespace and hold a parameter placeholder."
+        expectedOutcome: "promptTemplate is the parsed object with the placeholder unsubstituted, and both digests are equal."
+        passCriteria: "The test passes only when the object holds the placeholder and the two digests are equal."
+        evidenceTier: integration
+        fixtureRefs:
+          - "FIX-REQUEST-DIRECTORY"
+        limitations: []
+      - id: WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS
+        title: "A dry-run does not read the files that file parameters name"
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: Boundary case for WI-0032_REQ_003_AC_001 (strategy review finding SR-4). Files are inputs, not part of the variant, so the dry-run does not materialize file bindings."
+        procedure:
+          executionMode: executable
+          target: "the `llm req` command with and without `--dry-run` for a bundle with a `mode: path` file parameter that names a missing file"
+          steps:
+            - "Run with `--dry-run`, then without it, with an injected recording provider."
+        expectedOutcome: "The dry-run exits 0 and prints a variant; the run exits 1 with a configuration_error; the provider records no call."
+        passCriteria: "The test passes only when the dry-run succeeds, the run fails and no provider method was called."
+        evidenceTier: integration
+        fixtureRefs:
+          - "FIX-REQUEST-DIRECTORY"
+        limitations: []
     fixtures:
       - id: FIX-REQUEST-DIRECTORY
         name: temporary-request-directory
@@ -590,6 +637,8 @@ task:
           - WI-0032-10000000_TC-DIGEST-CANONICAL
           - WI-0032-10000000_TC-DIGEST-INPUTS
           - WI-0032-10000000_TC-PARAMETERS-EXCLUDED
+          - WI-0032-10000000_TC-DIGEST-ABSENT
+          - WI-0032-10000000_TC-DRY-RUN-JSON-TASK
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-002
         requirementRefs: *a2
@@ -601,6 +650,7 @@ task:
           - WI-0032-10000000_TC-DIGEST-CANONICAL
           - WI-0032-10000000_TC-DRY-RUN-DETERMINISTIC
           - WI-0032-10000000_TC-DOCUMENTATION
+          - WI-0032-10000000_TC-DRY-RUN-JSON-TASK
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-003
         requirementRefs: *a3
@@ -614,6 +664,7 @@ task:
           - WI-0032-10000000_TC-DRY-RUN-INVALID-PARAMETERS
           - WI-0032-10000000_TC-RUN-UNCHANGED
           - WI-0032-10000000_TC-GATES
+          - WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-004
         requirementRefs: *a4
@@ -657,6 +708,9 @@ task:
       - WI-0032-10000000_TC-USAGE-LINES
       - WI-0032-10000000_TC-DOCUMENTATION
       - WI-0032-10000000_TC-GATES
+      - WI-0032-10000000_TC-DIGEST-ABSENT
+      - WI-0032-10000000_TC-DRY-RUN-JSON-TASK
+      - WI-0032-10000000_TC-DRY-RUN-FILE-BINDINGS
     recommendedTestCaseRefs: []
     evidenceLimitations:
       - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.

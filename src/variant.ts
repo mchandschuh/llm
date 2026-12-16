@@ -1,0 +1,78 @@
+import { createHash } from 'node:crypto';
+import type { InlineJsonSchema, JsonObject, Thinking, ToolDefinition } from './types.js';
+
+/** @see schemas/variant/v1/variant.schema.json */
+export const VARIANT_SCHEMA = 'https://schemas.handschuh.dev/llm/variant/v1' as const;
+
+/**
+ * The resolved inputs that define how a request is asked. Parameter values are
+ * not among them: the templates and the output schema are taken before
+ * parameter substitution.
+ */
+export interface VariantInputs {
+  /** The text of `<name>.prompt.md`, or the parsed object of `<name>.task.json`. */
+  readonly promptTemplate: string | JsonObject;
+  readonly systemPrompt: string | null;
+  readonly outputSchema: InlineJsonSchema | null;
+  readonly provider: string;
+  readonly model: string;
+  readonly thinking: Thinking;
+  readonly tools: readonly ToolDefinition[];
+  readonly limits: {
+    readonly maxFailedAttempts: number;
+    readonly maxIterations: number;
+    /** Null when no tool options are given. */
+    readonly maxToolRounds: number | null;
+    /** Null when no tool options are given. */
+    readonly maxToolCalls: number | null;
+  };
+}
+
+/** The document `llm req <name> --dry-run` prints. */
+export interface RequestVariant extends VariantInputs {
+  readonly schema: typeof VARIANT_SCHEMA;
+  readonly digest: string;
+}
+
+/**
+ * JSON with object members sorted by key in ascending UTF-16 code-unit order at
+ * every depth and no whitespace. The text is built member by member because a
+ * rebuilt object would list integer-like keys first, in numeric order.
+ */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const members = Object.keys(record)
+      .sort()
+      .filter((key) => record[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`);
+    return `{${members.join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * The variant digest: the lowercase hexadecimal SHA-256 of the UTF-8 bytes of
+ * the canonical serialization of the eight members of `VariantInputs`. Any other
+ * member of the argument, such as `schema` or `digest`, is not hashed.
+ */
+export function variantDigest(inputs: VariantInputs): string {
+  const { limits } = inputs;
+  const canonical = canonicalJson({
+    promptTemplate: inputs.promptTemplate,
+    systemPrompt: inputs.systemPrompt ?? null,
+    outputSchema: inputs.outputSchema ?? null,
+    provider: inputs.provider,
+    model: inputs.model,
+    thinking: inputs.thinking,
+    tools: inputs.tools ?? [],
+    limits: {
+      maxFailedAttempts: limits.maxFailedAttempts,
+      maxIterations: limits.maxIterations,
+      maxToolRounds: limits.maxToolRounds ?? null,
+      maxToolCalls: limits.maxToolCalls ?? null,
+    },
+  });
+  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+}

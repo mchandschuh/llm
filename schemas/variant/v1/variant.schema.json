@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/variant/v1",
+  "title": "LLM Request Variant v1",
+  "description": "The variant of one request: the resolved inputs that define how it is asked, and their digest, as `llm req <request-name> --dry-run` prints them. Parameter values are not part of a variant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "digest",
+    "promptTemplate",
+    "systemPrompt",
+    "outputSchema",
+    "provider",
+    "model",
+    "thinking",
+    "tools",
+    "limits"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/variant/v1",
+      "description": "Version identity of this document."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256, in lowercase hexadecimal, of the UTF-8 bytes of the canonical serialization of the eight members besides schema and digest: object members sorted by key in ascending UTF-16 code-unit order at every depth, array elements in order, no whitespace, strings and numbers as JSON.stringify writes them."
+    },
+    "promptTemplate": {
+      "type": [
+        "string",
+        "object"
+      ],
+      "description": "The prompt template before parameter substitution: the text of <name>.prompt.md, or the parsed object of <name>.task.json."
+    },
+    "systemPrompt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The system prompt template before parameter substitution; null when the request has none."
+    },
+    "outputSchema": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The output schema before parameter substitution; null when the request has none."
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]*$",
+      "description": "Provider adapter identity the request would use."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+      "description": "Model identifier the request would use."
+    },
+    "thinking": {
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "description": "Reasoning effort the request would use."
+    },
+    "tools": {
+      "type": "array",
+      "description": "Tool definitions offered to the model, in the shape of tool-definition/v1. A request bundle declares none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "inputSchema"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+            "description": "Stable caller-selected tool name used to match a model request to an injected invoker.",
+            "examples": [
+              "read_record",
+              "compare_records"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Bounded human-readable explanation of the tool's purpose and safe use.",
+            "examples": [
+              "Read one bounded record by logical identifier."
+            ]
+          },
+          "inputSchema": {
+            "type": "string",
+            "minLength": 2,
+            "description": "JSON text containing the tool argument schema. It is parsed and compiled by the library without network retrieval.",
+            "examples": [
+              "https://schemas.handschuh.dev/example/read-record-input/v1"
+            ]
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxFailedAttempts",
+        "maxIterations",
+        "maxToolRounds",
+        "maxToolCalls"
+      ],
+      "description": "Runtime limits of the request. The tool-round limits are null when no tool options are given.",
+      "properties": {
+        "maxFailedAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "maxToolRounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxToolCalls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 128
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+      "digest": "322427f9cdb18f2d540084a3c924ef2fac7596a212bc1bccb7e2075f5a37da48",
+      "promptTemplate": "Prepare a report for $${audience}$$.",
+      "systemPrompt": null,
+      "outputSchema": null,
+      "provider": "claude",
+      "model": "sonnet",
+      "thinking": "high",
+      "tools": [],
+      "limits": {
+        "maxFailedAttempts": 3,
+        "maxIterations": 3,
+        "maxToolRounds": null,
+        "maxToolCalls": null
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+      "digest": "ee5fd7081249550457e3321f30d61f6ea441f49b162705af2adb9fc48f0e7c33",
+      "promptTemplate": {
+        "operation": "describe",
+        "topic": "$${topic}$$"
+      },
+      "systemPrompt": "Answer briefly.",
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "provider": "openrouter",
+      "model": "openai/gpt-5.6-luna",
+      "thinking": "low",
+      "tools": [
+        {
+          "name": "read_record",
+          "description": "Read one bounded record by logical identifier.",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"logicalId\":{\"type\":\"string\"}}}"
+        }
+      ],
+      "limits": {
+        "maxFailedAttempts": 3,
+        "maxIterations": 3,
+        "maxToolRounds": 3,
+        "maxToolCalls": 128
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-digest",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null
+        }
+      },
+      "reason": "digest is required."
+    },
+    {
+      "name": "extra-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+        "digest": "322427f9cdb18f2d540084a3c924ef2fac7596a212bc1bccb7e2075f5a37da48",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null
+        },
+        "parameters": {
+          "audience": "engineering"
+        }
+      },
+      "reason": "Parameter values are not part of a variant, and no other member is allowed."
+    },
+    {
+      "name": "uppercase-digest",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+        "digest": "322427F9CDB18F2D540084A3C924EF2FAC7596A212BC1BCCB7E2075F5A37DA48",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null
+        }
+      },
+      "reason": "The digest is lowercase hexadecimal."
+    },
+    {
+      "name": "omitted-system-prompt",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v1",
+        "digest": "322427f9cdb18f2d540084a3c924ef2fac7596a212bc1bccb7e2075f5a37da48",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null
+        }
+      },
+      "reason": "An absent system prompt is null, not omitted."
+    }
+  ]
+}

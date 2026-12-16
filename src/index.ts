@@ -1,5 +1,7 @@
 export { complete } from './complete.js';
 export { completeRequest } from './request.js';
+export { variantDigest, VARIANT_SCHEMA } from './variant.js';
+export type { VariantInputs, RequestVariant } from './variant.js';
 export { composePrompt, composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
 export { normalizeRequest } from './normalize.js';
 export { OpenRouterProvider } from './provider.js';

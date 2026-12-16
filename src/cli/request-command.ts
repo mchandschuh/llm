@@ -1,4 +1,4 @@
-import { completeRequest } from '../request.js';
+import { completeRequest, resolveRequestVariant } from '../request.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
 import { boundedMessage } from '../errors.js';
 import { ParameterValidationFailure, parameterIssueMessage } from '../request-parameter-validation.js';
@@ -13,6 +13,8 @@ export interface RequestCommandOptions {
   readonly parameters?: string;
   readonly assignments?: readonly RequestParameterAssignment[];
   readonly debug: boolean;
+  /** Print the request's variant instead of completing it. */
+  readonly dryRun?: boolean;
   readonly format?: ResponseFormat;
   readonly provider?: LlmProvider;
   readonly settings?: RequestSettingsOverrides;
@@ -36,16 +38,20 @@ function responseFromProvider(content: string | null): LlmResponse {
 
 export async function runRequestCommand(options: RequestCommandOptions): Promise<number> {
   const writeError = options.writeError ?? ((text: string) => process.stderr.write(`${text}\n`));
+  const request = {
+    requestName: options.requestName,
+    requestsDirectory: options.requestsDirectory,
+    parameters: options.parameters,
+    assignments: options.assignments,
+    settings: options.settings,
+  };
   try {
-    const result = await completeRequest({
-      requestName: options.requestName,
-      requestsDirectory: options.requestsDirectory,
-      parameters: options.parameters,
-      assignments: options.assignments,
-      settings: options.settings,
-      debug: debugSink(options.debug),
-      provider: options.provider,
-    });
+    if (options.dryRun) {
+      const write = options.write ?? ((text: string) => process.stdout.write(text));
+      write(`${JSON.stringify(await resolveRequestVariant(request), null, 2)}\n`);
+      return 0;
+    }
+    const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider });
     return printResponse(responseFromProvider(result.content), options.format ?? 'raw', result.content ?? '', options.write, writeError);
   } catch (error) {
     writeError(`${JSON.stringify({ status: 'configuration_error', errors: errorEntries(error) })}\n`);
