@@ -327,6 +327,89 @@ the printed document and the `VARIANT_SCHEMA` constant:
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
 ```
 
+## Library API
+
+The package root (`import ... from 'llm'`, built as `dist/index.js` and
+`dist/index.d.ts`) is the library API. Every name it exports, values and types,
+is in exactly one of two tiers, stable or experimental. A third tier, internal,
+covers symbols that the root does not export.
+
+- **Stable (semver-governed):** a stable export is removed or changed
+  incompatibly only in a major release.
+- **Experimental:** may change or be removed in any release.
+- **Internal:** not exported from the package entry, with no compatibility
+  promise.
+
+`tests/library-api.test.ts` pins the root export list and checks the lists below
+against it, so `npm test` fails when an export is added or removed without
+updating both.
+
+### Stable exports
+
+- Completion: `complete`, `completeRequest`
+- Errors: `LlmFailure`, `ParameterValidationFailure`, `ParameterValidationIssue`,
+  `LlmError`, `ErrorCode`, `ErrorPhase`
+- Schema identifiers: `REQUEST_SCHEMA`, `RESPONSE_SCHEMA`,
+  `TOOL_DEFINITION_SCHEMA`, `TOOL_CALL_SCHEMA`,
+  `PARALLEL_TOOL_CALL_BATCH_SCHEMA`, `TOOL_CALLS_SCHEMA`, `TOOL_RESULT_SCHEMA`,
+  `VARIANT_SCHEMA`
+- Requests and options: `LlmRequest`, `AnyLlmRequest`, `CompletionOptions`,
+  `AnyCompletionOptions`, `CompleteRequestOptions`, `RequestSettingsOverrides`,
+  `Thinking`, `Credentials`, `ReferenceFile`, `FileEncoding`
+- Messages: `LlmChatMessage`, `LlmSystemMessage`, `LlmUserMessage`,
+  `LlmAssistantMessage`, `LlmToolMessage`
+- Responses: `LlmResponse`, `AnyLlmResponse`, `LlmOutput`, `StructuredOutput`,
+  `RawOutput`, `ToolAwareOutput`
+- Tools: `ToolDefinition`, `ToolOptions`, `NormalizedToolOptions`, `ToolCall`,
+  `ParallelToolCallBatch`, `ToolCalls`, `ToolResult`, `ToolInvoker`,
+  `ToolInvocationContext`
+- Provider contracts: `ILlmProvider`, `LlmProvider`,
+  `ProviderCompletionRequest`, `ProviderCompletionResponse`,
+  `ProviderCompletionDecision`, `ProviderValidationResult`,
+  `ProviderValidationError`
+- Debug sink types: `DebugSink`, `DebugEvent`
+
+The message types, `ParameterValidationIssue`, `DebugSink` and `DebugEvent` are
+stable because stable types refer to them. The stable promise for `DebugSink` and
+`DebugEvent` covers their shape, not which events are emitted or what data they
+carry.
+
+### Experimental exports
+
+- Provider adapters and selection: `ClaudeProvider`, `ClaudeProviderOptions`,
+  `CLAUDE_EXECUTABLE_ENV`, `OpenRouterProvider`, `createProvider`,
+  `REGISTERED_PROVIDERS`, `DEFAULT_PROVIDER`, `DEFAULT_MODELS`
+- Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
+  `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
+- Chat-session stores: `ChatSessionStoreFactory`, `DEFAULT_CHAT_SESSION_ROOT`,
+  `DEFAULT_CHAT_SESSION_STORE_TYPE`, `ChatSessionStore`,
+  `ChatSessionStoreConfig`, `ChatSessionStoreFactoryFunction`,
+  `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
+  `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
+- Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
+- Debug output: `stderrDebugSink`
+- Parameter validation functions: `ParameterValidationContext`,
+  `ParameterValidationFileSystem`, `ParameterValidationResult`,
+  `ParameterValidationResultError`
+
+### Internal symbols
+
+The root does not export these, and the package declares no other subpath. Their
+source modules still export them for this repository's own code and tests.
+
+- `normalizeRequest`, `composePrompt`, `composeRequestPrompt`,
+  `composeCorrectionPrompt`, `OpenRouterHttpProjection`
+- `NormalizedRequest`, `OpenRouterChatRequest`, `OpenRouterFunctionTool`,
+  `OpenRouterMessage`
+
+### Open consumption questions
+
+The package is not yet installable outside sibling checkouts: `package.json` is
+`private: true` and depends on `file:../nodejs-common` and
+`file:../json-schema-authoring`. Also, whether sdlc uses the library or only the
+CLI is undecided (an open question in `.docs/vision.md`). Both wait for a
+decision by the repository owner in a follow-up work item.
+
 ## Chat-session store API
 
 The package exposes the complete session-store boundary through

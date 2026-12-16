@@ -583,6 +583,10 @@ if (result.status === 'success') {
 }
 ```
 
+The `README.md` "Library API" section lists every root export by stability tier:
+stable (semver-governed) or experimental. It also names the internal symbols,
+which the package root does not export.
+
 The public exports also include:
 
 - `completeRequest({ requestName, parameters, assignments, files, settings, provider })`
@@ -590,15 +594,12 @@ The public exports also include:
   the raw provider result;
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
-- `normalizeRequest` for request preparation and source resolution;
-- `composePrompt`, `composeRequestPrompt`, and `composeCorrectionPrompt`;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
 - `createProvider`, `REGISTERED_PROVIDERS`, `DEFAULT_PROVIDER`, and `DEFAULT_MODELS` for provider selection;
-- `OpenRouterHttpProjection` for deterministic OpenRouter request-body mapping;
 - `chatFactory`, which creates independent `LlmChatSession` instances with
   append-only provider-neutral history;
-- `LlmProvider`, whose single overloaded `complete` method accepts the raw v1
-  or tool-capable provider request and returns the correlated raw response;
+- `LlmProvider`, whose `complete` method takes a `ProviderCompletionRequest`
+  and returns a `ProviderCompletionResponse`;
 - `LlmFailure`;
 - the request, response, provider, output, and configuration TypeScript types.
 
