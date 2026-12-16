@@ -1,0 +1,113 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0045
+taskUid: WI-0045-90000000
+orderKey: '90000000'
+parentTaskUid: WI-0045-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the workspace-sandboxed file tools
+objective: Independently review the WI-0045 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0045/work-item.json
+  - .docs/work-items/WI-0045/steps/WI-0045-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0045/steps/WI-0045-20000000-implementation.yaml
+  - src/index.ts
+  - tests/live/claude-live.mjs
+  - README.md
+  - SKILL.md
+  informational:
+  - src/types.ts
+  - src/complete.ts
+  - .docs/work-items/WI-0027/work-item.json
+dependsOn:
+- WI-0045-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0045/steps/WI-0045-90000000-review.yaml
+  commitSubject: 'WI-0045: review(tools): inspect the workspace-sandboxed file tools'
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0045
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the workspace tool module, its sandbox, read cap and edit rule, its export, the live check's switch to the module, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0045-20000000
+      result:
+        ref: WI-0045-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: |-
+        WI-0045_REQ_001 to WI-0045_REQ_004 hold:
+        - `createWorkspaceTools` returns exactly the four definitions with JSON Schema input schemas and an invoker bound to the root;
+        - every tool resolves its path against the real root and rejects `..`, absolute paths outside and symlinks resolving outside (also for a new file under a symlinked directory) before reading, listing or writing anything;
+        - edit_file replaces exactly one occurrence and writes nothing for zero or several matches;
+        - read_file returns at most `maxReadBytes` bytes (65536 by default) and reports `truncated`.
+      purpose: Verify the module and its safety rules.
+      required: true
+      evidenceRefs:
+      - WI-0045-20000000#result/implementation
+    - id: CRIT-002
+      statement: |-
+        WI-0045_REQ_005 and WI-0045_REQ_006 hold:
+        - src/index.ts exports the function and its types, and no CLI file changes;
+        - the live check uses the module and keeps its name, prompts and pass conditions (WI-0027_REQ_002_AC_001 stays met);
+        - README.md and SKILL.md describe the module as implemented;
+        - the diff stays in ownedPaths and outside every forbiddenFileWrites, no existing assertion changes other than the re-pin of the two expected strings of WI-0027-10000000_TC-LIVE-SUITE-WIRING (and the new names in WI-0051's pinned export list when it has landed first), tests are provider-free and use temporary directories only, and the gates pass.
+      purpose: Verify the export, the live check, the documentation, scope and isolation.
+      required: true
+      evidenceRefs:
+      - WI-0045-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0045-20000000#result/implementation
+      purpose: Inspect the module, the export, the live check, the documentation, the tests and the recorded gate run.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not run the live claude suite.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0045/steps/WI-0045-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

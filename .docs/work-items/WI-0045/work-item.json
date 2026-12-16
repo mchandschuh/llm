@@ -1,0 +1,223 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0045",
+  "status": "planned",
+  "title": "Workspace-sandboxed file tools: read, write, list, edit",
+  "type": "feature",
+  "priority": "high",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Move the file tools that exist only inline in tests/live/claude-live.mjs into an exported library module, src/workspace-tools.ts, whose `createWorkspaceTools({ root, maxReadBytes? })` returns the tool definitions of `read_file`, `write_file`, `list_directory` and `edit_file` and a `ToolInvoker` bound to that one workspace root. Every path resolves relative to the root, and a path that escapes it (`..`, an absolute path outside the root, a symlink resolving outside) is a tool error that is never performed. `read_file` caps the bytes it returns and reports truncation. `edit_file` replaces exactly one occurrence of `oldText` with `newText`, and zero or several matches are a tool error that changes nothing. The module is exported from src/index.ts, adds no CLI command, and the live claude check uses it.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0045-workspace-file-tools",
+      "created": false,
+      "rationale": "Isolates the new workspace tool module, its export, the live-check change, the documentation and the new tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision gap: file tools exist only inline in tests/live/claude-live.mjs. The agent harness needs them as library code.\n\nExtract and extend them into an exported library module that provides tool definitions plus a ToolInvoker bound\nto one workspace root: `read_file`, `write_file`, `list_directory`, and `edit_file` (`path`, `oldText`,\n`newText`; replaces exactly one occurrence; zero or several matches is a tool error that changes nothing).\n\n- Every path resolves relative to the workspace root; a path that escapes it (`..`, absolute paths outside the\n  root, symlinks resolving outside) is a tool error, never performed.\n- read_file caps returned bytes and reports truncation.\n- Exported from src/index.ts. Library only: no CLI command. tests/live/claude-live.mjs uses the new module.\n\nDepends on: none.\nUnblocks: WI-0046 run_command, WI-0047 llm agent, and transitively WI-0048, WI-0049, WI-0050.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "5119b843c34a3b439777a06f0c8a6ddbcf33c81449888079337abdd53334b238"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "workspace-tool-module",
+      "description": "New module src/workspace-tools.ts: `createWorkspaceTools(options)` with `options.root` (the workspace root) and optional `options.maxReadBytes`, returning `{ tools, invoker }`: the four `ToolDefinition`s (`read_file`, `write_file`, `list_directory`, `edit_file`), each with a JSON Schema `inputSchema`, and a `ToolInvoker` that performs them inside the root, with the path sandbox, the read cap and the single-occurrence edit.",
+      "reason": "Request: \"Extract and extend them into an exported library module that provides tool definitions plus a ToolInvoker bound to one workspace root\" and its bullets on paths, the read cap and edit_file."
+    },
+    {
+      "name": "export-and-live-check",
+      "description": "Export `createWorkspaceTools` and its option and return types from src/index.ts, and replace the inline `read_file`/`write_file` definitions, the `inside` helper and the inline tool implementations of the `chat-read-write-file-tools` check of tests/live/claude-live.mjs with the module, keeping the check itself.",
+      "reason": "Request: \"Exported from src/index.ts. Library only: no CLI command. tests/live/claude-live.mjs uses the new module.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the workspace tools in README.md (near \"Session-scoped chat\") and SKILL.md (\"Node.js library usage\"): the factory, the four tools and their arguments and results, the sandbox, the read cap and the edit rule.",
+      "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/workspace-tools.test.ts on temporary workspace directories, and the re-pin of two expected strings in tests/claude-provider.test.ts, which pins the inline tool definitions of the live check.",
+      "reason": "Repository test policy: every work item adds its own test file; `npm test` runs tests/*.test.ts."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-cli-command",
+      "description": "Add no CLI command, option or help text; `llm agent` is WI-0047.",
+      "reason": "Request: \"Library only: no CLI command.\"",
+      "forbiddenFileWrites": [
+        "src/cli.ts",
+        "src/cli/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-run-command",
+      "description": "Add no `run_command` tool, process spawning or command allowlist; that is WI-0046, which adds it to this module.",
+      "reason": "The request names four file tools; WI-0046 owns run_command.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "completion-contracts-unchanged",
+      "description": "Do not change the tool-calling contracts or the completion loop: `ToolDefinition`, `ToolInvoker`, `ToolResult`, src/complete.ts, src/chat.ts, the providers and the schemas under schemas/. A tool error is a rejected `invoke`, which the completion loop already turns into an error tool result.",
+      "reason": "The request asks for a library module on top of the existing ToolInvoker contract, not a change to it.",
+      "forbiddenFileWrites": [
+        "src/types.ts",
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/providers.ts",
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider; the live suite is not run as evidence. Tests use temporary directories only, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider ... Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0045_REQ_001",
+        "name": "workspace-tool-set",
+        "description": "src/workspace-tools.ts must export `createWorkspaceTools(options)`, which, for `options.root`, returns `{ tools, invoker }`: `tools` holds exactly the four tool definitions `read_file`, `write_file`, `list_directory` and `edit_file`, and `invoker` is a `ToolInvoker` that performs each of them in that workspace root. A tool error is a rejected `invoke` promise.",
+        "reason": "Request: \"Extract and extend them into an exported library module that provides tool definitions plus a ToolInvoker bound to one workspace root: `read_file`, `write_file`, `list_directory`, and `edit_file`\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_001_AC_001",
+            "description": "`tools` holds exactly four `ToolDefinition`s named `read_file`, `write_file`, `list_directory` and `edit_file`, each with a non-empty `description` and an `inputSchema` that is a JSON Schema object serialized as a string; `read_file`, `write_file`, `list_directory` and `edit_file` require `path`, `write_file` also `content`, and `edit_file` also `oldText` and `newText`."
+          },
+          {
+            "id": "WI-0045_REQ_001_AC_002",
+            "description": "With a relative `path` inside the root: `write_file` creates or replaces the file with `content`; `read_file` returns `{ content, truncated }` with the file's text; `list_directory` returns `{ entries }`, one `{ name, type }` per directory entry with `type` `file`, `directory` or `other`; and a chat session whose provider requests these tools with `autoInvoke` receives success tool results from `invoker`."
+          },
+          {
+            "id": "WI-0045_REQ_001_AC_003",
+            "description": "`read_file`, `list_directory` and `edit_file` on a path inside the root that does not exist reject, and no file or directory is created."
+          }
+        ]
+      },
+      {
+        "id": "WI-0045_REQ_002",
+        "name": "workspace-path-sandbox",
+        "description": "Every `path` argument must resolve relative to the workspace root, and a path that escapes the root must be a tool error that is never performed, for each of the four tools.",
+        "reason": "Request: \"Every path resolves relative to the workspace root; a path that escapes it (`..`, absolute paths outside the root, symlinks resolving outside) is a tool error, never performed.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_002_AC_001",
+            "description": "For each of `read_file`, `write_file`, `list_directory` and `edit_file`, a path whose `..` segments leave the root, and an absolute path outside the root, reject, and no file outside the root is read, listed, created or changed. An absolute path inside the root is accepted."
+          },
+          {
+            "id": "WI-0045_REQ_002_AC_002",
+            "description": "For each of the four tools, a path that reaches outside the root through a symlink inside the root (a symlinked file, also one whose target does not exist, or a symlinked directory, including as the parent of a file `write_file` would create) rejects, and no file outside the root is read, listed, created or changed."
+          }
+        ]
+      },
+      {
+        "id": "WI-0045_REQ_003",
+        "name": "edit-file-single-occurrence",
+        "description": "`edit_file` (`path`, `oldText`, `newText`) must replace exactly one occurrence of `oldText` with `newText`; zero or several matches must be a tool error that changes nothing.",
+        "reason": "Request: \"`edit_file` (`path`, `oldText`, `newText`; replaces exactly one occurrence; zero or several matches is a tool error that changes nothing).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_003_AC_001",
+            "description": "When `oldText` occurs exactly once in the file, the file afterwards equals its former content with that occurrence replaced by `newText`, and every other byte is unchanged."
+          },
+          {
+            "id": "WI-0045_REQ_003_AC_002",
+            "description": "When `oldText` occurs zero times, or two or more times, `edit_file` rejects and the file is byte-identical to before."
+          }
+        ]
+      },
+      {
+        "id": "WI-0045_REQ_004",
+        "name": "read-file-cap",
+        "description": "`read_file` must cap the bytes it returns at `maxReadBytes` (an option of `createWorkspaceTools`, 65536 when omitted) and report truncation.",
+        "reason": "Request: \"read_file caps returned bytes and reports truncation.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_004_AC_001",
+            "description": "A file longer than `maxReadBytes` bytes returns `truncated: true` and `content` equal to the text of its first `maxReadBytes` bytes or fewer, never more; a file of exactly `maxReadBytes` bytes or fewer returns its whole text with `truncated: false`. Without the option the cap is 65536 bytes."
+          }
+        ]
+      },
+      {
+        "id": "WI-0045_REQ_005",
+        "name": "export-library-only-live-check",
+        "description": "The module must be exported from src/index.ts, add no CLI command, and tests/live/claude-live.mjs must use it in place of its inline file tools.",
+        "reason": "Request: \"Exported from src/index.ts. Library only: no CLI command. tests/live/claude-live.mjs uses the new module.\"",
+        "amends": [
+          {
+            "ref": "WI-0027_REQ_002_AC_001",
+            "kind": "amends",
+            "reason": "The read_file/write_file chat-session check takes its tools from createWorkspaceTools, which offers all four tools, instead of defining read_file and write_file inline. It still runs a read_file/write_file chat session, and the wiring assertion of WI-0027-10000000_TC-LIVE-SUITE-WIRING is re-pinned from the inline definitions to the pass conditions on those two tool calls."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_005_AC_001",
+            "description": "src/index.ts exports `createWorkspaceTools`, the same function src/workspace-tools.ts exports; the CLI's commands and help are unchanged."
+          },
+          {
+            "id": "WI-0045_REQ_005_AC_002",
+            "description": "The `chat-read-write-file-tools` check of tests/live/claude-live.mjs takes its tool definitions and the invoker behind its `toolInvoker` from `createWorkspaceTools` imported from the built package, and implements no file tool itself: no `inside` path helper, no `read_file` or `write_file` definitions, and no per-tool branches that read or write files; a wrapper that only records each call and delegates to the module's invoker is allowed. The check's name, prompts and pass conditions stay."
+          }
+        ]
+      },
+      {
+        "id": "WI-0045_REQ_006",
+        "name": "documentation-and-unchanged-behavior",
+        "description": "README.md and SKILL.md must describe the workspace tools as implemented, and all other behavior must stay unchanged.",
+        "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The unchanged-behavior criterion is the one allowed beyond the request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0045_REQ_006_AC_001",
+            "description": "README.md and SKILL.md each name `createWorkspaceTools`, the four tools with their arguments, the workspace-root sandbox, the `read_file` cap with its default and `truncated`, and the `edit_file` single-occurrence rule."
+          },
+          {
+            "id": "WI-0045_REQ_006_AC_002",
+            "description": "The diff changes only the implementation task's ownedPaths and .docs/work-items/WI-0045/, the only existing test assertions that change are the two expected strings of WI-0027-10000000_TC-LIVE-SUITE-WIRING in tests/claude-provider.test.ts (a re-pin for WI-0045_REQ_005) and, if WI-0051 has landed first, the pinned export list of tests/library-api.test.ts, which gains the new export names, and `npm run typecheck`, `npm test` and `npm run build` exit 0 with no `claude` invocation recorded by the test guard."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0045/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a new exported library function and its types; no existing export, command, schema or behavior changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
