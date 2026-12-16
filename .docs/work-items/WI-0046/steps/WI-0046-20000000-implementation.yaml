@@ -1,0 +1,164 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0046
+taskUid: WI-0046-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add the run_command tool to the workspace tools
+objective: Add `run_command` with the `allowCommands` and `maxOutputBytes` options to src/workspace-tools.ts, document it in README.md and SKILL.md, add the marked tests of the new file tests/workspace-run-command.test.ts and re-pin the expected tool set of tests/workspace-tools.test.ts. src/workspace-tools.ts and tests/workspace-tools.test.ts are created by WI-0045.
+references:
+  required:
+    - .docs/work-items/WI-0046/work-item.json
+    - .docs/work-items/WI-0046/steps/WI-0046-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0045/work-item.json
+    - src/types.ts
+    - src/complete.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0045/steps/WI-0045-20000000-implementation.yaml
+    - src/claude-provider.ts
+    - tests/request-directories.test.ts
+    - tests/support/claude-guard.ts
+    - .docs/vision.md
+dependsOn:
+  - WI-0046-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0046/steps/WI-0046-20000000-implementation.yaml
+    - src/workspace-tools.ts
+    - tests/workspace-run-command.test.ts
+    - tests/workspace-tools.test.ts
+    - README.md
+    - SKILL.md
+  commitSubject: "WI-0046: feat(tools): run_command with allowlist, timeout and output caps"
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0046
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: Add the run_command tool to src/workspace-tools.ts with its two options, describe it in README.md and SKILL.md, add eight marked tests in tests/workspace-run-command.test.ts and re-pin the expected tool set in tests/workspace-tools.test.ts.
+    changeTypes:
+      - production-code
+      - test-code
+      - documentation
+    changeIntent: feature
+    inputs:
+      - id: WI-0046-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0046#work-item.json#requirement/WI-0046_REQ_001
+        purpose: run-command-in-workspace-tools
+        required: true
+      - id: WI-0046-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0046#work-item.json#requirement/WI-0046_REQ_002
+        purpose: run-without-shell-and-result
+        required: true
+      - id: WI-0046-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0046#work-item.json#requirement/WI-0046_REQ_003
+        purpose: command-allowlist
+        required: true
+      - id: WI-0046-20000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0046#work-item.json#requirement/WI-0046_REQ_004
+        purpose: timeout-and-output-caps
+        required: true
+      - id: WI-0046-20000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0046#work-item.json#requirement/WI-0046_REQ_005
+        purpose: documentation-library-only-unchanged
+        required: true
+    objectives:
+      - id: WI-0046-20000000_OBJ-001
+        statement: The module offers run_command beside the file tools, runs an allowed argv without a shell in the workspace root and returns the result shape.
+        inputRefs:
+          - WI-0046-20000000_INPUT-REQ-001
+          - WI-0046-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFINITIONS
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-RUN-RESULT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-INVALID-INPUT
+      - id: WI-0046-20000000_OBJ-002
+        statement: Only an argv[0] equal to an allowlist entry is ever spawned; by default nothing is.
+        inputRefs:
+          - WI-0046-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-ALLOWLIST
+      - id: WI-0046-20000000_OBJ-003
+        statement: The timeout kills the command and its processes, and each output stream is capped in bytes.
+        inputRefs:
+          - WI-0046-20000000_INPUT-REQ-004
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFAULT-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-OUTPUT-CAP
+      - id: WI-0046-20000000_OBJ-004
+        statement: README.md and SKILL.md describe run_command, only owned paths change, and the gates pass provider-free.
+        inputRefs:
+          - WI-0046-20000000_INPUT-REQ-005
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DOCUMENTATION
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+      - src/workspace-tools.ts
+      - tests/workspace-run-command.test.ts
+      - tests/workspace-tools.test.ts
+      - README.md
+      - SKILL.md
+    nonGoals:
+      - "Add no CLI command, option or help text: src/cli.ts and src/cli/ stay unchanged."
+      - Add no shell, argument checking after argv[0], environment filtering or further isolation.
+      - Do not change src/types.ts, src/complete.ts, src/chat.ts, the providers or any schema under schemas/; a tool error is a rejected `invoke`.
+      - Tests never start the real claude CLI or call a provider, and never read this repository's .docs data or the user's HOME or configuration.
+    steps:
+      - "Precondition: WI-0045 is complete; rebase the context branch onto master first if master has moved, and never merge master into it. Use the names and behavior WI-0045 landed (planned: `createWorkspaceTools(options: WorkspaceToolsOptions)` returning `{ tools, invoker }`, exported with both types from src/index.ts). If they differ and a criterion or test case of this work item no longer fits, request the wording with `STATE amend-request`. Ordering: WI-0051 and WI-0030 are active and edit README.md (WI-0051 also SKILL.md and src/index.ts); on a conflict keep both sides' text. This task adds no root export, so the export list WI-0051 pins does not change."
+      - "Tool (WI-0046_REQ_001, WI-0046_REQ_002). Add the `run_command` definition after the four file definitions, with an `inputSchema` in the same form (an object schema with `additionalProperties: false`): `argv` an array of strings with at least one item, required; `timeoutMs` an integer from 1 to 2147483647, optional (Node replaces a larger timer delay with 1 ms). The description states the arguments and the result. The invoker checks the arguments itself, then spawns `argv[0]` with `argv.slice(1)`, `shell` false, cwd the workspace root and no input on stdin, and resolves on the end of the process with `{ exitCode, stdout, stderr, timedOut, truncated }`, `exitCode` null when a signal ended it. A spawn error rejects."
+      - "Allowlist (WI-0046_REQ_003). Add `allowCommands?: readonly string[]` to `WorkspaceToolsOptions`, empty when omitted. Before spawning anything, reject unless `argv[0]` is strictly equal to an entry; do not match by file name or resolve paths."
+      - "Limits (WI-0046_REQ_004). Default timeout 60000 ms, kept by a timer of the module (`setTimeout`), so that mocked timers can advance it. On expiry kill with SIGKILL the command and the processes it started (on POSIX, by starting it in its own process group and killing the group; a process that left the group is not tracked) and resolve without waiting for a pipe that a remaining process holds. Add `maxOutputBytes?: number` (default 65536) to the options; keep reading both streams to their end, keep at most that many bytes of each, set `truncated` when either had more, and drop a multi-byte character cut at the cap, as `read_file` does."
+      - "Documentation (WI-0046_REQ_005). Extend the workspace-tools text that WI-0045 added to README.md and SKILL.md with `run_command`, `argv` (no shell), `timeoutMs` (default 60000), `allowCommands` (default empty), `maxOutputBytes` (default 65536), the result properties, that a non-zero exit is a result, and that only the working directory is the workspace root: an allowed command can reach any file or network the calling process can, and inherits its environment. Where that text says there are four tools, say five."
+      - "Tests. Add tests/workspace-run-command.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0046-10000000_TC-DEFINITIONS, WI-0046-10000000_TC-RUN-RESULT, WI-0046-10000000_TC-INVALID-INPUT, WI-0046-10000000_TC-ALLOWLIST, WI-0046-10000000_TC-TIMEOUT, WI-0046-10000000_TC-DEFAULT-TIMEOUT, WI-0046-10000000_TC-OUTPUT-CAP, WI-0046-10000000_TC-DOCUMENTATION. The operational case WI-0046-10000000_TC-SCOPE-AND-GATES gets no marker. Run only local Node scripts and temporary executables, and end every process a test starts."
+      - "Re-pin (WI-0046_REQ_001). The test marked WI-0045-10000000_TC-DEFINITIONS in tests/workspace-tools.test.ts expects four tools. Change only its expected values: the list and count of tool names become five with `run_command`, and an expectation that every definition requires `path` applies to the four file tools. Add no marker and change no title; name the re-pin in the result."
+      - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0046-10000000_TC-SCOPE-AND-GATES.
+  result: null

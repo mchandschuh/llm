@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0046",
+  "round": 1,
+  "commit": "2d8d753e2b958ecf77252a07b824b6cd17e59894",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0046_REQ_004_AC_001, WI-0046-10000000_TC-TIMEOUT, implementation steps \"Tool\" and \"Limits\"",
+      "problem": "Nothing bounds a call whose command exits before timeoutMs while a process it started still holds stdout or stderr. AC_004_001 covers only \"a command still running after timeoutMs\", TC-TIMEOUT tests only that path, and the steps say both to resolve \"on the end of the process\" and to read both streams to their end. An implementation that clears its timer on 'exit' and resolves on 'close' passes every case and waits as long as the other process lives: in a probe with a 1000 ms timer the command exited at 19 ms and the call closed at 4034 ms, when the holder ended (.claude/.scratch/WI-0046/strategy-reviewer-probe.txt, line 1). Advisory because the request's timeout can be read as applying to the command process only.",
+      "fix": "In AC_004_001 (and its copy REQ-004-AC-001 in the strategy) add that a call whose command has ended also resolves no later than timeoutMs while another process still holds the output, and say what timedOut and exitCode are then. In the step \"Limits\" say that the timer stays armed until the call resolves, and that on expiry the process group is killed and both pipes are destroyed. Add this scenario as a step of TC-TIMEOUT, not as a new case."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0046-10000000_TC-DEFAULT-TIMEOUT",
+      "problem": "The pass criteria say a shorter default fails, but \"after 59999 ms of mocked time the call has not resolved\" also holds for a shorter default when it is checked at once: the kill has fired, and the process end arrives only on a later real event-loop turn. In a probe with a 30000 ms default the call was still unresolved right after tick(59999) and resolved after tick(1) (.claude/.scratch/WI-0046/strategy-reviewer-probe.txt, lines 2 and 3).",
+      "fix": "In the pass criteria require that after tick(59999) the command is still running, and the call still unresolved, after a short unmocked real wait."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0046_REQ_005_AC_002, WI-0046-10000000_TC-SCOPE-AND-GATES, implementation step \"Re-pin\", review CRIT-002",
+      "problem": "WI-0045's test of TC-DEFINITIONS, as it stands uncommitted in its worktree (it may still change), has more than a tool-name list and a path expectation: for every tool it reads required[tool.name]! from a per-tool map and asserts that each required property has type 'string'. run_command makes the first throw, and adding run_command: ['argv'] to the map fails the second because argv is an array. The loop has to change for run_command, while AC_005_002 and TC-SCOPE-AND-GATES allow only a change of \"the expected tool set\".",
+      "fix": "In AC_005_002 (and REQ-005-AC-002), the TC-SCOPE-AND-GATES pass criteria, the step \"Re-pin\" and CRIT-002, allow the changes to the expectations of TC-DEFINITIONS that cover the whole tool set: the names, the count, and limiting its per-tool required-argument and type checks to the four file tools."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-3"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "WI-0045 is not complete: its src/workspace-tools.ts and tests/workspace-tools.test.ts are uncommitted in ../llm-WI-0045-workspace-file-tools, so names and behavior were compared with work in progress, not with master.",
+    "No test or gate was run: whether npm run typecheck, npm test and npm run build pass on the unchanged tree was not checked.",
+    "Process behavior was probed on Linux (Node 24.21.0) only, with stand-alone scripts; there is no run_command implementation to test."
+  ]
+}
