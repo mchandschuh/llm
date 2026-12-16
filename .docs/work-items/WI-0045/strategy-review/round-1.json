@@ -1,0 +1,65 @@
+{
+  "workItemId": "WI-0045",
+  "round": 1,
+  "commit": "dbb9f8fff8bdc41b5f00162e21da52fc79ac1b3c",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 4,
+      "subject": "WI-0045-20000000 step \"Re-pins\", WI-0045_REQ_006_AC_002, WI-0045-10000000_TC-SCOPE-AND-GATES",
+      "problem": "The plan says no existing test pins the live check. That is false. tests/claude-provider.test.ts:497, in the test marked WI-0027-10000000_TC-LIVE-SUITE-WIRING, asserts that tests/live/claude-live.mjs includes \"name: 'read_file'\" and \"name: 'write_file'\". WI-0045_REQ_005_AC_002 and TC-LIVE-CHECK-USES-MODULE require exactly those definitions to be removed, so npm test would fail. The file is in no ownedPaths list, and WI-0045_REQ_006_AC_002 (\"no existing test assertion changes\"), the TC-SCOPE-AND-GATES pass criteria and review CRIT-002 forbid changing the assertion, so the work item cannot be completed as planned.",
+      "fix": "Add tests/claude-provider.test.ts to the implementation task's governance.ownedPaths and task.intent.ownedPaths. Replace the step \"Re-pins. None is expected ...\" with one named re-pin under WI-0045_REQ_005: at tests/claude-provider.test.ts:497 change only the two expected strings to \"call.name === 'read_file'\" and \"call.name === 'write_file'\" (the kept pass conditions of the check), adding no marker and changing no title. Allow exactly that re-pin where the plan now forbids assertion changes: WI-0045_REQ_006_AC_002, strategy requirement REQ-006-AC-002, the TC-SCOPE-AND-GATES title and pass criteria, and review CRIT-002."
+    },
+    {
+      "id": "SR-2",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0045_REQ_002_AC_002, WI-0045-10000000_TC-ESCAPE-SYMLINK",
+      "problem": "A symlink inside the root that points at a not-yet-existing file outside it escapes the sandbox as planned. The implementation step \"Sandbox\" checks the real path of the target, or for a target that does not exist the real path of its nearest existing ancestor. realpath of such a dangling link fails with ENOENT, the ancestor is the root, the call is accepted, and write_file follows the link and creates the outside file. A probe that simulates the planned rule (not a real implementation) confirmed it: accepted true, outside file content written (.claude/.scratch/WI-0045/strategy-reviewer-dangling.mjs). TC-ESCAPE-SYMLINK only links to an existing outside file and to the outside directory, so every planned test passes while the request's \"symlinks resolving outside\" is violated.",
+      "fix": "In TC-ESCAPE-SYMLINK, add a workspace symlink to a file of the outside directory that does not exist, invoke write_file on it, and require that it rejects and that the outside directory is unchanged (no new test case). In the implementation step \"Sandbox\", say that a path component that is itself a symlink (lstat) is never treated as a missing target: its link text is resolved against the link's directory and checked for containment, or the call is rejected."
+    },
+    {
+      "id": "SR-3",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0045_REQ_004_AC_001, WI-0045-10000000_TC-READ-CAP",
+      "problem": "The request and the criterion cap bytes (\"never more\"), but TC-READ-CAP reads ASCII files only, where bytes and characters are equal. An implementation that slices the decoded string by characters passes it and returns more than maxReadBytes bytes (\"\\u00e9\\u00e9\\u00e9\\u00e9\".slice(0, 5) is 8 bytes). So does decoding a byte slice that cuts a multi-byte character, which yields U+FFFD (cap 3 returns 5 bytes).",
+      "fix": "Add one read to TC-READ-CAP: a file of two-byte characters with an odd maxReadBytes smaller than its byte length (for example four U+00E9 and cap 5, whose character count is below the cap). Require truncated true and Buffer.byteLength(content) <= maxReadBytes."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE",
+      "problem": "The pass criteria forbid a \"call.name === 'read_file'\" or \"call.name === 'write_file'\" branch, but the pass conditions that must stay contain the same text (calls.some((call) => call.name === 'read_file'), tests/live/claude-live.mjs:127-128). A plain text search for that expression would always fail.",
+      "fix": "State the absent strings as \"if (call.name === 'read_file')\" and \"if (call.name === 'write_file')\"."
+    },
+    {
+      "id": "SR-5",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0045-20000000 step \"Precondition\" (ordering note)",
+      "problem": "The note says WI-0051 has no plan on master. Its plan has since been merged and the work item is active. It adds tests/library-api.test.ts, which pins the complete list of root export names, and requires every export to be listed in a tier of the README \"Library API\" section. If WI-0051 lands first, adding createWorkspaceTools and its two types fails npm test until that pinned list is updated, and tests/library-api.test.ts is not in this task's ownedPaths.",
+      "fix": "In the ordering note, say that if WI-0051 has landed, the three new names go into the pinned list of tests/library-api.test.ts and a tier of the README \"Library API\" section, with the path requested through STATE scope-request (or listed in ownedPaths now)."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-2", "SR-3"],
+    "2": ["SR-2"],
+    "3": "pass",
+    "4": ["SR-1", "SR-5"],
+    "5": "pass",
+    "6": ["SR-1", "SR-4"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The planner's sdlc work-item validate result (valid) was not rerun.",
+    "No test or gate was run: whether npm run typecheck, npm test and npm run build pass on the unchanged tree was not checked."
+  ]
+}

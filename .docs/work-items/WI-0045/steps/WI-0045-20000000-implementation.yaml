@@ -1,0 +1,191 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0045
+taskUid: WI-0045-20000000
+orderKey: '20000000'
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add the workspace-sandboxed file tools module
+objective: Add src/workspace-tools.ts with `createWorkspaceTools({ root, maxReadBytes? })`, which returns the `read_file`, `write_file`, `list_directory` and `edit_file` tool definitions and a ToolInvoker bound to the workspace root, with the path sandbox, the 65536-byte default read cap with `truncated`, and the single-occurrence edit. Export it from src/index.ts, make the live claude file-tools check use it, describe it in README.md and SKILL.md, and add the marked tests of tests/workspace-tools.test.ts.
+references:
+  required:
+  - .docs/work-items/WI-0045/work-item.json
+  - .docs/work-items/WI-0045/steps/WI-0045-10000000-test-strategy.yaml
+  - tests/live/claude-live.mjs
+  - src/index.ts
+  - src/types.ts
+  - src/complete.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - src/chat.ts
+  - tests/claude-provider.test.ts
+  - tests/request-directories.test.ts
+  - tests/support/claude-guard.ts
+  - schemas/tool-result/v1/tool-result.schema.json
+  - .docs/vision.md
+dependsOn:
+- WI-0045-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0045/steps/WI-0045-20000000-implementation.yaml
+  - src/workspace-tools.ts
+  - src/index.ts
+  - tests/workspace-tools.test.ts
+  - tests/live/claude-live.mjs
+  - tests/claude-provider.test.ts
+  - README.md
+  - SKILL.md
+  commitSubject: 'WI-0045: feat(tools): workspace-sandboxed file tools'
+  validationProcedures:
+  - id: typecheck
+    executable: npm
+    arguments:
+    - run
+    - typecheck
+    expectedExitCode: 0
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: build
+    executable: npm
+    arguments:
+    - run
+    - build
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0045
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: |-
+      The change has four parts:
+      - the new module src/workspace-tools.ts;
+      - its export from src/index.ts;
+      - the live claude check switched to the module;
+      - the README.md and SKILL.md text.
+      It adds eleven marked tests in the new file tests/workspace-tools.test.ts and re-pins two expected strings in tests/claude-provider.test.ts.
+    changeTypes:
+    - production-code
+    - test-code
+    - documentation
+    changeIntent: feature
+    inputs:
+    - id: WI-0045-20000000_INPUT-REQ-001
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_001
+      purpose: The factory returns the four definitions and an invoker bound to the root.
+      required: true
+    - id: WI-0045-20000000_INPUT-REQ-002
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_002
+      purpose: Every path stays inside the root; an escaping path is a rejected call that is never performed.
+      required: true
+    - id: WI-0045-20000000_INPUT-REQ-003
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_003
+      purpose: edit_file replaces exactly one occurrence.
+      required: true
+    - id: WI-0045-20000000_INPUT-REQ-004
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_004
+      purpose: read_file caps returned bytes and reports truncation.
+      required: true
+    - id: WI-0045-20000000_INPUT-REQ-005
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_005
+      purpose: Exported from src/index.ts, no CLI command, used by the live check.
+      required: true
+    - id: WI-0045-20000000_INPUT-REQ-006
+      kind: requirement
+      ref: WI-0045#work-item.json#requirement/WI-0045_REQ_006
+      purpose: Documented; nothing else changes.
+      required: true
+    objectives:
+    - id: WI-0045-20000000_OBJ-001
+      statement: '`createWorkspaceTools({ root })` returns exactly the four definitions with JSON Schema input schemas and an invoker that writes, reads, lists and edits inside the root, also through a chat session with autoInvoke, and rejects a missing target.'
+      inputRefs:
+      - WI-0045-20000000_INPUT-REQ-001
+      testCaseRefs:
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-WRITE-LIST
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-CHAT-ROUND-TRIP
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-MISSING-TARGET
+    - id: WI-0045-20000000_OBJ-002
+      statement: For each of the four tools, `..`, an absolute path outside the root and a symlink resolving outside it reject before anything outside the root is read, listed, created or changed.
+      inputRefs:
+      - WI-0045-20000000_INPUT-REQ-002
+      testCaseRefs:
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-PATHS
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-SYMLINK
+    - id: WI-0045-20000000_OBJ-003
+      statement: edit_file replaces exactly one occurrence and rejects zero or several without writing; read_file returns at most `maxReadBytes` bytes (65536 by default) and reports `truncated`.
+      inputRefs:
+      - WI-0045-20000000_INPUT-REQ-003
+      - WI-0045-20000000_INPUT-REQ-004
+      testCaseRefs:
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ONE
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-CAP
+    - id: WI-0045-20000000_OBJ-004
+      statement: src/index.ts exports the function, the live check uses it, README.md and SKILL.md describe it, only owned paths change, and the gates pass provider-free.
+      inputRefs:
+      - WI-0045-20000000_INPUT-REQ-005
+      - WI-0045-20000000_INPUT-REQ-006
+      testCaseRefs:
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-DOCUMENTATION
+      - WI-0045-10000000#test-case/WI-0045-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+    - src/workspace-tools.ts
+    - src/index.ts
+    - tests/workspace-tools.test.ts
+    - tests/live/claude-live.mjs
+    - tests/claude-provider.test.ts
+    - README.md
+    - SKILL.md
+    nonGoals:
+    - 'Add no CLI command, option or help text: src/cli.ts and src/cli/ stay unchanged.'
+    - Add no `run_command` tool or process spawning; WI-0046 adds it to this module.
+    - Do not change src/types.ts, src/complete.ts, src/chat.ts, the providers or any schema under schemas/; a tool error is a rejected `invoke`, which the completion loop already turns into an error tool result.
+    - Tests never start the real claude CLI or call a provider, and never read this repository's .docs data or the user's HOME or configuration. Do not run `npm run test:live:claude` as evidence.
+    steps:
+    - 'Precondition: rebase the context branch onto master first if master has moved; never merge master into it. Ordering: WI-0051 is active, with its implementation on its context branch and not yet on master; it edits src/index.ts, README.md and SKILL.md and adds tests/library-api.test.ts, which pins the complete list of root export names, each of which must be listed in a tier of the README "Library API" section. If WI-0051 has landed when this task runs, add `createWorkspaceTools`, `WorkspaceToolsOptions` and `WorkspaceTools` to that pinned list (no marker) and to the experimental tier of "Library API", requesting tests/library-api.test.ts with `STATE scope-request`, and request with `STATE amend-request` any criterion wording that then no longer fits. WI-0030 is active and changes only the "Agent skill installation" section of README.md. Other open work items that will touch src/index.ts, README.md or SKILL.md (among them WI-0031, WI-0033 and WI-0052) have no plan on master; on a conflict there, keep both sides'' exports and text. WI-0046 extends src/workspace-tools.ts after this item lands.'
+    - 'Module (WI-0045_REQ_001 to WI-0045_REQ_004). Add src/workspace-tools.ts exporting `createWorkspaceTools(options: WorkspaceToolsOptions): WorkspaceTools`, with `WorkspaceToolsOptions` `{ root: string; maxReadBytes?: number }` and `WorkspaceTools` `{ tools: readonly ToolDefinition[]; invoker: ToolInvoker }`, using the existing `ToolDefinition` and `ToolInvoker` types of src/types.ts. Each definition has a description that states its arguments and result and an `inputSchema` string (an object schema with `additionalProperties: false`): `read_file` { path } returning `{ content, truncated }`; `write_file` { path, content } creating or replacing the file and returning `{ bytes }`; `list_directory` { path } returning `{ entries: [{ name, type }] }` with `type` `file`, `directory` or `other`; `edit_file` { path, oldText, newText } returning `{ bytes }`. The invoker rejects (throws an Error whose message names the path or the tool) for an unknown tool, a missing target, an escaping path, and an edit with zero or several matches, before writing anything.'
+    - 'Sandbox (WI-0045_REQ_002). Resolve `path` against the real path of the root. Reject a result that is not the root or below it. Before every read, list, write and edit, also resolve the real path of the target, or for a target that does not exist yet the real path of its nearest existing ancestor, found with `lstat`, and reject when that is outside the real root, so a symlinked file or directory that leads outside, including the parent of a new file, is refused before anything is performed. A path component that is itself a symlink is never treated as a missing target: when its real path cannot be resolved (a link to a missing target, or a loop), the call is rejected. An absolute path inside the root is accepted.'
+    - 'Read cap (WI-0045_REQ_004). Read at most `maxReadBytes` bytes (default 65536) and set `truncated` when the file is longer. Return text whose UTF-8 length does not exceed the cap; a multi-byte character cut at the cap is dropped.'
+    - 'Export and live check (WI-0045_REQ_005). Export `createWorkspaceTools` and the types `WorkspaceToolsOptions` and `WorkspaceTools` from src/index.ts. In tests/live/claude-live.mjs import `createWorkspaceTools` from the built package beside `chatFactory` and `complete`, and in the `chat-read-write-file-tools` check pass its `tools` as `toolOptions.tools` and its `invoker` as `toolInvoker`, removing the `inside` helper, the inline definitions and the inline invoker. Keep the check''s name, its sandbox setup, its prompts and its pass conditions; record the tool calls with a wrapper whose `invoke` only records the call and delegates to the module''s invoker, so the check still reports `toolCalls`.'
+    - 'Documentation (WI-0045_REQ_006). In README.md (near "Session-scoped chat") and in SKILL.md ("Node.js library usage") describe `createWorkspaceTools`, the four tools with their arguments and results, the workspace-root sandbox (`..`, absolute paths outside, symlinks outside), `maxReadBytes` with its default 65536 and `truncated`, and the `edit_file` single-occurrence rule, with a short example that passes `tools` and `invoker` to a chat session.'
+    - |-
+      Tests. Add tests/workspace-tools.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title:
+      WI-0045-10000000_TC-DEFINITIONS, WI-0045-10000000_TC-READ-WRITE-LIST, WI-0045-10000000_TC-CHAT-ROUND-TRIP, WI-0045-10000000_TC-MISSING-TARGET, WI-0045-10000000_TC-ESCAPE-PATHS, WI-0045-10000000_TC-ESCAPE-SYMLINK, WI-0045-10000000_TC-EDIT-ONE, WI-0045-10000000_TC-EDIT-ZERO-SEVERAL, WI-0045-10000000_TC-READ-CAP, WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE and WI-0045-10000000_TC-DOCUMENTATION.
+      The operational case WI-0045-10000000_TC-SCOPE-AND-GATES gets no marker. Use temporary directories under the system temporary directory, removed after each test, and an injected fake LlmProvider for the chat case, as tests/request-directories.test.ts builds its fixtures.
+    - |-
+      Re-pin (WI-0045_REQ_005). The test marked WI-0027-10000000_TC-LIVE-SUITE-WIRING in tests/claude-provider.test.ts asserts that the live file holds the inline definitions. Change only its two expected strings, from "name: 'read_file'" and "name: 'write_file'" to "call.name === 'read_file'" and "call.name === 'write_file'" (the kept pass conditions of the check). Add no marker and change no title; name the re-pin in the result.
+    - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0045-10000000_TC-SCOPE-AND-GATES.
+  result: null
