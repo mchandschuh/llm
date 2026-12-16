@@ -134,7 +134,7 @@ test('WI-0009 review coverage audit accounts for every requirement, acceptance c
   assert.match(docs, /does not provide a mutex, queue/iu);
   assert.match(read(join(root, 'dist/index.d.ts')), /chatFactory/u);
   assert.match(read(join(root, 'dist/index.d.ts')), /LlmChatSession/u);
-  assert.match(read(join(root, 'dist/index.d.ts')), /OpenRouterHttpProjection/u);
+  assert.doesNotMatch(read(join(root, 'dist/index.d.ts')), /OpenRouterHttpProjection/u);
 
   const requiredPaths = [
     'src/types.ts', 'src/chat.ts', 'src/complete.ts', 'src/provider.ts', 'src/openrouter-projection.ts',

@@ -2,13 +2,10 @@ export { complete } from './complete.js';
 export { completeRequest } from './request.js';
 export { variantDigest, VARIANT_SCHEMA } from './variant.js';
 export type { VariantInputs, RequestVariant } from './variant.js';
-export { composePrompt, composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
-export { normalizeRequest } from './normalize.js';
 export { OpenRouterProvider } from './provider.js';
 export { ClaudeProvider, CLAUDE_EXECUTABLE_ENV } from './claude-provider.js';
 export { createProvider, REGISTERED_PROVIDERS } from './providers.js';
 export { DEFAULT_PROVIDER, DEFAULT_MODELS } from './provider-defaults.js';
-export { OpenRouterHttpProjection } from './openrouter-projection.js';
 export { chatFactory } from './chat.js';
 export { ChatSessionStoreFactory, DEFAULT_CHAT_SESSION_ROOT, DEFAULT_CHAT_SESSION_STORE_TYPE } from './chat-session-store.js';
 export { resolveChatSessionStoreConfig } from './chat-session-config.js';
@@ -57,7 +54,6 @@ export type {
   LlmChatTurn,
   LlmRequest,
   LlmResponse,
-  NormalizedRequest,
   RawOutput,
   ReferenceFile,
   StructuredOutput,
@@ -72,7 +68,6 @@ export type {
   PersistedChatSession,
 } from './chat-session-store.js';
 export type { ChatSessionStoreConfigResolutionOptions } from './chat-session-config.js';
-export type { OpenRouterChatRequest, OpenRouterFunctionTool, OpenRouterMessage } from './openrouter-projection.js';
 export type { DebugEvent, DebugSink } from './debug.js';
 export type {
   ParameterValidationContext,

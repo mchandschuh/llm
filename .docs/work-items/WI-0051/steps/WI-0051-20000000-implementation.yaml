@@ -4,7 +4,7 @@ taskUid: WI-0051-20000000
 orderKey: "20000000"
 parentTaskUid: WI-0051-10000000
 taskType: implementation
-processingStatus: unprocessed
+processingStatus: processing_completed
 title: Curate the root export and document the stability tiers
 objective: Remove the nine internal symbols from the root entry, document the stable, experimental and internal tiers in README.md "Library API" and SKILL.md, pin the root export list in a new test file, re-pin the WI-0009 coverage audit, queue the consumption follow-up as a request draft, and implement every executable WI-0051 test case with trace markers.
 references:
@@ -68,7 +68,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -156,4 +156,117 @@ task:
       - "Queue the follow-up without filing it, using the Write tool on a new file `<main checkout>/.claude/.scratch/sdlc-work-item-new/requires-approval/WI-0051-consumption-follow-up.md` (front matter `title`, `priority: medium`, `requestedBy: sdlc-implementer WI-0051`, `fromRepository: llm`, `key: WI-0051-consumption-follow-up`; body sections Observed need, Required behavior and Scope limits) that asks the user to decide whether to make the package installable outside sibling checkouts (`private: true`, `file:../nodejs-common`, `file:../json-schema-authoring`) and whether sdlc uses the library or only the CLI (the open question of .docs/vision.md). Never run sdlc work-item new. Name the draft key and path in the implementation result."
       - If another work item has landed on master first and added or removed root exports, rebase onto master, add its names to the pinned list and to a README tier, and keep the nine internal symbols off the root; request any extra path with STATE scope-request and any criterion wording that names the old export list with STATE amend-request.
       - Run npm run typecheck, npm test, npm run build and git diff --check after the final edit and record the run in the implementation result as the evidence of WI-0051-10000000_TC-QUALITY-GATES; record git diff --exit-code master...HEAD -- package.json package-lock.json as the evidence of WI-0051-10000000_TC-PACKAGE-UNCHANGED.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'The root entry no longer exports the nine internal symbols (92 exported names before, 83 after, none added). README.md "Library API" defines the stable, experimental and internal tiers, puts 54 names under stable and 29 under experimental, lists the internal symbols and states the two open consumption questions; SKILL.md matches. tests/library-api.test.ts pins the 83 names. The consumption follow-up is queued as request draft WI-0051-consumption-follow-up, awaiting the user''s approval.'
+      changes:
+        - id: WI-0051-20000000_CHANGE-001
+          type: production-code
+          summary: 'Removed from src/index.ts the exports of normalizeRequest, composePrompt, composeRequestPrompt, composeCorrectionPrompt, OpenRouterHttpProjection and the types NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool and OpenRouterMessage. Source modules are unchanged.'
+          objectiveRefs:
+            - WI-0051-20000000_OBJ-001
+          paths:
+            - src/index.ts
+        - id: WI-0051-20000000_CHANGE-002
+          type: documentation
+          summary: 'Added the README.md "Library API" section. In SKILL.md removed the internal symbols from the public-export list, added a pointer to the README section, and corrected the LlmProvider bullet in that list, which described an overloaded method returning a raw response; src/types.ts declares one complete method from ProviderCompletionRequest to ProviderCompletionResponse.'
+          objectiveRefs:
+            - WI-0051-20000000_OBJ-002
+            - WI-0051-20000000_OBJ-004
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0051-20000000_CHANGE-003
+          type: test-code
+          summary: 'Added tests/library-api.test.ts with one marked test per executable WI-0051 case. Re-pinned the dist/index.d.ts assertion for OpenRouterHttpProjection in tests/wi-0009-coverage.test.ts from match to doesNotMatch (WI-0051_REQ_001 amends WI-0009_REQ_007).'
+          objectiveRefs:
+            - WI-0051-20000000_OBJ-001
+            - WI-0051-20000000_OBJ-003
+            - WI-0051-20000000_OBJ-005
+          paths:
+            - tests/library-api.test.ts
+            - tests/wi-0009-coverage.test.ts
+      testImplementations:
+        - testCaseRef: WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+          path: tests/library-api.test.ts
+          selector: WI-0051-10000000_TC-ROOT-EXPORTS-PINNED pins every name the root entry exports
+          traceMarker: WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+        - testCaseRef: WI-0051-10000000#test-case/WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+          path: tests/library-api.test.ts
+          selector: WI-0051-10000000_TC-PIN-DETECTS-DRIFT reports an added value, an added type, and a removed name
+          traceMarker: WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+        - testCaseRef: WI-0051-10000000#test-case/WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT
+          path: tests/library-api.test.ts
+          selector: WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT keeps the internal symbols in their modules and off the root entry
+          traceMarker: WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT
+        - testCaseRef: WI-0051-10000000#test-case/WI-0051-10000000_TC-LIBRARY-API-DOCS
+          path: tests/library-api.test.ts
+          selector: WI-0051-10000000_TC-LIBRARY-API-DOCS documents the stability tiers consistently with the exports
+          traceMarker: WI-0051-10000000_TC-LIBRARY-API-DOCS
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0051-20000000_OBJ-001
+        - WI-0051-20000000_OBJ-002
+        - WI-0051-20000000_OBJ-003
+        - WI-0051-20000000_OBJ-004
+        - WI-0051-20000000_OBJ-005
+      tests:
+        - id: WI-0051-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-LIBRARY-API-DOCS
+          command: 'tsx --import ./tests/support/claude-guard.ts --test tests/library-api.test.ts'
+          status: passed
+          result: 'Run before the production and documentation changes: all four tests failed (4 tests, 0 passed). ROOT-EXPORTS-PINNED and PIN-DETECTS-DRIFT reported the internal names as added, INTERNAL-OUTSIDE-ROOT found them on the root entry, and LIBRARY-API-DOCS found no "Library API" section. No new test passes without the change.'
+        - id: WI-0051-20000000_EXEC-FOCUSED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-LIBRARY-API-DOCS
+          command: 'npm run build && tsx --import ./tests/support/claude-guard.ts --test tests/library-api.test.ts tests/wi-0009-coverage.test.ts'
+          status: passed
+          result: 'Exit 0: 5 tests, 5 passed (the four WI-0051 cases and the re-pinned WI-0009 audit).'
+        - id: WI-0051-20000000_EXEC-EXPORT-DIFF
+          type: inspection
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+          command: 'node .claude/.scratch/WI-0051/implementer-export-diff.mjs "$PWD"'
+          status: passed
+          result: 'Listed with the TypeScript compiler the exports of git show master:src/index.ts (master 4bb3c9a3b527) and of the branch: 92 names before, 83 after. Removed: NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool, OpenRouterHttpProjection, OpenRouterMessage, composeCorrectionPrompt, composePrompt, composeRequestPrompt, normalizeRequest. Added: none. The 83 names equal the pinned list in tests/library-api.test.ts. The full master list is the "before" member of the scratch output; it is the pinned list plus the nine removed names.'
+        - id: WI-0051-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-QUALITY-GATES
+          command: 'npm run typecheck && npm test && npm run build && git diff --check'
+          status: passed
+          result: 'Exit 0 after the last source, test and documentation edit, with dist/ already built from the changed src/index.ts; 208 tests, 208 passed, 0 failed, 0 skipped. The configured gates ([ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test) each exited 0 through STATE gate-run, with the same test counts.'
+        - id: WI-0051-20000000_EXEC-PACKAGE-UNCHANGED
+          type: inspection
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-PACKAGE-UNCHANGED
+          command: 'git diff --exit-code master...HEAD -- package.json package-lock.json'
+          status: passed
+          result: 'Exit 0 with no output on the context branch: package.json and package-lock.json are unchanged.'
+        - id: WI-0051-20000000_EXEC-FOLLOW-UP-DRAFT
+          type: inspection
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-FOLLOW-UP-DRAFT
+          command: 'Write /home/michael/src/github/llm/.claude/.scratch/sdlc-work-item-new/requires-approval/WI-0051-consumption-follow-up.md'
+          status: passed
+          result: 'Draft key WI-0051-consumption-follow-up queued with requestedBy sdlc-implementer WI-0051; it asks for the decision on installability outside sibling checkouts (private, file:../nodejs-common, file:../json-schema-authoring) and on library or CLI for sdlc. sdlc work-item new was not run.'
+    limitations:
+      - 'Tier assignment differs from the planned one in one respect: LlmChatMessage, LlmSystemMessage, LlmUserMessage, LlmAssistantMessage, LlmToolMessage, ParameterValidationIssue, DebugSink and DebugEvent are stable, not experimental, because stable types refer to them (LlmRequest, ProviderCompletionRequest and CompletionOptions to the message types, ParameterValidationFailure to the issue type, CompletionOptions to DebugSink), and a stable export cannot keep its promise while a type in its signature may change in any release. A compiler check of every stable export found no reference to an experimental export. stderrDebugSink stays experimental.'
+      - 'The package version is 0.3.1. The stable definition required by WI-0051_REQ_002_AC_001 (incompatible change only in a major release) is stricter than what Semantic Versioning itself requires of 0.x versions; README does not say how it applies before 1.0.0.'
+      - 'The pin covers the names of the root entry, not their signatures or behavior, and the tier check covers the documented classification, not whether each assignment is the right product decision.'
+      - 'TC-INTERNAL-OUTSIDE-ROOT requires the package.json exports keys to equal ["."], as the strategy states; a work item that adds a subpath (WI-0052) has to re-pin it.'
+      - 'WI-0032 plans to add root exports and does not own tests/library-api.test.ts; whichever of the two lands second has to add the new names to the pinned list and to a README tier.'
+      - 'SKILL.md still describes LlmProvider as returning raw completion text and as an overload set further down, and its injected-provider example does not type-check against src/types.ts. This predates WI-0051, is not part of the export list, and was left unchanged.'
+      - 'One of the npm test runs after the implementation (207 of 208) failed WI-0025-10000000_TC-STRUCTURED-FAILURE in tests/request-parameter-validation.test.ts, which compares the llm-request-parameter-files-* directories of the shared system temporary directory before and after, so another test run on the machine can fail it; inferred from the assertion and the one extra directory it reported. The next run passed 208 of 208. The test and the code it covers are unchanged by WI-0051.'
+      - 'No provider behavior, publication or consumption from another repository was established.'
