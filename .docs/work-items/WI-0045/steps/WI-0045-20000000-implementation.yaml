@@ -77,7 +77,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -188,4 +188,247 @@ task:
     - |-
       Re-pin (WI-0045_REQ_005). The test marked WI-0027-10000000_TC-LIVE-SUITE-WIRING in tests/claude-provider.test.ts asserts that the live file holds the inline definitions. Change only its two expected strings, from "name: 'read_file'" and "name: 'write_file'" to "call.name === 'read_file'" and "call.name === 'write_file'" (the kept pass conditions of the check). Add no marker and change no title; name the re-pin in the result.
     - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0045-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: src/workspace-tools.ts exports createWorkspaceTools({ root, maxReadBytes? }), which returns the read_file,
+        write_file, list_directory and edit_file definitions and a ToolInvoker confined to the root. src/index.ts
+        exports it with its two types, the live claude file-tools check uses it, and README.md and SKILL.md describe
+        it.
+      changes:
+      - id: WI-0045-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-001
+        - WI-0045-20000000_OBJ-002
+        - WI-0045-20000000_OBJ-003
+        summary: Added src/workspace-tools.ts. A path is normalized, then walked component by component with lstat;
+          a symlink is followed only when its real path exists inside the real root. read_file reads at most one byte
+          more than the cap. edit_file works on bytes and counts overlapping matches. Only regular files are read,
+          written or edited, one invoker runs one call at a time, and an error message names the tool and the requested
+          path.
+        paths:
+        - src/workspace-tools.ts
+      - id: WI-0045-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-004
+        summary: Exported createWorkspaceTools, WorkspaceToolsOptions and WorkspaceTools from src/index.ts.
+        paths:
+        - src/index.ts
+      - id: WI-0045-20000000_CHANGE-003
+        type: test-code
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-004
+        summary: The chat-read-write-file-tools check of tests/live/claude-live.mjs takes its tools and invoker from
+          createWorkspaceTools; a wrapper records each call and delegates. The inline inside and objectSchema helpers,
+          the two definitions and the inline invoker are gone. Name, sandbox setup, prompts and pass conditions are
+          unchanged.
+        paths:
+        - tests/live/claude-live.mjs
+      - id: WI-0045-20000000_CHANGE-004
+        type: documentation
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-004
+        summary: Added the section "Workspace file tools" to README.md (after "Session-scoped chat") and to SKILL.md
+          (under "Node.js library usage"), and listed createWorkspaceTools among the SKILL.md exports.
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0045-20000000_CHANGE-005
+        type: test-code
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-001
+        - WI-0045-20000000_OBJ-002
+        - WI-0045-20000000_OBJ-003
+        - WI-0045-20000000_OBJ-004
+        summary: 'Added tests/workspace-tools.test.ts with one marked test per executable case (17). Re-pinned the
+          two expected strings of WI-0027-10000000_TC-LIVE-SUITE-WIRING in tests/claude-provider.test.ts from the
+          inline definitions to "call.name === ''read_file''" and "call.name === ''write_file''", with no marker or
+          title change. Added six cases to the strategy during implementation: EDIT-OVERLAP-EMPTY, PARALLEL-CALLS,
+          INVALID-CALL, WRONG-TYPE, ROOT-SYMLINK and READ-NON-UTF8.'
+        paths:
+        - tests/workspace-tools.test.ts
+        - tests/claude-provider.test.ts
+      testImplementations:
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-DEFINITIONS createWorkspaceTools returns exactly the four tool definitions and
+          is exported from src/index.ts
+        traceMarker: WI-0045-10000000_TC-DEFINITIONS
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-WRITE-LIST
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-READ-WRITE-LIST write_file creates and replaces, read_file returns the text
+          and list_directory reports types
+        traceMarker: WI-0045-10000000_TC-READ-WRITE-LIST
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-CHAT-ROUND-TRIP
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-CHAT-ROUND-TRIP a chat session with autoInvoke runs the workspace tools and
+          an escaping path is an error result
+        traceMarker: WI-0045-10000000_TC-CHAT-ROUND-TRIP
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-MISSING-TARGET
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-MISSING-TARGET read_file, list_directory and edit_file on a missing path reject
+          and create nothing
+        traceMarker: WI-0045-10000000_TC-MISSING-TARGET
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-PATHS
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-ESCAPE-PATHS a `..` path and an absolute path outside the root reject for each
+          tool; an absolute path inside works
+        traceMarker: WI-0045-10000000_TC-ESCAPE-PATHS
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-SYMLINK
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-ESCAPE-SYMLINK a path through a symlink that resolves outside the root rejects
+          for each tool
+        traceMarker: WI-0045-10000000_TC-ESCAPE-SYMLINK
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ONE
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-EDIT-ONE edit_file replaces the single occurrence of oldText and keeps every
+          other byte
+        traceMarker: WI-0045-10000000_TC-EDIT-ONE
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-EDIT-ZERO-SEVERAL edit_file with zero or with two matches rejects and leaves
+          the file byte-identical
+        traceMarker: WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-CAP
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-READ-CAP read_file returns at most maxReadBytes bytes, flags truncation and
+          defaults to 65536
+        traceMarker: WI-0045-10000000_TC-READ-CAP
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE the live claude file-tools check uses createWorkspaceTools
+          and has no inline file tools
+        traceMarker: WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-DOCUMENTATION
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-DOCUMENTATION README.md and SKILL.md describe the workspace tools, their sandbox,
+          the cap and the edit rule
+        traceMarker: WI-0045-10000000_TC-DOCUMENTATION
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY edit_file rejects overlapping matches and an empty oldText
+        traceMarker: WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-PARALLEL-CALLS
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-PARALLEL-CALLS parallel calls on one file run one after another, so no edit
+          is lost
+        traceMarker: WI-0045-10000000_TC-PARALLEL-CALLS
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-INVALID-CALL
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-INVALID-CALL an unknown tool, bad arguments and bad options are rejected and
+          change nothing
+        traceMarker: WI-0045-10000000_TC-INVALID-CALL
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-WRONG-TYPE
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-WRONG-TYPE a directory, a FIFO or a missing parent is a tool error that names
+          the requested path only
+        traceMarker: WI-0045-10000000_TC-WRONG-TYPE
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-ROOT-SYMLINK
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-ROOT-SYMLINK a root given through a symlink and links that stay inside work,
+          and escapes still reject
+        traceMarker: WI-0045-10000000_TC-ROOT-SYMLINK
+      - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-NON-UTF8
+        path: tests/workspace-tools.test.ts
+        selector: WI-0045-10000000_TC-READ-NON-UTF8 bytes that are not UTF-8 never make read_file return more than
+          maxReadBytes bytes
+        traceMarker: WI-0045-10000000_TC-READ-NON-UTF8
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0045-20000000_OBJ-001
+      - WI-0045-20000000_OBJ-002
+      - WI-0045-20000000_OBJ-003
+      - WI-0045-20000000_OBJ-004
+      tests:
+      - id: WI-0045-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-WRITE-LIST
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-CHAT-ROUND-TRIP
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-MISSING-TARGET
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-PATHS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-SYMLINK
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ONE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-CAP
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-DOCUMENTATION
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-PARALLEL-CALLS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-INVALID-CALL
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-WRONG-TYPE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ROOT-SYMLINK
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-NON-UTF8
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/workspace-tools.test.ts tests/claude-provider.test.ts
+        status: passed
+        result: 'Fail-without-change proof, run with the new test file and the re-pin alone on the unchanged source:
+          25 tests, 8 passed, 17 failed, and the 17 are the new tests. Fifteen failed with ERR_MODULE_NOT_FOUND for
+          src/workspace-tools, which shows only that the module was absent. TC-LIVE-CHECK-USES-MODULE failed on the
+          missing createWorkspaceTools import and TC-DOCUMENTATION on README.md. The re-pinned WI-0027 test passes
+          either way, because the unchanged live check already holds both "call.name === ..." strings in its pass
+          conditions. Separately, with the invoker''s call queue removed from the finished module, 16 tests passed
+          and TC-PARALLEL-CALLS failed.'
+      - id: WI-0045-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-WRITE-LIST
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-CHAT-ROUND-TRIP
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-MISSING-TARGET
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-PATHS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ESCAPE-SYMLINK
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ONE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-CAP
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-DOCUMENTATION
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-PARALLEL-CALLS
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-INVALID-CALL
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-WRONG-TYPE
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-ROOT-SYMLINK
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-READ-NON-UTF8
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/workspace-tools.test.ts tests/claude-provider.test.ts
+        status: passed
+        result: 25 tests, 25 passed, 0 failed, run after the final edit of source, tests and documents.
+      - id: WI-0045-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0045-10000000#test-case/WI-0045-10000000_TC-SCOPE-AND-GATES
+        status: passed
+        target: The WI-0045 context branch after the final edit of source, tests and documents, each gate through
+          STATE gate-run
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0045/implementer-claude-guard.log
+          npm test; node --check tests/live/claude-live.mjs; git diff --name-only master...HEAD; git diff master...HEAD
+          -- tests/ src/cli.ts src/cli/; sdlc work-item validate --work-item WI-0045 --json'
+        result: 'Every command exited 0. npm test: 235 tests, 235 passed, 0 failed, 0 skipped. The guard log was never
+          created, so no claude invocation was recorded; a probe through STATE gate-run showed that FAKE_CLAUDE_GUARD_LOG
+          reaches the gate process. git diff --name-only lists README.md, SKILL.md, src/index.ts, src/workspace-tools.ts,
+          tests/claude-provider.test.ts, tests/live/claude-live.mjs, tests/workspace-tools.test.ts and the two task
+          records under .docs/work-items/WI-0045/steps/; nothing under src/cli/ and not src/cli.ts. Under tests/,
+          the only changed existing assertion is the re-pinned line of tests/claude-provider.test.ts. WI-0051 had
+          not landed on master, so there is no tests/library-api.test.ts to extend.'
+    limitations:
+    - The live check was not run (it starts the real claude CLI); its use of the module is proven from its source
+      and node --check only. It now offers the model all four tools while its unchanged system prompt names read_file
+      and write_file only.
+    - A file that is not valid UTF-8 can be returned cut with truncated true although it is not longer than maxReadBytes
+      (three 0xFF bytes under a cap of 5 decode to nine bytes of U+FFFD). This keeps content within the cap (WI-0045_REQ_004,
+      Buffer.byteLength in TC-READ-CAP) and departs from the literal second clause of WI-0045_REQ_004_AC_001, which
+      says a file at or under the cap returns its whole text with truncated false; that clause holds for UTF-8 files.
+    - The sandbox checks paths when a call runs. Another process changing the workspace during a call, and a hard
+      link in the workspace to a file outside it, are not guarded against.
+    - '".." is applied to the path text before symlinks are looked up, so dir-link/../name means name in the root.'
+    - write_file creates no directories, and write_file and edit_file write in place, so an interrupted write can
+      leave a partial file.
+    - 'The invoker ignores the abort signal of the invocation context: a call that is queued behind another still
+      runs after a cancellation, as it would have in the completion loop, which starts a batch all at once.'
+    - If WI-0051 lands first, createWorkspaceTools and its two types must be added to the pinned export list of tests/library-api.test.ts
+      and a tier of the README "Library API" section.
+    - The task intent and the strategy summary say eleven marked tests; six cases were added during implementation,
+      making seventeen.
+    - Evidence is local and provider-free, on Linux.

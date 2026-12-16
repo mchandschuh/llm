@@ -600,6 +600,8 @@ The public exports also include:
   append-only provider-neutral history;
 - `LlmProvider`, whose `complete` method takes a `ProviderCompletionRequest`
   and returns a `ProviderCompletionResponse`;
+- `createWorkspaceTools`, the workspace-sandboxed file tools, with the
+  `WorkspaceToolsOptions` and `WorkspaceTools` types;
 - `LlmFailure`;
 - the request, response, provider, output, and configuration TypeScript types.
 
@@ -665,6 +667,46 @@ declared before the broader v1 overload because tool-capable extends the common 
 request shape. The high-level `complete` and `complete` functions remain
 versioned convenience entry points for terminal `llm/response/v1` and
 `llm/response/tool-capable` envelopes.
+
+### Workspace file tools
+
+`createWorkspaceTools({ root, maxReadBytes? })` returns `{ tools, invoker }`: the
+tool definitions below and a `ToolInvoker` that performs them inside one existing
+directory, the workspace root.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `read_file` | `path` | `{ content, truncated }` |
+| `write_file` | `path`, `content` | `{ bytes }`, the size written |
+| `list_directory` | `path` (`.` is the workspace root) | `{ entries: [{ name, type }] }` |
+| `edit_file` | `path`, `oldText`, `newText` | `{ bytes }`, the new size of the file |
+
+```ts
+import { chatFactory, createWorkspaceTools } from 'llm';
+
+const { tools, invoker } = createWorkspaceTools({ root: workspace });
+const session = chatFactory.createSession({
+  request: { schema, task, systemPrompt, toolOptions: { tools, autoInvoke: true, maxRounds: 8, maxCalls: 16 } },
+  toolInvoker: invoker,
+});
+```
+
+- Sandbox: every `path` resolves relative to the workspace root, and an absolute
+  path is accepted only inside it. `..`, absolute paths elsewhere and symbolic
+  links that resolve outside are rejected and nothing is performed, as is a link
+  that cannot be resolved. `..` is applied to the path text before links are
+  looked up. It is no protection against another process changing the workspace
+  during a call, or against hard links.
+- `read_file` returns at most `maxReadBytes` bytes of UTF-8 text (65536 when
+  omitted) and sets `truncated` when that is not the whole file.
+- `write_file` creates or replaces a file and creates no directories.
+- `list_directory` sorts by name; `type` is `file`, `directory` or `other`
+  (symbolic links are `other`).
+- `edit_file` replaces exactly one occurrence of `oldText`; an empty `oldText`,
+  no match, or several matches (overlapping ones count) is an error that changes
+  nothing.
+- A tool error is a rejected `invoke`, which `autoInvoke` turns into an error
+  tool result. One invoker runs its calls one at a time.
 
 ## Agent workflow
 

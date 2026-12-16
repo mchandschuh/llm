@@ -473,3 +473,63 @@ Provider-free executable session examples are available under `samples/`:
 - `chat-interruptible-tool-round.mjs` — isolated user response during pending work;
 - `chat-blocked-tool-round.mjs` — default blocked user-message behavior during a
   bounded approximately three-second tool.
+
+## Workspace file tools
+
+`createWorkspaceTools({ root, maxReadBytes? })` returns `{ tools, invoker }`:
+four tool definitions and a `ToolInvoker` that performs them inside one
+directory, the workspace root. Pass both to a chat session or to `complete`:
+
+```js
+import { chatFactory, createWorkspaceTools } from 'llm';
+
+const { tools, invoker } = createWorkspaceTools({ root: '/path/to/workspace' });
+
+const session = chatFactory.createSession({
+  request: {
+    schema: 'https://schemas.handschuh.dev/llm/request/v1',
+    task: 'Fix the typo in notes.txt.',
+    systemPrompt: 'Use the tools to read and change files.',
+    toolOptions: { tools, autoInvoke: true, maxRounds: 8, maxCalls: 16 },
+  },
+  toolInvoker: invoker,
+});
+
+const turn = await session.sendUserMessage('Go.');
+console.log(turn.response.status, turn.response.toolResults);
+```
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `read_file` | `path` | `{ content, truncated }` |
+| `write_file` | `path`, `content` | `{ bytes }`, the size written |
+| `list_directory` | `path` (`.` is the workspace root) | `{ entries: [{ name, type }] }` |
+| `edit_file` | `path`, `oldText`, `newText` | `{ bytes }`, the new size of the file |
+
+- `root` must be an existing directory. A relative `root` is resolved against
+  the working directory when the tools are created.
+- `read_file` returns UTF-8 text of at most `maxReadBytes` bytes (a positive
+  integer, 65536 when omitted) and sets `truncated` when `content` is not the
+  whole file. A character that the cap would cut is left out. Bytes that are not
+  UTF-8 are returned as U+FFFD, still within the cap.
+- `write_file` creates or replaces a file. It does not create directories.
+- `list_directory` sorts the entries by name. `type` is `file`, `directory` or
+  `other`; a symbolic link is `other`.
+- `edit_file` replaces exactly one occurrence of `oldText` with `newText` and
+  keeps every other byte. When `oldText` is empty, does not occur, or occurs
+  more than once (overlapping occurrences count), the call fails and the file is
+  not changed.
+
+Every `path` is resolved relative to the workspace root; an absolute path is
+accepted when it is inside the root. A path that leaves the root is rejected and
+nothing is performed: through `..`, as an absolute path elsewhere, or through a
+symbolic link that resolves outside. A link whose target is missing or cannot be
+resolved is rejected too; a link that resolves inside the root is followed. `..`
+is applied to the path text before any link is looked up. The checks are made
+when a call runs; they do not protect against another process that changes the
+workspace at the same time, or against a hard link to a file outside it.
+
+A tool error is a rejected `invoke` whose message names the tool and the path.
+With `autoInvoke`, the model receives it as an error tool result. One invoker
+runs its calls one at a time, in the order they are made, so parallel calls on
+the same file do not overwrite each other.

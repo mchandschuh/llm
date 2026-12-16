@@ -7,6 +7,8 @@ export { ClaudeProvider, CLAUDE_EXECUTABLE_ENV } from './claude-provider.js';
 export { createProvider, REGISTERED_PROVIDERS } from './providers.js';
 export { DEFAULT_PROVIDER, DEFAULT_MODELS } from './provider-defaults.js';
 export { chatFactory } from './chat.js';
+export { createWorkspaceTools } from './workspace-tools.js';
+export type { WorkspaceToolsOptions, WorkspaceTools } from './workspace-tools.js';
 export { ChatSessionStoreFactory, DEFAULT_CHAT_SESSION_ROOT, DEFAULT_CHAT_SESSION_STORE_TYPE } from './chat-session-store.js';
 export { resolveChatSessionStoreConfig } from './chat-session-config.js';
 export { LlmFailure } from './errors.js';

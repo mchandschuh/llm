@@ -494,7 +494,7 @@ test('WI-0027-10000000_TC-LIVE-SUITE-WIRING keeps the live claude suite opt-in a
   for (const check of ['text-completion', 'structured-output-defs', 'cli-summarize', 'chat-read-write-file-tools']) {
     assert.match(live, new RegExp(`check\\('${check}'`, 'u'), check);
   }
-  for (const tool of ["name: 'read_file'", "name: 'write_file'"]) assert.ok(live.includes(tool), tool);
+  for (const tool of ["call.name === 'read_file'", "call.name === 'write_file'"]) assert.ok(live.includes(tool), tool);
   assert.match(live, /delete process\.env\.LLM_CLAUDE_EXECUTABLE/u, 'the live suite must use the real CLI, not the test guard');
   const [readme, skill] = await Promise.all([readFile('README.md', 'utf8'), readFile('SKILL.md', 'utf8')]);
   for (const document of [readme, skill]) {
