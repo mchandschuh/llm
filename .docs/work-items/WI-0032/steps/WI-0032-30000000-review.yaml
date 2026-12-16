@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -104,4 +104,174 @@ task:
         ref: .docs/work-items/WI-0032/steps/WI-0032-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of d9637ee. Every requirement and acceptance criterion of WI-0032 is met by the code and no
+      high finding remains. The trace gate passes: 218 of 218 tests passed with 0 skipped, each of the 14
+      executable cases has one testImplementations entry and one marker on a passing test whose title holds its
+      id, and sdlc work-item trace reports 47 rows, 0 gaps and 0 unresolved references. The configured gates
+      (npm ci, typecheck, build, npm test), state validate and work-item validate pass, run through gate-run.
+      This build registers no work-item merge-check command (sdlc 0.16.0 answers "Unknown arguments"), so there is
+      no merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. Four lesser findings are recorded; one is queued as a request draft and three are not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          variantDigest rebuilds exactly the eight members, sorts keys by UTF-16 code unit at every depth with no
+          whitespace and hashes the UTF-8 bytes. resolveRequestVariant takes the templates and output schema from
+          the loaded assets before substitution and the settings from the normalization a run uses.
+          TC-DIGEST-CANONICAL pins a hand-written canonical text. Mutations on a temporary copy were caught:
+          unsorted keys failed TC-DIGEST-CANONICAL and three other cases, and hashing the substituted task failed
+          TC-PARAMETERS-EXCLUDED, TC-DRY-RUN-NO-PROVIDER and TC-DRY-RUN-JSON-TASK.
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0032-30000000_FIND-001"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          The dry-run path loads, builds parameters, runs validation functions, substitutes and normalizes, and
+          creates no provider. Removing the validator call failed TC-DRY-RUN-INVALID-PARAMETERS, and dropping the
+          defaults.json settings failed TC-DRY-RUN-NO-PROVIDER. completeRequest keeps its order and temporary-file
+          cleanup, and the existing request tests are unchanged and pass. On the built CLI, the README summarize
+          example exits 0 with empty stderr and a document that validates against variant/v1 and does not hold
+          the parameter value, and a call without parameters fails with the same error with and without
+          --dry-run. TC-DRY-RUN-CLI, TC-VARIANT-SCHEMA and the exports are covered by passing marked tests.
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: >-
+          Source, schema, test and document paths are inside the implementation task's ownedPaths; the strategy
+          record, changed to add three cases, is inside the strategy task's. No forbiddenFileWrites path changed.
+          The three added cases are justified, in scope and covered, and no planned case changed. The WI-0029
+          test is a re-pin of its allowed line ranges under the declared amends of WI-0029_REQ_004_AC_003 and keeps
+          its title and marker; requests/README.md differs from master in the CLI form line and one passage.
+          The documents match the behavior checked, apart from the edge case of FIND-001 and the older sentence of
+          FIND-002. The gates pass, and the new test file passed 30 of 30 repeated runs.
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0032-30000000_FIND-002"
+          - "#finding/WI-0032-30000000_FIND-003"
+          - "#finding/WI-0032-30000000_FIND-004"
+    findings:
+      - id: WI-0032-30000000_FIND-001
+        severity: advisory
+        status: open
+        message: >-
+          Lesser. The digest does not cover all content a run sends. The task schema is not a member (disclosed by
+          the implementer; it follows the eight-member list of the request and WI-0032_REQ_001). Also, a prompt.md
+          whose whole content is the path of a file in the request directory sends that file's content in a run
+          while the variant holds the path: observed with prompt "notes.txt", where the run's task was "one\n",
+          the digest did not change when the file changed, so for that bundle equal digests (README.md: "used the
+          same templates") do not mean the same text was sent. This comes from the existing normalizeRequest source
+          resolution; no bundle in requests/ does it, and WI-0032_REQ_001 names the text of prompt.md.
+        requestedChange: >-
+          Queued as the request draft WI-0032-reviewer-digest-sent-content in requires-approval, to be decided
+          before WI-0033 stores digests.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0032-20000000#result/implementation
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+      - id: WI-0032-30000000_FIND-002
+        severity: advisory
+        status: open
+        message: >-
+          Lesser. requests/README.md still says under "Additional input files" that the CLI accepts only
+          --parameters, --p-<path> assignments and the common output flags.
+        requestedChange: >-
+          Not pursued: the added --dry-run passage states the addition and links that section, and rewording the
+          sentence is outside this work item's non-goal and needs the D12 operator confirmation.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0032-20000000#result/implementation
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+      - id: WI-0032-30000000_FIND-003
+        severity: informational
+        status: open
+        message: >-
+          Lesser. --dry-run given where a value is expected is taken as the value:
+          "llm req summarize --p-content --dry-run" parses as content "--dry-run" with no dry-run, so it runs live.
+        requestedChange: >-
+          Not pursued: the parser already takes any following token as a value, the command needs a missing value
+          to reach this, and changing value parsing is outside the request.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0032-20000000#result/implementation
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+      - id: WI-0032-30000000_FIND-004
+        severity: informational
+        status: open
+        message: >-
+          Lesser. Record nits: the task intent and strategy summary say eleven marked tests where there are
+          fourteen, and the re-pinned range [528, 529] allows one line (the closing code fence) more than the
+          changed line 528.
+        requestedChange: >-
+          Not pursued: the count is disclosed in the implementation record's limitations, and the extra line has no
+          content that could change the contract.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0032-20000000#result/implementation
+        evidenceRefs:
+          - WI-0032-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0032-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds the variant module, the dry-run path, the variant/v1 schema, exports, usage
+          lines, documentation and 14 marked tests, and re-pins one WI-0029 test.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0032-20000000#result/implementation
+        claim: >-
+          npm test and a JUnit-reported run of the same files each passed; the JUnit run lists 218 test cases
+          with no failure or skip, the 14 WI-0032 cases among them.
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0032-20000000#result/verification
+        claim: >-
+          TC-GATES reproduced: npm ci, typecheck, build, npm test and work-item validate exit 0. TC-DOCUMENTATION
+          reproduced: the three documents hold each element of both criteria.
+        tier: cli-audit
+        source: host
+      - id: EVID-004
+        kind: command
+        ref: WI-0032-20000000#result/implementation
+        claim: >-
+          Built-CLI smoke runs on requests/summarize and on temporary edge bundles under isolated HOME and
+          LLM_CONFIG, and four mutations on a temporary copy, gave the results stated in the criteria and findings.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - >-
+        WI-0051 (active) curates the root export list, pins it in a test and assigns each export a tier in
+        README.md. Neither item is complete, so the one that lands second has to add variantDigest,
+        VARIANT_SCHEMA, VariantInputs and RequestVariant to that list and tier assignment.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0032-30000000_EXEC-REVIEW
+      status: succeeded
