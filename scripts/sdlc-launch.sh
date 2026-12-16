@@ -20,6 +20,6 @@ fi
 
 exec node "$launch" --repository "$root" \
   --planner-model sonnet \
-  --planner-upgrade-model sonnet \
-  --advisor sonnet \
+  --planner-upgrade-model opus \
+  --advisor opus \
   "$@"
