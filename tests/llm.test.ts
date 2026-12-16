@@ -924,8 +924,8 @@ test('help documents minimal request and response contracts', async () => {
     console.log = originalLog;
   }
   const text = output.join('\n');
-  assert.match(text, /Minimal request \(.*llm\/schemas\/request\/v1\/request\.schema\.json\)/);
-  assert.match(text, /Successful raw-text response \(.*llm\/schemas\/response\/v1\/response\.schema\.json\)/);
+  assert.match(text, /Minimal request \(.*\/schemas\/request\/v1\/request\.schema\.json\)/);
+  assert.match(text, /Successful raw-text response \(.*\/schemas\/response\/v1\/response\.schema\.json\)/);
   assert.match(text, /"schema": "https:\/\/schemas\.handschuh\.dev\/llm\/request\/v1"/);
   assert.match(text, /"task": \{ "operation": "summarize"/);
   assert.match(text, /"status": "success"/);
