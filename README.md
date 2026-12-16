@@ -6,7 +6,8 @@ Provider-agnostic structured LLM completion CLI and Node.js library.
 
 The repository includes an installer for the agent skill, its local JSON schemas,
 and the terminal CLI registration. Clone the repository and pass the parent skills
-directory as the installer's only argument:
+directory (`<agent-skills>` below) as the installer's only argument; the skill is
+installed in `<agent-skills>/llm/`:
 
 ```bash
 git clone https://github.com/mchandschuh/llm.git
@@ -14,13 +15,14 @@ cd llm
 ./scripts/install_agent_skill.mjs /path/to/agent-skills
 ```
 
-The installer runs `npm ci`, builds `dist/`, registers the package with npm's
-user-local prefix (`$HOME/.local` by default), verifies the `llm` command, and
-creates:
+The installer installs the locked dependencies with `npm ci`, builds `dist/` with
+`npm run build`, registers the package with `npm link` under npm's user-local
+prefix (`$HOME/.local` by default), verifies the `llm` command, and then creates
+two links back to the checkout containing the installer:
 
 ```text
-$HOME/.cline/skills/llm/SKILL.md -> <this checkout>/SKILL.md
-$HOME/.cline/skills/llm/schemas  -> <this checkout>/schemas
+<agent-skills>/llm/SKILL.md -> <this checkout>/SKILL.md
+<agent-skills>/llm/schemas  -> <this checkout>/schemas
 ```
 
 Both links are siblings under the installed `llm` directory so relative schema
@@ -28,18 +30,6 @@ references such as `./schemas/request/v1/request.schema.json` continue to work
 when an agent loads the linked `SKILL.md`. The installer is safe to rerun when
 the expected links already exist and refuses to overwrite unexpected files,
 directories, or links to another source.
-
-The destination directory may be anywhere:
-
-```bash
-./scripts/install_agent_skill.mjs /path/to/agent-skills
-```
-
-This produces `<agent-skills>/llm/SKILL.md` and
-`<agent-skills>/llm/schemas` pointing back to the checkout containing the
-installer. The installer is safe to rerun when the expected links already exist
-and refuses to overwrite unexpected files, directories, or links to another
-source.
 
 ## Development
 

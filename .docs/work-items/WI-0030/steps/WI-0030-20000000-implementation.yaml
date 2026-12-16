@@ -4,7 +4,7 @@ taskUid: WI-0030-20000000
 orderKey: "20000000"
 parentTaskUid: WI-0030-10000000
 taskType: implementation
-processingStatus: unprocessed
+processingStatus: processing_completed
 title: Rewrite the README agent-skill installer section
 objective: Rewrite the "Agent skill installation" section of README.md once, matching scripts/install_agent_skill.mjs, and record the inspection and operational evidence of every WI-0030 test case.
 references:
@@ -48,7 +48,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -109,4 +109,90 @@ task:
       - Record no testImplementations entry and add no SDLC-TEST-CASE marker; no WI-0030 test case is executable.
       - Run the repository gates (npm run typecheck, npm test) to show that existing documentation tests that read README.md still pass, and record the run.
       - If another work item that changes README.md has landed on master first, rebase onto master; when that change moved the installer section or its bounding headings, request the new wording of each criterion or test case that names the old place with `STATE amend-request`.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "The \"Agent skill installation\" section of README.md now describes scripts/install_agent_skill.mjs once: the parent skills directory as the only argument, the install directory <agent-skills>/llm/, npm ci, npm run build, npm link under the user-local prefix, the llm command check, the two links, and the rerun and refusal behavior. The fixed $HOME/.cline/skills/llm/ link paths and the second description are removed."
+      changes:
+        - id: "WI-0030-20000000_CHANGE-001"
+          type: "documentation"
+          summary: "Rewrote the installer section: destination-relative link paths replace the fixed $HOME/.cline/skills/llm/ paths, npm run build and npm link are named, the duplicated second description is removed, and the sentence on relative schema references is kept."
+          objectiveRefs:
+            - "WI-0030-20000000_OBJ-001"
+            - "WI-0030-20000000_OBJ-002"
+            - "WI-0030-20000000_OBJ-003"
+          paths:
+            - "README.md"
+      testImplementations: []
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0030-20000000_OBJ-001"
+        - "WI-0030-20000000_OBJ-002"
+        - "WI-0030-20000000_OBJ-003"
+      tests:
+        - id: "WI-0030-20000000_EXEC-BASE"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-NO-FIXED-PATHS"
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-EACH-FACT-ONCE"
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-DESTINATION-AND-LINKS"
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-NPM-STEPS"
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-RERUN-REFUSAL"
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-README-ONLY"
+          target: "the \"Agent skill installation\" section of README.md at commit 5f6ede0, counted with a scratch script"
+          status: "passed"
+          result: "Fail-without-change proof, on README.md at the start commit 5f6ede0. TC-NO-FIXED-PATHS fails there (2 matches of cline/skills). TC-EACH-FACT-ONCE fails (2 installer commands, 2 rerun-and-refusal statements). TC-NPM-STEPS fails (neither npm run build nor npm link is named). TC-DESTINATION-AND-LINKS passes there too when read on its statements, because the second copy states the argument and both <agent-skills> links, although the first copy also shows the fixed destination that TC-NO-FIXED-PATHS catches. TC-RERUN-REFUSAL passes either way, because the sentence was already correct and was only duplicated. TC-README-ONLY passes either way, because it guards the extent of the change."
+        - id: "WI-0030-20000000_EXEC-NO-FIXED-PATHS"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-NO-FIXED-PATHS"
+          command: "sed -n '/^## Agent skill installation$/,/^## Development$/p' README.md | grep -n 'cline/skills'"
+          status: "passed"
+          result: "No match (grep exit status 1, which is the pass). $HOME/.cline does not occur in the section either. The section names two link paths, <agent-skills>/llm/SKILL.md and <agent-skills>/llm/schemas."
+        - id: "WI-0030-20000000_EXEC-EACH-FACT-ONCE"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-EACH-FACT-ONCE"
+          target: "the section, joined into one line and counted string by string, then read for paraphrased repeats"
+          status: "passed"
+          result: "Each count is 1: the ./scripts/install_agent_skill.mjs command, <agent-skills>/llm/SKILL.md, <agent-skills>/llm/schemas, the npm-steps description (one npm ci, one npm run build, one npm link), and the rerun-and-refusal statement (one \"safe to rerun\", one \"refuses to overwrite\")."
+        - id: "WI-0030-20000000_EXEC-DESTINATION-AND-LINKS"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-DESTINATION-AND-LINKS"
+          target: "the section compared with usage(), main() and installSkill() of scripts/install_agent_skill.mjs"
+          status: "passed"
+          result: "usage() and main() take exactly one argument, the skills directory; installSkill() creates <argument>/llm and links SKILL.md to the SKILL.md of the checkout and schemas to its schemas directory. The section states all four points the same way."
+        - id: "WI-0030-20000000_EXEC-NPM-STEPS"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-NPM-STEPS"
+          target: "the section compared with installPackage(), npmPrefix(), verifyNpmLink() and main() of scripts/install_agent_skill.mjs"
+          status: "passed"
+          result: "installPackage() runs npm ci (npm install only without package-lock.json, which this repository commits), npm run build, and npm link --no-save with the prefix of npmPrefix(), whose last default is $HOME/.local; verifyNpmLink() then checks the package and command links, and main() creates the skill links after that. The section names the steps in that order and no other npm command."
+        - id: "WI-0030-20000000_EXEC-RERUN-REFUSAL"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-RERUN-REFUSAL"
+          target: "the section compared with ensureDirectory() and ensureLink() of scripts/install_agent_skill.mjs"
+          status: "passed"
+          result: "ensureLink() returns for the expected link and throws for a non-link path or a link to another source; ensureDirectory() throws for an existing non-directory. The section states both halves."
+        - id: "WI-0030-20000000_EXEC-README-ONLY"
+          type: "static"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-README-ONLY"
+          command: "git diff --name-only master...HEAD -- . ':(exclude).docs/work-items/WI-0030' && diff <(git show master:README.md | sed '/^## Agent skill installation$/,/^## Development$/d') <(sed '/^## Agent skill installation$/,/^## Development$/d' README.md)"
+          status: "passed"
+          result: "Run on the committed branch (master at 4bb3c9a, merge base 5f6ede0), before this entry was amended into that commit, which changed only this record. The changed-path list is exactly README.md, the comparison of README.md outside the section prints nothing, and the diff of README.md leaves the ## Development heading line unchanged."
+        - id: "WI-0030-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0030-10000000#test-case/WI-0030-10000000_TC-README-ONLY"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test"
+          status: "passed"
+          result: "The regression run that the task steps require; it does not by itself prove a test case. Run through gate-run after the README.md edit, all four exit 0; npm test ran 204 tests, 204 passed, 0 failed, 0 skipped. The same four gates also passed on the start commit 5f6ede0 before the edit (204 of 204)."
+    limitations:
+      - "No case runs the installer, npm link, or a provider; the section is compared with the source of scripts/install_agent_skill.mjs."
+      - "The section does not mention the npm install fallback for a checkout without package-lock.json, or the AGENT_NPM_PREFIX and npm_config_prefix overrides of the default prefix."
+      - "The refusal statement is about the skill paths the script guards; before running npm link the script does not check what that command replaces under the npm prefix."
