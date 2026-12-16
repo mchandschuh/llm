@@ -68,7 +68,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: complete
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -159,7 +159,7 @@ task:
   result:
     status: implemented
     implementation:
-      summary: 'The root entry no longer exports the nine internal symbols (92 exported names before, 83 after, none added). README.md "Library API" defines the stable, experimental and internal tiers, puts 54 names under stable and 29 under experimental, lists the internal symbols and states the two open consumption questions; SKILL.md matches. tests/library-api.test.ts pins the 83 names. The consumption follow-up is queued as request draft WI-0051-consumption-follow-up, awaiting the user''s approval.'
+      summary: 'The root entry no longer exports the nine internal symbols (96 exported names before, 87 after, none added; counts taken after the rebase onto master f57ed7e, which includes the four WI-0032 exports). README.md "Library API" defines the stable, experimental and internal tiers, puts 55 names under stable and 32 under experimental, lists the internal symbols and states the two open consumption questions; SKILL.md matches. tests/library-api.test.ts pins the 87 names. The consumption follow-up is queued as request draft WI-0051-consumption-follow-up, awaiting the user''s approval.'
       changes:
         - id: WI-0051-20000000_CHANGE-001
           type: production-code
@@ -187,6 +187,27 @@ task:
           paths:
             - tests/library-api.test.ts
             - tests/wi-0009-coverage.test.ts
+        - id: WI-0051-20000000_CHANGE-004
+          type: production-code
+          summary: >-
+            Rework after a handoff: rebased onto master f57ed7e, which had gained the WI-0032 root exports
+            variantDigest, VARIANT_SCHEMA, VariantInputs and RequestVariant. Conflicts in src/index.ts, SKILL.md
+            and README.md were resolved so that the four exports and their WI-0032 documentation stay and the
+            nine internal symbols stay removed; the README subsection "Variant digest and --dry-run" precedes
+            "Library API". Added the four names to the pinned list and to the README tiers: VARIANT_SCHEMA is
+            stable, as the planned assignment makes the schema identifier constants stable; variantDigest,
+            VariantInputs and RequestVariant are experimental, because the planned stable list does not name
+            them and a stability promise can be added later but not withdrawn outside a major release. No stable
+            export refers to any of the three.
+          objectiveRefs:
+            - WI-0051-20000000_OBJ-001
+            - WI-0051-20000000_OBJ-002
+            - WI-0051-20000000_OBJ-003
+          paths:
+            - src/index.ts
+            - README.md
+            - SKILL.md
+            - tests/library-api.test.ts
       testImplementations:
         - testCaseRef: WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
           path: tests/library-api.test.ts
@@ -239,14 +260,23 @@ task:
             - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
           command: 'node .claude/.scratch/WI-0051/implementer-export-diff.mjs "$PWD"'
           status: passed
-          result: 'Listed with the TypeScript compiler the exports of git show master:src/index.ts (master 4bb3c9a3b527) and of the branch: 92 names before, 83 after. Removed: NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool, OpenRouterHttpProjection, OpenRouterMessage, composeCorrectionPrompt, composePrompt, composeRequestPrompt, normalizeRequest. Added: none. The 83 names equal the pinned list in tests/library-api.test.ts. The full master list is the "before" member of the scratch output; it is the pinned list plus the nine removed names.'
+          result: 'Rerun after the rebase. Listed with the TypeScript compiler the exports of git show master:src/index.ts (master f57ed7e5599c) and of the branch: 96 names before, 87 after. Removed: NormalizedRequest, OpenRouterChatRequest, OpenRouterFunctionTool, OpenRouterHttpProjection, OpenRouterMessage, composeCorrectionPrompt, composePrompt, composeRequestPrompt, normalizeRequest. Added: none. The full master list is the "before" member of the scratch output implementer-rework-export-diff.json.'
+        - id: WI-0051-20000000_EXEC-REWORK-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-ROOT-EXPORTS-PINNED
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-PIN-DETECTS-DRIFT
+            - WI-0051-10000000#test-case/WI-0051-10000000_TC-LIBRARY-API-DOCS
+          command: 'node_modules/.bin/tsx --import ./tests/support/claude-guard.ts --test tests/library-api.test.ts'
+          status: passed
+          result: 'On the rebased branch, with the four names removed again from one side at a time (4 tests each run). With the pinned list without them: ROOT-EXPORTS-PINNED, PIN-DETECTS-DRIFT and LIBRARY-API-DOCS failed. With README.md without them: LIBRARY-API-DOCS failed and the other three passed. INTERNAL-OUTSIDE-ROOT passed both ways, because it does not depend on the four names.'
         - id: WI-0051-20000000_EXEC-GATES
           type: operational
           testCaseRefs:
             - WI-0051-10000000#test-case/WI-0051-10000000_TC-QUALITY-GATES
           command: 'npm run typecheck && npm test && npm run build && git diff --check'
           status: passed
-          result: 'Exit 0 after the last source, test and documentation edit, with dist/ already built from the changed src/index.ts; 208 tests, 208 passed, 0 failed, 0 skipped. The configured gates ([ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test) each exited 0 through STATE gate-run, with the same test counts.'
+          result: 'Rerun after the rebase and the rework edits: the configured gates ([ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test) each exited 0 through STATE gate-run; 222 tests, 222 passed, 0 failed, 0 skipped. git diff --check exited 0.'
         - id: WI-0051-20000000_EXEC-PACKAGE-UNCHANGED
           type: inspection
           testCaseRefs:
@@ -266,7 +296,7 @@ task:
       - 'The package version is 0.3.1. The stable definition required by WI-0051_REQ_002_AC_001 (incompatible change only in a major release) is stricter than what Semantic Versioning itself requires of 0.x versions; README does not say how it applies before 1.0.0.'
       - 'The pin covers the names of the root entry, not their signatures or behavior, and the tier check covers the documented classification, not whether each assignment is the right product decision.'
       - 'TC-INTERNAL-OUTSIDE-ROOT requires the package.json exports keys to equal ["."], as the strategy states; a work item that adds a subpath (WI-0052) has to re-pin it.'
-      - 'WI-0032 plans to add root exports and does not own tests/library-api.test.ts; whichever of the two lands second has to add the new names to the pinned list and to a README tier.'
+      - 'WI-0032 landed first; this work item added its four root exports to the pinned list and to the README tiers. Whether the variant digest function and types should be stable instead of experimental is a product decision that no check covers. VariantInputs refers to InlineJsonSchema and JsonObject, which the root does not export; this comes from WI-0032 and was left unchanged, because exporting them would change the export list.'
       - 'SKILL.md still describes LlmProvider as returning raw completion text and as an overload set further down, and its injected-provider example does not type-check against src/types.ts. This predates WI-0051, is not part of the export list, and was left unchanged.'
       - 'One of the npm test runs after the implementation (207 of 208) failed WI-0025-10000000_TC-STRUCTURED-FAILURE in tests/request-parameter-validation.test.ts, which compares the llm-request-parameter-files-* directories of the shared system temporary directory before and after, so another test run on the machine can fail it; inferred from the assertion and the one extra directory it reported. The next run passed 208 of 208. The test and the code it covers are unchanged by WI-0051.'
       - 'No provider behavior, publication or consumption from another repository was established.'

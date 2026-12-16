@@ -351,7 +351,8 @@ updating both.
   `LlmError`, `ErrorCode`, `ErrorPhase`
 - Schema identifiers: `REQUEST_SCHEMA`, `RESPONSE_SCHEMA`,
   `TOOL_DEFINITION_SCHEMA`, `TOOL_CALL_SCHEMA`,
-  `PARALLEL_TOOL_CALL_BATCH_SCHEMA`, `TOOL_CALLS_SCHEMA`, `TOOL_RESULT_SCHEMA`
+  `PARALLEL_TOOL_CALL_BATCH_SCHEMA`, `TOOL_CALLS_SCHEMA`, `TOOL_RESULT_SCHEMA`,
+  `VARIANT_SCHEMA`
 - Requests and options: `LlmRequest`, `AnyLlmRequest`, `CompletionOptions`,
   `AnyCompletionOptions`, `CompleteRequestOptions`, `RequestSettingsOverrides`,
   `Thinking`, `Credentials`, `ReferenceFile`, `FileEncoding`
@@ -385,6 +386,7 @@ carry.
   `ChatSessionStoreConfig`, `ChatSessionStoreFactoryFunction`,
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
+- Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
 - Debug output: `stderrDebugSink`
 - Parameter validation functions: `ParameterValidationContext`,
   `ParameterValidationFileSystem`, `ParameterValidationResult`,

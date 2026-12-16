@@ -81,6 +81,7 @@ const PINNED_ROOT_EXPORTS: readonly string[] = [
   'RESPONSE_SCHEMA',
   'ReferenceFile',
   'RequestSettingsOverrides',
+  'RequestVariant',
   'StructuredOutput',
   'TOOL_CALLS_SCHEMA',
   'TOOL_CALL_SCHEMA',
@@ -95,12 +96,15 @@ const PINNED_ROOT_EXPORTS: readonly string[] = [
   'ToolInvoker',
   'ToolOptions',
   'ToolResult',
+  'VARIANT_SCHEMA',
+  'VariantInputs',
   'chatFactory',
   'complete',
   'completeRequest',
   'createProvider',
   'resolveChatSessionStoreConfig',
   'stderrDebugSink',
+  'variantDigest',
 ];
 
 const INTERNAL_VALUES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
