@@ -1,0 +1,101 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0050
+taskUid: WI-0050-90000000
+orderKey: "90000000"
+parentTaskUid: WI-0050-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review resumable agent sessions
+objective: Independently review the WI-0050 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0050/work-item.json
+    - .docs/work-items/WI-0050/steps/WI-0050-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0050/steps/WI-0050-20000000-implementation.yaml
+    - README.md
+    - SKILL.md
+  informational:
+    - src/chat-session-store.ts
+    - src/cli/chat-command.ts
+    - .docs/work-items/WI-0047/work-item.json
+dependsOn:
+  - WI-0050-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0050/steps/WI-0050-90000000-review.yaml
+  commitSubject: "WI-0050: review(agent): inspect resumable agent sessions"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0050
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the session options of `llm agent`, the handoff, the replayed history, the stored settings, the cross-kind rejection, the chat-session/v2 schema and store support, the help, the documentation, tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0050-20000000
+      result:
+        ref: WI-0050-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0050_REQ_001 to WI-0050_REQ_006 hold: `-c` saves every run that called the provider as a new agent session with the `llm -c` handoff; `--continue` replays the persisted history, the first user message included, before the new prompt and extends the same session; tool calls precede their results and load again; the stored workspace, tools and allowlist are used from any directory and cannot be replaced on continue; each kind of session is refused by the other command before any provider call; agent sessions are closed chat-session/v2 documents and chat sessions stay chat-session/v1; WI-0050_REQ_001 amends WI-0047_REQ_003 only for `-c --print-chat-id`."
+        purpose: Verify the session behavior, the store and the schema.
+        required: true
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0050_REQ_007 holds: `llm agent -h`, README.md and SKILL.md describe agent sessions as implemented; the diff stays in ownedPaths and outside every forbiddenFileWrites; no existing test assertion changes beyond a requested re-pin; tests are provider-free, use a temporary store root and HOME, and restore the current directory and environment; and the gates pass."
+        purpose: Verify documentation, scope and isolation.
+        required: true
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0050-20000000#result/implementation
+        purpose: Inspect the store, the schema, the loop and command changes, the documentation, the tests and the recorded gate run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not run the live claude suite.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0050/steps/WI-0050-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null

@@ -1,0 +1,218 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0050
+taskUid: WI-0050-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add resumable agent sessions
+objective: Add `llm agent -c [--print-chat-id]` and `llm agent --continue` over the chat-session store, the chat-session/v2 schema and its store support, the cross-kind rejection in `llm agent --continue` and `llm <prompt>`, the help and documentation, and the marked tests of the new file tests/agent-session.test.ts.
+references:
+  required:
+    - .docs/work-items/WI-0050/work-item.json
+    - .docs/work-items/WI-0050/steps/WI-0050-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0047/work-item.json
+    - src/chat-session-store.ts
+    - src/chat-session-config.ts
+    - src/cli/chat-command.ts
+    - src/cli/arguments.ts
+    - src/cli.ts
+    - src/cli/help.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0047/steps/WI-0047-20000000-implementation.yaml
+    - .docs/work-items/WI-0033/steps/WI-0033-20000000-implementation.yaml
+    - .docs/work-items/WI-0031/work-item.json
+    - src/chat.ts
+    - src/complete.ts
+    - src/claude-provider.ts
+    - src/workspace-tools.ts
+    - schemas/variant/v1/variant.schema.json
+    - schemas/request/v1/request.schema.json
+    - tests/claude-provider.test.ts
+    - tests/variant-digest.test.ts
+    - tests/cli.test.ts
+    - tests/cli-session-store.test.ts
+    - tests/fixtures/fake-claude.mjs
+    - tests/support/claude-guard.ts
+dependsOn:
+  - WI-0050-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0050/steps/WI-0050-20000000-implementation.yaml
+    - src/agent.ts
+    - src/cli/agent-command.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - src/cli/chat-command.ts
+    - src/chat-session-store.ts
+    - schemas/chat-session/v2/chat-session.schema.json
+    - tests/agent-session.test.ts
+    - README.md
+    - SKILL.md
+  commitSubject: "WI-0050: feat(agent): resumable agent sessions"
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0050
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: Persist `llm agent` runs as chat-session/v2 agent sessions in the chat-session store and continue them, with the handoff of `llm -c`, the stored workspace, tools and allowlist, the cross-kind rejection, the help, the documentation and ten marked tests in tests/agent-session.test.ts.
+    changeTypes:
+      - production-code
+      - test-code
+      - documentation
+    changeIntent: feature
+    inputs:
+      - id: WI-0050-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_001
+        purpose: start-persisted-agent-session
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_002
+        purpose: continue-agent-session
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_003
+        purpose: persisted-tool-calls-in-order
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_004
+        purpose: stored-settings-reused
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_005
+        purpose: cross-kind-continuation-rejected
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-006
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_006
+        purpose: chat-session-v2-schema
+        required: true
+      - id: WI-0050-20000000_INPUT-REQ-007
+        kind: requirement
+        ref: WI-0050#work-item.json#requirement/WI-0050_REQ_007
+        purpose: documentation-help-and-unchanged-behavior
+        required: true
+    objectives:
+      - id: WI-0050-20000000_OBJ-001
+        statement: "`llm agent -c` saves every run that reached the provider as a new agent session with the `llm -c` handoff, and the invalid option combinations are usage errors."
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-START-HANDOFF
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-USAGE-ERRORS
+      - id: WI-0050-20000000_OBJ-002
+        statement: "`llm agent --continue` runs from the persisted history and the new prompt and extends the same session; a missing handoff or session is a configuration error."
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-HISTORY
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-MISSING
+      - id: WI-0050-20000000_OBJ-003
+        statement: The persisted history keeps each assistant tool call before its tool result, and the store loads it again.
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HISTORY-TOOL-CALLS
+      - id: WI-0050-20000000_OBJ-004
+        statement: The workspace, tools and allowlist are stored and reused by `--continue` from any directory; options that would replace them are refused.
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-004
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-STORED-SETTINGS
+      - id: WI-0050-20000000_OBJ-005
+        statement: A chat session is not continued as an agent session, nor the reverse.
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-005
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-KIND-MISMATCH
+      - id: WI-0050-20000000_OBJ-006
+        statement: Agent sessions are closed chat-session/v2 documents and chat sessions stay chat-session/v1.
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-006
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-SESSION-SCHEMA
+      - id: WI-0050-20000000_OBJ-007
+        statement: The help and documentation describe agent sessions, only owned paths change and the gates pass.
+        inputRefs:
+          - WI-0050-20000000_INPUT-REQ-007
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HELP-AND-DOCUMENTATION
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+      - src/agent.ts
+      - src/cli/agent-command.ts
+      - src/cli.ts
+      - src/cli/arguments.ts
+      - src/cli/help.ts
+      - src/cli/chat-command.ts
+      - src/chat-session-store.ts
+      - schemas/chat-session/v2/chat-session.schema.json
+      - tests/agent-session.test.ts
+      - README.md
+      - SKILL.md
+    nonGoals:
+      - Do not change src/complete.ts, src/normalize.ts, src/chat.ts, src/types.ts, the providers, src/workspace-tools.ts, src/index.ts, schemas/request/, schemas/response/, schemas/agent-run/ or tests/fixtures/fake-claude.mjs.
+      - Keep chat-session/v1 documents, their validation and the behavior of `llm -c` and `llm <prompt>` for chat sessions as they are; add no `--chat-id` for `llm agent`, no session listing or deletion command and no new store type.
+      - Add no run recording or child-run records of your own (WI-0033, WI-0049).
+      - Tests never start the real claude CLI or call a provider, and never read this repository's .docs data or the user's HOME or configuration.
+    steps:
+      - "Precondition: WI-0047 is complete on master (it creates src/agent.ts, src/cli/agent-command.ts, the `agent` branch of src/cli/arguments.ts and tests/agent-command.test.ts); rebase the context branch onto master first if master has moved, and never merge master into it. Build on the loop and the command as they landed. If they live at other paths, request those paths with `STATE scope-request` and the wording of each criterion and test case that names the old place with `STATE amend-request`. If an existing test, tests/agent-command.test.ts included, asserts a behavior this item changes (for example `-c` or `--print-chat-id` after `agent` as a usage error), request its file with `STATE scope-request` and re-pin only its expected values, with no marker."
+      - "Ordering. WI-0033 (planned) changes src/cli/chat-command.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md and SKILL.md. If it has landed first, rebase; WI-0033_REQ_008 then requires every `llm <prompt>` that passes argument parsing to append one run record, so the new refusal of an agent session in src/cli/chat-command.ts appends one as its other session failures before the turn do, and the agent invocations record what WI-0047 records. WI-0031 (active) edits src/cli/help.ts, README.md and SKILL.md: on a conflict keep both sides' text."
+      - "Schema (WI-0050_REQ_006). Add schemas/chat-session/v2/chat-session.schema.json in the form of schemas/variant/v1/variant.schema.json: draft 2020-12, `$id` `https://schemas.handschuh.dev/llm/chat-session/v2`, `additionalProperties: false`, the six required members `schema` (a const of the `$id`), `chatId` (the chat-ID pattern of src/chat-session-store.ts), `request` (an object without `credentials` and `messages`), `agent` (closed: `workspace` a non-empty string, `tools` unique entries of `read`, `write`, `list`, `edit` and `run`, `allowCommands` an array of non-empty strings), `history` (system and user messages, assistant messages with `content` a string or null and `toolCalls` an array of closed `{ id, name, arguments }` objects, tool messages with `toolCallId` and `content`) and `updatedAt` (a date-time); a description of each member; and examples, one with an assistant tool call and its tool message."
+      - Store (WI-0050_REQ_003, WI-0050_REQ_006). In src/chat-session-store.ts let `save` write and `load` return an agent session as a chat-session/v2 document beside the chat-session/v1 documents, in the same root, with the same chat-ID rules, size limit, atomic write and permissions, and the request stored without `credentials` and `messages`. Validate a loaded v2 document (against the schema, or with checks that accept exactly what it accepts) so that assistant messages with flat tool calls, as `assistantMessage` of src/complete.ts writes them, load; leave the v1 validation and writing unchanged. Let the persisted-session type tell the two kinds apart (for example a union on `schema`), so that every caller must handle both; `query` lists both. Add no export to src/index.ts.
+      - "Loop (WI-0050_REQ_002, WI-0050_REQ_003). Let the loop of src/agent.ts start from a given request and history and return every message of the run, the messages of the last round included, whatever its stop reason. A continued run keeps the session's request, so that its first user message keeps its place: the claude provider builds stdin from `llmPrompt`, composed from the request, and the messages after the first user message (`projectClaudePrompt` and `laterTurns` in src/claude-provider.ts). The new prompt is appended as a user message, composed as `sendUserMessage` of src/chat.ts composes a later user message. The agent-run/v1 document does not change."
+      - Command (WI-0050_REQ_001, WI-0050_REQ_002, WI-0050_REQ_004, WI-0050_REQ_005). In the `agent` branch of src/cli/arguments.ts accept `-c` and `--continue`, never both, and `--print-chat-id` (which parseFlags collects for every command) only with `-c`; with `--continue` refuse `--workspace`, `--tools`, `--allow-command` and `--system`; all as usage errors, exit 2. Return the new fields only on agent results, so that the parser shape tests of tests/cli.test.ts pass unchanged. In src/cli/agent-command.ts select the store as src/cli/chat-command.ts does (`resolveChatSessionStoreConfig`, `ChatSessionStoreFactory`) and create chat IDs as it does. With `-c`, save the run at its end whenever it called the provider, whatever its stop reason, with the absolute workspace, the selected `--tools` names, the allowlist, the request and the history; with `--print-chat-id`, write what the run would print on stdout to stderr and, after the save, print `export LLM_CHAT_ID=<chat ID as a JSON string>` on stdout, as `handoff` of src/cli/chat-command.ts does. With `--continue`, exit 1 with the `configuration_error` object of src/cli/chat-command.ts when `LLM_CHAT_ID` is unset or names no session, and when it names a chat-session/v1 session (the message names `llm <prompt>`); otherwise create the workspace tools from the stored workspace and allowlist, offer the stored tools, run from the stored request and history with the new prompt and `--max-rounds`, and save the extended history under the same chat ID at the end of the run, whatever its stop reason. In src/cli/chat-command.ts refuse a continuation whose session is an agent session with exit 1 and that `configuration_error` object, its message naming `llm agent --continue`, before any provider call and without saving. Dispatch the new fields from src/cli.ts.
+      - Pinned text. tests/wi-0010-coverage.test.ts scans src/cli.ts, src/cli/arguments.ts, src/cli/chat-command.ts and src/chat-session-store.ts and must find none of `createInterface`, `readline`, `process.stdin`, `isTTY`, `you>`, `/exit`, `/quit` and `chat-sessions` there, and reads README.md and SKILL.md for `llm -p <prompt>`, `llm -c --chat-id <id> <prompt>`, the `eval ... --print-chat-id` handoff and the no-REPL sentence; tests/wi-0009-coverage.test.ts reads them for `callers must serialize mutations`, `Persistence, checkpointing` and `does not provide a mutex, queue`. Keep all of that true; these tests do not change.
+      - Help and documentation (WI-0050_REQ_007). `llm agent -h` lists `-c`, `--print-chat-id` and `--continue` with `LLM_CHAT_ID`; add the session usage lines to `printHelp` in src/cli/help.ts beside the `llm agent` line, keeping every existing line. In README.md and SKILL.md, beside the `llm agent` text of WI-0047, describe `llm agent -c` with the `--print-chat-id` handoff, `llm agent --continue` with `LLM_CHAT_ID`, that the history keeps tool calls and tool results in order, that the workspace, tools and allowlist are stored and reused and that the options that would change them are refused on continue, that the other kind of session is rejected, and the chat-session/v2 schema; replace the statement that agent sessions are not persisted. Update the experimental chat-session store text of README.md if the store types changed.
+      - "Tests. Add tests/agent-session.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0050-10000000_TC-START-HANDOFF, WI-0050-10000000_TC-HISTORY-TOOL-CALLS, WI-0050-10000000_TC-CONTINUE-HISTORY, WI-0050-10000000_TC-CONTINUE-MISSING, WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS, WI-0050-10000000_TC-STORED-SETTINGS, WI-0050-10000000_TC-USAGE-ERRORS, WI-0050-10000000_TC-KIND-MISMATCH, WI-0050-10000000_TC-SESSION-SCHEMA, WI-0050-10000000_TC-HELP-AND-DOCUMENTATION. The operational case WI-0050-10000000_TC-SCOPE-AND-GATES gets no marker. Drive `main` of src/cli.ts in-process and capture stdout and stderr as tests/variant-digest.test.ts does; configure the fake claude CLI per run with a local helper modeled on `withFake` of tests/claude-provider.test.ts; select a temporary store root with LLM_CHAT_SESSION_STORE and LLM_CHAT_SESSION_ROOT, a temporary HOME and an unset LLM_CONFIG; restore the current directory and every environment variable after each test, also when it fails. Change no existing test file except a re-pin requested as above."
+      - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0050-10000000_TC-SCOPE-AND-GATES.
+  result: null
