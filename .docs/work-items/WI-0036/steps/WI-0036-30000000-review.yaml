@@ -59,7 +59,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -137,4 +137,133 @@ task:
       ref: .docs/work-items/WI-0036/steps/WI-0036-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of ed8af59. Every requirement and acceptance criterion of WI-0036 is met by the code and no
+      high finding remains. The trace gate passes: sdlc work-item trace reports 27 rows, 0 gaps and 0 unresolved
+      references; each of the 12 executable cases has one testImplementations entry and one marker (12 markers in
+      tests/quality-signals.test.ts) on a passing test whose title holds its id, and TC-SCOPE-AND-GATES is
+      operational with a passing verification entry and no marker. The configured gates (npm ci guard, typecheck,
+      build, npm test: 304 of 304 pass, 0 skipped) and sdlc work-item validate ran through gate-run and passed.
+      This build registers no work-item merge-check command (sdlc answers "Unknown arguments"), so there is no
+      merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. The branch is based on the current master tip. The two amendments of REQ_007 and its criterion
+      (approved in 8609a2a) are in force and the diff matches them. One lesser finding is recorded and not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          signal/v1 is closed (additionalProperties false) with the six required and two optional members, the
+          stated metric pattern, a number value, the four sources and a date-time, and names no metric; SIGNAL_SCHEMA
+          and Signal are exported. The RunStore signal methods are optional; the jsonl store validates before
+          appending (signalProblems, which also refuses a non-finite value), only appends to
+          <root>/signals/<UTC day>.jsonl, which files() of read and iterate never reads (the directory name does
+          not match the run file pattern), reads them back in file order and append order, and rejects with the
+          file and 1-based line for an invalid line that holds the run ID (lines of other run IDs and non-JSON
+          lines are skipped, as stated). recordSignal validates, resolves the store (CONFIGURATION_INVALID), checks
+          appendSignal (CONFIGURATION_INVALID), reads the run (REQUEST_INVALID naming the run ID when absent,
+          SOURCE_RESOLUTION_FAILED naming the run store when read rejects) and only then appends, with
+          SOURCE_RESOLUTION_FAILED for a rejected append.
+        evidenceRefs:
+          - WI-0036-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          llm feedback is parsed as the first argument only (parseCliArguments, before the bare-prompt fallback),
+          with --option and --option=value, a JSON number literal checked by a pattern and finiteness, source
+          restricted to consumer and person, empty, repeated and unknown options and a missing run ID, metric or
+          value as usage errors (exit 2), and --print-chat-id and --tag refused. runFeedbackCommand prints the
+          stored signal as one JSON line and returns 0, or prints { status, errors } with failureStatus of the code
+          and returns 1; nothing is written on either failure path because recordSignal checks first. The
+          deterministic signals are appended by appendRunRecord only after store.append succeeded and only when the
+          store has appendSignal, stopping at the first failure and returning it as the one store error; for
+          completeRequest llm.parameters_valid is derived from the parameter stage (constructing before
+          constructRequestParameters, valid after runParameterValidators, none before), llm.schema_valid from
+          schemaValid, which is set after the provider returned by parsing and checking the content against the
+          substituted output schema without changing the result; recordRejected passes the signals too and keeps the
+          rejection. TC-REQUEST-SIGNALS and TC-SIGNAL-APPEND-FAILURE would fail if the stage, the order, the
+          append-after-record rule or the first-failure rule broke.
+        evidenceRefs:
+          - WI-0036-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: >-
+          README.md (a Quality signals section, run-store text, the experimental export entries), SKILL.md and the
+          llm --help usage line and paragraph describe the implemented behavior; the claim that llm summarize is a
+          completeRequest call is true (it runs runRequestCommand). The only changes to existing tests are the six
+          pinned export entries of tests/library-api.test.ts, the re-pinned schemaValid (null to false) of the
+          completeRequest record with an output schema in tests/run-records.test.ts, and the filesUnder helper that
+          now lists only regular files, as the amended REQ_007 and its criterion allow; no marker or title changed.
+          Every changed path is inside the implementation task's ownedPaths or .docs/work-items/WI-0036/; the
+          response, request, variant and run-record schemas, requests/, the provider modules and tests/support are
+          unchanged. Tests use injected providers and stores, the fake claude CLI, temporary roots and the
+          run-store guard, and restore their environment.
+        evidenceRefs:
+          - WI-0036-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0036-30000000_FIND-001"
+    findings:
+      - id: WI-0036-30000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The helper filesUnder of tests/run-records.test.ts now ignores the signals directory, so the
+          WI-0033 assertions that the store root holds no content (TC-NO-CONTENT) and the expected file sets no
+          longer look into signal files. Signals carry no run content and the new tests snapshot the whole root
+          including signals, so no behavior is left unproven. The strategy task's intent still quotes the
+          unamended wording of REQ_007 and its criterion; the work-item record and the review task hold the
+          amended wording.
+        requestedChange: >-
+          Not pursued: no requirement is unmet and the value of a follow-up is below its cost.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0036-20000000#result/implementation
+        evidenceRefs:
+          - WI-0036-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0036-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds signal/v1, src/signal.ts, the optional RunStore signal methods and their jsonl
+          implementation, the recording of the deterministic signals in complete and completeRequest, llm feedback,
+          the documentation and 12 marked tests, and changes existing tests as stated in CRIT-003.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0036-20000000#result/implementation
+        claim: >-
+          npm test passed 304 of 304 through gate-run (output .claude/.scratch/WI-0036/reviewer-gate-4.txt); the
+          implementer's fail-before run on an unchanged master export failed 12 of 12 tests (output
+          .claude/.scratch/WI-0036/implementer-fail-before-master.txt).
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0036-20000000#result/verification
+        claim: >-
+          TC-SCOPE-AND-GATES reproduced: typecheck, build, npm test and sdlc work-item validate exit 0 through
+          gate-run (outputs .claude/.scratch/WI-0036/reviewer-gate-1.txt to reviewer-gate-4.txt and
+          reviewer-validate-2.txt), and the changed paths are inside ownedPaths.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - Concurrent multi-process appends to one signal file were not exercised.
+      - The fail-before proof was read from the implementer's recorded output and not re-run; the mutation spot-check was by reasoning.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0036-30000000_EXEC-REVIEW
+      status: succeeded
