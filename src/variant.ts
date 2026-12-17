@@ -34,6 +34,20 @@ export interface RequestVariant extends VariantInputs {
   readonly digest: string;
 }
 
+/** @see schemas/variant/v2/variant.schema.json */
+export const VARIANT_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/variant/v2' as const;
+
+/**
+ * The document `llm req <name> --dry-run` prints for a request that declares named variants: the variant
+ * inputs of the chosen variant, their digest, and its name, which is not hashed. Internal: it is not
+ * exported from the package root.
+ */
+export interface NamedRequestVariant extends VariantInputs {
+  readonly schema: typeof VARIANT_V2_SCHEMA;
+  readonly name: string;
+  readonly digest: string;
+}
+
 /**
  * JSON with object members sorted by key in ascending UTF-16 code-unit order at
  * every depth and no whitespace. The text is built member by member because a

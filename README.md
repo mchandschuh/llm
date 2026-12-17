@@ -153,7 +153,7 @@ fails.
 `llm req` runs a named request bundle from the configured request directory:
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]
+llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]
 llm req <request-name> -h|--help
 llm req -h|--help
 ```
@@ -296,7 +296,7 @@ It holds `schema`, `digest`, and the eight members that are hashed:
 | `provider` | The provider a run would use; `claude` by default |
 | `model` | The model a run would use; by default the provider's default model, `sonnet` for claude |
 | `thinking` | The thinking level a run would use; `high` by default |
-| `tools` | The tool definitions; `[]` for a request bundle, which declares none |
+| `tools` | The tool definitions; `[]` unless the chosen variant declares tools (see "Request variants") |
 | `limits` | `maxFailedAttempts` and `maxIterations` (3 and 3 by default), and the tool-round limits `maxToolRounds` and `maxToolCalls`, `null` when no tool options are given |
 
 The digest is the SHA-256 of the canonical serialization of those eight
@@ -314,6 +314,10 @@ endings and trailing newline included. JSON assets (`task.json` and
 `outputSchema.json`) are hashed as their parsed values, so their key order and
 whitespace do not change the digest.
 
+For a bundle with a variants file the document is the variant/v2 document of
+"Request variants" below, which adds `name`; the digest is computed in the same
+way.
+
 Parameter values are not part of the variant: they are inputs, so a request has
 the same digest for every value. The parameter schema, the task schema, and
 input files are not members either. A run does send the task schema to the
@@ -328,6 +332,82 @@ the printed document and the `VARIANT_SCHEMA` constant:
 
 ```ts
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
+```
+
+### Request variants
+
+A request bundle may declare named variants in the optional asset
+`<request-name>.variants.json`, which conforms to
+[`schemas/request-variants/v1/request-variants.schema.json`](schemas/request-variants/v1/request-variants.schema.json).
+It holds `schema` (`https://schemas.handschuh.dev/llm/request-variants/v1`),
+`default` (the name of one declared variant) and `variants` (at least one
+variant, keyed by its name):
+
+```json
+{
+  "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+  "default": "base",
+  "variants": {
+    "base": {},
+    "brief": { "model": "haiku", "thinking": "low" },
+    "alt": {
+      "promptFile": "report.alt.prompt.md",
+      "provider": "openrouter",
+      "model": "openai/gpt-5-nano",
+      "limits": { "maxIterations": 2 }
+    }
+  }
+}
+```
+
+Every member of a variant is optional and overrides the bundle's value; a member
+the variant omits keeps it, so `{}` asks exactly as the bundle does:
+
+| Member | Overrides |
+| --- | --- |
+| `promptFile` | `<name>.prompt.md`, or `<name>.task.json`: the file is read with the kind of the bundle's own task source |
+| `systemPromptFile` | `<name>.prompt.system.md` |
+| `outputSchemaFile` | `<name>.outputSchema.json` |
+| `provider`, `model`, `thinking` | the settings of `defaults.json` |
+| `tools` | the tool definitions (the shape of tool-definition/v1), sent with the other tool options as the request's `toolOptions`, without `autoInvoke` |
+| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls` |
+
+A file member names a file directly in the request's bundle directory (no path
+separator), and is loaded with the rules of the asset it replaces. The settings
+resolve in this order, later ones winning: `defaults.json`, the chosen variant,
+then the explicit settings of the caller (`CompleteRequestOptions.settings`).
+Parameter values are substituted into the chosen variant's files as into the
+bundle's own.
+
+`llm req <request-name> --variant <variant>` and `CompleteRequestOptions.variant`
+choose a variant by name; without a choice the `default` variant applies.
+`--variant` without a value is a usage error (exit 2). A name the bundle does
+not declare, any name for a bundle without a variants file included, fails with
+a `configuration_error` (an `LlmFailure` of code `CONFIGURATION_INVALID`) that
+names the unknown name and every declared variant, or says that the request
+declares none, before any provider call. A variants file that does not validate
+against the schema, whose `default` names no declared variant, or whose chosen
+variant names a file that cannot be loaded fails the same way. The variants file
+and the files of the chosen variant are read when the request is resolved, for a
+run and for `--dry-run`; the request listing and `llm req <request-name> -h` do
+not read them.
+
+For a bundle with a variants file, `--dry-run` prints the chosen variant as a
+document of
+[`schemas/variant/v2/variant.schema.json`](schemas/variant/v2/variant.schema.json):
+the members of variant/v1, `schema` being the variant/v2 identifier
+(`https://schemas.handschuh.dev/llm/variant/v2`), plus `name`, the chosen
+variant's name. The eight variant inputs are the chosen variant's resolved
+values, and `digest` is `variantDigest` of them; the name is not hashed, so the
+digest of the `base` variant above equals the digest of the same bundle without
+a variants file. A bundle without a variants file prints variant/v1 as before.
+The run record that `completeRequest` appends carries `variant.name` beside
+`variant.digest` for such a bundle, the default variant included.
+
+```ts
+import { completeRequest } from 'llm';
+
+const result = await completeRequest({ requestName: 'report', variant: 'brief' });
 ```
 
 ## Run records
@@ -347,7 +427,7 @@ and holds:
 
 | Group | Members |
 | --- | --- |
-| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and an optional `name`), `parentRunId` and `evaluationId` |
+| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` for a bundle with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
 | Usage and cost | `usage` and `cost` as in response/v2, with the `reported` or `unknown` cost source |
@@ -355,11 +435,12 @@ and holds:
 
 A record holds digests and never content: no parameter value, prompt, message,
 file content, output or credential. The optional members that a later version
-fills (`parentRunId`, `evaluationId`, `variant.name`) are in the schema now so
-that filling them does not change it; llm does not fill them. A `completeRequest`
-record carries the `variant.digest` that `llm req <request-name> --dry-run`
-prints for the same options, and the directory of the request bundle it loaded
-(`null` when none was located).
+fills (`parentRunId`, `evaluationId`) are in the schema now so that filling
+them does not change it; llm does not fill them. A `completeRequest` record
+carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
+the same options, `variant.name` when the bundle has a variants file (the name
+of the chosen variant, the default included; see "Request variants"), and the
+directory of the request bundle it loaded (`null` when none was located).
 
 ### The run store
 

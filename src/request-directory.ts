@@ -31,7 +31,7 @@ export interface LoadedRequestDirectory {
   readonly ignoredFiles: readonly string[];
 }
 
-const ASSET_KINDS = {
+export const ASSET_KINDS = {
   defaults: 'defaults',
   prompt: 'prompt',
   task: 'task',
@@ -43,7 +43,7 @@ const ASSET_KINDS = {
 
 type AssetKey = keyof typeof ASSET_KINDS;
 
-function configurationFailure(requestName: string, message: string): LlmFailure {
+export function configurationFailure(requestName: string, message: string): LlmFailure {
   return new LlmFailure('CONFIGURATION_INVALID', 'configuration', `Request '${requestName}': ${message}`);
 }
 
@@ -125,7 +125,7 @@ function assetName(requestName: string, suffix: string): string {
   return `${requestName}.${suffix}`;
 }
 
-async function readAsset(requestName: string, path: string, kind: string, required: boolean): Promise<string | undefined> {
+export async function readAsset(requestName: string, path: string, kind: string, required: boolean): Promise<string | undefined> {
   let info;
   try {
     info = await lstat(path);
@@ -144,7 +144,7 @@ async function readAsset(requestName: string, path: string, kind: string, requir
   }
 }
 
-function parseObject(requestName: string, kind: string, source: string): JsonObject {
+export function parseObject(requestName: string, kind: string, source: string): JsonObject {
   let value: unknown;
   try {
     value = JSON.parse(source) as unknown;
@@ -157,7 +157,7 @@ function parseObject(requestName: string, kind: string, source: string): JsonObj
   return value as JsonObject;
 }
 
-function parseSchemaObject(requestName: string, kind: string, path: string, source: string): InlineJsonSchema {
+export function parseSchemaObject(requestName: string, kind: string, path: string, source: string): InlineJsonSchema {
   const value = parseObject(requestName, kind, source);
   try {
     return parseSchema(value, path).schema as InlineJsonSchema;

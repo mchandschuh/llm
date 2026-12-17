@@ -37,7 +37,8 @@ must exist in only one root:
     ├── <request-name>.prompt.system.md     # optional
     ├── <request-name>.taskSchema.json
     ├── <request-name>.parameters.schema.json
-    └── <request-name>.outputSchema.json
+    ├── <request-name>.outputSchema.json
+    └── <request-name>.variants.json         # optional, see Request variants
 ```
 
 The loader recognizes the exact, case-sensitive filenames in this section. The
@@ -57,6 +58,7 @@ arbitrary asset suffixes.
 | `<request-name>.taskSchema.json` | Required when `task.json` exists; otherwise optional | `LlmRequest.taskSchema` | JSON Schema object |
 | `<request-name>.parameters.schema.json` | No | Parameter grammar and validation | JSON Schema object |
 | `<request-name>.outputSchema.json` | No | `LlmRequest.outputSchema` | JSON Schema object |
+| `<request-name>.variants.json` | No | Named variants that override the assets and settings above | JSON object |
 
 Exactly one of `prompt.md` and `task.json` must exist. Both present is an
 ambiguous configuration error. Neither present is a missing-task error.
@@ -515,6 +517,7 @@ interface CompleteRequestOptions {
   parameters?: string | Record<string, unknown>; // complete JSON object
   assignments?: readonly { path: string; value: string }[];
   files?: readonly ReferenceFile[]; // explicit additional files
+  variant?: string; // named variant of <request-name>.variants.json
 }
 
 completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult>
@@ -535,7 +538,7 @@ any request name specially.
 The CLI form is:
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value> ...] [--format=raw|full] [--debug] [--dry-run]
+llm req <request-name> [--parameters <json>] [--p-<path> <value> ...] [--format=raw|full] [--variant <variant>] [--debug] [--dry-run]
 ```
 
 Successful `--format=raw` output is the model output only. `--format=full`
@@ -565,6 +568,51 @@ definitions, and limits, and no parameter value. The document conforms to
 the canonical serialization behind the digest. `llm req` accepts `--dry-run` in
 addition to the options listed under
 [Additional input files](#additional-input-files).
+
+## Request variants
+
+A request bundle may declare named variants in the optional asset
+`<request-name>.variants.json`. It is read when the request is resolved (a run and
+`--dry-run`), never when a request directory is only loaded for the request
+listing or for `llm req <request-name> -h`, and it validates against
+`schemas/request-variants/v1/request-variants.schema.json`
+(`https://schemas.handschuh.dev/llm/request-variants/v1`): a closed object with
+`schema`, `default` (the name of one declared variant) and `variants` (at least
+one, keyed by name).
+
+A variant is a closed object whose optional members override the bundle; a member
+it omits keeps the bundle's value, so `{}` asks as the bundle does:
+
+| Member | Overrides |
+| --- | --- |
+| `promptFile` | the task source, `<request-name>.prompt.md` or `<request-name>.task.json`, read with the kind of the bundle's own task source |
+| `systemPromptFile` | `<request-name>.prompt.system.md` |
+| `outputSchemaFile` | `<request-name>.outputSchema.json` |
+| `provider`, `model`, `thinking` | the same settings of `<request-name>.defaults.json` |
+| `tools` | tool definitions in the shape of `tool-definition/v1`; with a tool limit they become the request's `toolOptions`, without `autoInvoke` |
+| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls` |
+
+Each file member names a file directly in the request's bundle directory (no path
+separator, not `.` or `..`) and is loaded with the rules of the asset it replaces.
+Settings resolve as defaults first, then the variant, then the explicit settings
+of the caller (`CompleteRequestOptions.settings`), which still win.
+
+`--variant <variant>` and `CompleteRequestOptions.variant` choose a variant by
+name; without a choice the `default` variant is used. `--variant` without a value
+is a usage error. A name the bundle does not declare (any name, for a bundle
+without a variants file) is a `configuration_error` (an `LlmFailure` of code
+`CONFIGURATION_INVALID`) that names the unknown name and every declared variant
+or says that the request declares none; a variants file that does not validate,
+whose `default` names no declared variant, or whose chosen variant names a file
+that cannot be loaded fails the same way. Each fails before any provider call.
+
+For a bundle with a variants file, `--dry-run` prints the chosen variant as a
+`variant/v2` document (`schemas/variant/v2/variant.schema.json`): the members of
+`variant/v1` plus `name`, the chosen variant's name. Its digest is `variantDigest`
+of the chosen variant's resolved inputs and does not include the name. The run
+record that `completeRequest` appends carries `variant.name` beside
+`variant.digest`; a bundle without a variants file prints `variant/v1` and records
+no `variant.name`.
 
 ## Prompt, schema, and summarize compatibility
 
