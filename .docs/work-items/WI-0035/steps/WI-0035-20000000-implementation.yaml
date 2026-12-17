@@ -88,7 +88,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -186,4 +186,158 @@ task:
       - Documentation. Describe `llm runs summary` in README.md (beside `llm runs`, and the seven names in the experimental tier of "Library API") and SKILL.md with every point of WI-0035_REQ_005. Do not change src/cli/help.ts or requests/README.md.
       - "Existing tests (no marker, no title change). tests/library-api.test.ts: add the seven new root exports to PINNED_ROOT_EXPORTS (a pinned-list entry). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0035_REQ_006_AC_001 and the test case WI-0035-10000000_TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0035-10000000_TC-SUMMARIZE-METRICS, WI-0035-10000000_TC-SCHEMA and WI-0035-10000000_TC-CLI-OUTPUT against master. Run the gates after the final edit and record verification.tests entries for WI-0035-10000000_TC-SCOPE-AND-GATES and for the inspection of WI-0035-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "Added src/run-summary.ts (percentile, rate, summarizeRuns, RUN_SUMMARY_SCHEMA and the summary types, exported in the experimental tier), the closed schema schemas/run-summary/v1/run-summary.schema.json, `llm runs summary` (src/cli/runs-summary-command.ts, parsed after `runs` in src/cli/arguments.ts and routed in src/cli.ts), README.md and SKILL.md, and the nine marked tests of the strategy in tests/runs-summary.test.ts."
+      changes:
+      - id: WI-0035-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-001
+          - WI-0035-20000000_OBJ-002
+        summary: "Added src/run-summary.ts: percentile (nearest rank over a sorted copy, null for an empty list), rate (null for a zero total), summarizeRuns (groups by request, variant digest, model, provider or tag:<key> with an own-property tag lookup, ascending code-unit key order, the null-key group last, failures are statuses other than `success`, token sums and means over the records that report the member, cost summed per currency in sorted currency order over `reported` costs with the `unknown` ones counted, latency percentiles) and the RunSummary, RunSummaryGroup and RunSummaryGrouping types; exported the seven names from src/index.ts."
+        paths:
+          - src/run-summary.ts
+          - src/index.ts
+      - id: WI-0035-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-003
+        summary: "Added the closed schema schemas/run-summary/v1/run-summary.schema.json (draft 2020-12, $id https://schemas.handschuh.dev/llm/run-summary/v1) with descriptions and two examples, closed at every object level, a `by` pattern, a nullable key and token mean, and per-currency cost sums."
+        paths:
+          - schemas/run-summary/v1/run-summary.schema.json
+      - id: WI-0035-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-004
+        summary: "Added `llm runs summary`: src/cli/arguments.ts reads `summary` directly after `runs` and shares one option parser (parseRunsOptions, same messages and checks as before) between `llm runs` and the new command, which adds --by and --format=table|json; src/cli/runs-summary-command.ts selects the runs with selectRuns, summarizes them and prints the document or the table, reporting invalid store lines on stderr with exit 1; src/cli/runs-command.ts exports its store, failure and filter helpers and the invalid-line report for reuse, with no change of behavior; src/cli.ts routes the command."
+        paths:
+          - src/cli/arguments.ts
+          - src/cli/runs-command.ts
+          - src/cli/runs-summary-command.ts
+          - src/cli.ts
+      - id: WI-0035-20000000_CHANGE-004
+        type: test-code
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-001
+          - WI-0035-20000000_OBJ-002
+          - WI-0035-20000000_OBJ-003
+          - WI-0035-20000000_OBJ-004
+        summary: "Added tests/runs-summary.test.ts with the nine marked tests of the executable cases, over records passed to the library or seeded into temporary run store roots selected through LLM_RUN_STORE_ROOT with a temporary HOME, and added the seven new names to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry, no marker)."
+        paths:
+          - tests/runs-summary.test.ts
+          - tests/library-api.test.ts
+      - id: WI-0035-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-005
+        summary: "Documented `llm runs summary`, its groupings, filters, per-group values, formats, schema and exit statuses in README.md (new section \"Summarizing runs: `llm runs summary`\" and a bullet \"Run summaries\" in the experimental tier of \"Library API\") and SKILL.md (new section \"Summarizing runs\" and the library bullet)."
+        paths:
+          - README.md
+          - SKILL.md
+      - id: WI-0035-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+          - WI-0035-20000000_OBJ-004
+        summary: "Strategy: set the strategy task status to awaiting-review; no test case was added."
+        paths:
+          - .docs/work-items/WI-0035/steps/WI-0035-10000000-test-strategy.yaml
+      testImplementations:
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-PERCENTILE-RATE
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-PERCENTILE-RATE percentile is nearest-rank over unsorted values and null when empty; rate is null for a zero total"
+          traceMarker: WI-0035-10000000_TC-PERCENTILE-RATE
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-METRICS
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-SUMMARIZE-METRICS summarizeRuns computes counts, failure rate, token sums and means, per-currency cost and latency percentiles of a group"
+          traceMarker: WI-0035-10000000_TC-SUMMARIZE-METRICS
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-GROUPING
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-SUMMARIZE-GROUPING summarizeRuns groups by request, variant digest, model, provider and tag, orders the groups and puts missing values in the null group"
+          traceMarker: WI-0035-10000000_TC-SUMMARIZE-GROUPING
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-SCHEMA
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-SCHEMA run-summary/v1 is closed, its examples and every summarizeRuns result validate, and malformed documents are rejected"
+          traceMarker: WI-0035-10000000_TC-SCHEMA
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-OUTPUT
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-CLI-OUTPUT llm runs summary prints the json document and the table of the stored runs"
+          traceMarker: WI-0035-10000000_TC-CLI-OUTPUT
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-FILTERS
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-CLI-FILTERS every llm runs filter option, --limit and every --by grouping summarize the runs selectRuns selects"
+          traceMarker: WI-0035-10000000_TC-CLI-FILTERS
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-USAGE-ERRORS
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-CLI-USAGE-ERRORS invalid llm runs summary arguments are usage errors, and llm runs still rejects other further arguments"
+          traceMarker: WI-0035-10000000_TC-CLI-USAGE-ERRORS
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-INVALID-LINES
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-CLI-INVALID-LINES llm runs summary reports invalid store lines on stderr and exits 1 while summarizing the valid runs"
+          traceMarker: WI-0035-10000000_TC-CLI-INVALID-LINES
+        - testCaseRef: WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-EMPTY-AND-STORE
+          path: tests/runs-summary.test.ts
+          selector: "WI-0035-10000000_TC-CLI-EMPTY-AND-STORE zero runs give an empty summary, the store is only read, and an unresolvable store is a configuration error"
+          traceMarker: WI-0035-10000000_TC-CLI-EMPTY-AND-STORE
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0035-20000000_OBJ-001
+        - WI-0035-20000000_OBJ-002
+        - WI-0035-20000000_OBJ-003
+        - WI-0035-20000000_OBJ-004
+        - WI-0035-20000000_OBJ-005
+        - WI-0035-20000000_OBJ-006
+      tests:
+        - id: WI-0035-20000000_EXEC-RED
+          type: cli-audit
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-summary.test.ts (before the production change)"
+          status: passed
+          testCaseRefs:
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-PERCENTILE-RATE
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-METRICS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-GROUPING
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SCHEMA
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-OUTPUT
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-FILTERS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-USAGE-ERRORS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-INVALID-LINES
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-EMPTY-AND-STORE
+          result: "Fail-without-change proof: tests/runs-summary.test.ts run against the unchanged source (the production files not yet written; output .claude/.scratch/WI-0035/implementer-before.txt): 9 of 9 tests failed, 0 passed. First failing assertion of each: PERCENTILE-RATE, SUMMARIZE-METRICS, SUMMARIZE-GROUPING and CLI-INVALID-LINES: percentile and summarizeRuns are not functions of the root export; SCHEMA, CLI-OUTPUT and CLI-EMPTY-AND-STORE: schemas/run-summary/v1/run-summary.schema.json does not exist (ENOENT); CLI-FILTERS: `runs summary` exits 2 with the usage error `unexpected argument \"summary\"` (2 !== 0); CLI-USAGE-ERRORS: the exit status, the empty stdout and the input_invalid/REQUEST_INVALID envelope already hold on the unchanged source (`summary` was a further argument of `llm runs`, a usage error), so those assertions pass either way, and the case fails on the message prefix `Usage: llm runs summary`, which only the new command prints."
+        - id: WI-0035-20000000_EXEC-FOCUSED
+          type: cli-audit
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-summary.test.ts tests/runs-command.test.ts"
+          status: passed
+          testCaseRefs:
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-PERCENTILE-RATE
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-METRICS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SUMMARIZE-GROUPING
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SCHEMA
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-OUTPUT
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-FILTERS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-USAGE-ERRORS
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-INVALID-LINES
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-CLI-EMPTY-AND-STORE
+          result: "After the change tests/runs-summary.test.ts and tests/runs-command.test.ts together: tests 22, pass 22, fail 0 (output .claude/.scratch/WI-0035/implementer-after-1.txt); all 9 tests of this work item pass and the 13 tests of WI-0034 pass unchanged."
+        - id: WI-0035-20000000_EXEC-DOCUMENTATION
+          type: inspection
+          command: "Read README.md and SKILL.md on the context branch after the final edit and check each point; run tests/library-api.test.ts."
+          status: passed
+          testCaseRefs:
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-DOCUMENTATION
+          result: "Both documents were read after the last edit; sentences are quoted with line wraps joined. Groupings and null group, README.md \"Summarizing runs: `llm runs summary`\": \"`--by` names the grouping: `request` (the `requestName` of the run), `variant` (its `variant.digest`), `model`, `provider`, or `tag:<key>` (the value of its `tags` entry `<key>`; the key is not empty).\" and \"The runs without the value (no `requestName`, no `variant`, a `null` model or provider, no such tag) form one more group whose key is `null`, written `-` in the table. The groups are ordered by key in ascending code-unit order, the group without a key last.\" SKILL.md \"Summarizing runs\": \"`--by` groups by `request` (the `requestName`), `variant` (the `variant.digest`), `model`, `provider` or `tag:<key>` (the value of that tag). The runs without the value form one group with the key `null` (`-` in the table), listed last; the other groups are ordered by key in ascending code-unit order.\" Filter options: README.md \"The filter options and `--limit` take the values and forms they take for `llm runs` (see above), and `--limit` keeps the `n` newest of the matching runs before they are grouped.\" under its usage block, which lists --request, --variant, --model, --provider, --status, --tag, --since, --until, --limit and --format=table|json; SKILL.md the same usage line and \"the filter options and `--limit` (the `n` newest runs) take the values and forms they take for `llm runs`.\" Formats and schema: README.md \"`--format=json` prints the run-summary/v1 document (`schema`, `by` and `groups`; its closed schema is `schemas/run-summary/v1/run-summary.schema.json`); with no run it has no groups. `--format=table` (the default) prints a header line (`KEY`, `RUNS`, `FAILURES`, `FAILURE_RATE`, `INPUT_SUM`, `INPUT_MEAN`, `OUTPUT_SUM`, `OUTPUT_MEAN`, `CACHE_READ_SUM`, `CACHE_READ_MEAN`, `CACHE_WRITE_SUM`, `CACHE_WRITE_MEAN`, `COST`, `UNKNOWN_COST_RUNS`, `P50_MS`, `P90_MS`, `P99_MS`) and one line per group in the order of the document\"; SKILL.md \"`--format=json` prints the run-summary/v1 document (`schemas/run-summary/v1/run-summary.schema.json`); `--format=table` (default) prints a header line and one line per group in the order of the document (a null value as `-`, the cost as `<currency>=<sum>` entries joined by commas), and the header line alone when no run is selected.\" Per-group values, README.md: \"`failures` and `failureRate`: the runs whose `status` is not `success`, and their share of `runs`\"; \"`tokens.input`, `tokens.output`, `tokens.cacheRead` and `tokens.cacheWrite`, each with `sum` and `mean`: the usage members `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` added over the runs that report the member (`0` when none does), and that sum divided by the number of those runs (`null` when none does; a run that does not report a member is not counted as `0`)\"; \"`cost.sums`: the cost the provider reported, summed per currency over the runs whose cost source is `reported` (the currencies are never added together), and `cost.unknownRuns`: the number of runs whose cost source is `unknown`, whose cost is in no sum\"; \"`latencyMs.p50`, `latencyMs.p90` and `latencyMs.p99`: the nearest-rank percentiles of the `durationMs` of the runs, the value at rank `ceil(p * n / 100)` of the `n` sorted durations.\" SKILL.md: \"Each group holds `runs`; `failures` (runs whose `status` is not `success`) and `failureRate`; `tokens` `input`, `output`, `cacheRead` and `cacheWrite`, each `{ sum, mean }`, added and averaged over the runs that report the member (`mean` is `null` when none does); `cost` `{ sums, unknownRuns }`, the reported cost summed per currency over the runs whose cost source is `reported` and the number of runs of unknown cost; and `latencyMs` `{ p50, p90, p99 }`, nearest-rank percentiles of the run durations (the value at rank `ceil(p * n / 100)`).\" Exit statuses: README.md \"Exit statuses: `0` success; `1` when the store holds a line that is not a valid run record (the summary of the valid runs is still printed, and a line on stderr names the file and the line number of each invalid line) or when the run store cannot be resolved (the JSON error envelope on stderr with status `configuration_error`, code `CONFIGURATION_INVALID`, and nothing on stdout); `2` for a usage error (the JSON error envelope with status `input_invalid` and code `REQUEST_INVALID` on stderr, nothing on stdout)\" followed by the list of usage errors; SKILL.md \"Exit statuses: `0` success; `1` when the store holds an invalid line (the summary of the valid runs is still printed and stderr names the file and line number of each invalid line) or when the store cannot be resolved (`configuration_error`, `CONFIGURATION_INVALID`); `2` for a usage error (JSON error envelope on stderr, nothing on stdout)\". Experimental tier: README.md \"Library API\" bullet \"Run summaries: `percentile`, `rate`, `summarizeRuns`, `RUN_SUMMARY_SCHEMA`, `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`\"; SKILL.md's library list names the same seven. tests/library-api.test.ts (WI-0051-10000000_TC-LIBRARY-API-DOCS) asserts that the names listed in the stable and experimental subsections of README.md \"Library API\" equal PINNED_ROOT_EXPORTS with no name listed twice; it passes (314 of 314 in the full suite) with the seven names pinned and listed. Every statement was checked against the code and the tests: the table columns and the `<currency>=<sum>` cost cell are those of src/cli/runs-summary-command.ts, and the exit statuses are those asserted by tests/runs-summary.test.ts."
+        - id: WI-0035-20000000_EXEC-GATES
+          type: cli-audit
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only <merge base>; git diff <merge base> -- requests/ src/types.ts src/cli/help.ts src/cli/request-help.ts tests/request-help.test.ts; git diff <merge base> -- schemas; git diff <merge base> -- tests/"
+          status: passed
+          testCaseRefs:
+            - WI-0035-10000000#test-case/WI-0035-10000000_TC-SCOPE-AND-GATES
+          result: "After the final source and test edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 314, pass 314, fail 0, skipped 0; output .claude/.scratch/WI-0035/implementer-gate-npm-test.txt). Against the merge base with master (c81b37f): `git diff --name-only` lists only README.md, SKILL.md, schemas/run-summary/v1/run-summary.schema.json, src/cli.ts, src/cli/arguments.ts, src/cli/runs-command.ts, src/cli/runs-summary-command.ts, src/index.ts, src/run-summary.ts, tests/library-api.test.ts and tests/runs-summary.test.ts (all ownedPaths) before the two task records and the work-item records under .docs/work-items/WI-0035/ are added; `git diff -- requests/ src/types.ts src/cli/help.ts src/cli/request-help.ts tests/request-help.test.ts` is empty (0 bytes); `git diff -- schemas` names only schemas/run-summary/v1/run-summary.schema.json; `git diff -- tests/` has no removed line, and its only change to an existing test is the seven added pinned root export entries (RUN_SUMMARY_SCHEMA, RunSummary, RunSummaryGrouping, RunSummaryGroup, percentile, rate, summarizeRuns) of tests/library-api.test.ts. STATE validate --work-item WI-0035 and sdlc hook precommit testCase report no findings."
+    limitations:
+      - "The two cases without a marker are proven by inspection (WI-0035-10000000_TC-DOCUMENTATION) and by the recorded gate run (WI-0035-10000000_TC-SCOPE-AND-GATES)."
+      - "No test case was added to the strategy; each of the nine executable cases is implemented by one marked test of tests/runs-summary.test.ts."
+      - "The table separates its columns with two spaces and writes the cost cell as `<currency>=<sum>` entries joined by commas (sorted by currency, `-` when none is reported); the requirements fix the values and their order, not this layout. A key that contains a space is printed as it is, so the table of such a key does not split on whitespace."
+      - "`--limit` is applied by selectRuns before the runs are grouped, so the summary covers the newest n selected runs, as the request of the work item states."
+      - "llm runs summary has no help text: `llm -h` and `llm runs -h` are unchanged (non-goal), and `llm runs summary -h` is a usage error because `-h` is not an option of the command."
+      - "Evidence is local and provider-free: the tests use temporary run store roots and a temporary HOME, and start no provider."

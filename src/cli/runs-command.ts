@@ -1,10 +1,10 @@
 import { boundedMessage, LlmFailure } from '../errors.js';
 import { parseRunTime, selectRuns, type RunFilter } from '../run-filter.js';
 import type { RunRecord } from '../run-record.js';
-import { RunStoreFactory, type RunStore } from '../run-store.js';
+import { RunStoreFactory, type InvalidRunRecordLine, type RunStore } from '../run-store.js';
 import { resolveRunStoreConfig } from '../run-store-config.js';
 import type { ErrorCode, ErrorPhase } from '../types.js';
-import type { RunsListArguments } from './arguments.js';
+import type { RunsFilterArguments, RunsListArguments } from './arguments.js';
 import type { OutputWriter } from './output.js';
 
 const TABLE_COLUMNS = ['RUN_ID', 'STARTED_AT', 'STATUS', 'REQUEST', 'PROVIDER', 'MODEL', 'DURATION_MS'] as const;
@@ -29,7 +29,7 @@ export interface RunsShowCommandOptions extends RunsCommandOptions {
 const stdoutWriter: OutputWriter = (text) => process.stdout.write(text);
 const stderrWriter: OutputWriter = (text) => process.stderr.write(text);
 
-interface Failure {
+export interface Failure {
   readonly code: ErrorCode;
   readonly phase: ErrorPhase;
   readonly message: string;
@@ -40,21 +40,21 @@ function statusOf(code: ErrorCode): string {
   return code === 'REQUEST_INVALID' ? 'input_invalid' : 'configuration_error';
 }
 
-function failureOf(error: unknown, fallback: Pick<Failure, 'code' | 'phase'>): Failure {
+export function failureOf(error: unknown, fallback: Pick<Failure, 'code' | 'phase'>): Failure {
   if (error instanceof LlmFailure) return { code: error.code, phase: error.phase, message: boundedMessage(error.message) };
   return { ...fallback, message: boundedMessage(error instanceof Error ? error.message : 'The run store could not be read.') };
 }
 
-function printFailure(failure: Failure, writeError: OutputWriter): number {
+export function printFailure(failure: Failure, writeError: OutputWriter): number {
   writeError(`${JSON.stringify({ status: statusOf(failure.code), errors: [{ code: failure.code, phase: failure.phase, message: failure.message }] })}\n`);
   return 1;
 }
 
-function resolveStore(options: RunsCommandOptions): RunStore {
+export function resolveStore(options: RunsCommandOptions): RunStore {
   return options.store ?? RunStoreFactory.createRunStore(resolveRunStoreConfig());
 }
 
-function filterOf(list: RunsListArguments, now: Date): RunFilter {
+export function filterOf(list: RunsFilterArguments, now: Date): RunFilter {
   return {
     ...(list.requestName === undefined ? {} : { requestName: list.requestName }),
     ...(list.variant === undefined ? {} : { variant: list.variant }),
@@ -82,6 +82,14 @@ function table(runs: readonly RunRecord[]): string {
   return rows.map((row) => row.map((value, index) => (index === row.length - 1 ? value : value.padEnd(widths[index]!))).join('  ')).join('\n') + '\n';
 }
 
+/** Write each invalid store line to stderr, naming its file and line number; the exit status is 1 when there is one. */
+export function reportInvalidLines(invalid: readonly InvalidRunRecordLine[], writeError: OutputWriter): number {
+  for (const entry of invalid) {
+    writeError(`Invalid run record line ${entry.file}:${entry.line}: ${entry.reason}\n`);
+  }
+  return invalid.length === 0 ? 0 : 1;
+}
+
 /** `llm runs`: list the runs of the configured run store that match the filters, newest first. Reads only. */
 export async function runRunsListCommand(options: RunsListCommandOptions): Promise<number> {
   const write = options.write ?? stdoutWriter;
@@ -97,10 +105,7 @@ export async function runRunsListCommand(options: RunsListCommandOptions): Promi
   } else {
     write(table(selection.runs));
   }
-  for (const entry of selection.invalid) {
-    writeError(`Invalid run record line ${entry.file}:${entry.line}: ${entry.reason}\n`);
-  }
-  return selection.invalid.length === 0 ? 0 : 1;
+  return reportInvalidLines(selection.invalid, writeError);
 }
 
 /** `llm runs show <run-id>`: print one stored record as JSON. Reads only. */
