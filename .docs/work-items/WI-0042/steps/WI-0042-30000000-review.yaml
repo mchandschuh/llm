@@ -137,26 +137,7 @@ task:
   result:
     status: complete
     decision: accepted
-    summary: 'Round 2 review of branch tip efaf1ee (merge base master 454b9ab; master has since moved to af42776 by merging
-      WI-0043, which no rebase of this branch has absorbed yet, so the review is of the branch as it is). Accepted: both round-1
-      high findings are fixed and no high finding remains. FIND-004: src/agent.ts BEFORE_PROVIDER now holds budget_exceeded,
-      so a refused `llm agent -c` or `llm agent --continue` saves no session (WI-0050_REQ_001 respected); the path src/agent.ts
-      was granted by the approved scope request c8aae40, and the new marked test TC-AGENT-REFUSAL asserts exit 1, no CLI invocation,
-      empty stdout, no session file and an existing session byte for byte; the recorded fail-before run fails exactly that test
-      on its stdout assertion (`export LLM_CHAT_ID=...` where '''' is expected), 15 of 16 before and 16 of 16 after. FIND-005:
-      WI-0042_REQ_005 and its AC_001 were amended in a55d1d8 (amendmentHistory with conflictRefs WI-0039_REQ_003; the amendment
-      widens only the version sentence, keeps exactly one record, runId rules and the exclusion from spend), and the new marked
-      test TC-VARIANT-REFUSAL builds a bundle with a request-variants file and asserts one record that validates against run-record/v2
-      with variant digest, name base and selection fixed, and that the refused record does not count toward spend. Gates through
-      gate-run on efaf1ee: npm run typecheck, npm run build, npm test (393 tests, 393 passed, 0 failed) and npm test with HOME
-      and LLM_CONFIG naming a global budget with period 1d and maxRuns 0 (393 passed) exit 0. sdlc work-item trace: 50 rows,
-      0 gaps, 0 unresolved references. STATE validate: valid. This sdlc build registers no work-item merge-check command. master
-      has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. sdlc work-item amendments: REQ_005
-      is amended by WI-0043_REQ_003 and WI-0049_REQ_002, which are compatible with the amended wording (WI-0043 is now complete
-      on master, so after the integrator''s rebase its wording of REQ_005 takes precedence over the unchanged rest of WI-0042''s;
-      the code here records through the existing record paths and adds no run-record/v1-only assumption beyond the tested bundle
-      cases). All changed paths are inside the implementation ownedPaths plus the task records and the work-item amendment,
-      and no forbiddenFileWrites path changed.'
+    summary: 'Re-review (same round 2) of the rebased branch tip 1af8481 (merge base master 158e9e0, which includes WI-0043 and WI-0040). The prompt named the files both changed or conflicted: README.md, SKILL.md, requests/README.md, src/cli/help.ts, src/request.ts, src/run-store.ts, src/schema.ts. Why master changed them: WI-0043 (data policies, run-record/v3, llm runs prune: src/request.ts loadRequest observer and withContent, src/run-store.ts prune, src/schema.ts run-record/v3 validator, help and the README, SKILL.md and requests/README.md sections) and WI-0040 (evaluation sets and llm eval: completeEvaluationRequest in src/request.ts, evalCaseProblems in src/schema.ts, EVAL_USAGE in help, README and SKILL.md). Competing demands: WI-0043_REQ_003 amends WI-0042_REQ_005 (under a policy that stores inputs a refused call that constructed its parameters records a run-record/v3 with content.parameters) and WI-0043 is complete on master, so it prevails; the merged code agrees, because checkBudgets runs in delegate after loadRequest has resolved the policy and constructed the parameters, and a refusal is recorded by recordRejected through withContent. I checked it with a scratch test (.claude/.scratch/WI-0042/reviewer-r3-policy-budget.test.ts): a bundle with dataPolicy storeContent all and a maxRuns 0 budget gives BUDGET_EXCEEDED with no provider call and one record that validates as run-record/v3 with status budget_exceeded and content.parameters. WI-0049_REQ_002 (active, not landed) is not in force yet. WI-0040 llm eval calls completeEvaluationRequest, which goes through the same delegate and so the same budget check; a refusal rejects and the case counts as not returned, as for any other rejection. The merged docs keep every master addition and add only the WI-0042 passages; no response/v2 statement is left stale in README.md, SKILL.md or help (requests/README.md line 550 names response/v2 for the run fields, which response/v3 keeps; the non-goal limits that file to one added passage). The merged src/request.ts, src/run-store.ts, src/schema.ts and src/cli/help.ts hold master''s changes unchanged plus only the WI-0042 lines (checkBudgets and allowance, the withStoreError de-duplication, response/v3 path, the budget help line). Gates through gate-run on 1af8481: npm run typecheck, npm run build, npm test (415 tests, 415 passed, 0 failed) and npm test with HOME and LLM_CONFIG naming budgets with maxRuns 0 (415 passed) exit 0. sdlc work-item trace: exit 0, no gaps. STATE validate: valid. No merge-check command in this sdlc build. master has no .docs/repository-guidelines.md, so there is no escalation area. A mutation of the rebased tree (checkBudgets in delegate replaced by an empty allowance, .claude/.scratch/WI-0042/reviewer-r3-mutant) fails 7 of the 16 tests of tests/budgets.test.ts, so the tests fail when the behavior breaks. All changed paths are inside the implementation ownedPaths; no forbiddenFileWrites path changed. No high finding. Accepted.'
     actor:
       id: sdlc-reviewer
       role: code-reviewer
@@ -244,6 +225,14 @@ task:
       claim: git diff master...HEAD at efaf1ee (merge base 454b9ab) holds the 24 paths of round 1 plus src/agent.ts (one literal),
         the two new tests in tests/budgets.test.ts, the amended work-item.json and the strategy and implementation records;
         git diff 5d8cb04 HEAD shows exactly those five files changed in round 2.
+    - id: EVID-005
+      kind: test
+      ref: WI-0042-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Re-review of the rebased tip 1af8481 through gate-run (outputs .claude/.scratch/WI-0042/reviewer-r3-typecheck.txt, reviewer-r3-build.txt,
+        reviewer-r3-test.txt, reviewer-r3-test-budgeted.txt, reviewer-r3-trace.txt): typecheck, build and npm test exit 0, 415 passed, 0 failed; npm test with a
+        budgeted HOME and LLM_CONFIG exit 0, 415 passed; work-item trace exit 0; scratch test reviewer-r3-policy-budget.test.ts passes.'
     - id: EVID-002
       kind: test
       ref: WI-0042-20000000#result/verification
@@ -273,14 +262,13 @@ task:
     limitations:
     - 'All evidence is local and provider-free: no real claude CLI reaching --max-budget-usd, no real spend, and no check of
       several processes against one budget.'
-    - 'The branch is based on master 454b9ab; master is now af42776 (WI-0043 merged). The combination with WI-0043 (data policies,
-      run-record/v3 and its amendment of WI-0042_REQ_005) was not tested here: it is the work of the branch refresher or rebaser
-      and, after a conflict, of a re-review.'
+    - 'Round 2 limitation resolved by the re-review: the branch is now rebased on master 158e9e0 and the combination with WI-0043 (data policies, run-record/v3)
+      and WI-0040 (llm eval) was run and reviewed. The combination with WI-0049 (active, amends WI-0042_REQ_005 for agent rounds) is not testable until it lands.'
     - The fail-without-change proof of the two round-2 tests was read from the implementer record, not re-executed by mutation.
     - No merge-check command is registered in this sdlc build.
     nonClaims:
     - This review does not approve deployment, remote publication, or production readiness, and does not verify real spend,
       a real claude CLI reaching --max-budget-usd, or several processes checking one budget.
     executionReceipt:
-      executionId: WI-0042-30000000_EXEC-REVIEW-2
+      executionId: WI-0042-30000000_EXEC-REREVIEW-2
       status: succeeded
