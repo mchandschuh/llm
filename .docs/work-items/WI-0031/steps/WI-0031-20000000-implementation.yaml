@@ -115,7 +115,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -255,7 +255,7 @@ task:
       - "Existing tests (no marker, no title change). tests/llm.test.ts: re-pin the `response/v1` identifiers asserted in the tests from `unified complete dispatches v1 and toolCapable requests to matching response schemas` to `ILlmProvider accepts a toolCapable request and returns response/toolCapable` to the response/v2 identifier, and the help path regex of `help documents minimal request and response contracts` to schemas/response/v2 (WI-0031_REQ_001, WI-0031_REQ_007); keep `published request and response schema examples validate` as it is. tests/request-integration.test.ts: in WI-0022-10000000_TC-PACKAGE-GATES, re-pin the regex of the generated completeRequest declaration to the new return type. tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, add the baseline line ranges of the changed completeRequest passage of requests/README.md to the `confirmed` list, as WI-0032 added its ranges. tests/request.test.ts: in WI-0018-10000000_TC-EXPORTED-API, which keeps its WI-0018 marker and title, replace the deep-equal of the whole completeRequest result by a deep-equal of its `content`, `toolCalls` and `decision` members, because the result now also holds generated run fields; the run fields are proven by TC-COMPLETE-REQUEST-RUN (WI-0031_REQ_005). Run the whole suite before changing any other existing assertion. A further existing test that must change is not changed silently: request the wording change of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0031-10000000_TC-COMPLETE-RUN-FIELDS, WI-0031-10000000_TC-USAGE-COST-SUMMED and WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT against master. Run the gates after the final edit and record a verification.tests entry for WI-0031-10000000_TC-SCOPE-AND-GATES.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
       summary: 'schemas/response/v2 is the response contract: every response of complete (both paths), of every chat turn and of llm req carries runId, provider, model, startedAt, durationMs, usage and cost, and completeRequest returns the same run fields beside the raw provider result. usage sums the reported token counts of every provider call of the run (a failed attempt included, through the report an error carries), cost is reported only when every call reported one in a single currency, and the claude and openrouter providers fill the optional ProviderCompletionResponse.report from the CLI envelope and the usage block. README.md, SKILL.md, the completeRequest passage of requests/README.md and llm --help describe it.'
       changes:
@@ -323,13 +323,14 @@ task:
         - WI-0031-20000000_OBJ-005
         - WI-0031-20000000_OBJ-006
         - WI-0031-20000000_OBJ-007
-        summary: 'Added tests/response-v2.test.ts with one marked test per executable case (14 tests, 14 markers). Re-pinned, without markers: the response schema identifiers and the help path in tests/llm.test.ts, the completeRequest declaration regex in tests/request-integration.test.ts and the confirmed requests/README.md line ranges [512, 513] and [518, 519] in tests/request-directories.test.ts. Changed the result assertion of WI-0018-10000000_TC-EXPORTED-API in tests/request.test.ts to compare content, toolCalls and decision.'
+        summary: 'Added tests/response-v2.test.ts with one marked test per executable case (14 tests, 14 markers). Re-pinned, without markers: the response schema identifiers and the help path in tests/llm.test.ts, the completeRequest declaration regex in tests/request-integration.test.ts and the confirmed requests/README.md line ranges [512, 513] and [518, 519] in tests/request-directories.test.ts. Changed the result assertion of WI-0018-10000000_TC-EXPORTED-API in tests/request.test.ts to compare content, toolCalls and decision. Changed the one comparison of the default-format and raw-format provider-error outputs in tests/cli.test.ts to remove runId, startedAt and durationMs from both before comparing (approved scope grant 733796c and amendment d7c11e6).'
         paths:
         - tests/response-v2.test.ts
         - tests/llm.test.ts
         - tests/request-integration.test.ts
         - tests/request-directories.test.ts
         - tests/request.test.ts
+        - tests/cli.test.ts
       testImplementations:
       - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-ACCEPTS
         path: tests/response-v2.test.ts
@@ -424,7 +425,7 @@ task:
         testCaseRefs:
         - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
         - WI-0031-10000000#test-case/WI-0031-10000000_TC-OPENROUTER-REPORT
-        status: partial
+        status: inconclusive
         target: claude CLI envelope and OpenRouter usage field names
         result: 'Field names (task step 2), checked without a paid provider call and without network access (curl returned 000 for docs.anthropic.com and openrouter.ai). claude: strings of the installed claude 2.1.346 binary (/home/michael/.local/share/claude/versions/2.1.346, searched with grep -a and strings -a) contain total_cost_usd, modelUsage, cache_creation_input_tokens and cache_read_input_tokens, and describe modelUsage as per-model usage keyed by model name; the binary also states that it keys the per-call counts like modelUsage. The nesting of usage under the result envelope and the names input_tokens and output_tokens were not confirmed from the binary and follow the request text and the Claude Code headless output format. openrouter: prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens, cost and model were NOT confirmed in this environment (no network, no local copy of the documentation); they follow the request text. No evidence suggested a different name, so
           no amendment was requested. npm run test:live:claude (not a gate) would confirm the claude names against the real CLI.'
@@ -432,10 +433,10 @@ task:
         type: cli-audit
         testCaseRefs:
         - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCOPE-AND-GATES
-        status: failed
+        status: passed
         target: the context branch, each gate through STATE gate-run
         command: npm run typecheck; npm run build; npm test
-        result: 'npm run typecheck and npm run build exited 0. npm test: 236 tests, 235 passed, 1 failed (.claude/.scratch/WI-0031/implementer-run5.txt). The failing test is tests/cli.test.ts "default, raw, and full formats serialize provider errors identically as JSON", outside ownedPaths and outside the named test changes of WI-0031_REQ_008_AC_001: it compares the stderr text of three runs byte for byte, and every response now carries its own runId, startedAt and durationMs. A scope request for tests/cli.test.ts and an amendment of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES follow this commit; the change is to compare the three outputs after removing the three generated fields.'
+        result: "After the final edit, each through STATE gate-run: npm run typecheck exit 0; npm run build exit 0; npm test exit 0 with 236 tests, 236 passed, 0 failed (.claude/.scratch/WI-0031/implementer-final-npm_test.txt). The one earlier failure, tests/cli.test.ts 'default, raw, and full formats serialize provider errors identically as JSON', is fixed under the approved scope grant (733796c) and the approved amendment of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES (d7c11e6): the test now parses the default-format and raw-format stderr JSON, removes runId, startedAt and durationMs from both and deep-equals the rest; no other assertion of tests/cli.test.ts changed."
     limitations:
     - The OpenRouter field names and the nesting of the claude usage object are not confirmed against provider documentation in this environment (see EXEC-FIELD-NAMES); the fake claude CLI and the stubbed fetch prove only the mapping of the fields they emit.
     - completeRequest returns the provider's own `report` beside the run fields (the raw result is returned unchanged); a call that fails still rejects with its error and returns no run fields (non-goal no-run-store-or-recording).
