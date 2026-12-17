@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0047",
+  "round": 1,
+  "commit": "29775135f9b172c86d8aefe0cb8bdba302ef1c20",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0047-10000000_TC-HELP",
+      "problem": "WI-0047_REQ_005_AC_001 says the help prints the defaults of --workspace (the current directory), --tools and --max-rounds, and that run requires --allow-command. The pass criteria check only the six option names, `read,list` and `20`; the case's own limitations line leaves the workspace default and the run requirement to review. A help text that omits both would still pass.",
+      "fix": "Add two assertions to the same test: the `agent -h` output contains `current directory`, and one of its lines contains both `run` and `--allow-command`. Remove the limitation line."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0047-10000000_TC-DOCUMENTATION",
+      "problem": "WI-0047_REQ_006_AC_001 lists the `error` stop reason, the exit statuses, the meaning of a round and that run requires --allow-command. The pass criteria check keyword presence only, and omit `error` and the exit statuses; the limitations line concedes this. A file that names `max_rounds` but never says it exits non-zero passes.",
+      "fix": "Add `error` as a stop-reason token and one pattern per file for the exit status (for example /exit(s| status)?[^.\\n]*1/i near `max_rounds`) to the same test, so each file is checked for the three stop reasons and an exit status."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "implementation step 1 and Decisions (ordering notes)",
+      "problem": "The plan calls WI-0031 `planned`, but `git show master:.docs/work-items/WI-0031/work-item.json` shows status `active`. WI-0031 rewrites src/complete.ts and the response contract in parallel, and the loop depends on `tool_calls_pending` with the calls at `output.value.tool_calls` and on the assistant message reaching `messageSink` (complete.ts lines 258-259). If WI-0031 lands first and changes that shape, the loop and the tests that script tool calls break.",
+      "fix": "In the implementation step, name WI-0031 as active, and tell the implementer to re-read the `tool_calls_pending` output shape of `complete` after rebasing and to adapt the loop to it (the loop and its tests are in ownedPaths), requesting an amendment only if a criterion's wording no longer fits."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-3"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The test cases were not run; the tests, source and schema they need do not exist yet. I checked the plan against src/complete.ts, src/claude-provider.ts, src/normalize.ts, src/workspace-tools.ts, src/cli.ts, src/cli/output.ts, src/cli/help.ts, tests/fixtures/fake-claude.mjs, tests/support/claude-guard.ts and tests/claude-provider.test.ts by reading them.",
+    "Which statuses `complete` returns when the claude provider rejects an undeclared tool name (the basis of the stopReason `error` outcome of TC-READ-ONLY-DEFAULT) was read from complete.ts but not run; any non-success, non-tool_calls_pending status ends the run with `error` under the plan, so the case holds either way.",
+    "Whether any existing test in tests/*.test.ts pins the parser result for a bare `agent` first argument: grep found none, but only a run of `npm test` after implementation confirms it."
+  ]
+}
