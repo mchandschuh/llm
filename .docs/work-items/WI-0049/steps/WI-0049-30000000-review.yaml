@@ -1,0 +1,112 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0049
+taskUid: WI-0049-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0049-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the child runs of agent rounds
+objective: Independently review the WI-0049 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0049/work-item.json
+  - .docs/work-items/WI-0049/steps/WI-0049-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0049/steps/WI-0049-20000000-implementation.yaml
+  - src/agent.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0034/work-item.json
+  - .docs/work-items/WI-0047/work-item.json
+  - schemas/agent-run/v1/agent-run.schema.json
+dependsOn:
+- WI-0049-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0049/steps/WI-0049-30000000-review.yaml
+  commitSubject: 'WI-0049: review(agent): inspect agent child runs'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0049
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review run-record/v2 and the store, the round and agent records, the absence of content and duplicate records, the child listing and --parent, the help, the documentation, the tests, scope
+      and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0049-20000000
+      result:
+        ref: WI-0049-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0049_REQ_001 holds: run-record/v2 is closed, run-record/v1 is unchanged, and the jsonl store validates each record against the version it names and still reports invalid lines.'
+      purpose: Verify the schema and the store.
+      required: true
+      evidenceRefs:
+      - WI-0049-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0049_REQ_002 and WI-0049_REQ_003 hold: each round leaves exactly one v2 child record (no completion record beside it), with the tool-call entries and no arguments, results or file content,
+        and the agent record carries the document runId and the summed usage and cost.'
+      purpose: Verify the agent recording.
+      required: true
+      evidenceRefs:
+      - WI-0049-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0049_REQ_004 to WI-0049_REQ_007 hold: `llm runs show` lists child runs as JSON lines with unchanged errors, `--parent` filters and rejects misuse, the help and documents describe the
+        behavior, `llm agent` output and exit status are unchanged also when the store fails, the diff stays in ownedPaths and outside every forbiddenFileWrites, and the gates pass.'
+      purpose: Verify the commands, documentation, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0049-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0049-20000000#result/implementation
+      purpose: Inspect the source, schema, tests, documents and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify custom store types or concurrent writers.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0049/steps/WI-0049-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

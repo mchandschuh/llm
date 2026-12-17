@@ -1,0 +1,291 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0049",
+  "status": "planned",
+  "title": "Record agent rounds as child runs of the agent run",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Record every round of `llm agent` as a child run of the agent run. Each provider round appends one record of the new closed schema run-record/v2 (run-record/v1 plus `toolCallDetails`) to the configured run store, with `parentRunId` set to the agent run's `runId`, the round's usage, cost, duration and stop reason, and one entry per tool call (name, argument digest, ok or error, duration; never arguments, results or file contents); the round's completion call adds no record of its own. The agent run appends one run-record/v1 record of its own, under the `runId` of its agent-run/v1 document, with the summed usage and cost of its rounds. The jsonl store keeps both versions, `llm runs show <run-id>` prints the record and then its child runs as JSON lines, and `llm runs` gains `--parent <run-id>`. README.md, SKILL.md and `llm runs -h` describe it; the agent-run/v1 document, `llm agent` output and exit statuses and the records of every other call are unchanged.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0049-agent-child-runs",
+      "created": false,
+      "rationale": "Isolates run-record/v2, the store change, the agent recording, the `llm runs` child listing and `--parent`, the documentation and the new tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision: \"Every round is part of the parent run record, so agent cost and quality are measured like any other\nrequest.\" This replaces a separate agent trace format.\n\n- Each provider round of `llm agent` appends a run record with `parentRunId` set to the agent run, carrying that\n  round's usage, duration, stop reason, and the tool calls made (names, argument digests, ok/error, durations;\n  never file contents).\n- The agent's own record carries the summed usage and cost of its rounds.\n- `llm runs show <agent-run-id>` lists child runs; `llm runs` gains `--parent <run-id>`.\n\nDepends on: WI-0047 (the loop being recorded); WI-0033 (record schema with parentRunId and the store); WI-0034\n(extends `llm runs` and `llm runs show`).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "e6aece157626e9c7986c58755f5c4c73145b08d8ec6db55b7f3386d748b8ef14"
+  },
+  "scope": [
+    {
+      "name": "run-record-v2",
+      "description": "Add schemas/run-record/v2/run-record.schema.json with the tool-call entries, and let the jsonl store of src/run-store.ts append and read run-record/v2 records beside run-record/v1 records.",
+      "reason": "Request: round records carry \"the tool calls made (names, argument digests, ok/error, durations; never file contents)\"; constraint: \"a changed shape is a new schema version.\""
+    },
+    {
+      "name": "agent-recording",
+      "description": "In the agent loop of src/agent.ts, append one run-record/v2 child record per provider round and one run-record/v1 record for the agent run with the summed usage and cost, to the configured run store.",
+      "reason": "Request: \"Each provider round of `llm agent` appends a run record with `parentRunId` set to the agent run\" and \"The agent's own record carries the summed usage and cost of its rounds.\""
+    },
+    {
+      "name": "runs-child-listing-and-filter",
+      "description": "Let `llm runs show <run-id>` print the record and its child runs as JSON lines, and add `--parent <run-id>` to `llm runs` with the `RunFilter` member `parentRunId` of src/run-filter.ts.",
+      "reason": "Request: \"`llm runs show <agent-run-id>` lists child runs; `llm runs` gains `--parent <run-id>`.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the child records, the agent record, the child listing and `--parent` in README.md, SKILL.md and `llm runs -h`.",
+      "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "agent-run-and-v1-contracts-unchanged",
+      "description": "Do not change the agent-run/v1 document or schema, the run-record/v1 schema, the response or request contracts, or how `complete`, chat turns, `completeRequest` and the CLI completion commands record their calls: a store failure of an agent run is not added to the agent-run/v1 document.",
+      "reason": "The request asks for agent records, a `show` listing and a filter. agent-run/v1 is closed and its `errors` holds the failures that ended the run; WI-0048 and WI-0050 also leave schemas/agent-run/ unchanged; a changed shape would be a new schema version.",
+      "forbiddenFileWrites": [
+        "schemas/agent-run/",
+        "schemas/run-record/v1/",
+        "schemas/response/",
+        "schemas/request/",
+        "src/types.ts",
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/request.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "later-and-neighbouring-items",
+      "description": "Add no `--tag` or `--agent` option to `llm agent`, no named agents (WI-0048), no agent sessions (WI-0050), no signals in `llm runs show` (WI-0037), no summaries, prune or export (WI-0035, WI-0043, WI-0044), no `llm runs` table column, and no root export to src/index.ts; child runs are listed one level deep.",
+      "reason": "Request: \"Unblocks: none.\"; those work items own these features, and the request names none of them.",
+      "forbiddenFileWrites": [
+        "src/index.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Request constraint: \"No new providers.\"",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "Do not change requests/README.md, requests/decisions.md or the bundled request assets, the `llm req` usage lines, src/cli/request-help.ts or tests/request-help.test.ts.",
+      "reason": "This item changes no request-bundle behavior; requests/README.md needs explicit human operator confirmation before it is modified (requests/decisions.md D12), and WI-0032_REQ_006_AC_002 pins the end of the shared `llm req` usage line.",
+      "forbiddenFileWrites": [
+        "requests/",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider or the network; the live suite is not run as evidence. Tests use tests/fixtures/fake-claude.mjs as it is, injected providers and invokers, and temporary directories and run store roots only, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/",
+        "tests/fixtures/fake-claude.mjs"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master; storage is local and nothing is sent anywhere except to the chosen provider.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0049_REQ_001",
+        "name": "run-record-v2",
+        "description": "schemas/run-record/v2/run-record.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-record/v2`: every member of run-record/v1 (WI-0033_REQ_001) with the same rules, `schema` being the v2 identifier, and the optional member `toolCallDetails`, an array of closed objects with the required members `name` (the tool name, a non-empty string), `argumentsDigest` (64 lowercase hexadecimal characters), `outcome` (`ok` or `error`) and `durationMs` (a non-negative integer), so that no member holds a tool call's arguments or result or the content of a file. The `jsonl` run store (WI-0033_REQ_003) must keep run-record/v2 records beside run-record/v1 records: `append` validates a record against the version its `schema` names and rejects, without writing anything, a record that names neither version or does not validate against the one it names; `read` and `iterate` return the valid records of both versions and report every line that is not a valid record of the version it names as an invalid line, as WI-0033_REQ_003 states. run-record/v1 does not change.",
+        "reason": "Request: each round record carries \"the tool calls made (names, argument digests, ok/error, durations; never file contents)\", and the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" run-record/v1 is closed and holds only the integer counts `toolRounds` and `toolCalls`, so the tool-call entries need a new version, and the store must keep it.",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_003",
+            "kind": "amends",
+            "reason": "The jsonl store validated every record against run-record/v1 only; it now validates each record against the version its `schema` names, run-record/v1 or run-record/v2, so the child records of agent rounds can be appended and read. Append-only writing, validation on read and the invalid-line report are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_001_AC_001",
+            "description": "Every example of schemas/run-record/v2/run-record.schema.json and a record with two `toolCallDetails` entries validate against run-record/v2 with Ajv 2020 and ajv-formats; run-record/v2 rejects a `toolCallDetails` entry that has a further member (`arguments`), an `argumentsDigest` that is not 64 lowercase hexadecimal characters, an `outcome` other than `ok` and `error`, or a negative `durationMs`, a record that lacks a member run-record/v1 requires, and a record with a member neither version defines; and run-record/v1 still rejects a record that has `toolCallDetails`."
+          },
+          {
+            "id": "WI-0049_REQ_001_AC_002",
+            "description": "A `jsonl` store in a temporary root to which a valid run-record/v1 record and a valid run-record/v2 record are appended returns each from `read` deep-equal to the appended one and yields both from `iterate`; appending a record that names run-record/v2 and has an invalid `toolCallDetails` entry rejects and leaves every file under the root byte for byte unchanged; and a line that names run-record/v2 but lacks `argumentsDigest` in an entry, added to a file the store wrote, is reported by `iterate` as an invalid line naming that file and its line number."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_002",
+        "name": "round-child-records",
+        "description": "Each provider round of `llm agent` (WI-0047_REQ_003), a round whose completion call failed included, must append exactly one run record to the configured run store (WI-0033_REQ_002): a run-record/v2 record whose `parentRunId` is the `runId` of the agent run (WI-0049_REQ_003) and whose `runId` is that of the round's completion call. Its `usage`, `cost`, `stopReason`, `status` and its other run-record/v1 members are those WI-0033_REQ_004 gives that completion call, except: `startedAt` is the start of the round's completion call and `durationMs` runs from it to the end of the round's last tool call (to the end of the completion call when the round performed no tool call); `toolCallDetails` holds one entry for each tool call the round passed to the workspace tools, in the order they were performed, with the tool `name`, `argumentsDigest` (the lowercase hexadecimal SHA-256 of the canonical serialization of WI-0032_REQ_002 of the call's `arguments`), `outcome` (`ok` when the tool resolved, `error` when it rejected) and `durationMs` (the time the call took); and `toolCalls` is the number of those entries. No record holds a tool call's arguments or result or the content of a file. The round's completion call appends no record of its own, so each round leaves exactly one record in the store.",
+        "reason": "Request: \"Each provider round of `llm agent` appends a run record with `parentRunId` set to the agent run, carrying that round's usage, duration, stop reason, and the tool calls made (names, argument digests, ok/error, durations; never file contents).\"",
+        "amends": [
+          {
+            "ref": "WI-0042_REQ_005",
+            "kind": "amends",
+            "reason": "A completion call that a budget refuses inside an `llm agent` round is recorded as that round's run-record/v2 child record (status `budget_exceeded`, `parentRunId` set) instead of a run-record/v1 record of its own; every other refused run is recorded as WI-0042_REQ_005 states."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_002_AC_001",
+            "description": "With the fake claude CLI replying in round 1 with a `list_directory` call and a `read_file` call of a file that does not exist, in round 2 with a `read_file` call of an existing file and in round 3 with a final answer, each reply reporting its own usage and cost, and with `LLM_RUN_STORE_ROOT` naming a temporary root, `llm agent --format=full <prompt>` adds exactly four records to the store; exactly three of them validate against run-record/v2 and have `parentRunId` equal to the `runId` the command printed, with three distinct `runId`s, `startedAt` in round order, `stopReason` `continue`, `continue` and `stop`, the `usage` and `cost` each round's reply reported, `toolCallDetails` names `[list_directory, read_file]`, `[read_file]` and `[]` with outcomes `[ok, error]`, `[ok]` and `[]`, each `argumentsDigest` equal to the SHA-256 of the canonical serialization of the arguments the reply gave, and `toolCalls` 2, 1 and 0, summing to the `toolCalls` of the printed document."
+          },
+          {
+            "id": "WI-0049_REQ_002_AC_002",
+            "description": "In a run whose one tool call takes at least 60 ms, that round's record has a `toolCallDetails` entry with `durationMs` of at least 50 and its own `durationMs` is at least that entry's; and a run whose provider fails every attempt appends exactly one round record, with `parentRunId` set, the status of the failed completion call (`attempts_exhausted`), an empty `toolCallDetails` and `toolCalls` 0."
+          },
+          {
+            "id": "WI-0049_REQ_002_AC_003",
+            "description": "After a run in which one marker string is the `content` argument of a `write_file` call and another is the content of a file a `read_file` call returns, neither marker appears in any file under the store root, while the round records hold an `argumentsDigest` for both calls."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_003",
+        "name": "agent-own-record",
+        "description": "Each `llm agent` run must append exactly one run record of its own, after the records of its rounds: a run-record/v1 record without `parentRunId` whose `runId` is the `runId` of the agent-run/v1 document the run reports. Its `usage` sums each token count over the run's round records, a member being present only when at least one round record has it, and its `cost` is `reported`, with the sum of the rounds' amounts and their one currency, only when the run has at least one round record and every round record's `cost` is `reported` in that currency, and `unknown` with null `amount` and `currency` otherwise (the rule of WI-0031_REQ_003 applied to the rounds). Its other members: `stopReason` is the document's `stopReason`; `status` is `success` for `final_answer`, `tool_rounds_exhausted` for `max_rounds`, and for `error` the `status` of the last round record when that is neither `success` nor `tool_calls_pending`, otherwise `provider_error`; `errorCodes` are the codes of the document's `errors` in order; `toolCalls` is the document's `toolCalls` and `toolRounds` the number of round records with status `tool_calls_pending`; `attempts`, `failedAttempts` and `correctionRetries` are the sums of those of the round records; `provider` and `model` are those of the last round record and `inputDigest` that of the first, each null when the run has no round record; `startedAt` is the start of the run and `durationMs` its whole duration; `schemaValid` is null and `tags` is `{}`.",
+        "reason": "Request: \"The agent's own record carries the summed usage and cost of its rounds.\" The child records name the agent run in `parentRunId`, and `llm runs show <agent-run-id>` reads the agent run by the `runId` the command prints, so the record's `runId` is the document's.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_003_AC_001",
+            "description": "In the three-round run of WI-0049_REQ_002_AC_001, whose replies report the costs 0.25, 0.5 and 0.125 USD and input and output token counts, the store holds exactly one record whose `runId` is the printed `runId`; it validates against run-record/v1, has no `parentRunId`, and has `usage` equal to the per-member sums of the three round records, `cost` `{ source: reported, amount: 0.875, currency: USD }` as WI-0031 shapes a reported cost, `status` `success`, `stopReason` `final_answer`, `toolCalls` 3, `toolRounds` 2 and `attempts` 3."
+          },
+          {
+            "id": "WI-0049_REQ_003_AC_002",
+            "description": "A run one of whose rounds reports no cost records an agent `cost` of source `unknown` with null `amount` and `currency`, while its `usage` still sums the rounds; a run stopped by `--max-rounds 2` records `status` `tool_rounds_exhausted`, `stopReason` `max_rounds` and the document's `toolCalls`; and a run whose provider fails every attempt records `status` `attempts_exhausted`, `stopReason` `error` and `errorCodes` equal to the codes of the document's `errors`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_004",
+        "name": "runs-show-child-runs",
+        "description": "`llm runs show <run-id>` must list the run's child runs: it prints on stdout the run's record and after it the record of every run whose `parentRunId` is that run ID, oldest `startedAt` first, each record as stored on one line of JSON, and exits 0. A run without child runs prints its record alone, on one line. The error envelopes and usage errors of WI-0034_REQ_003 do not change.",
+        "reason": "Request: \"`llm runs show <agent-run-id>` lists child runs\".",
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_003",
+            "kind": "amends",
+            "reason": "`llm runs show <run-id>` printed the record alone as JSON; it now prints the record and then the records of the run's child runs, each as one line of JSON (JSON lines, as `llm runs --format=jsonl` prints records), so a run without child runs still prints one JSON value that parses to its record. The error envelopes, exit statuses and usage errors are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_004_AC_001",
+            "description": "In a store holding the records of two three-round agent runs, `llm runs show <first agent run ID>` exits 0 and prints exactly four lines, the first parsing to the first agent run's record and the next three to its round records in round order, and none of the second run's records; `llm runs show <round run ID>` prints exactly one line, which parses to that round record; and `llm runs show` of an ID no record has still exits 1 with the `input_invalid` envelope on stderr and nothing on stdout."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_005",
+        "name": "runs-parent-filter",
+        "description": "`llm runs` must take `--parent <run-id>` (also `--parent=<run-id>`), which selects the runs whose `parentRunId` equals that run ID and combines with the other options as they combine with one another, through the new optional `RunFilter` member `parentRunId` of `selectRuns` (WI-0034_REQ_001). A record without `parentRunId` is never selected by it. `--parent` without a value and a repeated `--parent` are usage errors like those of the other options: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2.",
+        "reason": "Request: \"`llm runs` gains `--parent <run-id>`.\"",
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_002",
+            "kind": "amends",
+            "reason": "The options of `llm runs` gain `--parent <run-id>`, which was an unknown option (a usage error) before; every other option, format and error is unchanged."
+          },
+          {
+            "ref": "WI-0034_REQ_001",
+            "kind": "amends",
+            "reason": "The optional members of `RunFilter` gain `parentRunId`, which `llm runs --parent` passes to `selectRuns`; the other members and the ordering, limit and invalid-line rules are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_005_AC_001",
+            "description": "In a store holding the records of two three-round agent runs and the record of one `complete` call, `llm runs --parent <first agent run ID> --format=jsonl` prints exactly the first run's three round records, newest first, and exits 0; `--parent=<first agent run ID>` prints the same; `--parent <first agent run ID> --status success` prints only its final-answer round; `--parent <a round run ID>` prints nothing; and `selectRuns` with `{ parentRunId: <first agent run ID> }` returns the same three records."
+          },
+          {
+            "id": "WI-0049_REQ_005_AC_002",
+            "description": "`llm runs --parent` without a value and `llm runs --parent a --parent b` each exit 2 with a JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`) and nothing on stdout."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_006",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: that each round of `llm agent` appends a child run record whose `parentRunId` is the agent run's `runId`, with the round's usage, duration, stop reason and tool calls (name, argument digest, ok or error, duration; never arguments, results or file contents) as defined by schemas/run-record/v2/run-record.schema.json; that the agent run's own record carries the summed usage and cost of its rounds; that `llm runs show <run-id>` prints the record and then its child runs, one JSON line each; and `llm runs --parent <run-id>`. `llm runs -h` documents `--parent`.",
+        "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" requests/README.md describes request bundles and `llm req`, which this item does not change.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_006_AC_001",
+            "description": "README.md and SKILL.md each contain `parentRunId`, `schemas/run-record/v2/run-record.schema.json` and `--parent`, and describe the child record of each agent round with its tool-call entries and that they hold no file contents, the agent run's record with the summed usage and cost, and the child runs that `llm runs show` prints."
+          },
+          {
+            "id": "WI-0049_REQ_006_AC_002",
+            "description": "`llm runs -h` exits 0 and its stdout contains `--parent`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0049_REQ_007",
+        "name": "existing-behavior",
+        "description": "Apart from the records it appends, `llm agent` must keep its output, its agent-run/v1 document and its exit status, also when the run store cannot be resolved or rejects an append; the records of every other call stay run-record/v1 records as WI-0033 writes them; `llm runs` without `--parent` selects and prints what it did; and the existing test suite passes with only the test changes this plan names.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged. The request asks for records, a `show` listing and a filter only; agent-run/v1 and the records of other calls are outside it.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0049_REQ_007_AC_001",
+            "description": "A one-round `llm agent <prompt>` run that ends with a final answer, run once with `LLM_RUN_STORE_ROOT` naming a regular file (every append fails) and once with a relative `LLM_RUN_STORE_ROOT` (the store cannot be resolved), exits 0 with stdout exactly the answer text and nothing on stderr, and with `--format=full` prints an agent-run/v1 document with `stopReason` `final_answer`; and the record a `llm -p <prompt>` call appends names run-record/v1 and has neither `parentRunId` nor `toolCallDetails`."
+          },
+          {
+            "id": "WI-0049_REQ_007_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0049/; schemas/run-record/v1/, schemas/agent-run/, schemas/response/, schemas/request/, src/types.ts, src/complete.ts, src/chat.ts, src/request.ts and requests/ are unchanged; and no assertion of an existing test changes except the re-pinned expected text of `llm runs show` in tests/runs-command.test.ts, when that test compares the printed text rather than the parsed record."
+          }
+        ]
+      }
+    ]
+  },
+  "dependsOn": [
+    "WI-0047",
+    "WI-0033",
+    "WI-0034"
+  ],
+  "stepsPath": ".docs/work-items/WI-0049/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the run-record/v2 schema, the records of agent runs, the `--parent` option and the `RunFilter` member `parentRunId`, and lets `llm runs show` print child runs after the record. No existing schema, option or record of another call changes; `llm runs show` of a run without child runs still prints one JSON value of its record.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
