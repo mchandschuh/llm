@@ -44,7 +44,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -96,4 +96,190 @@ task:
         ref: scripts/install_agent_skill.mjs
         purpose: The installer the README section must describe.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 2 review of 2574b1e (merge base f57ed7e). The round 1 finding FIND-001 is resolved: the section now scopes
+      the refusal to <agent-skills>/llm/, says that the check runs after the npm steps, and says it does not cover the
+      npm prefix, where registration repoints an existing llm package link to this checkout and replaces an existing llm
+      package directory. This agrees with main(), installPackage(), ensureDirectory() and ensureLink() of
+      scripts/install_agent_skill.mjs and with the installer runs recorded in round 1 (EVID-004, EVID-005). The rest
+      of the section is unchanged from round 1 and still agrees with the script. Only README.md changed outside the
+      work item's records, and only inside the section. npm ci, npm run typecheck, npm run build and npm test (218
+      passed, 0 failed, 0 skipped) exit 0 through gate-run, sdlc work-item trace reports 8 rows and 0 gaps, and state
+      validate reports the work item valid. This build registers no work-item merge-check command, so there is no
+      merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. No high finding remains.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: '#criterion/CRIT-001'
+        status: satisfied
+        summary: >-
+          Counted in the section: no occurrence of cline; the installer command, the two link paths, npm ci, npm run
+          build, npm link, "safe to rerun" and "refuses to" occur once each. The added refusal sentences repeat no link
+          path or npm step. At the start commit the same counts fail (2 cline/skills lines, 2 installer commands, 2
+          rerun and refusal statements), so TC-NO-FIXED-PATHS, TC-EACH-FACT-ONCE and TC-NPM-STEPS fail without the
+          change.
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0030-90000000_FIND-001'
+      - criterionRef: '#criterion/CRIT-002'
+        status: satisfied
+        summary: >-
+          The argument, the install directory, the two links and their targets, the npm steps in the script's order,
+          the default prefix and the llm check agree with main(), installPackage(), npmPrefix(), verifyNpmLink() and
+          installSkill(). The refusal statement is scoped to the paths ensureDirectory() and ensureLink() check, and the
+          statement that it runs after the npm steps and does not cover the npm prefix agrees with the order in main().
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0030-90000000_FIND-001'
+          - '#finding/WI-0030-90000000_FIND-002'
+          - '#finding/WI-0030-90000000_FIND-005'
+      - criterionRef: '#criterion/CRIT-003'
+        status: satisfied
+        summary: >-
+          git diff master...HEAD changes README.md, inside the installer section only, and the three WI-0030 task
+          records. No forbiddenFileWrites path changed. README.md outside the section equals the merge base's. Each test
+          case has a recorded passing execution; no case is executable, so no marker or testImplementations entry is
+          required, and no test was added or modified. The baseline run entry of round 1 (FIND-004) is gone.
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0030-90000000_FIND-003'
+          - '#finding/WI-0030-90000000_FIND-004'
+    findings:
+      - id: WI-0030-90000000_FIND-001
+        severity: required
+        status: resolved
+        message: >-
+          Round 1, high. The section stated the refusal for the whole installer although npm link runs before the
+          refusal checks and can replace an unrelated llm package directory or repoint an llm package link. Resolved in
+          2574b1e: the sentence is scoped to <agent-skills>/llm/ and states the order and the npm prefix behavior, and
+          the record of TC-RERUN-REFUSAL now compares the whole script.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - WI-0030-20000000#result/implementation
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+      - id: WI-0030-90000000_FIND-002
+        severity: advisory
+        status: open
+        message: >-
+          Lesser, predates the work item. The installer changes the npm prefix before any refusal check, so a refused
+          run can leave the llm command repointed, and an unrelated llm package directory is lost without a warning. The
+          README now states this. The script is a non-goal here.
+        requestedChange: >-
+          Queued as the request draft WI-0030-reviewer-installer-npm-link-overwrites in requires-approval of the main
+          checkout (still present; no duplicate written).
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - WI-0030-20000000#result/implementation
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+      - id: WI-0030-90000000_FIND-003
+        severity: advisory
+        status: open
+        message: >-
+          Lesser. The command of TC-README-ONLY compares README.md with the tip of master. master moved again (WI-0051
+          added a Library API section), so the command as recorded exits 1 on 2574b1e; against the merge base f57ed7e it
+          exits 0. The branch changes nothing outside the section, and git merge-tree --write-tree master HEAD exits 0
+          with no conflict.
+        requestedChange: >-
+          Not pursued: the command passes as recorded once the branch is rebased onto master, and a clean rebase is
+          merged without a re-review.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - WI-0030-10000000#result/testCases
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+      - id: WI-0030-90000000_FIND-004
+        severity: advisory
+        status: resolved
+        message: >-
+          Lesser, round 1. The baseline run entry that counted as a passing execution of every case is no longer in the
+          verification list; every case has its own entry and sdlc work-item trace reports 0 gaps.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - WI-0030-20000000#result/verification
+        evidenceRefs:
+          - WI-0030-20000000#result/verification
+      - id: WI-0030-90000000_FIND-005
+        severity: informational
+        status: open
+        message: >-
+          Lesser, predates the work item. The section says to clone this repository and run the installer, but
+          package.json depends on the sibling checkouts file:../nodejs-common and file:../json-schema-authoring. The
+          Library API section that WI-0051 added to master already names this as an open consumption question.
+        requestedChange: >-
+          Not pursued: WI-0051's draft WI-0051-consumption-follow-up already covers installing outside sibling
+          checkouts.
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - WI-0030-20000000#result/implementation
+        evidenceRefs:
+          - WI-0030-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0030-20000000#result/implementation
+        source: repository
+        tier: inspection
+        claim: >-
+          git diff master...HEAD rewrites the installer section of README.md and records the implementation result. The
+          section was compared line by line with scripts/install_agent_skill.mjs, which is unchanged. Counts in the
+          section: cline 0; installer command, llm/SKILL.md, llm/schemas, npm ci, npm run build, npm link, "safe to
+          rerun", "refuses to" each 1.
+      - id: EVID-002
+        kind: validation
+        ref: WI-0030-20000000#result/verification
+        source: host
+        tier: cli-audit
+        claim: >-
+          Reproduced through gate-run: npm ci (node_modules not a link), npm run typecheck, npm run build and npm test
+          exit 0; npm test ran 218 tests, 218 passed, 0 failed, 0 skipped. sdlc work-item trace: 8 rows, 0 gaps, 0
+          unresolved. state validate: valid. work-item amendments: every requirement and criterion in force, no
+          amendment, no conflicting requirement.
+      - id: EVID-003
+        kind: command
+        ref: WI-0030-20000000#result/verification
+        source: host
+        tier: static
+        claim: >-
+          TC-README-ONLY: against the merge base f57ed7e the path list is README.md and the comparison of README.md
+          outside the section is empty; against the tip of master it exits 1 on the WI-0051 Library API lines. git
+          merge-tree --write-tree master HEAD exits 0 (2f9cfba).
+      - id: EVID-004
+        kind: command
+        ref: scripts/install_agent_skill.mjs
+        source: agent
+        tier: integration
+        claim: >-
+          Round 1 evidence, relied on and not repeated: with npm 11.19.0 and an isolated HOME, skills directory and npm
+          prefix, an unrelated directory <prefix>/lib/node_modules/llm was replaced by a link with exit 0, and a run
+          from a second checkout repointed the llm package and command before exiting 1 at the existing SKILL.md link.
+          Refusals at <agent-skills>/llm/ exit 1 with a Refusing message.
+    limitations:
+      - >-
+        The installer was not run again in round 2; the claims about the npm prefix rest on the round 1 runs (npm
+        11.19.0, Linux) and on the script source.
+      - The git clone line of the section and a fresh clone without the sibling checkouts were not run.
+      - No merge-check command is registered in this sdlc build.
+      - The combined tree of this branch and current master was not built or tested; only git merge-tree was run.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0030-90000000_EXEC-REVIEW-2
+      status: succeeded
