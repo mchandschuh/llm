@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -107,4 +107,90 @@ task:
         ref: .docs/work-items/WI-0054/steps/WI-0054-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 1 review of branch tip 44442c4 (merge base a9d5837 = master tip). Accepted: no high finding. The branch adds src/response-fixtures.ts (re-exported from src/testing.ts), samples/response-fixtures-adapter.mjs, tests/response-fixtures.test.ts, tests/fixtures/response-v1-15f0aad.schema.json, the README.md section Consumer fixtures and schema compatibility with the replaced one-value sentence and the extended Testing exports part, a SKILL.md passage, one re-pinned line in tests/scripted-provider.test.ts, and the task records. Nothing under schemas/ and none of package.json, package-lock.json, src/index.ts, src/types.ts, src/complete.ts, src/request.ts, tests/samples.test.ts and tests/library-api.test.ts changed (git diff --stat master...HEAD over those paths is empty); git diff --check master...HEAD exits 0. Gates through STATE gate-run on 44442c4: [ -L node_modules ] || npm ci, npm run typecheck and npm run build exit 0; npm test exits 0 with 455 tests, 455 passed, 0 failed, 0 skipped, including the eight WI-0054-10000000 tests and the unchanged tests/samples.test.ts, which ran the new sample (outputs .claude/.scratch/WI-0054/reviewer-gate-*.txt); sdlc work-item validate --work-item WI-0054 --json through STATE gate-run exits 0 with valid true (reviewer-validate.txt; a first attempt stalled for eight minutes in git ls-remote of origin and was stopped and rerun, the rerun took seconds). Trace: sdlc work-item trace exits 1 with 31 gaps that are the known strategy-form artifact (coverage refs written as #result/testCases/<id>, acceptanceCriterionRefs without acceptanceCriterion inputs; the same on completed WI-0052 and WI-0053 and already drafted as WI-0051-implementer-trace-coverage-refs); the join by hand is complete and clean: COV-001 covers REQ_001_AC_001 to AC_006 with TC-EXPORTS (AC_001), TC-SCHEMA-VALID (AC_002), TC-SCENARIO-CONTENT (AC_003), TC-CURRENT-IS-REAL (AC_004), TC-UNKNOWN-INPUT (AC_005), TC-DOCS-FIXTURES (AC_006) and TC-QUALITY-GATES; COV-002 covers REQ_002_AC_001 (TC-COMPAT-TABLE) and AC_002 (inspection TC-COMPAT-TABLE-RELEASED, EXEC-COMPAT-RELEASED passed); COV-003 covers REQ_003_AC_001 (TC-ADAPTER-SAMPLE) and AC_002 (TC-DOCS-FIXTURES); COV-004 covers REQ_004_AC_001 with the operational TC-QUALITY-GATES (EXEC-GATES and EXEC-DIFF-SCOPE passed). Each of the eight executable cases has exactly one testImplementations entry and exactly one marker directly above a test whose title contains the id, at tests/response-fixtures.test.ts lines 89, 109, 153, 221, 258, 282, 315 and 359; the inspection and operational cases have no marker; no marker is orphaned or duplicated. No test case was added during implementation. The only existing test changed is the Object.keys assertion of WI-0052-10000000_TC-SUBPATH-EXPORT, one line, no marker added: a re-pin that follows the declared amendment of WI-0052_REQ_001 and WI-0052_REQ_001_AC_001 by WI-0054_REQ_001 (sdlc work-item amendments WI-0054 lists both amends links; every WI-0054 requirement is in force). sdlc work-item merge-check is not registered in this build. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'src/testing.ts adds one value re-export line and one type re-export line; its runtime exports are exactly createScriptedProvider, FIXTURE_RESPONSE_VERSIONS, FIXTURE_SCENARIOS, requestFixture and responseFixture (TC-EXPORTS compares the sorted names, the two lists in order, the absence of all four names from the root module and from the text of src/index.ts, and the package.json exports keys; the implementer also imported llm/testing by package name after the build). The fixtures are plain data built in the module and each call returns a structuredClone. I checked the content by reading: v1 is built from the six members of the 15f0aad shape and only for structured-success, invalid-output and missing-usage-cost; cancellation and tool-use in v1, an unknown scenario and an unknown version throw an Error that names the value (TC-UNKNOWN-INPUT, including undefined). TC-SCHEMA-VALID compiles request/v1, response v2 and v3 from schemas/ and the committed copy of the 15f0aad response/v1 on its own validator, asserts 13 own-version passes, 26 cross-version failures and that each v1 fixture with toolRounds, toolCalls and toolResults added fails the copy; I confirmed with cmp that the copy is byte-identical to git show 15f0aad:schemas/response/v1/response.schema.json and that that schema requires exactly schema, status, output, failedAttempts, iterations and errors. TC-CURRENT-IS-REAL runs complete with createScriptedProvider and an in-memory store for each scenario (a tool invoker for tool-use, an aborted signal for cancellation, a function script that never satisfies the schema for invalid-output, a reply without usage or cost for missing-usage-cost) and deep-compares the response with the v3 fixture apart from runId, startedAt and durationMs, then relates v2 and v1 to v3 by deep equality; a hand-written v3 value that differed from real output would fail it. Scenario content (status, null output, CANCELLED, tool counts, usage {} and the unknown cost, absent usage and cost in v1) is asserted per version in TC-SCENARIO-CONTENT. The re-pin follows the declared amendment of WI-0052_REQ_001 and WI-0052_REQ_001_AC_001 and changes nothing else in tests/scripted-provider.test.ts (git diff shows one changed line).'
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'I checked every row of the table against git myself. git show <ref>:src/types.ts gives REQUEST_SCHEMA request/v1 at every ref and RESPONSE_SCHEMA response/v1 at 15f0aad, 0.3.0, 0.3.1 and 0.4.0, response/v2 at 0.5.0 and response/v3 at HEAD; package.json versions are 0.1.0 (15f0aad), 1.0.0 (0.3.0), 0.3.1 (0.3.1, 0.4.0, 0.5.0 and HEAD); the tag commits are 0985a4c, 51984b6, ef4c4b9 and 44c238b as the table shows. git diff over schemas/request and schemas/response: 15f0aad..0.3.0 changes request/v1 (plus request.schema.md) and response/v1; 0.3.0..0.3.1 changes nothing there; 0.3.1..0.4.0 changes only request/v1 (13 insertions, 13 deletions: systemPrompt dropped from required and allowed null, default provider openrouter to claude, default model openai/gpt-5.6-luna to sonnet for claude); 0.4.0..0.5.0 adds only schemas/response/v2 (1108 lines); 0.5.0..HEAD adds only schemas/response/v3. response/v1 at 15f0aad has no cancelled, tool_calls_pending, tool_rounds_exhausted, tool_invocation_error or unvalidated and at 0.3.0 has them; its required list at 15f0aad has the six members. The README note therefore agrees with the history, and the Response accepted column none rests on the implementer recorded search for any reader of a response at each ref (EXEC-COMPAT-RELEASED and implementer-reader-search.txt); I did not repeat that search, see the limitations. TC-COMPAT-TABLE checks the six rows, the seven columns, the unreleased row against REQUEST_SCHEMA and RESPONSE_SCHEMA read from src/types.ts, every directory of schemas/request and schemas/response, and the sentence that the tag or the commit identifies a package version. The sample imports only ../dist/testing.js, defines a strict adapter that compares the member set (so a v1 document with toolRounds added is rejected) and a version-aware adapter keyed on schema, and prints one line; TC-ADAPTER-SAMPLE runs it as a child with HOME and the run-store root at empty temporary directories, asserts exit 0, empty stderr, one line, 3 of 3, 0 of 10, 13 of 13, one status per scenario across its versions, the exact import list and that both directories stay empty. README.md links it in the section (TC-DOCS-FIXTURES), the section states the v1 shape, the three scenarios and the request fixtures following the current request/v1 only, the Testing exports part lists the new names as experimental outside the stable and experimental root lists, and the one-value sentence is replaced.'
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0054-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'git diff --name-only master...HEAD lists only paths of the implementation task ownedPaths (src/testing.ts, src/response-fixtures.ts, samples/response-fixtures-adapter.mjs, tests/response-fixtures.test.ts, tests/fixtures/response-v1-15f0aad.schema.json, tests/scripted-provider.test.ts, README.md, SKILL.md), the implementation task record and the test strategy record (status defined to awaiting-review, the usual hand-over). No path under schemas/ and none of the forbiddenFileWrites of the non-goals changed; tests/samples.test.ts and tests/library-api.test.ts are untouched; the only existing test with a changed line is the export-list re-pin, with no marker added. The fixtures, the sample and the tests use no real provider, claude CLI or network (tests/claude-guard.ts, run-store-guard.ts and budget-guard.ts are imported by npm test and the suite passes), and the tests use an in-memory run store and temporary directories removed in finally blocks; nothing depends on ordering. Gates pass as recorded in the summary. Fail-without-change: the implementer recorded the run with the production change reverted, 17 tests, 8 passed, 9 failed, all eight new tests and the re-pinned test failing; by reading, each test would fail if its behavior broke (a v1 fixture with a tool member, a v2 label on a v3 document, an invented v3 value, a table without a row, a missing README sentence or a strict adapter that checks only schema each fail a named assertion).'
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0054-30000000_FIND-002'
+      - '#finding/WI-0054-30000000_FIND-003'
+    findings:
+    - id: WI-0054-30000000_FIND-001
+      severity: informational
+      status: open
+      message: 'The released rows of the table and the none in Response accepted rest on an inspection of the history at the time of the work item (the strategy states this limitation); no test reads git, by design, so a later tag is not checked automatically. Not pursued: it is a stated, accepted limitation of the plan, and the table says which refs it covers.'
+      requestedChange: None for this work item.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0054-20000000#result/implementation
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+    - id: WI-0054-30000000_FIND-002
+      severity: informational
+      status: open
+      message: 'sdlc work-item trace exits 1 with 31 gaps because of the strategy form (coverage refs as #result/testCases/<id>, criteria named in acceptanceCriterionRefs rather than acceptanceCriterion inputs); the same on WI-0052 (32 gaps) and WI-0053, both complete. The hand join is complete and clean. The sdlc defect is already drafted as WI-0051-implementer-trace-coverage-refs in the proposal-only drafts directory, so no new draft was written.'
+      requestedChange: None for this work item.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0054-20000000#result/implementation
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+    - id: WI-0054-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command, so no merge-check result is recorded. Separately, sdlc work-item validate run through STATE gate-run once stalled for eight minutes in git ls-remote --exit-code --heads origin refs/heads/master (the same call returned in under a second when run directly); it was stopped and rerun. This is the already drafted WI-0046-integrator-validate-ls-remote-failure area (a remote call in validation), not pursued as a new draft.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0054-20000000#result/implementation
+      evidenceRefs:
+      - WI-0054-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0054-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at 44442c4: 10 files, 1395 insertions, 9 deletions; the fixture module, sample, copy of the 15f0aad schema, test file, README and SKILL.md additions, one re-pinned test line and the task records. Nothing under schemas/ and no forbidden file changed.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0054-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Gates run through STATE gate-run by the reviewer on 44442c4: npm ci check, npm run typecheck, npm run build exit 0; npm test exit 0 (455 tests, 455 passed, 0 failed, 0 skipped); sdlc work-item validate valid true; git diff --check exit 0.'
+    limitations:
+    - All evidence is local and provider-free; nothing proves consumption by Vector or langgraph-exec or that a package of response v1 or v2 accepts these fixtures.
+    - 'The reader search behind none in the Response accepted column and the mutation check of the fail-without-change proof were not repeated by the reviewer: I rechecked every other cell of the table and the notes against git, and accepted the implementer recorded search and fail-before run together with a reading of each assertion.'
+    - sdlc work-item trace reports gaps that stem from the strategy form (FIND-002); the trace was joined by hand.
+    - This sdlc build registers no work-item merge-check command.
+    nonClaims:
+    - This review does not approve publication, consumption by Vector or langgraph-exec, production readiness or any real provider behavior.
+    executionReceipt:
+      executionId: WI-0054-30000000_EXEC-REVIEW-1
+      status: succeeded

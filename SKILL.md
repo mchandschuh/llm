@@ -1118,6 +1118,18 @@ call after the last response of an array rejects with an `LlmFailure`
 (pass your own `runStore` in a test). See `README.md` "Scripted provider for
 tests: `llm/testing`" and `samples/scripted-provider.mjs`.
 
+The same subpath exports versioned consumer fixtures, so that a consumer can
+test its adapter against every response version without a provider:
+`FIXTURE_SCENARIOS` (`structured-success`, `invalid-output`, `cancellation`,
+`tool-use`, `missing-usage-cost`), `FIXTURE_RESPONSE_VERSIONS` (`v1`, `v2`,
+`v3`), `requestFixture(scenario)` and `responseFixture(scenario, version)`.
+`v3` equals what `complete` returns, `v2` is `response/v2` of tag 0.5.0, and `v1`
+is the closed six-member shape at commit 15f0aad that shows only three
+scenarios. An unknown scenario or version throws. `README.md` "Consumer
+fixtures and schema compatibility" has the table of the schema versions that
+each tag produces and accepts, and `samples/response-fixtures-adapter.mjs` is
+the adapter test against both versions.
+
 ### Chat sessions
 
 `chatFactory.createSession` accepts a request, injected provider/tool boundary,

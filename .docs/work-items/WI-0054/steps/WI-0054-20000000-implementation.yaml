@@ -88,7 +88,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -170,4 +170,122 @@ task:
       - 'Record the inspection of COMPAT-TABLE-RELEASED in the implementation result: the output of `git diff <ref-a> <ref-b> --stat -- schemas/request/v1 schemas/response/v1 schemas/response/v2` for each pair of consecutive rows (15f0aad, 0.3.0, 0.3.1, 0.4.0, 0.5.0), of `git show <ref>:src/types.ts` (the two constants) and `git show <ref>:package.json` for each ref, and the row or note sentence each agrees with.'
       - 'WI-0053 has landed on the primary branch: rebase onto the primary branch before editing README.md and SKILL.md, keep its README text and place this work item''s lines beside it. If another work item that edits README.md, SKILL.md, src/testing.ts or tests/scripted-provider.test.ts landed first, do the same; keep its additions and place this work item''s lines beside them; if it moved or replaced code this task changes, request the paths where that code now lives with `STATE scope-request` and the wording of each criterion and test case that names the old place with `STATE amend-request`; do not flag the work item for it.'
       - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result as the evidence of WI-0054-10000000_TC-QUALITY-GATES, together with the import of llm/testing by package name after the build, a call of both fixture functions, and the `git diff master...HEAD --stat` scope inspection that the case names.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: Added src/response-fixtures.ts (FIXTURE_SCENARIOS, FIXTURE_RESPONSE_VERSIONS, requestFixture, responseFixture and the types FixtureScenario, FixtureResponseVersion, FixtureResponse), re-exported from src/testing.ts beside createScriptedProvider; the fixtures are plain data built in the module, returned as new copies, with v3 equal to what complete returns for requestFixture(scenario) with a scripted provider (apart from runId, startedAt and durationMs), v2 the same document with the response/v2 identifier, and v1 the six-member shape at 15f0aad for structured-success, invalid-output and missing-usage-cost only. README.md gained the section 'Consumer fixtures and schema compatibility' (exports, scenarios, versions, the request-fixture limit, the compatibility table of six rows with the in-place changes of request/v1 and response/v1, and the link to the sample), the one-value sentence of the scripted provider section was replaced, and the Testing exports part of Library API lists the new names as experimental; SKILL.md names the fixtures. samples/response-fixtures-adapter.mjs shows a strict six-member v1 adapter and a version-aware adapter over all thirteen fixtures. tests/fixtures/response-v1-15f0aad.schema.json is a byte copy of schemas/response/v1/response.schema.json at 15f0aad. Eight marked tests in the new tests/response-fixtures.test.ts; the export list in tests/scripted-provider.test.ts was re-pinned.
+      changes:
+      - id: WI-0054-20000000_CHANGE-001
+        type: production-code
+        summary: 'New src/response-fixtures.ts and the re-export in src/testing.ts. No other source file changed: src/index.ts, src/types.ts, src/complete.ts, src/request.ts, schemas/ and package.json are untouched.'
+        objectiveRefs:
+        - WI-0054-20000000_OBJ-001
+        paths:
+        - src/response-fixtures.ts
+        - src/testing.ts
+      - id: WI-0054-20000000_CHANGE-002
+        type: documentation
+        summary: 'README.md: new section ''Consumer fixtures and schema compatibility'' after the scripted provider section, the replaced one-value sentence and the extended Testing exports part; SKILL.md: a passage that names the fixtures.'
+        objectiveRefs:
+        - WI-0054-20000000_OBJ-002
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0054-20000000_CHANGE-003
+        type: test-code
+        summary: New samples/response-fixtures-adapter.mjs (imports only ../dist/testing.js; run by tests/samples.test.ts, which is unchanged), the copy tests/fixtures/response-v1-15f0aad.schema.json and the new tests/response-fixtures.test.ts with eight marked tests.
+        objectiveRefs:
+        - WI-0054-20000000_OBJ-001
+        - WI-0054-20000000_OBJ-002
+        paths:
+        - samples/response-fixtures-adapter.mjs
+        - tests/fixtures/response-v1-15f0aad.schema.json
+        - tests/response-fixtures.test.ts
+      - id: WI-0054-20000000_CHANGE-004
+        type: test-code
+        summary: 'Re-pin of tests/scripted-provider.test.ts (TC-SUBPATH-EXPORT of WI-0052): the expected Object.keys of the testing module are now the five names of WI-0054_REQ_001_AC_001; no marker, title or other line changed (WI-0054_REQ_001 amends WI-0052_REQ_001 and WI-0052_REQ_001_AC_001).'
+        objectiveRefs:
+        - WI-0054-20000000_OBJ-003
+        paths:
+        - tests/scripted-provider.test.ts
+      testImplementations:
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-EXPORTS
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-EXPORTS exports the scripted provider and the four fixture names from the testing module and keeps them off the root
+        traceMarker: WI-0054-10000000_TC-EXPORTS
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-SCHEMA-VALID
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-SCHEMA-VALID validates every fixture against its own schema and against no other version
+        traceMarker: WI-0054-10000000_TC-SCHEMA-VALID
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-SCENARIO-CONTENT
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-SCENARIO-CONTENT shows the named scenario in each fixture, with v1 lacking usage and cost
+        traceMarker: WI-0054-10000000_TC-SCENARIO-CONTENT
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-CURRENT-IS-REAL
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-CURRENT-IS-REAL equals the real output for v3 and relates v2 and v1 to it
+        traceMarker: WI-0054-10000000_TC-CURRENT-IS-REAL
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-UNKNOWN-INPUT
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-UNKNOWN-INPUT rejects an unknown scenario or version with an Error that names it
+        traceMarker: WI-0054-10000000_TC-UNKNOWN-INPUT
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-COMPAT-TABLE
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-COMPAT-TABLE checks the compatibility table against the schemas and constants of the checkout
+        traceMarker: WI-0054-10000000_TC-COMPAT-TABLE
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-DOCS-FIXTURES
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-DOCS-FIXTURES documents the fixtures and links the sample in the README and SKILL.md
+        traceMarker: WI-0054-10000000_TC-DOCS-FIXTURES
+      - testCaseRef: WI-0054-10000000#test-case/WI-0054-10000000_TC-ADAPTER-SAMPLE
+        path: tests/response-fixtures.test.ts
+        selector: WI-0054-10000000_TC-ADAPTER-SAMPLE runs the adapter sample against both versions
+        traceMarker: WI-0054-10000000_TC-ADAPTER-SAMPLE
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0054-20000000_OBJ-001
+      - WI-0054-20000000_OBJ-002
+      - WI-0054-20000000_OBJ-003
+      tests:
+      - id: WI-0054-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-EXPORTS
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-SCHEMA-VALID
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-SCENARIO-CONTENT
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-CURRENT-IS-REAL
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-UNKNOWN-INPUT
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-COMPAT-TABLE
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-DOCS-FIXTURES
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-ADAPTER-SAMPLE
+        command: tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/response-fixtures.test.ts tests/scripted-provider.test.ts
+        status: passed
+        result: 'Run with the production change reverted (src/testing.ts, README.md and SKILL.md checked out, src/response-fixtures.ts and the sample removed): 17 tests, 8 passed, 9 failed; all eight new WI-0054 tests failed, and so did the re-pinned WI-0052-10000000_TC-SUBPATH-EXPORT; the eight other tests of tests/scripted-provider.test.ts passed either way because they do not touch the export list (output .claude/.scratch/WI-0054/implementer-fail-without-change.txt). With the change restored (files compared byte for byte with a backup) all 17 passed. No new test passes without the production change.'
+      - id: WI-0054-20000000_EXEC-COMPAT-RELEASED
+        type: inspection
+        testCaseRefs:
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-COMPAT-TABLE-RELEASED
+        command: 'for each ref of 15f0aad, 0.3.0, 0.3.1, 0.4.0, 0.5.0: git show <ref>:src/types.ts (REQUEST_SCHEMA, RESPONSE_SCHEMA), git show <ref>:package.json, git ls-tree -r --name-only <ref> schemas, git show <ref>:src/schema.ts, git grep of the response schema and AnyLlmResponse in src; git diff <ref-a> <ref-b> --stat -- schemas/request/v1 schemas/response/v1 schemas/response/v2 for each consecutive pair; git diff 0.3.1 0.4.0 -- schemas/request/v1/request.schema.json; the required members, status enum, error codes and phases of response/v1 at 15f0aad and 0.3.0'
+        status: passed
+        result: 'The README rows and notes agree with the refs (full command output in .claude/.scratch/WI-0054/implementer-compat-inspection.txt). Versions: types.ts at 15f0aad, 0.3.0, 0.3.1 and 0.4.0 has REQUEST_SCHEMA request/v1 and RESPONSE_SCHEMA response/v1, at 0.5.0 request/v1 and response/v2, at HEAD request/v1 and response/v3. package.json version: 15f0aad 0.1.0, 0.3.0 1.0.0, 0.3.1 0.3.1, 0.4.0 0.3.1, 0.5.0 0.3.1, HEAD 0.3.1. Commits of the tags: 0985a4c, 51984b6, ef4c4b9, 44c238b. src/schema.ts compiles schemas/request/v1/request.schema.json at every ref and the response file named by the response constant (response/v1 up to 0.4.0, response/v2 at 0.5.0), and uses the response validator only on the response that the package builds (validateResponse(result) in complete); git grep of responseSchema, AnyLlmResponse and the response identifiers in src at each ref finds no reader of a stored or received response, so the Response accepted column is none. Persisted state was checked too, because a persisted response would be read back: src/chat-session-store.ts (0.3.0, 0.4.0, 0.5.0 and HEAD) stores and validates a chat-session document (chat-session/v1, and chat-session/v2 for agent sessions at HEAD) of a request and messages, never a response document, and checks the chat-session schema member, not a response schema; src/run-record.ts and src/run-store.ts (0.5.0 and HEAD) store a run record, which carries run fields of a response but is its own schema (run-record) and is not a response document; the files that read files or parse JSON in src at 0.3.0, 0.4.0, 0.5.0 and HEAD are listed in .claude/.scratch/WI-0054/implementer-reader-search.txt and none of them parses a response. Fact check of the row heading: git merge-base --is-ancestor 15f0aad 0.3.0 succeeds and git tag --contains 15f0aad lists 0.3.0, 0.3.1, 0.4.0 and 0.5.0, so 15f0aad precedes the first tag. Diffs: 15f0aad..0.3.0 changes request/v1 (345 lines), request.schema.md and response/v1 (352 lines); 0.3.0..0.3.1 nothing; 0.3.1..0.4.0 only request/v1 (13 insertions, 13 deletions: systemPrompt dropped from required and allowed null, default provider openrouter to claude, default model openai/gpt-5.6-luna to sonnet for claude); 0.4.0..0.5.0 only a new schemas/response/v2 file (1108 lines); 0.5.0..HEAD no change under the three directories. response/v1 at 0.3.0 requires toolRounds, toolCalls and toolResults, has the status values cancelled, tool_calls_pending, tool_rounds_exhausted, tool_invocation_error and unvalidated and the error codes TOOL_CALL_INVALID, TOOL_SCHEMA_INVALID, TOOL_SCHEMA_VALIDATION_FAILED, TOOL_RESULT_INVALID and CANCELLED and the phases tool-validation, tool-invocation and cancellation that 15f0aad lacks; request/v1 at 15f0aad has the members schema, provider, model, thinking, maxFailedAttempts, maxIterations, credentials, task, systemPrompt, taskSchema, files and outputSchema with task, taskSchema and outputSchema strings, and at 0.3.0 adds messages and toolOptions with task a string or an object and taskSchema and outputSchema objects.'
+      - id: WI-0054-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-QUALITY-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+        status: passed
+        result: 'After the final edit of code and documentation each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test (455 tests, 455 passed, 0 failed, 0 skipped; tests/samples.test.ts ran the new sample with the others) and git diff --check. Output under .claude/.scratch/WI-0054/implementer-gate-*.txt. After npm run build, import(''llm/testing'') by package name from the repository root lists FIXTURE_RESPONSE_VERSIONS, FIXTURE_SCENARIOS, createScriptedProvider, requestFixture and responseFixture, and requestFixture(''tool-use'') and responseFixture(''tool-use'', ''v3'') return documents (.claude/.scratch/WI-0054/implementer-package-import.txt).'
+      - id: WI-0054-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0054-10000000#test-case/WI-0054-10000000_TC-QUALITY-GATES
+        command: git diff --cached master --stat (the staged change of the commit)
+        status: passed
+        result: 'The staged change against master touches only src/response-fixtures.ts (new), src/testing.ts (3 added lines), samples/response-fixtures-adapter.mjs (new), tests/response-fixtures.test.ts (new), tests/fixtures/response-v1-15f0aad.schema.json (new, a byte copy of git show 15f0aad:schemas/response/v1/response.schema.json), tests/scripted-provider.test.ts (one changed line: the expected Object.keys of the testing module), README.md, SKILL.md, the implementation and test-strategy task records (status only for the strategy). Nothing under schemas/ changed and package.json, package-lock.json, src/index.ts, src/types.ts, src/complete.ts, src/request.ts, tests/samples.test.ts and tests/library-api.test.ts are unchanged (git diff --cached master --stat over those paths is empty). The work-item.json status was already active from the start commit.'
+    limitations:
+    - The tests run the built sample, so TC-ADAPTER-SAMPLE needs npm run build first, as tests/samples.test.ts does.
+    - v1 and v2 are no longer emitted, so their fixtures are proven by the schemas and by their relation to v3, not by running a package of those versions.
+    - 'The request fixtures follow the current request/v1 only: the tool-use and cancellation requests use toolOptions and the output schema of the other fixtures is an object, which request/v1 at 15f0aad does not have; they are validated against the current request/v1 only.'
+    - The released rows of the table are an inspection of the history at the time of the work item; the table is not regenerated when a tag is added.
+    - Local gates do not prove consumption by Vector or langgraph-exec.
