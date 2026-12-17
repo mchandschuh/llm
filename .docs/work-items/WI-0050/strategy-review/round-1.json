@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0050",
+  "round": 1,
+  "commit": "fd2f957f353eddad08669cdc8f3644c1e8a25a06",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0050_REQ_007_AC_001 / WI-0050-10000000_TC-HELP-AND-DOCUMENTATION",
+      "problem": "The criterion says README.md and SKILL.md each state that tool calls and tool results are kept in order, that the workspace, tools and allowlist are stored and reused, and that the other kind of session is rejected. The test asserts only the tokens `llm agent -c`, `--print-chat-id`, `llm agent --continue`, `LLM_CHAT_ID` and `chat-session/v2`. Those three statements are left to the reviewer, so the criterion could pass the test while a document omits them.",
+      "fix": "In the pass criteria, add one stable token per statement that the implementer must also write (for example `allowlist` near `stored`, and `llm <prompt>` near `rejected`), or accept that the reviewer judges them, as the criteria already say."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0050-20000000 step Store",
+      "problem": "The Store step suggests turning the persisted-session type into a union. `PersistedChatSession` and `ChatSessionToPersist` are exported from src/index.ts (and listed in tests/library-api.test.ts), and src/index.ts is a forbidden write. Changing their shape would change the public library types, which nothing in the request asks for, and no test pins it.",
+      "fix": "Say in the step that the exported names keep their chat-session/v1 shape, and that the union is a new non-exported type (or an added `PersistedAgentSession` that is not re-exported) used by `save`, `load` and the two commands."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0050-10000000_TC-STORED-SETTINGS",
+      "problem": "The case needs an `<exe>` whose run creates a file in its working directory, and `run_command` requires `argv[0]` to equal the allowlist entry exactly. The case does not say how `<exe>` is chosen. A bare name such as `touch` depends on PATH and the host. The test file is therefore left to guess, though `process.execPath` with arguments, as tests/agent-command.test.ts does, would be deterministic.",
+      "fix": "In step 1, name the executable `process.execPath` (stored as `allowCommands: [process.execPath]`), with the `run_command` arguments that create the file written in the fake's reply."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-2"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-3"],
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "Nothing was executed: the plan describes tests of code that does not exist yet (the session options, the v2 schema, the store support). Facts about src/agent.ts, src/cli/agent-command.ts, src/cli/arguments.ts, src/chat-session-store.ts, src/cli/chat-command.ts, src/claude-provider.ts and tests/fixtures/fake-claude.mjs were read on master, where WI-0047 is complete, not in the planning worktree, which predates WI-0047.",
+    "Whether the fake claude CLI's tool-call envelope shape and the `<toolCalls>` / `<message role=\"tool\">` stdin projection match the pass criteria exactly was read from src/claude-provider.ts, not run.",
+    "`sdlc work-item validate --work-item WI-0050 --json` and `sdlc task validate --task WI-0050-10000000 --json` both report valid."
+  ]
+}
