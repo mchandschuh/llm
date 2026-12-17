@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,84 @@ task:
         ref: .docs/work-items/WI-0053/steps/WI-0053-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Re-review of the rebased branch, tip 87da40a (merge base fffe253; master 416d9a7 adds only the request files of WI-0054 and WI-0055 beyond it), same round 1: the rebase stopped on a conflict in README.md, which the branch and master (WI-0048 named agent definitions, cae5d5f, and the earlier WI-0040 to WI-0052 merges) both changed. The merged README.md is the master text plus one 12-line subsection Reference consumer flow after the run-summary section and before Evaluation sets; git diff master...HEAD -- README.md shows only that addition, so no master line is lost and WI-0048 has no competing demand on samples or the consumer flow. Trace gate and criteria rerun on 87da40a through STATE gate-run: npm run typecheck and npm run build exit 0, npm test exits 0 with 430 tests, 430 passed, 0 failed, 0 skipped (the three WI-0053-10000000 tests and the unchanged samples test case every executable feature sample runs and validates its result envelope pass; outputs .claude/.scratch/WI-0053/reviewer-rr-*.txt); git diff --check master...HEAD exits 0; STATE validate exits 0; src/, schemas/, package.json, SKILL.md, requests/ and tests/samples.test.ts are unchanged; sdlc work-item trace exits 1 with the same strategy-form gaps as round 1 and the hand join stays clean; this build has no work-item merge-check command; master has no .docs/repository-guidelines.md, so no escalation area. Decision stays accepted, no high finding. Earlier round 1 record follows. Round 1 review of branch tip 5b56110 (merge base 158e9e0 = master). Accepted: no high finding. The branch adds samples/consumer-measurement.mjs, samples/consumer-requests/answer/ (prompt and defaults), tests/consumer-sample.test.ts and a README.md subsection, and updates the two task records; src/, schemas/, package.json, SKILL.md, requests/ and tests/samples.test.ts are unchanged and no line is added to an existing test file. Gates through STATE gate-run on 5b56110: npm run typecheck and npm run build exit 0, npm test exits 0 with 380 tests, 380 passed, 0 failed, 0 skipped (outputs .claude/.scratch/WI-0053/reviewer-gate-*.txt); [ -L node_modules ] || npm ci is satisfied by the node_modules link; git diff --check master...HEAD exits 0; STATE validate exits 0 (reviewer-validate.txt). The three WI-0053-10000000 tests and the unchanged tests/samples.test.ts case "every executable feature sample runs and validates its result envelope" (which discovers the sample by its .mjs extension) pass. Trace: sdlc work-item trace reports 14 gaps (reviewer-trace.txt) that are all the known strategy-form artifact (coverage refs written as #result/testCases/<id> and acceptanceCriterionRefs without acceptanceCriterion inputs), the same three gap kinds that the completed v2 strategies show (for example WI-0023) and that the already drafted request WI-0051-implementer-trace-coverage-refs describes; the join done by hand holds: COV-001 covers REQ_001_AC_001 to AC_003 with TC-SAMPLE-FLOW and TC-SAMPLE-STORE-ISOLATION, COV-002 covers REQ_002_AC_001 with TC-README-LINK, COV-003 covers REQ_003_AC_001 and AC_002 with the operational TC-QUALITY-GATES (EXEC-GATES and EXEC-DIFF-SCOPE passed); each executable case has exactly one testImplementations entry and exactly one marker directly above a test whose title contains the id, at tests/consumer-sample.test.ts (lines 50, 94, 103); no marker is orphaned or duplicated; the operational case has no marker. No test case was added during implementation. sdlc work-item amendments WI-0053: every requirement and criterion in force, none amended or conflicting. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'The sample is a file directly under samples/ and imports only node: modules, ../dist/index.js and ../dist/testing.js (the test asserts the exact non-node import list). It runs the request answer of samples/consumer-requests/ through completeRequest twice with the tag experiment=consumer-sample, settings.model scripted/model-a and scripted/model-b and a scripted provider (createScriptedProvider), records consumer.accepted with recordSignal for each returned runId (values 1 and 0), selects the runs with selectRuns by tag, reads their signals with the store readSignals, summarizes with summarizeRuns by variant and prints one JSON line { sample, ok, feature, assertions } with requestName, runs and summary. ok is computed from the sample own checks (two records, two groups keyed by the variant digests, each with runs 1 and the metric of its own run) and exit status 1 is set when it is false or on an error; the run store is a jsonl store in a mkdtemp directory passed as runStore to every call and removed in a finally block. No real provider name appears in the source. TC-SAMPLE-FLOW asserts exit 0, empty stderr, exactly one line, the digests of 64 lowercase hex characters, distinct run IDs, the values 0 and 1, run-summary/v2, by variant, two groups keyed by the digests and the exact metric object { count: 1, mean: v, min: v, max: v, runShare: 1 }. TC-SAMPLE-STORE-ISOLATION runs the child with HOME and LLM_RUN_STORE_ROOT at empty temporary directories and asserts both are empty afterwards (AC_003); a sample that omitted runStore would write to the configured store root and fail it.'
+      evidenceRefs:
+      - WI-0053-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0053-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'README.md has the subsection Reference consumer flow with a Markdown link to samples/consumer-measurement.mjs, calling it the reference consumer flow and naming completeRequest, recordSignal and summarizeRuns; TC-README-LINK asserts the link, the phrase, the three names in the passage around the link and that the file exists. tests/samples.test.ts is byte for byte unchanged and ran the new sample (the test of the samples test passes with 380 of 380). git diff --name-only master...HEAD lists only ownedPaths of the implementation task, the test strategy record status (the usual hand-over) and .docs/work-items/WI-0053/; no path of src/, schemas/, package.json, package-lock.json, SKILL.md, requests/, tests/samples.test.ts or tests/live/ appears, and tests/ gains only the new tests/consumer-sample.test.ts. The tests use temporary HOME and run-store directories removed in finally blocks, the scripted provider, no claude CLI, network or real provider, and nothing depends on ordering. The README sentence naming tests/samples.test.ts is accurate.'
+      evidenceRefs:
+      - WI-0053-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0053-30000000_FIND-002'
+      - '#finding/WI-0053-30000000_FIND-003'
+    findings:
+    - id: WI-0053-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. The tests do not assert that the sample temporary store directory is removed at its end (recorded by the implementer as a limitation); the finally block does it, and the isolation test proves nothing leaks into the configured store or HOME, which is what the acceptance criterion asks.'
+      requestedChange: 'Not pursued: not required by any criterion; low value.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0053-20000000#result/implementation
+      evidenceRefs:
+      - WI-0053-20000000#result/implementation
+    - id: WI-0053-30000000_FIND-002
+      severity: informational
+      status: open
+      message: 'sdlc work-item trace exits 1 with 14 gaps on this work item because of the strategy form (coverage refs as #result/testCases/<id>, acceptance criteria named in acceptanceCriterionRefs rather than acceptanceCriterion inputs); the same gaps appear on completed work items of this repository (WI-0023). The hand join of criteria, coverage, cases, implementations, markers and results is complete and clean. The sdlc defect is already drafted as WI-0051-implementer-trace-coverage-refs in the proposal-only drafts directory, so no new draft was written.'
+      requestedChange: None for this work item.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0053-20000000#result/implementation
+      evidenceRefs:
+      - WI-0053-20000000#result/implementation
+    - id: WI-0053-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments), so no merge-check result is recorded.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0053-20000000#result/implementation
+      evidenceRefs:
+      - WI-0053-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0053-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at 5b56110 adds samples/consumer-measurement.mjs, samples/consumer-requests/answer/answer.prompt.md and answer.defaults.json, tests/consumer-sample.test.ts, 12 README.md lines, and updates the test strategy and implementation task records. The implementer recorded the fail-before proof: the three new tests fail (0 passed, 3 failed) before the sample, request directory and README passage exist, and a mutation that summarized by model instead of variant failed TC-SAMPLE-FLOW; by reading, the isolation test fails if runStore is omitted, because the default store would write under LLM_RUN_STORE_ROOT, and TC-README-LINK fails without the link, the phrase or any of the three names.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0053-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Gates run through STATE gate-run by the reviewer on 5b56110: npm run typecheck exit 0, npm run build exit 0, npm test exit 0 (380 tests, 380 passed, 0 failed), git diff --check exit 0, STATE validate exit 0, sdlc work-item validate valid.'
+    limitations:
+    - All evidence is local and provider-free; no real provider, claude CLI or network was used, and nothing proves that a consumer outside this repository can run the sample.
+    - The mutation check was not repeated by the reviewer; the implementer fail-before and mutation proof was accepted together with a reading of each assertion against the sample.
+    - sdlc work-item trace reports gaps that stem from the strategy form (FIND-002); the trace was joined by hand.
+    - This sdlc build registers no work-item merge-check command.
+    nonClaims:
+    - This review does not approve publication, consumption from another repository, production readiness or any real provider behavior.
+    executionReceipt:
+      executionId: WI-0053-30000000_EXEC-REVIEW-1
+      status: succeeded

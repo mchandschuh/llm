@@ -78,7 +78,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -140,4 +140,80 @@ task:
       - Add a short README.md passage, with a link to samples/consumer-measurement.mjs, that calls it the reference consumer flow and names its three steps (`completeRequest` with tags, `recordSignal`, `summarizeRuns` by variant); place it beside the existing sample list or the run-summary text. Keep every line that an existing test pins (search tests/ for README text before editing), and touch SKILL.md not at all. Do not edit tests/samples.test.ts, which discovers the sample by its .mjs extension.
       - If WI-0052 or another work item that edits README.md landed first, rebase onto the primary branch, keep its additions and place this passage beside them; if the landed names or shapes of the run store, signal or summary APIs differ from the work item wording, follow the landed code and request the wording of each criterion and test case that names the old place with `STATE amend-request`; request any extra path with `STATE scope-request`. Do not flag the work item for any of these.
       - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result as the evidence of WI-0053-10000000_TC-QUALITY-GATES, together with the `git diff master...HEAD --stat` scope inspection that the case names.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Added samples/consumer-measurement.mjs and its request directory samples/consumer-requests/answer/ (prompt and defaults). The sample runs the request answer through completeRequest twice with the tag experiment=consumer-sample, settings.model scripted/model-a and scripted/model-b and a scripted provider, records consumer.accepted (1 and 0) with recordSignal for each returned runId, selects the runs with selectRuns by tag, reads their signals with the store''s readSignals, summarizes them with summarizeRuns by variant and prints one JSON line. The runs and signals go to a jsonl run store in a temporary directory that the sample creates, passes as runStore to every call and removes in a finally block. README.md gains the section ''Reference consumer flow'' that links the sample. Three marked tests in the new tests/consumer-sample.test.ts. No existing file other than README.md changed.'
+      changes:
+        - id: WI-0053-20000000_CHANGE-001
+          type: test-code
+          summary: 'New samples/consumer-measurement.mjs (imports only node: modules, ../dist/index.js and ../dist/testing.js; ok is computed from the sample''s own checks: two records, two groups keyed by the two variant digests, each with runs 1 and the consumer.accepted mean of its own run) and samples/consumer-requests/answer/answer.prompt.md and answer.defaults.json (thinking low).'
+          objectiveRefs:
+            - WI-0053-20000000_OBJ-001
+          paths:
+            - samples/consumer-measurement.mjs
+            - samples/consumer-requests/answer/answer.prompt.md
+            - samples/consumer-requests/answer/answer.defaults.json
+        - id: WI-0053-20000000_CHANGE-002
+          type: documentation
+          summary: 'README.md: new subsection ''Reference consumer flow'' after ''Summarizing runs: llm runs summary'', with a link to samples/consumer-measurement.mjs that names completeRequest with tags, recordSignal and summarizeRuns by variant, the temporary run store and tests/samples.test.ts.'
+          objectiveRefs:
+            - WI-0053-20000000_OBJ-002
+          paths:
+            - README.md
+        - id: WI-0053-20000000_CHANGE-003
+          type: test-code
+          summary: 'New tests/consumer-sample.test.ts with three marked tests (TC-SAMPLE-FLOW, TC-SAMPLE-STORE-ISOLATION, TC-README-LINK); the child-process helper is copied from tests/samples.test.ts and runs the sample with HOME and LLM_RUN_STORE_ROOT at temporary directories that it removes. tests/samples.test.ts is unchanged and runs the sample with the other samples.'
+          objectiveRefs:
+            - WI-0053-20000000_OBJ-001
+            - WI-0053-20000000_OBJ-002
+            - WI-0053-20000000_OBJ-003
+          paths:
+            - tests/consumer-sample.test.ts
+      testImplementations:
+        - testCaseRef: WI-0053-10000000#test-case/WI-0053-10000000_TC-SAMPLE-FLOW
+          path: tests/consumer-sample.test.ts
+          selector: WI-0053-10000000_TC-SAMPLE-FLOW the consumer sample reads a per-variant summary with the signal recorded for each run ID
+          traceMarker: WI-0053-10000000_TC-SAMPLE-FLOW
+        - testCaseRef: WI-0053-10000000#test-case/WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION
+          path: tests/consumer-sample.test.ts
+          selector: WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION the consumer sample writes nothing to the configured run store or the home directory
+          traceMarker: WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION
+        - testCaseRef: WI-0053-10000000#test-case/WI-0053-10000000_TC-README-LINK
+          path: tests/consumer-sample.test.ts
+          selector: WI-0053-10000000_TC-README-LINK README.md links the sample as the reference consumer flow
+          traceMarker: WI-0053-10000000_TC-README-LINK
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0053-20000000_OBJ-001
+        - WI-0053-20000000_OBJ-002
+        - WI-0053-20000000_OBJ-003
+      tests:
+        - id: WI-0053-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0053-10000000#test-case/WI-0053-10000000_TC-SAMPLE-FLOW
+            - WI-0053-10000000#test-case/WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION
+            - WI-0053-10000000#test-case/WI-0053-10000000_TC-README-LINK
+          command: 'tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/consumer-sample.test.ts'
+          status: passed
+          result: 'Run before the sample, its request directory and the README passage existed: 3 tests, 0 passed, 3 failed (output .claude/.scratch/WI-0053/implementer-tests-before-sample.txt). After the change: 3 passed. A mutation that summarized by model instead of variant made TC-SAMPLE-FLOW fail (1 passed, 2 failed, the isolation test failing because the sample then exits 1); the file was restored. No new test passes without the production change.'
+        - id: WI-0053-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0053-10000000#test-case/WI-0053-10000000_TC-QUALITY-GATES
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+          status: passed
+          result: 'After the final edit each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci (node_modules is a symbolic link to the main checkout), npm run typecheck, npm run build, npm test (380 tests, 380 passed, 0 failed, 0 skipped; tests/samples.test.ts ran the new sample with the others). git diff --check exited 0. Output under .claude/.scratch/WI-0053/implementer-gate-*.txt.'
+        - id: WI-0053-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0053-10000000#test-case/WI-0053-10000000_TC-QUALITY-GATES
+          command: 'git diff master...HEAD --stat; git diff master...HEAD -- tests/samples.test.ts'
+          status: passed
+          result: 'The branch changes only README.md (12 added lines), samples/consumer-measurement.mjs, samples/consumer-requests/answer/answer.prompt.md, samples/consumer-requests/answer/answer.defaults.json, tests/consumer-sample.test.ts and the implementation task record. tests/samples.test.ts, src/, schemas/, package.json, package-lock.json, SKILL.md and requests/ are unchanged and no line is added to an existing test file.'
+    limitations:
+      - 'The tests run the built sample, so they need npm run build first, as tests/samples.test.ts does.'
+      - 'Local gates do not prove that a consumer outside this repository can run the sample.'
+      - "The isolation test sets HOME and LLM_RUN_STORE_ROOT only; the sample's own temporary store is under the system temporary directory and its removal is not asserted."
