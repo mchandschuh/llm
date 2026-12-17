@@ -11,6 +11,9 @@ export const RUN_RECORD_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/run-recor
 /** @see schemas/run-record/v3/run-record.schema.json */
 export const RUN_RECORD_V3_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v3' as const;
 
+/** @see schemas/run-record/v4/run-record.schema.json */
+export const RUN_RECORD_V4_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v4' as const;
+
 /** How the variant of a run was chosen: by the caller (`explicit`), or by the type of the policy that selected it. */
 export type VariantSelectionKind = 'explicit' | 'fixed' | 'split';
 
@@ -24,17 +27,28 @@ export interface RunRecordContent {
   readonly output?: string | null;
 }
 
+/** One tool call of an agent round as run-record/v4 records it: its digest, never its arguments or its result. */
+export interface ToolCallDetail {
+  readonly name: string;
+  /** The lowercase hexadecimal SHA-256 of the canonical serialization of the call's arguments. */
+  readonly argumentsDigest: string;
+  readonly outcome: 'ok' | 'error';
+  readonly durationMs: number;
+}
+
 /**
- * One durable record of one run: a run-record/v1, run-record/v2 or run-record/v3 document. v2 adds `variant.selection`
- * and is written only for a run of a bundle with a variants file. v3 adds `content` and is written only for a request
- * run whose data policy stores content. Without `content` a record holds digests, never content: no parameter
- * value, prompt, message, file content, output or credential.
+ * One durable record of one run: a run-record/v1, run-record/v2, run-record/v3 or run-record/v4 document. v2 adds
+ * `variant.selection` and is written only for a run of a bundle with a variants file. v3 adds `content` and is written
+ * only for a request run whose data policy stores content. v4 adds `toolCallDetails` and is written only as the child
+ * record of a round of `llm agent`. Without `content` a record holds digests, never content: no parameter
+ * value, prompt, message, file content, output, tool argument, tool result or credential.
  * @see schemas/run-record/v1/run-record.schema.json
  * @see schemas/run-record/v2/run-record.schema.json
  * @see schemas/run-record/v3/run-record.schema.json
+ * @see schemas/run-record/v4/run-record.schema.json
  */
 export interface RunRecord {
-  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA | typeof RUN_RECORD_V3_SCHEMA;
+  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA | typeof RUN_RECORD_V3_SCHEMA | typeof RUN_RECORD_V4_SCHEMA;
   readonly runId: string;
   readonly requestName?: string;
   readonly requestDirectory?: string | null;
@@ -60,6 +74,8 @@ export interface RunRecord {
   readonly errorCodes: readonly string[];
   /** Only in a run-record/v3 document. */
   readonly content?: RunRecordContent;
+  /** Only in a run-record/v4 document. */
+  readonly toolCallDetails?: readonly ToolCallDetail[];
 }
 
 /** A run-record/v3 record: a run record that may hold `content`. */
