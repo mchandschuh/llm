@@ -4,13 +4,16 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { resolveRunStoreConfig } from './run-store-config.js';
-import { runRecordProblems } from './schema.js';
+import { runRecordProblems, signalProblems } from './schema.js';
 import { buildRunRecord, newRunTrace, type RunRecord } from './run-record.js';
+import type { Signal } from './signal.js';
 import type { LlmError } from './types.js';
 
 export const DEFAULT_RUN_STORE_TYPE = 'jsonl' as const;
 /** The default root of the `jsonl` store, below the home directory. */
 export const DEFAULT_RUN_STORE_DIRECTORY = join('.llm', 'runs');
+/** The directory of the `jsonl` store, below its root, that holds the signal files; reading run records never reads it. */
+export const SIGNAL_DIRECTORY = 'signals';
 const RUN_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})\.jsonl$/u;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,6 +46,13 @@ export interface RunStore {
   read(runId: string): Promise<RunRecord | undefined>;
   /** Every valid record whose `startedAt` lies within the range (all without one), and a report for each invalid line. */
   iterate(range?: RunStoreTimeRange): AsyncIterable<RunStoreEntry>;
+  /**
+   * Optional. Validate the signal against signal/v1 and append it as a record of its own, never changing a run
+   * record; rejects an invalid signal without writing. A store without it receives no signals.
+   */
+  appendSignal?(signal: Signal): Promise<void>;
+  /** Optional, with `appendSignal`. The signals of that run in the order they were appended; empty when there is none. */
+  readSignals?(runId: string): Promise<readonly Signal[]>;
 }
 
 export interface RunStoreConfig {
@@ -133,10 +143,45 @@ class JsonlRunStore implements RunStore {
     }
   }
 
-  private async files(): Promise<readonly { readonly path: string; readonly dayStart: number }[]> {
+  async appendSignal(signal: Signal): Promise<void> {
+    const problems = signalProblems(signal);
+    if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The signal is not a valid signal/v1 document: ${problems.join('; ')}`));
+    // The file is named by the day of the append, not by `recordedAt`, so that files read back in append order.
+    const directory = join(this.rootDirectory, SIGNAL_DIRECTORY);
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const path = join(directory, `${new Date().toISOString().slice(0, 10)}.jsonl`);
+    const prefix = await this.endsMidLine(path) ? '\n' : '';
+    await appendFile(path, `${prefix}${JSON.stringify(signal)}\n`, { encoding: 'utf8', mode: 0o600 });
+  }
+
+  async readSignals(runId: string): Promise<readonly Signal[]> {
+    const directory = join(this.rootDirectory, SIGNAL_DIRECTORY);
+    const found: Signal[] = [];
+    for (const file of await this.files(directory)) {
+      const lines = (await readFile(file.path, 'utf8')).split('\n');
+      for (const [index, text] of lines.entries()) {
+        if (text === '' && index === lines.length - 1) continue;
+        let value: unknown;
+        try {
+          value = JSON.parse(text) as unknown;
+        } catch {
+          continue;
+        }
+        if (runIdOf(value) !== runId) continue;
+        const signalProblemsOfLine = signalProblems(value);
+        if (signalProblemsOfLine.length > 0) {
+          throw new LlmFailure('SOURCE_RESOLUTION_FAILED', 'source-resolution', boundedMessage(`The signal of run ${runId} in ${file.path} at line ${index + 1} is invalid: the line is not a valid signal/v1 document: ${signalProblemsOfLine.join('; ')}.`));
+        }
+        found.push(value as Signal);
+      }
+    }
+    return found;
+  }
+
+  private async files(directory: string = this.rootDirectory): Promise<readonly { readonly path: string; readonly dayStart: number }[]> {
     let names: string[];
     try {
-      names = await readdir(this.rootDirectory);
+      names = await readdir(directory);
     } catch (error) {
       if (isMissing(error)) return [];
       throw new LlmFailure('SOURCE_RESOLUTION_FAILED', 'source-resolution', 'The run store directory could not be read.');
@@ -145,7 +190,7 @@ class JsonlRunStore implements RunStore {
       .map((name) => ({ name, match: RUN_FILE_PATTERN.exec(name) }))
       .filter((entry): entry is { name: string; match: RegExpExecArray } => entry.match !== null)
       .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
-      .map((entry) => ({ path: join(this.rootDirectory, entry.name), dayStart: Date.parse(`${entry.match[1]}T00:00:00.000Z`) }))
+      .map((entry) => ({ path: join(directory, entry.name), dayStart: Date.parse(`${entry.match[1]}T00:00:00.000Z`) }))
       .filter((entry) => !Number.isNaN(entry.dayStart));
   }
 
@@ -203,10 +248,11 @@ export function resolveRunStore(): RunStore {
 }
 
 /**
- * Append one record to `runStore`, or to the configured store without one. A failure never throws: it is
- * returned as the response error that reports it.
+ * Append one record to `runStore`, or to the configured store without one, and then, only when the record was
+ * appended and the store implements `appendSignal`, each of `signals` in order, to the same store. The first
+ * failure ends the call. A failure never throws: it is returned as the one response error that reports it.
  */
-export async function appendRunRecord(record: RunRecord, runStore: RunStore | undefined): Promise<LlmError | undefined> {
+export async function appendRunRecord(record: RunRecord, runStore: RunStore | undefined, signals: readonly Signal[] = []): Promise<LlmError | undefined> {
   let store: RunStore;
   try {
     store = runStore ?? resolveRunStore();
@@ -215,10 +261,18 @@ export async function appendRunRecord(record: RunRecord, runStore: RunStore | un
   }
   try {
     await store.append(record);
-    return undefined;
   } catch (error) {
     return { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution', message: boundedMessage(`The run record could not be appended to the run store: ${reasonOf(error)}`) };
   }
+  if (typeof store.appendSignal !== 'function') return undefined;
+  for (const signal of signals) {
+    try {
+      await store.appendSignal(signal);
+    } catch (error) {
+      return { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution', message: boundedMessage(`The signal ${signal.metric} could not be appended to the run store: ${reasonOf(error)}`) };
+    }
+  }
+  return undefined;
 }
 
 /** The error list of a response with the store error added: at most 10 entries, the store error in the last place. */

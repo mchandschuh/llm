@@ -106,7 +106,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -260,4 +260,187 @@ task:
     - 'Tests. Add tests/quality-signals.test.ts, following the pattern of tests/variant-digest.test.ts (WI-0032) with file-local helpers (the in-memory stores, the scripted provider, the request-bundle and fake-claude wrappers), one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0036-10000000_TC-SCHEMA-ACCEPTS, WI-0036-10000000_TC-SCHEMA-REJECTS, WI-0036-10000000_TC-STORE-SIGNALS, WI-0036-10000000_TC-STORE-SIGNALS-INVALID, WI-0036-10000000_TC-RECORD-SIGNAL, WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED, WI-0036-10000000_TC-FEEDBACK-CLI, WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED, WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL, WI-0036-10000000_TC-REQUEST-SIGNALS, WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE, WI-0036-10000000_TC-DOCUMENTATION. The operational case WI-0036-10000000_TC-SCOPE-AND-GATES gets no marker. Restore every environment variable (the run-store guard''s `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` included) and console.log, and remove every temporary directory, also when a test fails.'
     - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the new root exports to PINNED_ROOT_EXPORTS (a pinned-list entry). tests/run-records.test.ts (WI-0033): where an assertion expects `schemaValid` null for a completeRequest record of a bundle with an output schema, change the expected value to the value WI-0036_REQ_005 gives (a re-pin). Run the whole suite before changing any other existing assertion; a further existing test that must change (for example one that counts store lines by reading files rather than through read and iterate) is not changed silently: request the wording change of WI-0036_REQ_007_AC_001 and WI-0036-10000000_TC-SCOPE-AND-GATES with `STATE amend-request`, and the path with `STATE scope-request` when it is outside ownedPaths.'
     - Record fail-before evidence for WI-0036-10000000_TC-STORE-SIGNALS, WI-0036-10000000_TC-RECORD-SIGNAL, WI-0036-10000000_TC-FEEDBACK-CLI and WI-0036-10000000_TC-REQUEST-SIGNALS against master. Run the gates after the final edit and record verification.tests entries for WI-0036-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Added signal/v1 and quality signals: the optional RunStore methods appendSignal and readSignals with their jsonl implementation in <root>/signals, recordSignal, the llm feedback command, the deterministic signals llm.schema_valid and llm.parameters_valid recorded right after run records with the one-store-failure rule, the schemaValid check of completeRequest, and the documentation in README.md, SKILL.md and llm --help.'
+      changes:
+      - id: WI-0036-20000000_CHANGE-001
+        type: schema
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-001
+        summary: Added the closed signal/v1 schema with its examples, SIGNAL_SCHEMA, the Signal and SignalSource types in src/signal.ts, and signalProblems in src/schema.ts, which also refuses a non-finite value that JSON cannot carry.
+        paths:
+        - schemas/signal/v1/signal.schema.json
+        - src/signal.ts
+        - src/schema.ts
+      - id: WI-0036-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-002
+        summary: Added the optional appendSignal and readSignals to the RunStore interface and to the jsonl store, which keeps signals in <root>/signals/<UTC day of the append>.jsonl, validates on append and on read, and reports an invalid line with its file and 1-based line; read and iterate never read that directory.
+        paths:
+        - src/run-store.ts
+      - id: WI-0036-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-003
+        summary: Added recordSignal with its input and options types, exported with SIGNAL_SCHEMA, Signal and SignalSource from src/index.ts; it validates, resolves the store, reads the run and only then appends, with the error codes of WI-0036_REQ_003.
+        paths:
+        - src/signal.ts
+        - src/index.ts
+      - id: WI-0036-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-004
+        summary: 'Added the llm feedback command: its parser (feedback as first argument, --option and --option=value, JSON number literal values, usage errors with exit 2), src/cli/feedback-command.ts (prints the stored signal, or the JSON error object and exit 1), the dispatch in src/cli.ts and the usage line and signal paragraph of llm --help.'
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/feedback-command.ts
+        - src/cli.ts
+        - src/cli/help.ts
+      - id: WI-0036-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-005
+        summary: appendRunRecord appends the deterministic signals of a call after its record, to the same store, only when the record was appended and the store has appendSignal, stopping at the first failure and returning the one store error. recordRun records llm.schema_valid; completeRequest tracks how far it got with its parameters, records llm.parameters_valid and llm.schema_valid, and sets schemaValid by checking the returned content against the substituted output schema without changing its result.
+        paths:
+        - src/run-store.ts
+        - src/complete.ts
+        - src/request.ts
+        - src/schema.ts
+        - src/signal.ts
+      - id: WI-0036-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-006
+        summary: README.md has a Quality signals section, run-store text for the signal methods and the experimental export entries; SKILL.md describes llm feedback, signals and the deterministic metrics.
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0036-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0036-20000000_OBJ-001
+        - WI-0036-20000000_OBJ-002
+        - WI-0036-20000000_OBJ-003
+        - WI-0036-20000000_OBJ-004
+        - WI-0036-20000000_OBJ-005
+        - WI-0036-20000000_OBJ-006
+        - WI-0036-20000000_OBJ-007
+        summary: Added the twelve marked tests of tests/quality-signals.test.ts; added the six new root exports to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry); re-pinned the expected schemaValid of the completeRequest record with an output schema in tests/run-records.test.ts from null to false; and made the helper filesUnder of tests/run-records.test.ts list only regular files, so that its callers keep reading the run-record files of a store root now that the root also holds the signals directory (no assertion, marker or title changed; the wording that allows it is WI-0036_REQ_007 and its criterion as amended in commit 8609a2a).
+        paths:
+        - tests/quality-signals.test.ts
+        - tests/library-api.test.ts
+        - tests/run-records.test.ts
+      testImplementations:
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-ACCEPTS
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-SCHEMA-ACCEPTS signal/v1 accepts its examples, minimal and full signals, every source, dotted metrics and any JSON number
+        traceMarker: WI-0036-10000000_TC-SCHEMA-ACCEPTS
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-REJECTS
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-SCHEMA-REJECTS signal/v1 rejects a missing required member, an unknown member, a non-number value, an unknown source, a malformed metric and empty optional members
+        traceMarker: WI-0036-10000000_TC-SCHEMA-REJECTS
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-STORE-SIGNALS the jsonl store keeps signals apart from run records and reads them back by run ID in recorded order
+        traceMarker: WI-0036-10000000_TC-STORE-SIGNALS
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS-INVALID
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-STORE-SIGNALS-INVALID the jsonl store rejects an invalid signal without writing and reports an invalid signal line with file and line
+        traceMarker: WI-0036-10000000_TC-STORE-SIGNALS-INVALID
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-RECORD-SIGNAL recordSignal stores a signal for a recorded run, with the default source consumer, in the injected store
+        traceMarker: WI-0036-10000000_TC-RECORD-SIGNAL
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED recordSignal refuses an unknown run ID, an invalid metric or value and a store without signal support, writing nothing
+        traceMarker: WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-FEEDBACK-CLI llm feedback records a signal on the run ID an llm req run returned and prints it
+        traceMarker: WI-0036-10000000_TC-FEEDBACK-CLI
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED llm feedback refuses an unknown run ID with the JSON error envelope and invalid options as usage errors, writing nothing
+        traceMarker: WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL complete records exactly llm.schema_valid 1 or 0 when an output was checked, and nothing otherwise
+        traceMarker: WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-REQUEST-SIGNALS
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-REQUEST-SIGNALS completeRequest records llm.parameters_valid and llm.schema_valid with a matching schemaValid, and keeps its result and rejections
+        traceMarker: WI-0036-10000000_TC-REQUEST-SIGNALS
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE a failed signal append keeps the result and is the one store failure; a failed record append stops the signals
+        traceMarker: WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE
+      - testCaseRef: WI-0036-10000000#test-case/WI-0036-10000000_TC-DOCUMENTATION
+        path: tests/quality-signals.test.ts
+        selector: WI-0036-10000000_TC-DOCUMENTATION README.md, SKILL.md and llm --help describe signals, llm feedback, recordSignal and the deterministic metrics
+        traceMarker: WI-0036-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0036-20000000_OBJ-001
+      - WI-0036-20000000_OBJ-002
+      - WI-0036-20000000_OBJ-003
+      - WI-0036-20000000_OBJ-004
+      - WI-0036-20000000_OBJ-005
+      - WI-0036-20000000_OBJ-006
+      - WI-0036-20000000_OBJ-007
+      tests:
+      - id: WI-0036-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-ACCEPTS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-REJECTS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS-INVALID
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-REQUEST-SIGNALS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/quality-signals.test.ts
+        status: passed
+        result: 'Fail-without-change proof: tests/quality-signals.test.ts alone was added to an export of the unchanged master (git archive, output .claude/.scratch/WI-0036/implementer-fail-before-master.txt): 12 of 12 tests failed, 0 passed. The file imports the library as a namespace and loads the schema inside each test, so each test fails on its own: the SCHEMA tests find no schemas/signal/v1; every other test fails because recordSignal, appendSignal and readSignals, the feedback command, the deterministic signals, the documentation and the help line do not exist. No test passes without the change.'
+      - id: WI-0036-20000000_EXEC-GREEN
+        type: cli-audit
+        testCaseRefs:
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-ACCEPTS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-REJECTS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS-INVALID
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-REQUEST-SIGNALS
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/quality-signals.test.ts
+        status: passed
+        result: 12 tests, 12 pass, 0 fail with the change (.claude/.scratch/WI-0036/implementer-quality-run-2.txt, run before the last two edits; the same file passes inside the full suite below).
+      - id: WI-0036-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCOPE-AND-GATES
+        target: The WI-0036 context branch
+        command: npm run typecheck; npm run build; npm test
+        status: passed
+        result: 'After the final edit (resume after the approved amendment 8609a2a), each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 304 tests, 304 pass, 0 fail (outputs .claude/.scratch/WI-0036/implementer-resume-gate-*.txt). `git diff --name-only <merge base> HEAD` lists only README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, src/complete.ts, src/index.ts, src/request.ts, src/run-store.ts, src/schema.ts, tests/library-api.test.ts, tests/run-records.test.ts, the new schemas/signal/v1/signal.schema.json, src/signal.ts, src/cli/feedback-command.ts and tests/quality-signals.test.ts, and paths under .docs/work-items/WI-0036/; schemas/response, request, variant, run-record, requests/ and the provider modules are unchanged. The only changes to existing tests are the pinned export entries of tests/library-api.test.ts, the re-pinned schemaValid of the completeRequest record in tests/run-records.test.ts and the helper filesUnder of tests/run-records.test.ts listing only regular files, the change that WI-0036_REQ_007_AC_001 now allows (without it WI-0033 TC-CLI-RECORDS-AND-TAGS, TC-CLI-FAILURE-RECORDS and TC-NO-CONTENT fail with EISDIR, .claude/.scratch/WI-0036/implementer-suite-run-1.txt).'
+    limitations:
+    - 'Amendment approved and applied (8609a2a): the helper filesUnder of tests/run-records.test.ts lists only regular files because the store root now holds the signals directory; no assertion of any existing test changes with it.'
+    - 'tests/run-records.test.ts: the expected schemaValid of the completeRequest record of the bundle with an output schema (WI-0033 TC-COMPLETE-REQUEST-RECORD) is re-pinned from null to false, because the fixture returns the text `A sentence.`, which is not JSON.'
+    - signal files are named by the UTC day of the append (not of recordedAt), so that readSignals returns signals in append order even for a signal whose recordedAt is earlier; a clock that goes backwards across midnight could reorder signals of different files.
+    - A non-finite value (NaN, Infinity) is refused by signalProblems although Ajv accepts it for type number, because JSON would store it as null.
+    - The main branch moved after the branch start (planning documents of other work items only); the branch was not rebased.
+    - 'Evidence is local and provider-free: injected providers and stores, the fake claude CLI and temporary directories.'

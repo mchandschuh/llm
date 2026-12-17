@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { AGENT_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE } from './arguments.js';
+import { AGENT_USAGE, FEEDBACK_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
 const runRecordSchemaPath = join(dirname(packagePath), 'schemas/run-record/v1/run-record.schema.json');
+const signalSchemaPath = join(dirname(packagePath), 'schemas/signal/v1/signal.schema.json');
 
 export async function packageVersion(): Promise<string> {
   const packageJson = JSON.parse(await readFile(packagePath, 'utf8')) as { version: string };
@@ -18,6 +19,7 @@ export function printHelp(): number {
   console.log('       llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]');
   console.log('       llm summarize --content <text> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]');
   console.log(`       ${AGENT_USAGE}`);
+  console.log(`       ${FEEDBACK_USAGE}`);
   console.log('       llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]');
   console.log('       llm req <request-name> -h|--help  # list the request parameters and how to set them');
   console.log('       llm req -h|--help  # list the available requests');
@@ -31,6 +33,8 @@ export function printHelp(): number {
   console.log('Errors are always emitted as JSON for both response formats.');
   console.log('The --help path loads package metadata only and does not initialize a provider.');
   console.log(`Every call, a failed one included, appends one run record (${runRecordSchemaPath}) to the run store, JSON lines under ~/.llm/runs by default; tag it with the repeatable --tag key=value.`);
+  console.log(`Quality arrives after the run: llm feedback records a signal (${signalSchemaPath}) for the run ID a call returned, with a free-form dotted metric and a number; it prints the stored signal and exits 1 for an unknown run ID.`);
+  console.log('llm itself records the deterministic signals llm.schema_valid (an output schema applies) and llm.parameters_valid (llm req and completeRequest) beside each run record.');
   console.log(`\nMinimal request (${requestSchemaPath}):`);
   console.log('{');
   console.log('  "schema": "https://schemas.handschuh.dev/llm/request/v1",');

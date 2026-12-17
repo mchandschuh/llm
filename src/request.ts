@@ -11,10 +11,11 @@ import { composeRequestPrompt } from './prompt.js';
 import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, type NamedRequestVariant, type RequestVariant, type VariantInputs } from './variant.js';
 import { chooseRequestVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
-import { parseSchema, assertMatchesSchema } from './schema.js';
+import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
 import { appendRunRecord } from './run-store.js';
 import { buildRunRecord, inputDigest, stopReasonOf, type RunRecord } from './run-record.js';
+import { deterministicSignal, PARAMETERS_VALID_METRIC, SCHEMA_VALID_METRIC, type Signal } from './signal.js';
 import type {
   CompleteRequestOptions,
   CompleteRequestResult,
@@ -87,15 +88,29 @@ function taskAndSchemas(assets: RequestDirectoryAssets, parameters: JsonObject):
   };
 }
 
+/** The check behind `schemaValid`: it never changes the call, so a schema that cannot be compiled counts as not satisfied. */
+function outputSatisfiesSchema(content: string | null, schema: NonNullable<LlmRequest['outputSchema']>): boolean {
+  try {
+    return contentSatisfiesSchema(content, parseSchema(schema));
+  } catch {
+    return false;
+  }
+}
+
 function providerFor(options: CompleteRequestOptions, providerName: string): LlmProvider {
   return options.provider ?? createProvider(providerName);
 }
 
+/** How far a call got with the parameters of its request: not to their construction, into it, or through their validation. */
+type ParameterStage = 'none' | 'constructing' | 'valid';
+
 /**
  * Load one request bundle, construct its parameters, and run its validation functions. `located` receives the
- * directory of the bundle as soon as it is loaded, so a call that fails afterwards can still name it.
+ * directory of the bundle as soon as it is loaded, so a call that fails afterwards can still name it, and
+ * `parameterStage` receives `constructing` before the parameters are constructed and `valid` once they passed
+ * every validation.
  */
-async function loadRequest(options: CompleteRequestOptions, located: (requestDirectory: string) => void = () => undefined) {
+async function loadRequest(options: CompleteRequestOptions, located: (requestDirectory: string) => void = () => undefined, parameterStage: (stage: 'constructing' | 'valid') => void = () => undefined) {
   // The one configured directory that holds this request; its schemas resolve only within it.
   const requestsDirectory = options.requestsDirectory
     ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
@@ -105,6 +120,7 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
   const variant = await chooseRequestVariant(directory, options.variant);
   const loaded = variant === undefined ? directory : { ...directory, assets: variant.assets };
   const defaults = replaceAsset(loaded.assets.defaults, {}) as JsonObject | undefined;
+  parameterStage('constructing');
   const parameters = constructRequestParameters({
     schema: loaded.assets.parametersSchema?.value,
     schemaPath: loaded.assets.parametersSchema?.path,
@@ -117,6 +133,7 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
     name: options.requestName,
     directory: loaded.requestDirectory,
   });
+  parameterStage('valid');
   return { loaded, defaults, parameters, variant };
 }
 
@@ -179,6 +196,17 @@ interface RequestCallState {
   /** The name of the chosen variant; set only for a bundle with a variants file. */
   variantName?: string;
   providerCalled: boolean;
+  parameters: ParameterStage;
+  /** Whether the content the provider returned satisfies the output schema; null without one. */
+  schemaValid: boolean | null;
+}
+
+/** The deterministic signals of a call, in recording order: `llm.parameters_valid` when it reached the parameters, then `llm.schema_valid`. */
+function callSignals(runId: string, state: RequestCallState): readonly Signal[] {
+  return [
+    ...(state.parameters === 'none' ? [] : [deterministicSignal(runId, PARAMETERS_VALID_METRIC, state.parameters === 'valid' ? 1 : 0)]),
+    ...(state.schemaValid === null ? [] : [deterministicSignal(runId, SCHEMA_VALID_METRIC, state.schemaValid ? 1 : 0)]),
+  ];
 }
 
 /**
@@ -186,13 +214,14 @@ interface RequestCallState {
  * Runtime retries, output correction, and terminal response envelopes remain
  * owned by `complete`; this boundary returns the provider-neutral raw result
  * (including the provider's `report`) with the run fields of the call and
- * `errors`, which is empty unless the run record could not be written. Every
+ * `errors`, which is empty unless the run record or a signal could not be appended. Every
  * call, one that rejects included, appends one run record; a call that fails
- * rejects with its error, which the record does not change.
+ * rejects with its error, which the record does not change. After the record it appends `llm.parameters_valid` for
+ * a call that reached its parameters and `llm.schema_valid` for a call whose bundle has an output schema.
  */
 export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
   const run = new RunContext();
-  const state: RequestCallState = { requestDirectory: null, providerCalled: false };
+  const state: RequestCallState = { requestDirectory: null, providerCalled: false, parameters: 'none', schemaValid: null };
   let result: ProviderCompletionResult;
   try {
     result = await delegate(options, run, state);
@@ -210,11 +239,11 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     toolRounds: 0,
     toolCalls: result.toolCalls.flat().length,
     trace: run.trace,
-    schemaValid: null,
+    schemaValid: state.schemaValid,
     tags: options.tags,
     ...recordIdentity(options, state),
   }), state);
-  const storeError = await appendRunRecord(record, options.runStore);
+  const storeError = await appendRunRecord(record, options.runStore, callSignals(record.runId, state));
   return { ...result, ...fields, errors: storeError === undefined ? [] : [storeError] };
 }
 
@@ -252,14 +281,14 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
       tags: options.tags,
       ...recordIdentity(options, state),
     }), state);
-    await appendRunRecord(record, options.runStore);
+    await appendRunRecord(record, options.runStore, callSignals(record.runId, { ...state, schemaValid: null }));
   } catch {
     // A failed record of a failed call is not reported: the call rejects with its own error.
   }
 }
 
 async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
-  const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; });
+  const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; }, (stage) => { state.parameters = stage; });
   const { loaded, parameters } = resolved;
   if (resolved.variant !== undefined) state.variantName = resolved.variant.name;
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
@@ -301,6 +330,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
     }
     run.record(result.report);
     run.trace.stopReason = stopReasonOf(result.decision);
+    if (normalized.outputSchema !== undefined) state.schemaValid = outputSatisfiesSchema(result.content, normalized.outputSchema);
     return result;
   } finally {
     if (declaredFiles.temporaryRoot !== undefined) {

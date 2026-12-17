@@ -194,6 +194,20 @@ invalid line), when `show` finds no record with the ID (JSON error envelope
 resolved (`configuration_error`, `CONFIGURATION_INVALID`); `2` for a usage error
 (JSON error envelope on stderr, nothing on stdout).
 
+Quality is recorded after the run, by the run ID that a call returned:
+
+```text
+llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]
+```
+
+It appends a signal (`schemas/signal/v1/signal.schema.json`) to the run store and
+prints the stored signal as one JSON object (exit 0). An unknown run ID prints
+the JSON error object (`input_invalid`, `REQUEST_INVALID`, a message with the run
+ID) on stderr and exits 1; a missing run ID, a missing or repeated `--metric` or
+`--value`, a `--value` that is not a number, a `--source` other than `consumer`
+and `person`, an empty value and an unknown option exit 2. Nothing is written on
+a failure. See "Quality signals" below.
+
 ### Dynamic requests
 
 ```text
@@ -355,10 +369,40 @@ invalid line is reported with its file and line number, not skipped.
 A store that cannot be resolved or written does not lose the result: the call
 returns it and adds one error to `errors` (`CONFIGURATION_INVALID` for an
 unresolvable store, `SOURCE_RESOLUTION_FAILED` for a failed append), which
-`completeRequest` returns in its `errors` member (empty when the record was
-written). Attach tags with `CompletionOptions.tags` (and `tags` in the options
+`completeRequest` returns in its `errors` member (empty when the record and its
+signals were written). Attach tags with `CompletionOptions.tags` (and `tags` in the options
 of `completeRequest` and chat sessions) or `--tag key=value`. Pass `runStore` to
 append to a store you inject.
+
+## Quality signals
+
+A signal is one number about one run, attached by its run ID, and conforms to
+`schemas/signal/v1/signal.schema.json`: `runId`, `metric` (a free-form dotted
+identifier such as `accepted` or `review.high_findings`), `value` (any JSON
+number), `source` (`deterministic`, `evaluator`, `consumer` or `person`),
+`recordedAt` and the optional `sourceId` and `note`. Record one with
+`llm feedback` (above) or the library function `recordSignal(input, options)`,
+which takes `runId`, `metric`, `value` and the optional `source` (default
+`consumer`), `sourceId` and `note`, plus `options.runStore`, and resolves the
+stored signal. It rejects with an `LlmFailure` and writes nothing for an invalid
+signal or a run ID the store does not hold (`REQUEST_INVALID`), for a store that
+cannot be resolved or has no `appendSignal` (`CONFIGURATION_INVALID`) and for a
+failing store (`SOURCE_RESOLUTION_FAILED`).
+
+Signals are records of their own: the `RunStore` has the optional methods
+`appendSignal(signal)` and `readSignals(runId)` (the signals of a run in the
+order appended), and the `jsonl` store keeps them in `<root>/signals/<YYYY-MM-DD>.jsonl`,
+apart from the run records, which a signal never changes. A store without these
+methods receives no signals.
+
+`llm` defines two metric names and records them itself, with the source
+`deterministic`, right after the run record: `llm.parameters_valid` (1 or 0) for
+every `completeRequest` call, `llm req` included, that reached the construction
+of its parameters, and `llm.schema_valid` (1 or 0) for every run whose record's
+`schemaValid` is not `null`. A `completeRequest` call whose bundle has an output
+schema now sets `schemaValid` by checking the returned content against the
+substituted schema. A failed signal append is reported like a failed record
+append: one added `SOURCE_RESOLUTION_FAILED` error, the result kept.
 
 ## Request fields
 
@@ -740,8 +784,8 @@ The public exports also include:
   the raw provider result together with the run fields of the call (`runId`,
   `provider`, `model`, `startedAt`, `durationMs`, `usage`, and `cost`), and a
   call that fails rejects as before without them. Every call also appends a
-  run record, and the result's `errors` member is empty unless that record could
-  not be written. `variant` (a variant name, see "Dynamic requests") chooses a
+  run record, and the result's `errors` member is empty unless that record or a
+  signal could not be appended. `variant` (a variant name, see "Dynamic requests") chooses a
   variant of a bundle with a variants file; the run record then carries
   `variant.name`;
 - `RunStore`, `RunStoreFactory`, `resolveRunStoreConfig`, `RUN_RECORD_SCHEMA` and
@@ -751,6 +795,8 @@ The public exports also include:
   line the store reported), with `parseRunTime(text, now)` for the ISO and relative times of the
   `since` and `until` members (the filter behind `llm runs`), and the `RunFilter` and
   `RunSelection` types;
+- `recordSignal`, `SIGNAL_SCHEMA` and the `Signal`, `SignalSource`, `RecordSignalInput`
+  and `RecordSignalOptions` types for quality signals (see "Quality signals");
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;

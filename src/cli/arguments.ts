@@ -35,6 +35,8 @@ export interface RunsListArguments {
   readonly limit?: number;
   readonly format: RunsFormat;
 }
+/** The usage line of `llm feedback`, shared by the help and the usage errors. */
+export const FEEDBACK_USAGE = 'llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]';
 
 export interface ParsedCliArguments {
   readonly debug: boolean;
@@ -42,7 +44,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-help';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-help' | 'feedback';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -52,6 +54,12 @@ export interface ParsedCliArguments {
   readonly summarizeModel?: string;
   readonly summarizeThinking?: Thinking;
   readonly requestName?: string;
+  /** Set only on `llm feedback` results: the run ID, the metric, the value, the source (default `consumer`) and the optional note. */
+  readonly feedbackRunId?: string;
+  readonly feedbackMetric?: string;
+  readonly feedbackValue?: number;
+  readonly feedbackSource?: 'consumer' | 'person';
+  readonly feedbackNote?: string;
   /** Set only on `llm agent` results: the workspace directory as given, defaulting to the current directory when absent. */
   readonly agentWorkspace?: string;
   readonly agentTools?: readonly AgentToolName[];
@@ -182,6 +190,58 @@ function parseSummarizeArguments(args: readonly string[], common: Common): Parse
     ...(provider !== undefined ? { summarizeProvider: provider } : {}),
     ...(model !== undefined ? { summarizeModel: model } : {}),
     ...(thinking !== undefined ? { summarizeThinking: thinking } : {}),
+  };
+}
+
+const FEEDBACK_OPTIONS = ['metric', 'value', 'source', 'note'] as const;
+type FeedbackOption = typeof FEEDBACK_OPTIONS[number];
+const JSON_NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
+
+function feedbackUsageError(common: Common, problem: string): ParsedCliArguments {
+  return { ...common, command: 'feedback', usageError: `Usage: ${FEEDBACK_USAGE}: ${problem}`, exitCode: 2 };
+}
+
+function parseFeedbackArguments(args: readonly string[], common: Common): ParsedCliArguments {
+  if (common.printChatId) return feedbackUsageError(common, '--print-chat-id does not apply to feedback.');
+  if (common.tags !== undefined) return feedbackUsageError(common, '--tag does not apply to feedback.');
+  let runId: string | undefined;
+  const given = new Map<FeedbackOption, string>();
+  for (let index = 1; index < args.length; index += 1) {
+    const token = args[index]!;
+    if (!token.startsWith('--')) {
+      if (runId !== undefined) return feedbackUsageError(common, 'exactly one run ID is allowed.');
+      if (token === '') return feedbackUsageError(common, 'the run ID must not be empty.');
+      runId = token;
+      continue;
+    }
+    const separator = token.indexOf('=');
+    const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
+    if (!(FEEDBACK_OPTIONS as readonly string[]).includes(name)) return feedbackUsageError(common, `unknown option ${token.split('=', 1)[0]}.`);
+    const option = name as FeedbackOption;
+    // The value is the next token whatever it starts with, so `--value -2.5` is a negative number.
+    const value = separator === -1 ? args[++index] : token.slice(separator + 1);
+    if (value === undefined || value === '') return feedbackUsageError(common, `--${option} requires a value.`);
+    if (given.has(option)) return feedbackUsageError(common, `--${option} may be given once.`);
+    given.set(option, value);
+  }
+  if (runId === undefined) return feedbackUsageError(common, 'a run ID is required.');
+  const metric = given.get('metric');
+  if (metric === undefined) return feedbackUsageError(common, '--metric is required.');
+  const rawValue = given.get('value');
+  if (rawValue === undefined) return feedbackUsageError(common, '--value is required.');
+  const value = JSON_NUMBER.test(rawValue) ? Number(rawValue) : Number.NaN;
+  if (!Number.isFinite(value)) return feedbackUsageError(common, '--value must be a number.');
+  const source = given.get('source');
+  if (source !== undefined && source !== 'consumer' && source !== 'person') return feedbackUsageError(common, '--source must be consumer or person.');
+  const note = given.get('note');
+  return {
+    ...common,
+    command: 'feedback',
+    feedbackRunId: runId,
+    feedbackMetric: metric,
+    feedbackValue: value,
+    ...(source === undefined ? {} : { feedbackSource: source }),
+    ...(note === undefined ? {} : { feedbackNote: note }),
   };
 }
 
@@ -472,6 +532,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   if (cleanArgs[0] === 'summarize') return parseSummarizeArguments(cleanArgs, common);
 
   if (cleanArgs[0] === 'agent') return parseAgentArguments(cleanArgs, common);
+
+  if (cleanArgs[0] === 'feedback') return parseFeedbackArguments(cleanArgs, common);
 
   if (cleanArgs[0] === 'req') return { ...common, command: 'req', exitCode: 2 };
 
