@@ -410,6 +410,71 @@ import { completeRequest } from 'llm';
 const result = await completeRequest({ requestName: 'report', variant: 'brief' });
 ```
 
+#### Selection policies
+
+A variants file may declare how the variant is selected when the caller names
+none. A file with a `policy` conforms to
+[`schemas/request-variants/v2/request-variants.schema.json`](schemas/request-variants/v2/request-variants.schema.json)
+(`https://schemas.handschuh.dev/llm/request-variants/v2`): request-variants/v1
+plus the required `policy`, a closed object that is either `{ "type": "fixed" }`
+or `{ "type": "split", "weights": { "<variant>": <weight>, ... } }`, where each
+weight is a non-negative integer and at least one weight is greater than 0:
+
+```json
+{
+  "schema": "https://schemas.handschuh.dev/llm/request-variants/v2",
+  "default": "champion",
+  "variants": { "champion": {}, "challenger": { "model": "haiku" } },
+  "policy": { "type": "split", "weights": { "champion": 90, "challenger": 10 } }
+}
+```
+
+- `fixed` selects the `default` variant, and so does a request-variants/v1 file,
+  which has no policy.
+- `split` selects one of the variants its `weights` name with a probability
+  proportional to its weight, so a variant of weight 0, or one `weights` does not
+  name, is never selected by the policy. Each call that selects by `split`
+  draws a new random seed; the selection itself is a deterministic function of
+  the policy, the `default`, the explicit choice and an integer seed
+  (`src/variant-selection.ts`, internal and not exported from the package).
+- An explicit `--variant <variant>` (or `CompleteRequestOptions.variant`)
+  always wins over the policy, for a variant of weight 0 too.
+- A `split` whose `weights` name a variant the file does not declare, whose
+  weights are all 0, or a request-variants/v2 file without a `policy`, fails with
+  a `configuration_error` before any provider call, like any invalid variants
+  file. The selection applies to the run and to `--dry-run` alike.
+
+A record that `completeRequest` appends for a bundle with a variants file is a
+document of
+[`schemas/run-record/v2/run-record.schema.json`](schemas/run-record/v2/run-record.schema.json):
+run-record/v1 plus `variant.selection`, which notes how `variant.name` was
+chosen: `explicit` when the caller named the variant, otherwise the type of the
+policy that selected it (`fixed`, `split`). `variant.name` and `variant.selection`
+are present together. Every other record, a bundle without a variants file
+included, stays a run-record/v1 document, and the `jsonl` run store accepts both
+versions.
+
+`llm variant promote <request-name> <variant>` makes a variant the default:
+
+```bash
+llm variant promote report challenger
+```
+
+It rewrites the variants file of the request that `llm req <request-name>`
+loads: `default` becomes `<variant>`, a `split` policy is reset to
+`{ "type": "fixed" }`, a request-variants/v1 file stays a v1 document, and every
+other member keeps its value. It prints one JSON document of
+[`schemas/variant-promotion/v1/variant-promotion.schema.json`](schemas/variant-promotion/v1/variant-promotion.schema.json)
+with `schema`, `request`, and `before` and `after`, each `{ name, digest }`: the
+variant that was the default and the promoted one, with the variant digests
+that `llm req <request-name> --dry-run --variant <name>` prints. The digests are
+resolved without parameter values, so the command takes none. A promotion neither
+reads nor writes the run store and changes no variant's digest, so earlier records
+keep theirs. An undeclared variant, a bundle without a variants file, a request
+that no configured directory holds and an invalid variants file each exit 1 with a
+`configuration_error` on stderr, print nothing on stdout and leave the file
+unchanged; a missing or extra argument is a usage error (exit 2).
+
 ## Run records
 
 Every completion appends one durable, schema-validated run record to a run
@@ -423,11 +488,13 @@ nothing.
 
 A record conforms to
 [`schemas/run-record/v1/run-record.schema.json`](schemas/run-record/v1/run-record.schema.json)
-and holds:
+(or, for a run of a bundle with a variants file, to
+[`schemas/run-record/v2/run-record.schema.json`](schemas/run-record/v2/run-record.schema.json),
+which adds `variant.selection`) and holds:
 
 | Group | Members |
 | --- | --- |
-| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` for a bundle with a variants file), `parentRunId` and `evaluationId` |
+| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
 | Usage and cost | `usage` and `cost` as in response/v2, with the `reported` or `unknown` cost source |

@@ -441,6 +441,7 @@ test('WI-0038-10000000_TC-VARIANT-V2-SCHEMA variant/v2 requires name and stays c
 // SDLC-TEST-CASE: WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME
 test('WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME the run record carries the chosen variant\'s name and dry-run digest; a bundle without a variants file records no name', async () => {
   const runRecord = await compiled('schemas/run-record/v1/run-record.schema.json');
+  const runRecordV2 = await compiled('schemas/run-record/v2/run-record.schema.json');
   await withBundles(BUNDLES, async ({ requests, log, runs }) => {
     const store = new RecordingStore();
     const ask = async (requestName: string, extra: Record<string, unknown>) => {
@@ -449,14 +450,16 @@ test('WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME the run record carries the cho
       await completeRequest({ ...options, provider: new CapturingProvider(), runStore: store });
       assert.equal(store.records.length, before + 1, `${requestName} appends exactly one record`);
       const record = store.records.at(-1)!;
-      assert.equal(runRecord.validate(record), true, JSON.stringify(runRecord.validate.errors));
+      // A bundle with a variants file records a run-record/v2 document; one without records run-record/v1.
+      const schema = requestName === 'report' ? runRecordV2 : runRecord;
+      assert.equal(schema.validate(record), true, JSON.stringify(schema.validate.errors));
       return { record, dryRun: await resolveRequestVariant(options) };
     };
 
     const alt = await ask('report', { variant: 'alt' });
-    assert.deepEqual(alt.record.variant, { digest: alt.dryRun.digest, name: 'alt' });
+    assert.deepEqual(alt.record.variant, { digest: alt.dryRun.digest, name: 'alt', selection: 'explicit' });
     const unchosen = await ask('report', {});
-    assert.deepEqual(unchosen.record.variant, { digest: unchosen.dryRun.digest, name: 'base' }, 'the default variant is named too');
+    assert.deepEqual(unchosen.record.variant, { digest: unchosen.dryRun.digest, name: 'base', selection: 'fixed' }, 'the default variant is named too');
     assert.notEqual(unchosen.dryRun.digest, alt.dryRun.digest);
     const plain = await ask('report-plain', {});
     assert.deepEqual(plain.record.variant, { digest: plain.dryRun.digest });
@@ -469,7 +472,7 @@ test('WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME the run record carries the cho
     const after = await recordsUnder(runs);
     assert.equal(after.length, before + 1, 'the CLI run adds exactly one record');
     assert.equal(after.at(-1)!.variant?.name, 'brief');
-    assert.equal(runRecord.validate(after.at(-1)), true, JSON.stringify(runRecord.validate.errors));
+    assert.equal(runRecordV2.validate(after.at(-1)), true, JSON.stringify(runRecordV2.validate.errors));
   });
 });
 

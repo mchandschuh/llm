@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { resolveRunStoreConfig } from './run-store-config.js';
-import { runRecordProblems, signalProblems } from './schema.js';
+import { runRecordProblems, runRecordVersion, signalProblems } from './schema.js';
 import { buildRunRecord, newRunTrace, type RunRecord } from './run-record.js';
 import type { Signal } from './signal.js';
 import type { LlmError } from './types.js';
@@ -40,7 +40,7 @@ export type RunStoreEntry =
 
 /** An append-only store of run records: a record is never edited or deleted. */
 export interface RunStore {
-  /** Validate the record against run-record/v1 and append it; rejects an invalid record without writing. */
+  /** Validate the record against the run-record version its `schema` names (v1 or v2) and append it; rejects an invalid record without writing. */
   append(record: RunRecord): Promise<void>;
   /** The valid record with that run ID, or undefined; rejects when the line that holds the run ID is not a valid record. */
   read(runId: string): Promise<RunRecord | undefined>;
@@ -84,7 +84,7 @@ function parseLine(text: string): { readonly record: RunRecord } | { readonly re
     return { reason: 'the line is not valid JSON' };
   }
   const problems = runRecordProblems(value);
-  return problems.length === 0 ? { record: value as RunRecord } : { reason: boundedMessage(`the line is not a valid run-record/v1 document: ${problems.join('; ')}`), json: value };
+  return problems.length === 0 ? { record: value as RunRecord } : { reason: boundedMessage(`the line is not a valid run-record/${runRecordVersion(value)} document: ${problems.join('; ')}`), json: value };
 }
 
 function runIdOf(json: unknown): unknown {
@@ -97,7 +97,7 @@ class JsonlRunStore implements RunStore {
 
   async append(record: RunRecord): Promise<void> {
     const problems = runRecordProblems(record);
-    if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The run record is not a valid run-record/v1 document: ${problems.join('; ')}`));
+    if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The run record is not a valid run-record/${runRecordVersion(record)} document: ${problems.join('; ')}`));
     const day = new Date(record.startedAt).toISOString().slice(0, 10);
     await mkdir(this.rootDirectory, { recursive: true, mode: 0o700 });
     const path = join(this.rootDirectory, `${day}.jsonl`);

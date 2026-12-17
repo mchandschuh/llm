@@ -250,6 +250,7 @@ value, or a further argument.
 llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]
 llm req <request-name> -h|--help
 llm req -h|--help
+llm variant promote <request-name> <variant>
 llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]
 llm summarize --content <text> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]
 ```
@@ -288,6 +289,31 @@ For a bundle with a variants file `--dry-run` prints a variant/v2 document
 (`schemas/variant/v2/variant.schema.json`): variant/v1 plus `name`, the chosen
 variant's name, which is not part of the digest. A bundle without a variants
 file is unchanged.
+
+A variants file may declare a selection `policy` for the case where no variant is
+chosen (`schemas/request-variants/v2/request-variants.schema.json`: request-variants/v1
+plus the required `policy`): `{ "type": "fixed" }` selects `default` (as a
+request-variants/v1 file does), and `{ "type": "split", "weights": { "<variant>": <integer weight> } }`
+selects one named variant at random with a probability proportional to its
+weight, drawing a new seed per call; a variant of weight 0 is never selected by
+the policy. An explicit `--variant` always wins. A `split` that names an
+undeclared variant, has only weights of 0, or a v2 file without `policy` is a
+`configuration_error` before any provider call. For a bundle with a variants
+file the run record is a run-record/v2 document
+(`schemas/run-record/v2/run-record.schema.json`) whose `variant.selection`
+(`explicit`, `fixed` or `split`) notes how `variant.name` was chosen; every other
+record is run-record/v1, and the run store accepts both.
+
+`llm variant promote <request-name> <variant>` makes a variant the default: it
+rewrites the variants file (`default` becomes the variant, a `split` policy is
+reset to `fixed`, a request-variants/v1 file stays v1) and prints a
+variant-promotion/v1 document
+(`schemas/variant-promotion/v1/variant-promotion.schema.json`) with `request`
+and `before` and `after`, each `{ name, digest }`, the digests being those of
+`llm req <request-name> --dry-run --variant <name>`. It takes no parameters,
+does not read or write the run store, and changes no variant digest. A failure
+exits 1 with a `configuration_error` and leaves the file unchanged; a missing
+or extra argument exits 2.
 
 `llm req` loads `<request-name>/` from the configured request directories in the
 layered `config.json`: `requestsDirectory` (one absolute path) and

@@ -99,7 +99,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -230,4 +230,175 @@ task:
       - "Tests. Add tests/variant-policies.test.ts, following tests/variant-digest.test.ts (WI-0032: withRequests, run and the counting provider), the recording store of tests/run-records.test.ts (WI-0033) and tests/request-variants.test.ts (WI-0038), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0039-10000000_TC-REQUEST-VARIANTS-V2-SCHEMA, WI-0039-10000000_TC-POLICY-INVALID, WI-0039-10000000_TC-SELECTION-FUNCTION, WI-0039-10000000_TC-POLICY-SELECTION, WI-0039-10000000_TC-RUN-RECORD-V2-SCHEMA, WI-0039-10000000_TC-RECORD-SELECTION, WI-0039-10000000_TC-STORE-RECORD-VERSIONS, WI-0039-10000000_TC-PROMOTE, WI-0039-10000000_TC-PROMOTE-REFUSED, WI-0039-10000000_TC-VARIANT-PROMOTION-SCHEMA, WI-0039-10000000_TC-DOCUMENTATION, WI-0039-10000000_TC-HELP-LINE. The operational case WI-0039-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses in it; restore every environment variable and console.log and remove every temporary directory, also when a test fails."
       - "Existing tests (re-pins: no marker, no title change). tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT add the line ranges of the changed requests/README.md passages, counted as the ranges WI-0032, WI-0033 and WI-0038 added are, to the `confirmed` list. tests/request-variants.test.ts: in WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME change only the expected values for the records of a bundle with a variants file: they validate against run-record/v2 instead of run-record/v1, and each expected `variant` object gains its `selection`; the record of the bundle without a variants file keeps its run-record/v1 expectation. Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0039_REQ_006_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0039-10000000_TC-POLICY-SELECTION, WI-0039-10000000_TC-RECORD-SELECTION and WI-0039-10000000_TC-PROMOTE against master. Run the gates after the final edit and record verification.tests entries for WI-0039-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'A variants file may declare a selection policy (request-variants/v2: `fixed` or `split` with integer weights); without an explicit choice the policy selects the variant through the seedable pure function of src/variant-selection.ts (a fresh random seed per call, used by completeRequest, llm req and its --dry-run), and an explicit --variant or CompleteRequestOptions.variant always wins. The run record of a bundle with a variants file is a run-record/v2 document with variant.selection (explicit, fixed, split) and the jsonl store accepts both record versions. `llm variant promote <request-name> <variant>` makes a variant the default, resets a split policy to fixed and prints a variant-promotion/v1 document with the before and after variant digests, without parameters and without touching the run store. README.md, SKILL.md, requests/README.md and `llm --help` describe it. Bundles without a variants file, request-variants/v1, run-record/v1, variantDigest, the root exports and every other command are unchanged.'
+      changes:
+      - id: WI-0039-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-001
+        - WI-0039-20000000_OBJ-003
+        - WI-0039-20000000_OBJ-004
+        summary: 'Added the schemas request-variants/v2 (request-variants/v1 with the required, closed `policy`: `fixed`, or `split` with at least one integer weight of at least 0), run-record/v2 (run-record/v1 with `variant.selection`, `name` and `selection` each requiring the other) and variant-promotion/v1 (closed at every level, 64 lowercase hexadecimal digests), each with examples and x-negativeExamples. The v1 schemas are untouched.'
+        paths:
+        - schemas/request-variants/v2/request-variants.schema.json
+        - schemas/run-record/v2/run-record.schema.json
+        - schemas/variant-promotion/v1/variant-promotion.schema.json
+      - id: WI-0039-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-002
+        summary: 'New module src/variant-selection.ts: the pure function selectVariant(policy, default, explicit, seed) returns { name, selection }. The explicit choice wins, `fixed` (and an absent policy, a request-variants/v1 file) returns the default, and `split` maps the seed through the first 32 bits of the SHA-256 of its decimal text to a point in the total weight and walks the weights in declaration order, so a weight of 0 is never selected. It stays internal: nothing is exported from src/index.ts.'
+        paths:
+        - src/variant-selection.ts
+      - id: WI-0039-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-001
+        - WI-0039-20000000_OBJ-002
+        summary: src/request-variants.ts reads a variants file against the version its `schema` names (v2 only for the v2 identifier, otherwise the unchanged v1 path and message), rejects a `split` that weights an undeclared variant or has only weights of 0 as CONFIGURATION_INVALID before any provider call, and chooses the variant through selectVariant with a fresh random seed per call (crypto.randomInt); chooseRequestVariant returns the name and `selection`, so completeRequest, resolveRequestVariant (the dry-run) and `llm req` share one selection. readVariantsFile and variantsFilePath are exported for the promotion. src/schema.ts compiles request-variants/v2 and run-record/v2 and picks the validator by the `schema` a document names (requestVariantsProblems, runRecordProblems, requestVariantsVersion, runRecordVersion).
+        paths:
+        - src/request-variants.ts
+        - src/schema.ts
+      - id: WI-0039-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-003
+        summary: src/run-record.ts adds RUN_RECORD_V2_SCHEMA and VariantSelectionKind and widens the RunRecord type to both versions (RUN_RECORD_SCHEMA stays the v1 identifier); src/request.ts records `selection` beside `variant.name` and turns the record into a run-record/v2 document only when the digest, the name and the selection are all present, so every other record, a bundle without a variants file and a call that fails before a variant is chosen included, stays run-record/v1; src/run-store.ts validates append, read and iterate against the version the record names and keeps the v1 messages for v1.
+        paths:
+        - src/run-record.ts
+        - src/request.ts
+        - src/run-store.ts
+      - id: WI-0039-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-004
+        - WI-0039-20000000_OBJ-005
+        summary: '`llm variant promote <request-name> <variant>`: src/cli/arguments.ts parses `variant` as the first argument (exactly `promote <request-name> <variant>`, else a usage error with exit 2), src/cli.ts dispatches it, and the new src/cli/variant-command.ts locates the bundle as `llm req` does, validates the variants file, checks that the variant is declared, resolves the digests of the old default and the promoted variant through resolveVariantDigest of src/request.ts (no parameter construction or validation, the same eight variant inputs, so the digest `--dry-run --variant` prints), and only then rewrites the file member by member in its own order (`default`, a v2 `policy` replaced by { "type": "fixed" }, a v1 file stays v1), as indented JSON with a final newline, and prints the variant-promotion/v1 document. It never touches the run store; every failure is a configuration_error on stderr with exit 1 before the write. src/cli/help.ts prints the usage line `llm variant promote <request-name> <variant>` after the `llm req` lines.'
+        paths:
+        - src/cli/arguments.ts
+        - src/cli.ts
+        - src/cli/variant-command.ts
+        - src/cli/help.ts
+        - src/request.ts
+      - id: WI-0039-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-005
+        summary: README.md (new subsection "Selection policies" under "Request variants", the run-record/v2 reference and the `variant.selection` member of the run-record table), SKILL.md (the policy, the recorded selection, `llm variant promote` and its usage line) and requests/README.md (the variants-file row of the asset table and the `## Request variants` section) describe the policy, that an explicit --variant wins, variant.selection, run-record/v2, `llm variant promote` and variant-promotion/v1. requests/decisions.md is unchanged.
+        paths:
+        - README.md
+        - SKILL.md
+        - requests/README.md
+      - id: WI-0039-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0039-20000000_OBJ-001
+        - WI-0039-20000000_OBJ-002
+        - WI-0039-20000000_OBJ-003
+        - WI-0039-20000000_OBJ-004
+        - WI-0039-20000000_OBJ-005
+        summary: 'Added the twelve marked tests of tests/variant-policies.test.ts. Re-pinned WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME in tests/request-variants.test.ts: the records of the `report` bundle (with a variants file) validate against run-record/v2 and each expected `variant` object gains its `selection` (`explicit` for alt, `fixed` for the default base); the record of the bundle without a variants file keeps its run-record/v1 expectation. No marker or title changed. tests/request-directories.test.ts is unchanged: the changed requests/README.md lines (the baseline lines 57 and 536) already lie in its `confirmed` ranges.'
+        paths:
+        - tests/variant-policies.test.ts
+        - tests/request-variants.test.ts
+      testImplementations:
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-REQUEST-VARIANTS-V2-SCHEMA
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-REQUEST-VARIANTS-V2-SCHEMA request-variants/v2 adds the required policy to request-variants/v1 and validates its examples and negative examples
+        traceMarker: WI-0039-10000000_TC-REQUEST-VARIANTS-V2-SCHEMA
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-POLICY-INVALID
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-POLICY-INVALID a split policy that cannot select, or a v2 file without a policy, is a configuration_error before any provider call
+        traceMarker: WI-0039-10000000_TC-POLICY-INVALID
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-SELECTION-FUNCTION
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-SELECTION-FUNCTION the selection function is deterministic per seed, proportional to the weights, never picks weight 0, and lets an explicit choice win
+        traceMarker: WI-0039-10000000_TC-SELECTION-FUNCTION
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-POLICY-SELECTION
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-POLICY-SELECTION the policy selects the variant of a run and a dry-run when none is named, and an explicit choice wins
+        traceMarker: WI-0039-10000000_TC-POLICY-SELECTION
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-RUN-RECORD-V2-SCHEMA
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-RUN-RECORD-V2-SCHEMA run-record/v2 adds variant.selection to run-record/v1 and validates its examples and negative examples
+        traceMarker: WI-0039-10000000_TC-RUN-RECORD-V2-SCHEMA
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-RECORD-SELECTION
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-RECORD-SELECTION completeRequest and llm req record how the variant was chosen as run-record/v2, and every other record stays run-record/v1
+        traceMarker: WI-0039-10000000_TC-RECORD-SELECTION
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-STORE-RECORD-VERSIONS
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-STORE-RECORD-VERSIONS the jsonl store appends, reads and iterates run-record/v1 and run-record/v2 records and rejects what the version it names does not allow
+        traceMarker: WI-0039-10000000_TC-STORE-RECORD-VERSIONS
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-PROMOTE
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-PROMOTE llm variant promote makes the variant the default, resets a split policy and prints the before and after digests without touching the run store
+        traceMarker: WI-0039-10000000_TC-PROMOTE
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-PROMOTE-REFUSED
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-PROMOTE-REFUSED llm variant promote refuses an undeclared variant, a bundle without variants, a missing request and an invalid file, and a wrong argument count is a usage error
+        traceMarker: WI-0039-10000000_TC-PROMOTE-REFUSED
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-VARIANT-PROMOTION-SCHEMA
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-VARIANT-PROMOTION-SCHEMA variant-promotion/v1 is a closed document of request, before and after, each with a name and a digest
+        traceMarker: WI-0039-10000000_TC-VARIANT-PROMOTION-SCHEMA
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-DOCUMENTATION
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-DOCUMENTATION README.md, SKILL.md and requests/README.md describe policies, the recorded selection and promotion
+        traceMarker: WI-0039-10000000_TC-DOCUMENTATION
+      - testCaseRef: WI-0039-10000000#test-case/WI-0039-10000000_TC-HELP-LINE
+        path: tests/variant-policies.test.ts
+        selector: WI-0039-10000000_TC-HELP-LINE llm --help prints the usage line of llm variant promote
+        traceMarker: WI-0039-10000000_TC-HELP-LINE
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0039-20000000_OBJ-001
+      - WI-0039-20000000_OBJ-002
+      - WI-0039-20000000_OBJ-003
+      - WI-0039-20000000_OBJ-004
+      - WI-0039-20000000_OBJ-005
+      - WI-0039-20000000_OBJ-006
+      tests:
+      - id: WI-0039-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs: &id001
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-REQUEST-VARIANTS-V2-SCHEMA
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-POLICY-INVALID
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-SELECTION-FUNCTION
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-POLICY-SELECTION
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-RUN-RECORD-V2-SCHEMA
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-RECORD-SELECTION
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-STORE-RECORD-VERSIONS
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-PROMOTE
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-PROMOTE-REFUSED
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-VARIANT-PROMOTION-SCHEMA
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-DOCUMENTATION
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-HELP-LINE
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/variant-policies.test.ts (against a `git archive master` copy in .claude/.scratch/WI-0039, removed after the run, with the test file and the three new schema files copied in)
+        status: passed
+        result: 'Fail-without-change proof against unchanged master source (output .claude/.scratch/WI-0039/implementer-fail-before-final.txt): 12 tests, 9 failed and 3 passed. Failed on a real assertion or on the absent behavior: SELECTION-FUNCTION (src/variant-selection.ts does not exist), POLICY-SELECTION, RECORD-SELECTION and PROMOTE (the base rejects a request-variants/v2 file as not valid request-variants/v1, so a split bundle neither selects nor records, and `llm variant promote` is a usage error), POLICY-INVALID (the base rejects the file, but not for the weights: the message does not name the undeclared variant), STORE-RECORD-VERSIONS (the store accepts only run-record/v1), PROMOTE-REFUSED (`llm variant` is a usage error with the wrong message), DOCUMENTATION and HELP-LINE (the passages and the usage line are absent). Passed either way: REQUEST-VARIANTS-V2-SCHEMA, RUN-RECORD-V2-SCHEMA and VARIANT-PROMOTION-SCHEMA, which assert only the three new schema files that were copied in; they fail with ENOENT without those files, which are themselves part of the change. An earlier run of the same file against the unchanged source (output .claude/.scratch/WI-0039/implementer-fail-before.txt, before POLICY-INVALID asserted the undeclared variant in the message) failed 8 of 12.'
+      - id: WI-0039-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs: *id001
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/variant-policies.test.ts
+        status: passed
+        result: All 12 tests passed after the change (tests 12, pass 12, fail 0). The selection distribution over the seeds 0 to 9999 is champion 8993 / challenger 1007 for weights 90/10 and a 2579 / b 2479 / c 4942 for weights 1/1/2 (.claude/.scratch/WI-0039/implementer-distribution.txt).
+      - id: WI-0039-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0039-10000000#test-case/WI-0039-10000000_TC-SCOPE-AND-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only master...HEAD; git diff master...HEAD -- schemas/request-variants/v1/ schemas/run-record/v1/ schemas/variant/ schemas/request/ schemas/response/ src/index.ts tests/library-api.test.ts src/complete.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts src/cli/summarize-command.ts src/cli/request-help.ts tests/request-help.test.ts requests/decisions.md requests/summarize/; git diff master...HEAD -- src/variant.ts; git diff master...HEAD -- tests/'
+        status: passed
+        result: 'After the final code edit and the rebase onto master (157b1e7, WI-0036 and WI-0035 landed; the rebase onto 36208c1 stopped on conflicts in src/cli/arguments.ts, src/cli/help.ts, src/request.ts, src/run-store.ts and src/schema.ts, each an import or union line where both changes were kept, and the rebase onto 157b1e7 stopped only in src/cli/arguments.ts, the `command` union, resolved the same way), each gate through STATE gate-run in the worktree: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 348, pass 348, fail 0; outputs .claude/.scratch/WI-0039/implementer-final3-*.txt, run on the commit tip the record was written for). git diff --name-only master...HEAD lists only ownedPaths of the implementation task and paths under .docs/work-items/WI-0039/. The diff of schemas/request-variants/v1/, schemas/run-record/v1/, schemas/variant/, schemas/request/, schemas/response/, src/index.ts, tests/library-api.test.ts, src/complete.ts, the provider modules, src/cli/summarize-command.ts, src/cli/request-help.ts, tests/request-help.test.ts, requests/decisions.md, requests/summarize/ and src/variant.ts is empty, so variantDigest is unchanged. The only removed lines of an existing test are four lines of WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME in tests/request-variants.test.ts (the record version and the expected `variant` objects of the named-variant records); tests/request-directories.test.ts is unchanged. After the final edit: `STATE validate --work-item WI-0039` is valid; `sdlc hook precommit testCase` reports no findings; `sdlc work-item trace --work-item WI-0039` reports 31 rows, 0 gaps and 0 unresolved references. The SELECTION-FUNCTION share assertion was rewritten after the fail-without-change run, from a share compared with 0.02 to a count compared with 0.02 times the number of seeds (the same bound, the same check), because the work-item trace scanner reported every later test as unmatched at the line that divided twice; the fail-without-change result is unaffected, since that test fails on the base because src/variant-selection.ts does not exist.'
+    limitations:
+    - The three schema tests (REQUEST-VARIANTS-V2-SCHEMA, RUN-RECORD-V2-SCHEMA, VARIANT-PROMOTION-SCHEMA) pass against unchanged source once the new schema files exist, because they assert the schema files only.
+    - The selection function takes the seed as an argument and completeRequest, llm req and --dry-run draw it with crypto.randomInt; no seed option was added to `llm req` or CompleteRequestOptions, as the non-goals require, so a split selection through the CLI or the library is not reproducible, only the function is.
+    - 'The promotion resolves the digests with a placeholder task and no system prompt, no parameters and no task schema check: the digest does not depend on them (the templates and the output schema are hashed before substitution), and the tests compare it with the digest of `--dry-run --variant` for a bundle with a required parameter, defaults.json, a promptFile and settings overrides. A defaults.json or output schema that only fails once parameters are substituted is not reported by the promotion.'
+    - The rewritten variants file is re-serialized as JSON with two-space indentation and a final newline, so comments cannot occur but any other formatting of the old file (indentation, line breaks) is not kept; member order and values are.
+    - 'tests/request-directories.test.ts needed no re-pin: the changed requests/README.md lines are the baseline lines 57 and 536, which its `confirmed` ranges already hold.'
+    - 'The schema authoring check `schema-validate` (the sequence of the sdlc repository, not a gate of this repository: `STATE gates` lists npm ci, typecheck, build and test) reports FIELD_MISSING_* findings for the new schemas, as it does for the existing request-variants/v1, run-record/v1, request/v1, response and variant schemas on master; the v2 schemas were derived from the v1 files and variant-promotion/v1 lacks `examples` on `schema`, `before` and `after`.'
+    - 'Evidence is local and provider-free: injected providers and stores, the fake claude CLI under the guard of tests/support/claude-guard.ts and temporary directories; no real provider or claude CLI was called.'
