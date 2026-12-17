@@ -1,0 +1,239 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0035",
+  "status": "planned",
+  "title": "llm runs summary: count, failure rate, tokens, cost, latency by group",
+  "type": "feature",
+  "priority": "medium",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Add the Monitor command `llm runs summary`. It selects the runs of the configured run store with the filter options of `llm runs` (WI-0034, through `selectRuns`), groups them by request, variant, model, provider or one tag, and prints for each group the run count, the failure count and rate, the sum and mean of the input, output, cache-read and cache-write tokens, the reported cost summed per currency beside the number of runs of unknown cost, and the latency p50, p90 and p99, as a table or as a run-summary/v1 JSON document whose closed schema is new in schemas/run-summary/v1. The percentiles, the rates and the grouping are library functions (`percentile`, `rate`, `summarizeRuns`) exported in the experimental tier and tested directly, empty inputs and zero runs included; README.md and SKILL.md describe the command.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0035-runs-summary",
+      "created": false,
+      "rationale": "Isolates the summary library, the run-summary/v1 schema, the `llm runs summary` command, its documentation and tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Monitor\": summaries by request, variant, model, and tag over a time range.\n\n- `llm runs summary --by request|variant|model|provider|tag:<key> [same filters as llm runs]` prints, per group:\n  run count, failure count and rate, input/output/cache tokens (sum and mean), cost sum (only over runs whose cost\n  source is `reported`, with the count of runs of unknown cost shown separately), and latency p50/p90/p99.\n- `--format=table|json`; the JSON shape has its own schema (schemas/run-summary/v1).\n- Percentiles and rates are computed by tested library functions; empty groups and zero runs are handled.\n\nDepends on: WI-0034 (reuses its filter function and options).\nUnblocks: WI-0037 (adds quality columns), WI-0053.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "85f89210acfc619e9c8b1432331767dc318b1800bb69bacbe3d9acfa3155ab53"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0034"
+  ],
+  "scope": [
+    {
+      "name": "summary-library",
+      "description": "Add src/run-summary.ts with `percentile`, `rate` and `summarizeRuns`, the identifier `RUN_SUMMARY_SCHEMA` and the summary types, exported from src/index.ts in the experimental tier.",
+      "reason": "Request: \"Percentiles and rates are computed by tested library functions; empty groups and zero runs are handled.\" and the per-group values of \"`llm runs summary --by ...` prints, per group: ...\"."
+    },
+    {
+      "name": "run-summary-schema",
+      "description": "Add the closed JSON Schema schemas/run-summary/v1/run-summary.schema.json of the summary document.",
+      "reason": "Request: \"the JSON shape has its own schema (schemas/run-summary/v1).\""
+    },
+    {
+      "name": "runs-summary-command",
+      "description": "Add `llm runs summary --by ... [filters] [--format=table|json]`, parsed after `runs` with the filter options of `llm runs`, with a command module and routing in src/cli.ts.",
+      "reason": "Request: \"`llm runs summary --by request|variant|model|provider|tag:<key> [same filters as llm runs]` prints, per group: ...\" and \"`--format=table|json`\"."
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the command, its metrics and the schema in README.md and SKILL.md, and list the new exports in the experimental tier of README.md \"Library API\".",
+      "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-monitoring-items",
+      "description": "Do not add quality or signal columns, a metric filter, export, prune or child-run features, help text for the summary in `llm -h` or `llm runs -h`, or a filter `llm runs` does not have. Do not change how runs are recorded, the run record, the run store or what `selectRuns` selects.",
+      "reason": "Request: \"Unblocks: WI-0037 (adds quality columns), WI-0053.\" The request asks for \"[same filters as llm runs]\" and no help text; WI-0033 owns recording and the store, WI-0034 owns `llm runs`, its filter function and its help, WI-0043, WI-0044 and WI-0049 own prune, export and child runs.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/request.ts",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "src/run-store-config.ts",
+        "src/cli/help.ts",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "contracts-unchanged",
+      "description": "Do not add a response status or an error code, and do not change an existing schema: the only new shape is run-summary/v1, and errors use the existing JSON envelopes.",
+      "reason": "Constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" ErrorCode and ResponseStatus mirror the response schema.",
+      "forbiddenFileWrites": [
+        "src/types.ts",
+        "schemas/response/",
+        "schemas/request/",
+        "schemas/variant/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "read-only",
+      "description": "Do not write, edit, delete or prune run records, create the run store root, or send anything anywhere: `llm runs summary` reads the local store only.",
+      "reason": "Request: \"[same filters as llm runs]\" over the store that `llm runs` only reads (WI-0034_REQ_004), and \"Storage is local by default; nothing is sent anywhere except to the chosen provider.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "Do not change requests/README.md, requests/decisions.md or the bundled request assets, src/cli/request-help.ts or tests/request-help.test.ts.",
+      "reason": "The summary changes no request-bundle behavior, requests/README.md needs explicit human operator confirmation before it is modified (requests/decisions.md D12), and WI-0032_REQ_006_AC_002 pins the end of the shared `llm req` usage line.",
+      "forbiddenFileWrites": [
+        "requests/",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "tests-offline",
+      "description": "Tests never start the real claude CLI or reach a provider or the network, and never read or write run records, configuration or chat sessions in the user's HOME; they use temporary run store roots.",
+      "reason": "Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0035_REQ_001",
+        "name": "percentile-and-rate",
+        "description": "src/run-summary.ts must offer `percentile(values, p)`, which returns the nearest-rank p-th percentile of a list of numbers given in any order: with the values sorted ascending, the value at the 1-based rank ceil(p * n / 100), for p greater than 0 and at most 100, and null when the list is empty; and `rate(count, total)`, which returns count divided by total, and null when total is 0. Both are exported from src/index.ts.",
+        "reason": "Request: \"Percentiles and rates are computed by tested library functions; empty groups and zero runs are handled.\" Nearest rank returns a recorded latency and is defined for one value; null for an empty list and a zero total is how the functions handle empty groups and zero runs.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_001_AC_001",
+            "description": "`percentile` of the ten values 10, 20, ..., 100 given in a shuffled order returns 50 for p 50, 90 for p 90 and 100 for p 99; of the values 1, 2, 3, 4 it returns 2 for p 50 and 4 for p 90 and p 99; of the single value 7 it returns 7 for p 50, 90 and 99; and of an empty list it returns null. `rate(1, 4)` returns 0.25, `rate(0, 3)` returns 0 and `rate(0, 0)` returns null. Both functions are imported from src/index.ts."
+          }
+        ]
+      },
+      {
+        "id": "WI-0035_REQ_002",
+        "name": "summarize-runs",
+        "description": "`summarizeRuns(records, by)` in src/run-summary.ts must return the run-summary/v1 document `{ schema, by, groups }` of a list of run records (WI-0033) for a grouping `by`: `request` (the record's `requestName`), `variant` (its `variant.digest`), `model`, `provider`, or `tag:<key>` (its `tags` entry of that key). Records with the same value form one group; the records without the value (no `requestName`, no `variant`, a null `model` or `provider`, no such tag) form one group whose `key` is null. Groups are ordered by key in ascending code-unit order, the null-key group last, and no records give `groups: []`. Each group holds `key`; `runs`, its number of records; `failures`, the number of its records whose `status` is not `success`, and `failureRate`, `rate(failures, runs)`; `tokens` with `input`, `output`, `cacheRead` and `cacheWrite` (the usage members `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens`), each `{ sum, mean }`, where `sum` adds the member over the records whose usage reports it (0 when none does) and `mean` is that sum divided by the number of those records (null when none does); `cost` `{ sums, unknownRuns }`, where `sums` maps each currency of the records whose cost source is `reported` to the sum of their amounts in that currency (`{}` when none is reported) and `unknownRuns` is the number of records whose cost source is `unknown`; and `latencyMs` `{ p50, p90, p99 }`, the `percentile` of the records' `durationMs` at 50, 90 and 99. `summarizeRuns`, `RUN_SUMMARY_SCHEMA` and the types `RunSummary`, `RunSummaryGroup` and `RunSummaryGrouping` are exported from src/index.ts.",
+        "reason": "Request: \"`llm runs summary --by request|variant|model|provider|tag:<key> ...` prints, per group: run count, failure count and rate, input/output/cache tokens (sum and mean), cost sum (only over runs whose cost source is `reported`, with the count of runs of unknown cost shown separately), and latency p50/p90/p99.\" and \"empty groups and zero runs are handled\". A run record holds no failure flag, so a failure is a run that did not end with `success`; usage members are present only when reported, so a missing one is not counted as 0; reported costs carry a currency, so they are summed per currency; the variant identity is its digest (WI-0032).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_002_AC_001",
+            "description": "For five records of one group with the statuses `success`, `success`, `provider_error`, `tool_calls_pending` and `output_invalid`; `inputTokens` 100, 200, 300, 400 and 500 on all five, `outputTokens` 10, 20 and 30 on three, `cacheReadTokens` 8 on one and no `cacheWriteTokens`; the costs 0.5 USD, 0.25 USD and 0.5 EUR reported and two unknown; and `durationMs` 40, 10, 30, 50 and 20, `summarizeRuns` returns one group with `runs` 5, `failures` 3, `failureRate` 0.6, `tokens` input `{ sum: 1500, mean: 300 }`, output `{ sum: 60, mean: 20 }`, cacheRead `{ sum: 8, mean: 8 }` and cacheWrite `{ sum: 0, mean: null }`, `cost` `{ sums: { USD: 0.75, EUR: 0.5 }, unknownRuns: 2 }` and `latencyMs` `{ p50: 30, p90: 50, p99: 50 }`."
+          },
+          {
+            "id": "WI-0035_REQ_002_AC_002",
+            "description": "Over records that differ in `requestName`, `variant` (two records with one digest, only one of them with a name, and one record with another digest), `model`, `provider` (one null) and the tag `team`, with some records lacking each value, `summarizeRuns` by `request`, `variant`, `model`, `provider` and `tag:team` each returns exactly one group per distinct value with the number of records that have it, ordered by key ascending, followed by one group with `key` null for the records without the value, and `by` equal to the grouping given; the two records of one variant digest form one group; and `summarizeRuns` of no records returns `{ schema: RUN_SUMMARY_SCHEMA, by, groups: [] }`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0035_REQ_003",
+        "name": "run-summary-schema",
+        "description": "schemas/run-summary/v1/run-summary.schema.json must define the closed JSON Schema (draft 2020-12) `https://schemas.handschuh.dev/llm/run-summary/v1` of the document of WI-0035_REQ_002, which `RUN_SUMMARY_SCHEMA` names: required `schema` (that identifier), `by` (`request`, `variant`, `model`, `provider`, or `tag:` followed by a non-empty key) and `groups`, an array of closed objects that require every member WI-0035_REQ_002 names: `key` (a string or null), `runs` (a positive integer), `failures` (a non-negative integer), `failureRate` (a number from 0 to 1), `tokens` with the four closed entries `{ sum, mean }` (a non-negative integer, and a non-negative number or null), `cost` (closed: `sums`, an object whose member names are non-empty and whose values are non-negative numbers, and `unknownRuns`, a non-negative integer) and `latencyMs` (closed: `p50`, `p90` and `p99`, each a non-negative integer). The schema carries examples that validate against it.",
+        "reason": "Request: \"`--format=table|json`; the JSON shape has its own schema (schemas/run-summary/v1).\" and the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_003_AC_001",
+            "description": "The schema compiles with Ajv 2020 and its `$id` equals `RUN_SUMMARY_SCHEMA`; its examples and the documents `summarizeRuns` returns for the cases of WI-0035_REQ_002_AC_001 and WI-0035_REQ_002_AC_002 (no records included) validate; and a document with an added member at the top level, in a group, in a token entry, in `cost` or in `latencyMs`, a group without `failures`, a document with `by` `tag:` or `day`, and a `cost.sums` value that is negative are each rejected."
+          }
+        ]
+      },
+      {
+        "id": "WI-0035_REQ_004",
+        "name": "runs-summary-command",
+        "description": "`llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]` must select the runs of the configured run store with `selectRuns` (WI-0034), each filter option and `--limit` taking the values and forms that `llm runs` takes for them, summarize them with `summarizeRuns` by the `--by` grouping, and exit 0. Each option takes its value as the next argument or after `=`, and `--by` is required. `--format` takes `table` (the default) or `json`: `json` prints the run-summary/v1 document on stdout; `table` prints a header line naming the columns, then one line per group in the order of the document, holding the group key (`-` for the null key), the run and failure counts, the failure rate, the sum and mean of each token kind, the reported cost per currency, the number of runs of unknown cost and the latency p50, p90 and p99, each number written as in the document and a null value written `-`. With no runs, `json` prints a document with no groups and the table is the header line alone. Each invalid line the store reports is written to stderr in a line that names its file and line number; the summary of the valid runs is still printed and the exit status is then 1. The command reads the store that `llm runs` reads and writes nothing to it, and a store that cannot be resolved gives the JSON error envelope with status `configuration_error`, code `CONFIGURATION_INVALID` and phase `configuration` on stderr, nothing on stdout, and exit status 1. A missing `--by`, a `--by` value not listed (`tag:` with an empty key included), a repeated option other than `--tag`, a `--format` value other than `table` and `json`, a filter or `--limit` value that `llm runs` rejects, an option the command does not list and a further argument are usage errors: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2.",
+        "reason": "Request: \"`llm runs summary --by request|variant|model|provider|tag:<key> [same filters as llm runs]` prints, per group: ...\" and \"`--format=table|json`\", and \"Depends on: WI-0034 (reuses its filter function and options).\" `--limit` is part of `RunFilter` (WI-0034_REQ_001) and of the options of `llm runs`, so the summary covers the newest n selected runs when it is given. The invalid-line report and the read-only use of the configured store follow `llm runs` (WI-0034_REQ_002, WI-0034_REQ_004) and WI-0033_REQ_003, where an invalid line is \"reported and never silently skipped\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_004_AC_001",
+            "description": "With records of two models, those of one model reporting costs in two currencies, none reporting `cacheWriteTokens`, and one record without a model in a store, `llm runs summary --by model --format=json` and `llm runs summary --by model --format json` each print one JSON document that validates against run-summary/v1 and deep-equals `summarizeRuns` of the stored records by `model`; `llm runs summary --by model` prints a header line that names every column and then one line per group of that document, in its order, each holding in the order of the header every value of that group: the key (`-` for the null key), `runs`, `failures`, `failureRate`, the sum and mean of each token kind (`-` for a null mean), each currency of `cost.sums` with its sum, `unknownRuns`, and p50, p90 and p99; every invocation exits 0 with nothing on stderr and starts no provider."
+          },
+          {
+            "id": "WI-0035_REQ_004_AC_002",
+            "description": "Each of `--request`, `--variant` (a digest and a name), `--model`, `--provider`, `--status`, `--tag` (given twice), `--since` and `--until` (an ISO timestamp, and `24h` for `--since`) and `--limit 1` (the newest selected run only), with `--format=json`, prints the document `summarizeRuns` gives for the runs `selectRuns` selects with the same filter, and `--by request`, `--by variant`, `--by provider` and `--by tag:<key>` print the document `summarizeRuns` gives by that grouping."
+          },
+          {
+            "id": "WI-0035_REQ_004_AC_003",
+            "description": "`llm runs summary` without `--by`, with `--by bogus`, `--by tag:`, `--by model --by provider`, `--by model --format=jsonl`, `--by model --format=full`, `--by model --limit 0`, `--by model --since yesterday`, `--by model --tag novalue`, `--by model --bogus`, `--by` without a value and `--by model extra` each exit 2 with a JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`) and nothing on stdout; `llm runs extra` still exits 2 with that envelope."
+          },
+          {
+            "id": "WI-0035_REQ_004_AC_004",
+            "description": "With two invalid lines in the store beside valid records, `llm runs summary --by model --format=json` prints the document of the valid records on stdout, writes lines that name the file and the line numbers of the two invalid lines to stderr, and exits 1; the table form prints the table of the valid records and also exits 1."
+          },
+          {
+            "id": "WI-0035_REQ_004_AC_005",
+            "description": "Against a run store root that does not exist, `llm runs summary --by request --format=json` prints a run-summary/v1 document with `groups: []` and the table form prints the header line alone, both exit 0, and the root still does not exist afterwards; against a root that holds records, every file under it has the same name and bytes after the json and table runs as before; and with a relative `LLM_RUN_STORE_ROOT` the command exits 1 with the envelope `configuration_error`, `CONFIGURATION_INVALID`, `configuration` on stderr and nothing on stdout."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_002",
+            "kind": "amends",
+            "reason": "The argument `summary` directly after `runs` now selects `llm runs summary` instead of being a further argument and a usage error of `llm runs`. Every other further argument (`llm runs extra`) stays a usage error, and `llm runs` without it lists runs as before."
+          }
+        ]
+      },
+      {
+        "id": "WI-0035_REQ_005",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented `llm runs summary`: the `--by` groupings and the null-key group, the filter options shared with `llm runs`, the table and json formats and the schema schemas/run-summary/v1/run-summary.schema.json, every per-group value with how it is computed (a failure is a run whose status is not `success`; token means over the runs that report the member; cost summed per currency over the runs whose cost source is `reported`, with the number of runs of unknown cost; nearest-rank latency percentiles), and the exit statuses 0, 1 and 2. README.md \"Library API\" lists `percentile`, `rate`, `summarizeRuns`, `RUN_SUMMARY_SCHEMA`, `RunSummary`, `RunSummaryGroup` and `RunSummaryGrouping` in the experimental tier.",
+        "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" requests/README.md is left unchanged because the summary changes no request-bundle behavior.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each describe `llm runs summary` with `--by` and its five groupings, the null-key group, the filter options, `table` and `json`, `schemas/run-summary/v1/run-summary.schema.json`, each per-group value with the computation stated in WI-0035_REQ_005, and the exit statuses; README.md \"Library API\" lists the seven new names in the experimental tier, which tests/library-api.test.ts checks against the pinned root exports."
+          }
+        ]
+      },
+      {
+        "id": "WI-0035_REQ_006",
+        "name": "existing-behavior",
+        "description": "Apart from `summary` directly after `runs`, which now selects `llm runs summary`, the CLI, the library, the existing schemas, the existing documentation passages and the existing tests keep their behavior and assertions; the existing test suite passes with only the pinned-list entries this plan names.",
+        "reason": "Proportion rule: existing behavior is otherwise unchanged.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0035_REQ_006_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0035/; requests/, src/types.ts, src/cli/help.ts, src/cli/request-help.ts, tests/request-help.test.ts and every schema other than schemas/run-summary/v1/run-summary.schema.json are unchanged; and the test diff removes no test or marker and changes no assertion of an existing test other than the entries of the pinned root export list of tests/library-api.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0035/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the `llm runs summary` command, the run-summary/v1 schema and new experimental exports (percentile, rate, summarizeRuns, RUN_SUMMARY_SCHEMA and three types). No existing command, option, schema or export changes incompatibly.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
