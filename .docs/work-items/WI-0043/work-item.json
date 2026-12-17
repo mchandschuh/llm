@@ -1,0 +1,333 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0043",
+  "status": "planned",
+  "title": "Data policies: per-request content storage and run-store retention",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Keep data where the person wants it. A request's data policy, `dataPolicy: { storeContent: none|inputs|outputs|all, redact? }` in its `<request-name>.defaults.json` or a `dataPolicies` entry for its name in the layered configuration (which wins), decides whether the run records of `completeRequest`, `llm req` and `llm summarize` hold the constructed parameters (without the redacted names) and/or the returned output; the default `none` keeps the run-record/v1 record of WI-0033 unchanged, and a record with content is a run-record/v3 record (schemas/run-record/v3: the run-record/v2 of WI-0039 with the optional `content`), which the jsonl store stores and reads beside v1 and v2. `llm runs prune [--older-than <duration>] [--dry-run]` removes the run records and signals older than the cutoff from the configured store through an optional RunStore `prune` and prints the counts, with `runStore.retention` in the configuration as the default duration. README.md, SKILL.md, requests/README.md and the help describe the behavior.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0043-data-policies",
+      "created": false,
+      "rationale": "Isolates run-record/v3, the data policies, the content of request-run records, `llm runs prune` with the retention, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision principle \"Data stays where the person wants it\": records store digests by default; content storage is a\nper-request policy; retention and redaction are configuration.\n\n- A request bundle (or config, per request name) may set `dataPolicy: { storeContent: none|inputs|outputs|all }`.\n  With content enabled, the run record's optional content fields hold the parameters and/or output. Default `none`.\n- `llm runs prune --older-than <duration> [--dry-run]` removes records and signals older than the cutoff from the\n  default JSONL store, reporting counts; config may set a default retention that `prune` uses.\n- Redaction: a request may list parameter names that are never stored even when inputs are stored.\n\nDepends on: WI-0033 (adds content fields' population and retention to its store); WI-0034 (`prune` is a\nsubcommand of its `llm runs` command).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "f11a8d7d8f26d680ef1ea2ebc1ef49eca7d5a287eaef34026e395ad50ace5275"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0034",
+    "WI-0036",
+    "WI-0039"
+  ],
+  "scope": [
+    {
+      "name": "run-record-v3",
+      "description": "Add schemas/run-record/v3/run-record.schema.json, RUN_RECORD_V3_SCHEMA and RunRecordV3, and let the jsonl store validate each record against the version it names (v1, v2 or v3).",
+      "reason": "Request: \"the run record's optional content fields hold the parameters and/or output\"; constraint: \"a changed shape is a new schema version\". run-record/v1 (WI-0033) and run-record/v2 (WI-0039) are closed and have no content field."
+    },
+    {
+      "name": "data-policy",
+      "description": "Resolve the data policy of a request from `dataPolicy` in its defaults.json and `dataPolicies` in the layered configuration, and write `content` into the records of completeRequest under it, with redaction.",
+      "reason": "Request: \"A request bundle (or config, per request name) may set `dataPolicy` ...\" and \"Redaction: a request may list parameter names that are never stored even when inputs are stored.\""
+    },
+    {
+      "name": "prune-command",
+      "description": "Add `llm runs prune [--older-than <duration>] [--dry-run]`, the optional RunStore method `prune` with its jsonl implementation, and the configured default retention `runStore.retention`.",
+      "reason": "Request: \"`llm runs prune --older-than <duration> [--dry-run]` removes records and signals older than the cutoff from the default JSONL store, reporting counts; config may set a default retention that `prune` uses.\""
+    },
+    {
+      "name": "documentation",
+      "description": "README.md (with its \"Library API\" experimental tier), SKILL.md, `llm --help`, `llm runs -h`, and one added passage of requests/README.md.",
+      "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-automatic-removal-or-other-features",
+      "description": "Do not prune automatically (on append, on a timer, or in any command but `llm runs prune`); do not store content for `complete` calls or chat turns or add a content option to CompletionOptions; do not add encryption, an export, run summaries, filters on content, or a retention per request.",
+      "reason": "Request: \"config may set a default retention that `prune` uses\" and the constraint \"No daemon: one process per call\"; the data policy is \"per request\"; WI-0035 and WI-0044 own summaries and export.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not change run-record/v1, run-record/v2 (WI-0039), signal/v1 or the response, request or variant schemas, add a response status or an error code, or make the data policy a variant input.",
+      "reason": "Constraint: \"a changed shape is a new schema version\"; the content fields are run-record/v3, and data-policy failures use the existing code `CONFIGURATION_INVALID`.",
+      "forbiddenFileWrites": [
+        "schemas/run-record/v1/",
+        "schemas/run-record/v2/",
+        "schemas/signal/",
+        "schemas/response/",
+        "schemas/request/",
+        "schemas/variant/",
+        "src/variant.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only by one added passage on `dataPolicy` at the end of its section \"Request defaults and parameter defaults\"; requests/decisions.md and the bundled request assets do not change, and neither do the `llm req` usage lines. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request, committed to master by the repository owner, requires requests/README.md to describe behavior as implemented in the same item, which confirms exactly that passage and nothing beyond it, as for WI-0031, WI-0032 and WI-0033.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; `dataPolicy` is a member of `<request-name>.defaults.json`, which requests/README.md defines.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Constraint: \"No new providers.\"",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write run records, signals, configuration or sessions in the user's HOME; they use tests/fixtures/fake-claude.mjs, the guard in tests/support/claude-guard.ts, WI-0033's run-store guard, injected providers and stores, and temporary directories.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Constraint: \"Storage is local by default; nothing is sent anywhere except to the chosen provider.\" Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0043_REQ_001",
+        "name": "run-record-v3",
+        "description": "schemas/run-record/v3/run-record.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-record/v3`: every member of run-record/v2 (WI-0039_REQ_003, which is run-record/v1 of WI-0033_REQ_001 with `variant.selection`) with the same constraints and the same required members, `schema` the v3 identifier, and the optional member `content`, a closed object with the optional members `parameters` (a JSON object) and `output` (a string or null). schemas/run-record/v1/ and schemas/run-record/v2/ are unchanged. src/index.ts exports the v3 identifier as `RUN_RECORD_V3_SCHEMA` and the record type `RunRecordV3`. The default `jsonl` store must validate a record it appends, and every line it reads, against the run-record version that the record's `schema` member names (v1, v2 or v3), so records of the three versions are appended, read and iterated alike; everything else WI-0033_REQ_003 requires of the store is unchanged.",
+        "reason": "Request: \"With content enabled, the run record's optional content fields hold the parameters and/or output.\" run-record/v1 (WI-0033_REQ_001) and run-record/v2 (WI-0039_REQ_003) are closed and have no content field, and the request constraint says \"a changed shape is a new schema version\", so the content fields need a new version. It extends run-record/v2 because a request run with a named variant and a content policy writes one record that holds both `variant.selection` and `content`.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_001_AC_001",
+            "description": "Every example of schemas/run-record/v3/run-record.schema.json, a v3 record with only the required members, a v3 record whose `variant` holds `digest`, `name` and `selection`, and a v3 record whose `content` holds `parameters` and `output` validate against run-record/v3 with Ajv 2020 and ajv-formats; `RUN_RECORD_V3_SCHEMA` imported from src/index.ts equals the schema's `$id` `https://schemas.handschuh.dev/llm/run-record/v3`; run-record/v3 rejects a record whose `schema` is the v2 identifier, a `content` with a member it does not define (`files`) and a `content.parameters` that is not an object; and run-record/v1 and run-record/v2 still reject a record that has `content`."
+          },
+          {
+            "id": "WI-0043_REQ_001_AC_002",
+            "description": "A `jsonl` store under a temporary root to which a run-record/v1 record, a run-record/v2 record whose `variant` holds `selection` and a run-record/v3 record with `content` are appended returns each from `read` deep-equal to the appended record and yields all three from `iterate` without an invalid-line entry; appending a record whose `schema` names v3 but that lacks `usage` rejects and leaves every file under the root byte for byte unchanged."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_003",
+            "kind": "amends",
+            "reason": "The jsonl store validates an appended record and every line it reads against the run-record version the record's `schema` member names, run-record/v1, run-record/v2 or run-record/v3, instead of run-record/v1 only, so records that hold content under a data policy are stored and read like every other record."
+          },
+          {
+            "ref": "WI-0039_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0039_REQ_003 has the jsonl store validate each record against run-record/v1 or run-record/v2. It also accepts run-record/v3, the run-record/v2 record with `content`, under the same rules; run-record/v2 itself is unchanged."
+          },
+          {
+            "ref": "WI-0049_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0049_REQ_001 has the jsonl store reject a record that names neither run-record/v1 nor run-record/v2. It also accepts and reads run-record/v3 records under the same rules; every other rule of WI-0049_REQ_001 is unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_002",
+        "name": "data-policy",
+        "description": "A request's data policy must come from the member `dataPolicy` of its `<request-name>.defaults.json`, an object with the required `storeContent` (one of `none`, `inputs`, `outputs` and `all`) and the optional `redact` (an array of non-empty parameter names, WI-0043_REQ_004), or from the configuration: the member `dataPolicies` of `config.json` in `<working directory>/.config`, then `<home>/.llm`, then the directory `LLM_CONFIG` names (the layers of WI-0033_REQ_002), a later layer winning, an object whose member names are request names and whose values have the shape of `dataPolicy`. A later layer's entry for a request name replaces an earlier layer's entry, and a configured entry's `storeContent` replaces the bundle's for that request, while every name in the bundle's `redact` stays redacted beside the names of the configured entry's `redact`. Without either, the policy is `storeContent` `none`. A policy that does not have this shape makes `completeRequest` (and so `llm req` and `llm summarize`) reject with an LlmFailure of code `CONFIGURATION_INVALID` before any provider call. The data policy is not a variant input: `resolveRequestVariant` and `llm req <name> --dry-run` give the same variant with and without it.",
+        "reason": "Request: \"A request bundle (or config, per request name) may set `dataPolicy: { storeContent: none|inputs|outputs|all }`.\" and \"Default `none`.\" The bundle's request settings live in `<request-name>.defaults.json`; the configuration layers are the ones the run store already reads.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_002_AC_001",
+            "description": "Through an injected provider and a recording store: a bundle whose `dataPolicy` is `{ storeContent: 'outputs' }` with no configured entry records `content.output` and no `content.parameters`; with an `LLM_CONFIG` file whose `dataPolicies.<name>` is `{ storeContent: 'inputs' }` the same bundle records `content.parameters` and no `content.output`; a configured entry for another request name changes nothing; with a home `.llm/config.json` entry `all` and an `LLM_CONFIG` entry `none` for the name, the record is a run-record/v1 record without `content`; and `resolveRequestVariant` gives the same `digest` for the bundle with and without its `dataPolicy`."
+          },
+          {
+            "id": "WI-0043_REQ_002_AC_002",
+            "description": "A bundle whose `dataPolicy.storeContent` is `some`, and a configured `dataPolicies.<name>` entry whose `redact` is a string, each make `completeRequest` reject with an LlmFailure of code `CONFIGURATION_INVALID`, and the provider is not called."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_003",
+        "name": "content-storage",
+        "description": "Each run record of a `completeRequest` call, and so of `llm req` and `llm summarize`, must follow the request's data policy. With `none` it is the record the call writes without a data policy (run-record/v1, or run-record/v2 for a run with a named variant, WI-0039_REQ_003), without content. With `inputs`, `outputs` or `all` it is a run-record/v3 record with the same members, a `variant` with `selection` included, and `content`: under `inputs` and `all`, `content.parameters` is the constructed parameter object of the call (the object WI-0033_REQ_009 digests) without the redacted names, present once the call has constructed its parameters; under `outputs` and `all`, `content.output` is the content the call returned, present for a call that returns. `complete` calls and chat turns, which name no request, and the records the CLI appends for invocations that fail before a library call keep storing no content.",
+        "reason": "Request: \"With content enabled, the run record's optional content fields hold the parameters and/or output. Default `none`.\" The data policy is set per request (bundle or config per request name), so only request runs have one.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_003_AC_001",
+            "description": "For one request bundle with parameters `{ topic: 'alpha' }`, through an injected provider that returns the content `done` and a recording store, `completeRequest` under `none` records a run-record/v1 record without `content`, under `inputs` a run-record/v3 record whose `content` is `{ parameters: { topic: 'alpha' } }`, under `outputs` one whose `content` is `{ output: 'done' }`, and under `all` one whose `content` is `{ parameters: { topic: 'alpha' }, output: 'done' }`; every other member of these four records except `schema`, `runId`, `startedAt` and `durationMs` is equal across them; with a variants file and the variant `alt` chosen, the record under `all` is a run-record/v3 record whose `variant` holds `name` `alt` and `selection` `explicit` and whose `content` is `{ parameters: { topic: 'alpha' }, output: 'done' }`; and under `all` with a provider that throws, the call rejects with the error it rejects with today and its record's `content` is `{ parameters: { topic: 'alpha' } }`."
+          },
+          {
+            "id": "WI-0043_REQ_003_AC_002",
+            "description": "With the fake claude CLI and `LLM_RUN_STORE_ROOT` naming a temporary root: `llm req <name> --format=full` for a bundle whose `dataPolicy` is `all` adds one run-record/v3 record whose `content.parameters` is the constructed parameter object and whose `content.output` equals the output value of the printed envelope; `llm summarize --content <text>` with an `LLM_CONFIG` file whose `dataPolicies.summarize` is `{ storeContent: 'outputs' }` adds one run-record/v3 record with `content.output` and without `content.parameters`; and `llm -p <prompt>` with that configuration adds one run-record/v1 record without `content`."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_009",
+            "kind": "amends",
+            "reason": "A record of a request run whose data policy enables content also holds the constructed parameters (without the redacted names) and/or the returned output in `content` of a run-record/v3 record; under the default policy `none`, and for every other run, a record still holds only digests."
+          },
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "Under a data policy that enables content, the record of a completeRequest call is a run-record/v3 record with the members WI-0033_REQ_005 states and `content`; under the default policy `none` it is unchanged."
+          },
+          {
+            "ref": "WI-0039_REQ_003",
+            "kind": "amends",
+            "reason": "Under a data policy that enables content, the record of a completeRequest call is a run-record/v3 record with the members WI-0039_REQ_003 gives it (a `variant` with `selection` when a variant was chosen) and `content`, instead of a run-record/v1 or run-record/v2 record; under the default policy `none` it is unchanged."
+          },
+          {
+            "ref": "WI-0039_REQ_006",
+            "kind": "amends",
+            "reason": "A record whose `variant` holds no name stays run-record/v1 only under the default data policy `none`; under a policy that enables content the record of a completeRequest call is run-record/v3."
+          },
+          {
+            "ref": "WI-0049_REQ_007",
+            "kind": "amends",
+            "reason": "The records of calls other than `llm agent` stay run-record/v1 records except the records of completeRequest calls (`llm req`, `llm summarize`) under a data policy that enables content, which are run-record/v3; under the default policy `none` they are unchanged."
+          },
+          {
+            "ref": "WI-0042_REQ_005",
+            "kind": "amends",
+            "reason": "The record of a refused completeRequest call validates against run-record/v1 only under the default data policy `none`; under a policy that stores inputs, a refused call that has constructed its parameters records a run-record/v3 record with `content.parameters`. Its status, error codes and counts are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_004",
+        "name": "redaction",
+        "description": "The `redact` list of a data policy must name parameters that are never stored: under `inputs` and `all` each listed name is absent from `content.parameters`, whatever its value, and its value appears in no file under the store root; a name the bundle's `redact` lists stays redacted whatever a configured entry says. `inputDigest` is still computed over the whole constructed parameter object.",
+        "reason": "Request: \"Redaction: a request may list parameter names that are never stored even when inputs are stored.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_004_AC_001",
+            "description": "For a bundle with parameters `{ topic: 'alpha', token: '<marker>' }` and `dataPolicy` `{ storeContent, redact: ['token'] }`, under `inputs` and under `all` the record's `content.parameters` is `{ topic: 'alpha' }`, the marker appears in no file under the store root, and the record's `inputDigest` equals that of a call with the same parameters under `none`; the same `redact` given in a configured `dataPolicies` entry instead of the bundle has the same effect; and with the bundle's `redact: ['token']` and a configured entry `{ storeContent: 'all' }` without `redact`, `content.parameters` is still `{ topic: 'alpha' }` and the marker appears in no file under the store root."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_005",
+        "name": "prune-command",
+        "description": "`llm runs prune [--older-than <duration>] [--dry-run]` must remove from the configured run store (resolved as for `llm runs`, WI-0034_REQ_004) every run record whose `startedAt` and every signal (WI-0036) whose `recordedAt` lies before the cutoff, the time of the command minus the duration, and keep every record and signal at or after the cutoff unchanged, also when one file of the jsonl store holds records on both sides of the cutoff; lines that are not valid records or signals are kept. The duration is a positive integer and one unit of `s`, `m`, `h`, `d` or `w` (the relative form of WI-0034's `parseRunTime`); `--older-than` also takes its value after `=`. The command prints one line on stdout, `Removed <n> run records and <m> signals older than <cutoff>.`, with the counts and the cutoff as an ISO 8601 UTC timestamp, and exits 0. With `--dry-run` it removes nothing, changes no file and prints `Would remove <n> run records and <m> signals older than <cutoff>.` with the counts a removal would give. The `RunStore` interface gains the optional method `prune(cutoff, options)`, which removes those records and signals (with `dryRun`, only counts them) and resolves their counts `{ records, signals }`; the `jsonl` store implements it. A `--older-than` value that is not such a duration, an option without a value, a repeated option, an unknown option and a further argument are usage errors: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2. A store that cannot be resolved, and a store that does not implement `prune`, print the JSON error envelope with status `configuration_error`, code `CONFIGURATION_INVALID` and phase `configuration` on stderr and exit 1. None of these failures changes a file.",
+        "reason": "Request: \"`llm runs prune --older-than <duration> [--dry-run]` removes records and signals older than the cutoff from the default JSONL store, reporting counts\" and \"Depends on: ... WI-0034 (`prune` is a subcommand of its `llm runs` command)\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_005_AC_001",
+            "description": "Over a store holding run records that started 10 days, 3 days and 1 hour before the command and signals recorded 10 days, 3 days and 1 hour before it: `llm runs prune --older-than 7d --dry-run` prints `Would remove 1 run records and 1 signals older than <cutoff>.` with an ISO 8601 UTC cutoff 7 days before the command, exits 0 and leaves every file under the root byte for byte unchanged; then `llm runs prune --older-than=2d` prints `Removed 2 run records and 2 signals older than <cutoff>.` with a cutoff 2 days before the command and exits 0, after which `iterate` yields exactly the 1-hour-old record, deep-equal to the appended one, and only the 1-hour-old signal remains."
+          },
+          {
+            "id": "WI-0043_REQ_005_AC_002",
+            "description": "`llm runs prune --older-than 0d`, `--older-than 1x`, `--older-than 2026-01-01`, `--older-than` without a value, `--older-than 1d --older-than 2d`, `--bogus` and `llm runs prune extra` each exit 2 with the JSON usage-error envelope (`input_invalid`, `REQUEST_INVALID`) on stderr and nothing on stdout; with a registered store type that implements no `prune` selected by `LLM_RUN_STORE`, and with a relative `LLM_RUN_STORE_ROOT`, `llm runs prune --older-than 1d` exits 1 with the envelope `configuration_error`, `CONFIGURATION_INVALID`, `configuration` on stderr and nothing on stdout; and after every one of these invocations every file under the store root is byte for byte unchanged."
+          },
+          {
+            "id": "WI-0043_REQ_005_AC_003",
+            "description": "The `jsonl` store's `prune` with a fixed cutoff, over a root whose one day file holds a run record that started one minute before the cutoff, one that started one minute after it and a line that is not JSON, and that holds a signal recorded one minute before the cutoff and a signal recorded one minute after it for the earlier run: with `dryRun` it resolves `{ records: 1, signals: 1 }` and changes no file; without it resolves the same counts, after which `iterate` yields exactly the later record, deep-equal to the appended one, and the invalid-line entry of the kept line, `read` of the earlier run ID resolves undefined, and the signals of the earlier run are exactly the later signal."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_003",
+            "kind": "amends",
+            "reason": "The jsonl store never edits a record, but `llm runs prune` (through the store's optional `prune`) removes the records that started before its cutoff; it never removes or changes a record at or after the cutoff."
+          },
+          {
+            "ref": "WI-0036_REQ_002",
+            "kind": "amends",
+            "reason": "Signals stay append-only, except that `llm runs prune` removes the signals recorded before its cutoff; it never removes or changes a signal at or after the cutoff."
+          },
+          {
+            "ref": "WI-0034_REQ_002",
+            "kind": "amends",
+            "reason": "`prune` directly after `runs` selects the `llm runs prune` command, as `show` selects `llm runs show`, instead of being a further argument of `llm runs`; every other further argument stays a usage error."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_006",
+        "name": "default-retention",
+        "description": "The configuration may set a default retention: the member `retention` of `runStore` in `config.json` in `<working directory>/.config`, then `<home>/.llm`, then the directory `LLM_CONFIG` names (the layers of WI-0033_REQ_002), a later layer winning, a duration of the form `--older-than` takes. `llm runs prune` without `--older-than` uses it as the duration, and `--older-than` wins over it. Without either, `llm runs prune` is a usage error (exit 2). A configured retention that is not such a duration makes `llm runs prune` print the JSON error envelope with status `configuration_error`, code `CONFIGURATION_INVALID` and phase `configuration` on stderr and exit 1. Neither failure changes a file. Only `llm runs prune` reads the retention: no other command or call removes a record or signal.",
+        "reason": "Request: \"config may set a default retention that `prune` uses.\" The request constraint \"No daemon: one process per call\" and the sentence itself confine the retention to `prune`.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_006_AC_001",
+            "description": "With an `LLM_CONFIG` file whose `runStore.retention` is `2d`, over a store holding records and signals 10 days, 3 days and 1 hour old: `llm runs prune` removes exactly the records and signals older than 2 days, and over a fresh copy of that store `llm runs prune --older-than 7d` removes exactly those older than 7 days; a `completeRequest` call and `llm -p <prompt>` with that configuration append their records and remove none of the records or signals older than 2 days."
+          },
+          {
+            "id": "WI-0043_REQ_006_AC_002",
+            "description": "Without a configured retention, `llm runs prune` exits 2 with the JSON usage-error envelope on stderr; with `runStore.retention` `1x` it exits 1 with the envelope `configuration_error`, `CONFIGURATION_INVALID`, `configuration` on stderr; each prints nothing on stdout and leaves every file under the store root byte for byte unchanged; and with `runStore.retention` `1x`, `llm -p <prompt>` through the fake claude CLI exits 0 and appends its record, and its printed envelope has no run-store error."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_007",
+        "name": "help-and-documentation",
+        "description": "`llm --help` must print a usage line that starts with `llm runs prune`, and `llm runs -h` must name `llm runs prune`, `--older-than` and `--dry-run`, each keeping the lines it printed before. README.md and SKILL.md describe as implemented: `dataPolicy` in `<request-name>.defaults.json` with the four `storeContent` values and `redact`; the configuration member `dataPolicies` and its precedence over the bundle; that only request runs store content; schemas/run-record/v3/run-record.schema.json and that a record holds content only as run-record/v3; `llm runs prune` with its options, output and exit statuses; and `runStore.retention`. README.md \"Library API\" lists every new root export in the experimental tier. requests/README.md gains one passage at the end of its section \"Request defaults and parameter defaults\" that describes `dataPolicy`, its `storeContent` values, `redact` and the configured `dataPolicies`; its other passages and requests/decisions.md stay unchanged.",
+        "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" `dataPolicy` is a member of a request bundle asset, which requests/README.md defines; `prune` is a command, which `llm --help` and `llm runs -h` list.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_007_AC_001",
+            "description": "`llm --help` exits 0 and prints a line that starts with `llm runs prune` and every usage line it printed before; `llm runs -h` exits 0 with stdout that contains `llm runs prune`, `--older-than` and `--dry-run` and still names `llm runs show` and every option of `llm runs`."
+          },
+          {
+            "id": "WI-0043_REQ_007_AC_002",
+            "description": "README.md and SKILL.md each contain `dataPolicy`, `storeContent`, `redact`, `dataPolicies`, `schemas/run-record/v3/run-record.schema.json`, `llm runs prune`, `--older-than`, `--dry-run` and `retention`; README.md \"Library API\" lists every new root export in the experimental tier, which tests/library-api.test.ts checks against the pinned root exports; and requests/README.md contains `dataPolicy`, `storeContent`, `redact` and `dataPolicies` in its section \"Request defaults and parameter defaults\" and changes nowhere else."
+          }
+        ]
+      },
+      {
+        "id": "WI-0043_REQ_008",
+        "name": "existing-behavior",
+        "description": "Apart from the data policies, run-record/v3, `llm runs prune` and the retention, `complete`, chat sessions, `completeRequest`, the run store, the CLI and the variant digest keep their results, output, records and exit statuses: a record under the default policy is the record the call appends without this work item (WI-0033, WI-0039); and the existing test suite passes with only the test changes this plan names.",
+        "reason": "Proportion rule: existing behavior is otherwise unchanged (\"Default `none`\").",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0043_REQ_008_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0043/; schemas/run-record/v1/, schemas/run-record/v2/, schemas/signal/, schemas/response/, schemas/request/, schemas/variant/, src/variant.ts, requests/decisions.md, requests/summarize/, src/cli/request-help.ts, tests/request-help.test.ts and the provider modules are unchanged; and the test diff removes no test or marker and changes no assertion of an existing test except entries of the pinned root export list of tests/library-api.test.ts and the operator-confirmed requests/README.md line ranges of tests/request-directories.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0043/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the run-record/v3 schema, the optional `dataPolicy` request setting and `dataPolicies` configuration, the `llm runs prune` command, the optional RunStore `prune` method and new experimental exports. Records under the default policy, every existing command and every existing export stay compatible.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
