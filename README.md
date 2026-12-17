@@ -497,7 +497,9 @@ A record conforms to
 which adds `variant.selection`; or, for a request run whose data policy stores
 content, to
 [`schemas/run-record/v3/run-record.schema.json`](schemas/run-record/v3/run-record.schema.json),
-which adds `content`, see "Data policies") and holds:
+which adds `content`, see "Data policies"; or, for a round of `llm agent`, to
+[`schemas/run-record/v4/run-record.schema.json`](schemas/run-record/v4/run-record.schema.json),
+which adds `toolCallDetails`, see "Child runs of an agent run") and holds:
 
 | Group | Members |
 | --- | --- |
@@ -513,7 +515,8 @@ data policy (see "Data policies") adds content, in a run-record/v3 record. The o
 fills (`parentRunId`, `evaluationId`) are in the schema now so that filling
 them does not change it; llm fills `evaluationId` only for the case runs of
 `llm eval` and `parentRunId` only for the evaluator runs of `llm eval` (see
-"Evaluation sets: `llm eval`" and "The evaluator grader"), and no other record carries
+"Evaluation sets: `llm eval`" and "The evaluator grader") and for the records of an
+`llm agent` run (see "Child runs of an agent run"), and no other record carries
 either.
 A `completeRequest` record
 carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
@@ -621,8 +624,8 @@ only when the policy stores it and the call produced it: a call that rejects
 (a provider failure, for example) has the `parameters` it constructed and no
 `output`, and a call that fails before its parameters are constructed has no
 `content`, so its record stays run-record/v1 or run-record/v2. The `jsonl` store
-validates each record against the version it names and stores and reads all three
-versions alike.
+validates each record against the version it names (v1, v2, v3 or v4) and stores and
+reads every version alike.
 
 A policy that has not the shape above (a `storeContent` other than `none`,
 `inputs`, `outputs` or `all`, a `redact` that is not an array of non-empty
@@ -653,7 +656,7 @@ llm -p 'Say hello.' --tag team=core --tag run=7
 ### Listing runs: `llm runs`
 
 `llm runs` lists the runs of the configured run store, newest first, and
-`llm runs show <run-id>` prints one record and its signals. Both read the store that
+`llm runs show <run-id>` prints one record, its child runs and its signals. Both read the store that
 `resolveRunStoreConfig()` selects (`LLM_RUN_STORE_ROOT` and the `runStore`
 configuration apply as for every command) and only read it: they append no
 record, create no file or directory, and change no byte. A root that does not
@@ -681,6 +684,7 @@ option:
 | `--model <m>`, `--provider <p>`, `--status <s>` | `model`, `provider` or `status` equals the value |
 | `--tag key=value` | `tags` hold that pair; repeat the option to require several pairs (split at the first `=`, the key is not empty and not repeated) |
 | `--metric <name>[<op><value>]` | have a signal of that metric (see below) |
+| `--parent <run-id>` | `parentRunId` equals the run ID: the child runs of that run, such as the rounds of an `llm agent` run (see "Child runs of an agent run"); a run without `parentRunId` is never selected |
 | `--since <time>`, `--until <time>` | `startedAt` is at or after, or at or before, the time (both ends are inclusive) |
 | `--limit <n>` | only the `n` newest of the matching runs are listed; a positive integer |
 
@@ -710,9 +714,13 @@ positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `24h` or
 a missing value written `-`; with no match it prints the header alone.
 `--format=jsonl` prints each run record as stored, one JSON object per line, and
 nothing when no run matches. `llm runs show <run-id>` prints the record with that
-run ID as one line of JSON and then each signal recorded for the run, one signal/v1
-document per line, in the order they were recorded (a run without signals prints its
-record alone; the stored documents are printed, so every line names its own `schema`).
+run ID as one line of JSON, then the record of every child run (every run whose
+`parentRunId` is that run ID) oldest `startedAt` first, one line each, and then each
+signal recorded for the run, one signal/v1
+document per line, in the order they were recorded (a run without child runs and
+signals prints its record alone; the stored documents are printed, so every line names
+its own `schema`). `llm runs --parent <run-id>` (also `--parent=<run-id>`) lists the same
+child runs with the other options, newest first. Child runs are listed one level deep.
 A store without `readSignals` has no signals. Exit statuses: `0` success; `1` when the store holds a line that
 is not a valid run record (the valid runs are still listed, and a line on stderr
 names the file and the line number of each invalid line), when `show` finds no
@@ -725,8 +733,8 @@ the same envelope, a message that names the file and the line, nothing on stdout
 even the record), or when the run store cannot be resolved (`configuration_error`,
 `CONFIGURATION_INVALID`); `2` for a usage error (the JSON error envelope on
 stderr, nothing on stdout): an unknown option, an option without a value, a
-repeated option other than `--tag`, a `--limit`, `--since`, `--until`,
-`--metric` or `--format` value that is not accepted (`--metric` takes a metric name
+repeated option other than `--tag` (`--parent` included), a `--limit`, `--since`, `--until`,
+`--metric`, `--parent` or `--format` value that is not accepted (`--metric` takes a metric name
 and optionally an operator and a number), a `--since` after the `--until`, a
 `--tag` value without `=` or with an empty key, a further argument, and a missing
 or extra run ID for `show`. `llm runs -h` prints this usage without reading a
@@ -1017,7 +1025,7 @@ Each line is one envelope of the closed schema run-export/v1
 `https://schemas.handschuh.dev/llm/run-export/v1`): a JSON object with `schema`
 (that identifier) and `kind`, which is `run` or `signal`. An envelope of kind `run`
 holds the run record exactly as the store holds it in `run` (a run-record/v1,
-run-record/v2 or run-record/v3 document, `schemas/run-record/`; a v3 record carries the
+run-record/v2, run-record/v3 or run-record/v4 document, `schemas/run-record/`; a v3 record carries the
 `content` its request's data policy stored, exported as stored), and no `signal`; an envelope of kind
 `signal` holds the signal exactly as the store holds it in `signal`
 (`schemas/signal/v1/signal.schema.json`), and no `run`.
@@ -1747,8 +1755,41 @@ failure, otherwise empty).
 A tool call that the tools reject, such as a path outside the workspace or a
 command that is not allowed, does not end the run: the model receives it as an
 error tool result in the next round. Without `-c` or `--continue`, an agent run
-reads and writes no chat session and prints no chat ID, and its rounds are not
-recorded. `llm agent -h` prints the options.
+reads and writes no chat session and prints no chat ID. Every run appends records to
+the run store (see "Child runs of an agent run"). `llm agent -h` prints the options.
+
+#### Child runs of an agent run
+
+`llm agent` records itself in the configured run store (the store `llm runs` reads; see
+"The run store"). Each provider round, a round whose completion call failed included,
+appends exactly one **child record** of
+[`schemas/run-record/v4/run-record.schema.json`](schemas/run-record/v4/run-record.schema.json)
+(run-record/v2 plus `toolCallDetails`), and the run then appends one record of its own,
+a run-record/v1 document:
+
+- The child record has `parentRunId`, the `runId` of the agent run (the one the
+  agent-run/v1 document prints), and the `runId` of the round's completion call. Its
+  `usage`, `cost`, `stopReason`, `status` and other members are those of that call, except
+  that `startedAt` is the start of the call and `durationMs` runs to the end of the
+  round's last tool call (to the end of the call when the round made no tool call).
+  The round's completion call appends no record of its own, so a round leaves one record.
+- `toolCallDetails` holds one entry for each tool call the round passed to the workspace
+  tools, in the order they were performed: the tool `name`, `argumentsDigest` (the
+  lowercase hexadecimal SHA-256 of the canonical serialization of the call's arguments),
+  `outcome` (`ok` or `error`) and `durationMs`; `toolCalls` is the number of entries. An
+  entry holds no tool arguments, no tool result and no file content, so a record never
+  stores what the agent read or wrote.
+- The record of the agent run itself has the printed `runId`, no `parentRunId`, and is
+  appended after its rounds. Its `usage` sums each token count over the round records and
+  its `cost` is `reported` with the sum of the rounds' amounts only when every round
+  reported a cost in one currency, otherwise `unknown`; `status` is `success`,
+  `tool_rounds_exhausted` (`max_rounds`) or the status of the failure, `toolCalls` is the
+  document's `toolCalls`, and `startedAt` and `durationMs` cover the whole run.
+- `llm runs show <agent-run-id>` prints the agent record and then its round records, and
+  `llm runs --parent <agent-run-id>` lists the rounds. A run store that cannot be resolved
+  or that rejects an append changes nothing about the run: its output, its document and
+  its exit status stay as they are, and the failure is not reported. The records of every
+  other call stay run-record/v1 documents.
 
 ### Named agents
 
