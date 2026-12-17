@@ -670,8 +670,8 @@ versioned convenience entry points for terminal `llm/response/v1` and
 
 ### Workspace file tools
 
-`createWorkspaceTools({ root, maxReadBytes? })` returns `{ tools, invoker }`: the
-tool definitions below and a `ToolInvoker` that performs them inside one existing
+`createWorkspaceTools({ root, maxReadBytes?, allowCommands?, maxOutputBytes? })`
+returns `{ tools, invoker }`: the five tool definitions below and a `ToolInvoker` that performs them inside one existing
 directory, the workspace root.
 
 | Tool | Arguments | Result |
@@ -680,6 +680,7 @@ directory, the workspace root.
 | `write_file` | `path`, `content` | `{ bytes }`, the size written |
 | `list_directory` | `path` (`.` is the workspace root) | `{ entries: [{ name, type }] }` |
 | `edit_file` | `path`, `oldText`, `newText` | `{ bytes }`, the new size of the file |
+| `run_command` | `argv`, optional `timeoutMs` | `{ exitCode, stdout, stderr, timedOut, truncated }` |
 
 ```ts
 import { chatFactory, createWorkspaceTools } from 'llm';
@@ -705,8 +706,22 @@ const session = chatFactory.createSession({
 - `edit_file` replaces exactly one occurrence of `oldText`; an empty `oldText`,
   no match, or several matches (overlapping ones count) is an error that changes
   nothing.
+- `run_command` runs `argv[0]` with the other elements as literal arguments, with
+  no shell and no stdin, in the workspace root. `argv[0]` must be exactly equal to
+  an entry of `allowCommands`, which is empty when omitted, so by default
+  nothing runs; anything else, an invalid `argv` or `timeoutMs` (an integer from
+  1 to 2147483647), and an executable that cannot be started are tool errors
+  and nothing is started. A command still running after `timeoutMs`
+  milliseconds (60000 when omitted) is killed together with the processes it
+  started in its process group, and the call returns `timedOut: true` and
+  `exitCode: null`. `stdout` and `stderr` hold at most `maxOutputBytes` bytes
+  each (65536 when omitted), with `truncated` true when either was longer; the
+  command is not stopped by the cap. A non-zero exit is a result, not an error.
+  Only the working directory is the workspace root: an allowed command can reach
+  any file or network the calling process can and inherits its environment.
 - A tool error is a rejected `invoke`, which `autoInvoke` turns into an error
-  tool result. One invoker runs its calls one at a time.
+  tool result. One invoker runs its calls one at a time, so a running command
+  delays the calls after it until it ends or times out.
 
 ## Agent workflow
 
