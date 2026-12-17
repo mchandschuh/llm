@@ -1,0 +1,44 @@
+{
+  "workItemId": "WI-0036",
+  "round": 1,
+  "commit": "9f37321b1d40ef0c053793d51de3842edd0511a1",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0036_REQ_005_AC_001",
+      "problem": "REQ_005 says a store that does not implement appendSignal receives no signal and the call adds no error, for complete and for completeRequest. Only TC-COMPLETE-SCHEMA-SIGNAL proves it, and only for complete. A completeRequest that appended signals to such a store, or reported a CONFIGURATION_INVALID or SOURCE_RESOLUTION_FAILED error for it, would pass every case.",
+      "fix": "Add one step to TC-REQUEST-SIGNALS (no new case). Call completeRequest for the bundle with an output schema against the FIX-SIGNAL-STORE variant that implements only append, read and iterate. Assert that the record is appended and that the result's errors list is empty. Extend AC_001 or AC_002 by that one clause."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0036-10000000_TC-RECORD-SIGNAL",
+      "problem": "The case checks that nothing is written under the configured store root. That relies on WI-0033's preload module (WI-0033_REQ_010) having set LLM_RUN_STORE_ROOT to a temporary directory. WI-0033 is only planned, so the guard cannot be checked here. If the preload is missing or renamed, the case could read or write the user's HOME.",
+      "fix": "In the test, set LLM_RUN_STORE=jsonl and LLM_RUN_STORE_ROOT to a temporary directory for this case itself, as FIX-TEMP-STORE-ROOT already describes for other cases. Restore both afterwards. Do not rely on the preload being present."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": ["SR-2"],
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-2"],
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "Names taken from WI-0033, which has no code on master yet: RunStore, RunStoreFactory.createRunStore, resolveRunStoreConfig, read, iterate and its invalid-line entries, the run-store test guard, and the run-records test file. I checked them against WI-0033's work-item.json only, not against source.",
+    "The response/v2 runId printed by `llm req --format=full` comes from WI-0031 (status active, not on master). I checked it against WI-0031's requirements only.",
+    "Where the jsonl store puts its signal file is left to the implementer. TC-STORE-SIGNALS-INVALID can only find that file by diffing the file list under the root, which I judged feasible but did not try.",
+    "Complexity ratings: planning high, implementation high, testing moderate. I judged them plausible for a schema, a store contract, two recording paths, a CLI command and docs, with 7 requirements and 13 cases. The tier has no fixed budget.",
+    "work-item validate and task validate for all three tasks returned valid with 0 findings. I did not run the test suite, because planning changes only .docs/work-items/WI-0036/."
+  ]
+}

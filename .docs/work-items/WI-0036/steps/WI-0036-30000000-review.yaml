@@ -1,0 +1,140 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0036
+taskUid: WI-0036-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0036-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review quality signals and llm feedback
+objective: Independently review the WI-0036 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0033 and WI-0010 it amends.
+references:
+  required:
+  - .docs/work-items/WI-0036/work-item.json
+  - .docs/work-items/WI-0036/steps/WI-0036-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0036/steps/WI-0036-20000000-implementation.yaml
+  - src/complete.ts
+  - src/request.ts
+  - src/index.ts
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0010/work-item.json
+  - .docs/work-items/WI-0047/work-item.json
+  - requests/README.md
+  - requests/decisions.md
+dependsOn:
+- WI-0036-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0036/steps/WI-0036-30000000-review.yaml
+  commitSubject: 'WI-0036: review(signals): inspect quality signals and llm feedback'
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0036
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the signal schema, the run-store signal methods, recordSignal, llm feedback, the deterministic signals, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0036-20000000
+      result:
+        ref: WI-0036-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0036_REQ_001 to WI-0036_REQ_003 hold:
+
+
+        - signal/v1 is closed, has exactly the required and optional members stated and names no metric;
+
+
+        - the RunStore signal methods are optional, the jsonl store validates before appending, only appends, keeps signals where run-record reading never reads them, returns them in append order and reports an invalid line with file and line;
+
+
+        - recordSignal checks the signal, the store and the run before it appends anything, with the stated codes.'
+      purpose: Verify the contract, the store and the library function.
+      required: true
+      evidenceRefs:
+      - WI-0036-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0036_REQ_004 and WI-0036_REQ_005 hold:
+
+
+        - llm feedback parses the requested options, prints the stored signal, refuses an unknown run ID with the JSON error object and exit 1 and invalid options with exit 2, writes nothing on failure, and takes `feedback` away from bare-prompt continuation only;
+
+
+        - llm.schema_valid and llm.parameters_valid are recorded exactly by their rules, after a successful record append, only to stores with signal methods; completeRequest''s schemaValid agrees with its signal and its result is unchanged; a call reports at most one store failure and a rejected call keeps its rejection.'
+      purpose: Verify the command and the deterministic signals.
+      required: true
+      evidenceRefs:
+      - WI-0036-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0036_REQ_006 and WI-0036_REQ_007 hold:
+
+
+        - README.md (with the Library API tiers), SKILL.md and the help describe the behavior, and no other usage line changes;
+
+
+        - the changes to existing tests are only the pinned export entries and the schemaValid re-pin in tests/run-records.test.ts, carry no new marker, and the diff stays in ownedPaths and outside every forbiddenFileWrites (requests/ and the existing schemas included);
+
+
+        - tests reach no real provider, network, HOME or user configuration, and the gates pass.'
+      purpose: Verify documentation, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0036-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0036-20000000#result/implementation
+      purpose: Inspect the schema, the store, recordSignal, the command, the recording paths, the documentation, the tests and the recorded fail-before runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify concurrent multi-process appends or a real provider.
+    - id: NON-002
+      statement: Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12); this work item changes nothing under requests/.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0036/steps/WI-0036-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
