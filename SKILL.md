@@ -164,6 +164,7 @@ See "Run records" below.
 ```text
 llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
 llm runs show <run-id>
+llm runs export [the filter options of llm runs] [--output <file>]  # see "Exporting runs"
 llm runs -h
 ```
 
@@ -291,6 +292,42 @@ success; `1` for a store that cannot be resolved or does not implement the optio
 `CONFIGURATION_INVALID`); `2` for a usage error (JSON error envelope on stderr, nothing on
 stdout): a bad `--older-than`, a repeated or unknown option, a further argument, or no
 duration at all. No failure changes a file; nothing else ever removes a record or a signal.
+
+### Exporting runs
+
+```text
+llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]
+```
+
+`llm runs export` writes the runs that the filter of `llm runs` selects, each followed
+by its signals, as JSON lines, to stdout or to the `--output` file (`--output=<file>`
+too; replaces the file's content, then nothing goes to stdout). `export` directly after
+`runs` selects it; the filter options and `--limit` take the values and forms they take
+for `llm runs`, and `--format` is not an option. It only reads the configured run store
+(it writes no record or signal, creates no file or directory under the store root and
+starts no provider; a root that does not exist exports nothing and stays absent); the
+only file it writes is the `--output` file.
+
+Each line is a run-export/v1 envelope (`schemas/run-export/v1/run-export.schema.json`):
+`schema`, `kind` (`run` or `signal`) and, for kind `run`, `run` (the run record as
+stored, run-record/v1 or v2) or, for kind `signal`, `signal` (the signal as stored,
+signal/v1), never both. The order is stable: runs by descending `startedAt`, equal
+`startedAt` by ascending run ID, `--limit` keeping the first `n` runs of that order;
+each run envelope is directly followed by the envelopes of its signals in the order
+they were recorded (none for a store without signal methods). Repeated exports of an
+unchanged store are byte-identical; nothing is written when no run matches. Exit
+statuses: `0` success; `1` when the store cannot be resolved (`configuration_error`,
+`CONFIGURATION_INVALID`), when the `--output` file cannot be written
+(`configuration_error`, `SOURCE_RESOLUTION_FAILED`, the message names the file), or when
+a store line is not a valid run record or the signals of a run cannot be read (stderr
+names the file and line number; everything else is still exported); `2` for a usage
+error (JSON error envelope on stderr, nothing on stdout, no `--output` file).
+
+llm has no optimizer: an optimizer outside llm that reads the export proposes a variant
+by writing it into the request bundle's `<request-name>.variants.json`
+(`schemas/request-variants/v1/request-variants.schema.json`) as configuration, which
+`llm req <request-name> --variant <variant>` runs and whose `variant.name` and
+`variant.digest` later exports carry.
 
 ### Dynamic requests
 

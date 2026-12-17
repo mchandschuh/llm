@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { discoverAgents, resolveAgentDirectories } from '../agent-definition.js';
 import { boundedMessage } from '../errors.js';
-import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_EXPORT_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
 const runRecordSchemaPath = join(dirname(packagePath), 'schemas/run-record/v1/run-record.schema.json');
+const runExportSchemaPath = join(dirname(packagePath), 'schemas/run-export/v1/run-export.schema.json');
 const signalSchemaPath = join(dirname(packagePath), 'schemas/signal/v1/signal.schema.json');
 
 export async function packageVersion(): Promise<string> {
@@ -31,6 +32,7 @@ export function printHelp(): number {
   console.log(`       ${RUNS_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}  # remove run records and signals older than a duration`);
+  console.log(`       ${RUNS_EXPORT_USAGE}  # write runs and their signals as JSON lines`);
   console.log('       llm <prompt>  # continue the LLM_CHAT_ID session [--format=full|raw]');
   console.log('       llm --debug <request.json>');
   console.log('       llm --help');
@@ -151,8 +153,10 @@ export function printRunsHelp(): number {
   console.log(`Usage: ${RUNS_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}`);
-  console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
-  console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
+  console.log(`       ${RUNS_EXPORT_USAGE}`);
+  console.log('\nList the runs of the configured run store, newest first, print one run record, or export runs and their signals. These');
+  console.log('commands only read the store: they never write to it (llm runs export writes only its --output file), and a store root');
+  console.log('that does not exist holds no runs. Without a filter every run is listed.');
   console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
   console.log('  --request <name>          Runs of the request with that name.');
   console.log('  --variant <digest-or-name>  Runs whose variant digest or variant name is that value.');
@@ -175,6 +179,12 @@ export function printRunsHelp(): number {
   console.log('\nllm runs show <run-id> prints the record with that run ID as one line of JSON and then each signal recorded for it, one');
   console.log('JSON line each, in recorded order. An ID that no record has exits 1 with a JSON error envelope on stderr (input_invalid,');
   console.log('REQUEST_INVALID).');
+  console.log('\nllm runs export takes the filter options above (not --metric or --format) and --output <file>. It writes, for each run it');
+  console.log('selects, the envelope of the run record and then the envelope of each of its signals, one run-export/v1 JSON object per');
+  console.log('line (kind run or kind signal), the runs newest first and runs of one start time by run ID, to stdout or, with --output,');
+  console.log('to that file, replacing its content. It writes nothing when no run matches. --limit keeps the first n runs of that order.');
+  console.log(`The schema is ${runExportSchemaPath}. A usage error exits 2; a run store that cannot be resolved, an --output file that`);
+  console.log('cannot be written, an invalid store line or unreadable signals (reported on stderr, the rest is still exported) exit 1.');
   console.log('\nExit status: 0 on success; 1 when a store line is not a valid run record (it is reported on stderr and the valid runs are');
   console.log('still listed), for an unknown run ID, or for a run store or a signal that cannot be resolved or read (JSON error envelope');
   console.log('on stderr);');

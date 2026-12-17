@@ -1,0 +1,536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/run-export/v1",
+  "title": "LLM Run Export v1",
+  "description": "One line of the JSON lines that `llm runs export` writes: an envelope of kind `run` that holds one run record exactly as the run store holds it (run-record/v1 or run-record/v2), or of kind `signal` that holds one signal exactly as the run store holds it (signal/v1). Each run envelope is directly followed by the envelopes of the signals recorded for that run, in the order they were recorded. The export reads the run store only, and an external optimizer reads it from outside llm.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "kind"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/run-export/v1",
+      "description": "Version identity of this document."
+    },
+    "kind": {
+      "enum": [
+        "run",
+        "signal"
+      ],
+      "description": "`run` when the envelope holds a run record in `run`, `signal` when it holds a signal in `signal`."
+    },
+    "run": {
+      "description": "The run record as stored: a run-record/v1 or a run-record/v2 document. Present exactly when `kind` is `run`.",
+      "oneOf": [
+        {
+          "$ref": "https://schemas.handschuh.dev/llm/run-record/v1"
+        },
+        {
+          "$ref": "https://schemas.handschuh.dev/llm/run-record/v2"
+        }
+      ]
+    },
+    "signal": {
+      "description": "The signal as stored: a signal/v1 document. Present exactly when `kind` is `signal`.",
+      "$ref": "https://schemas.handschuh.dev/llm/signal/v1"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "run"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "not": {
+        "required": [
+          "signal"
+        ]
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "signal"
+        }
+      },
+      "required": [
+        "signal"
+      ],
+      "not": {
+        "required": [
+          "run"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+      "kind": "run",
+      "run": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "tags": {},
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": null,
+        "errorCodes": []
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+      "kind": "run",
+      "run": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v2",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "champion",
+          "selection": "split"
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+      "kind": "signal",
+      "signal": {
+        "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "metric": "review.accepted",
+        "value": 1,
+        "source": "person",
+        "sourceId": "alice",
+        "recordedAt": "2026-12-17T10:05:00.000Z",
+        "note": "looks good"
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-schema",
+      "data": {
+        "kind": "run",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "schema is required."
+    },
+    {
+      "name": "missing-kind",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "kind is required."
+    },
+    {
+      "name": "other-schema",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v2",
+        "kind": "run",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "schema must be the run-export/v1 identifier."
+    },
+    {
+      "name": "unknown-kind",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "trace",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "kind is `run` or `signal`."
+    },
+    {
+      "name": "run-without-run",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "run"
+      },
+      "reason": "an envelope of kind `run` holds `run`."
+    },
+    {
+      "name": "run-with-signal",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "run",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        },
+        "signal": {
+          "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "metric": "review.accepted",
+          "value": 1,
+          "source": "person",
+          "sourceId": "alice",
+          "recordedAt": "2026-12-17T10:05:00.000Z",
+          "note": "looks good"
+        }
+      },
+      "reason": "an envelope of kind `run` holds no `signal`."
+    },
+    {
+      "name": "signal-without-signal",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "signal"
+      },
+      "reason": "an envelope of kind `signal` holds `signal`."
+    },
+    {
+      "name": "signal-with-run",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "signal",
+        "signal": {
+          "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "metric": "review.accepted",
+          "value": 1,
+          "source": "person",
+          "sourceId": "alice",
+          "recordedAt": "2026-12-17T10:05:00.000Z",
+          "note": "looks good"
+        },
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "an envelope of kind `signal` holds no `run`."
+    },
+    {
+      "name": "signal-holding-a-run-record",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "signal",
+        "signal": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "`signal` is a signal/v1 document, not a run record."
+    },
+    {
+      "name": "extra-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "run",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        },
+        "note": "x"
+      },
+      "reason": "no member other than schema, kind, run and signal is allowed."
+    },
+    {
+      "name": "run-record-without-usage",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "run",
+        "run": {
+          "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "tags": {},
+          "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+          "provider": "claude",
+          "model": "claude-sonnet-4-5-20250929",
+          "attempts": 1,
+          "failedAttempts": 0,
+          "correctionRetries": 0,
+          "toolRounds": 0,
+          "toolCalls": 0,
+          "stopReason": "stop",
+          "startedAt": "2026-12-17T10:00:00.000Z",
+          "durationMs": 1840,
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "status": "success",
+          "schemaValid": null,
+          "errorCodes": []
+        }
+      },
+      "reason": "the run record must be a valid run-record document: usage is required."
+    },
+    {
+      "name": "signal-value-string",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-export/v1",
+        "kind": "signal",
+        "signal": {
+          "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "metric": "review.accepted",
+          "value": "1",
+          "source": "person",
+          "sourceId": "alice",
+          "recordedAt": "2026-12-17T10:05:00.000Z",
+          "note": "looks good"
+        }
+      },
+      "reason": "the signal value is a number, not a string."
+    }
+  ]
+}
