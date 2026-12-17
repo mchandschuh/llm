@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { AGENT_SESSION_USAGE, AGENT_USAGE, FEEDBACK_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, FEEDBACK_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
@@ -27,6 +27,7 @@ export function printHelp(): number {
   console.log(`       ${VARIANT_PROMOTE_USAGE}  # make a variant the default and reset a split policy to fixed`);
   console.log(`       ${RUNS_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
+  console.log(`       ${RUNS_PRUNE_USAGE}  # remove run records and signals older than a duration`);
   console.log('       llm <prompt>  # continue the LLM_CHAT_ID session [--format=full|raw]');
   console.log('       llm --debug <request.json>');
   console.log('       llm --help');
@@ -109,6 +110,7 @@ export function printAgentHelp(): number {
 export function printRunsHelp(): number {
   console.log(`Usage: ${RUNS_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
+  console.log(`       ${RUNS_PRUNE_USAGE}`);
   console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
   console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
   console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
@@ -137,5 +139,17 @@ export function printRunsHelp(): number {
   console.log('still listed), for an unknown run ID, or for a run store or a signal that cannot be resolved or read (JSON error envelope');
   console.log('on stderr);');
   console.log('2 for a usage error (JSON error envelope on stderr).');
+  console.log('\nllm runs prune is the one command that removes data: it removes every run record whose start time and every signal whose');
+  console.log('recording time lies before the cutoff, the time of the command minus a duration, keeps everything else (lines that are not');
+  console.log('valid records or signals included), and prints one line, for example "Removed 2 run records and 3 signals older than');
+  console.log('2026-12-10T10:00:00.000Z." Nothing is removed unless you run it.');
+  console.log('  --older-than <duration>   The duration, a positive integer and one unit of s, m, h, d or w, for example 30d; the value');
+  console.log('                            follows as the next argument or after =. Without it the configured runStore.retention of');
+  console.log('                            config.json (a duration of the same form) is used; without either the command is a usage error.');
+  console.log('  --dry-run                 Remove nothing and print "Would remove <n> run records and <m> signals older than <cutoff>."');
+  console.log('                            with the counts a removal would give.');
+  console.log('Exit status of llm runs prune: 0 on success; 1 for a run store that cannot be resolved or does not implement prune, or a');
+  console.log('configured retention that is not a duration (JSON error envelope on stderr); 2 for a usage error, such as an invalid');
+  console.log('--older-than, a repeated or unknown option, a further argument, or no duration at all (JSON error envelope on stderr).');
   return 0;
 }

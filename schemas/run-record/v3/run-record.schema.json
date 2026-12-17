@@ -1,0 +1,1113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/run-record/v3",
+  "title": "LLM Run Record v3",
+  "description": "One durable record of one run: a `complete` call, a `completeRequest` call or a chat turn, including a failed or rejected call. It holds identity, the digest of the inputs, execution counters, usage and cost as in response/v2, and the outcome. Version 3 is run-record/v2 with the optional `content`, which a request's data policy (`dataPolicy` or `dataPolicies`, `storeContent` `inputs`, `outputs` or `all`) adds to the record of a `completeRequest` call: the constructed parameters, without the names the policy redacts, and the content the call returned. Without `content` a record holds only digests: no parameter value, prompt, message, file content, output or credential. A record whose request stores no content is a run-record/v1 or run-record/v2 document. Records are appended to a run store and never edited.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "runId",
+    "tags",
+    "inputDigest",
+    "provider",
+    "model",
+    "attempts",
+    "failedAttempts",
+    "correctionRetries",
+    "toolRounds",
+    "toolCalls",
+    "stopReason",
+    "startedAt",
+    "durationMs",
+    "usage",
+    "cost",
+    "status",
+    "schemaValid",
+    "errorCodes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "description": "Version identity of this document."
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The run ID of the call, equal to the `runId` of its response/v2 envelope (a rejected `completeRequest` call has a new one that no envelope carries).",
+      "examples": [
+        "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+      ]
+    },
+    "requestName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. The name of the request bundle the call ran (`llm req`, `llm summarize`, `completeRequest`); absent for a call that names no request.",
+      "examples": [
+        "report"
+      ]
+    },
+    "requestDirectory": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Optional. The directory of the request bundle the call loaded, or null when none was located.",
+      "examples": [
+        "/home/user/.llm/requests/report",
+        null
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digest"
+      ],
+      "description": "Optional. The variant of the request that ran: the digest `llm req <name> --dry-run` prints, the name of the chosen variant and how it was chosen. `name` and `selection` are present together.",
+      "properties": {
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256, in lowercase hexadecimal, of the canonical serialization of the variant inputs (variant/v1).",
+          "examples": [
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the chosen variant.",
+          "examples": [
+            "concise"
+          ]
+        },
+        "selection": {
+          "enum": [
+            "explicit",
+            "fixed",
+            "split"
+          ],
+          "description": "How the variant was chosen: `explicit` (the caller named it), `fixed` or `split` (the type of the policy that selected it).",
+          "examples": [
+            "explicit"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "explicit"
+        }
+      ],
+      "dependentRequired": {
+        "name": [
+          "selection"
+        ],
+        "selection": [
+          "name"
+        ]
+      }
+    },
+    "parentRunId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. The run ID of the run that started this one (never filled by this version of llm).",
+      "examples": [
+        "9a1c0d52-31f4-4f0a-8d6e-2f4b9c1e7a33"
+      ]
+    },
+    "evaluationId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. The ID of the evaluation this run belongs to (never filled by this version of llm).",
+      "examples": [
+        "eval-2026-12"
+      ]
+    },
+    "tags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "minLength": 1
+      },
+      "description": "The tags the caller attached to the run (`CompletionOptions.tags`, `--tag key=value`): non-empty names and string values; `{}` when none.",
+      "examples": [
+        {},
+        {
+          "team": "core",
+          "run": "7"
+        }
+      ]
+    },
+    "inputDigest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256, in lowercase hexadecimal, of the canonical serialization of `{ parameters, files }`, where `files` lists the name and the content SHA-256 of each file given to the provider. Null when the call failed before its inputs were resolved. No parameter value or file content is stored.",
+      "examples": [
+        "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        null
+      ]
+    },
+    "provider": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Provider name of the normalized request that ran, or null when the call failed before the request was normalized or made no provider call.",
+      "examples": [
+        "claude",
+        null
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Model the run used, as in response/v2, or null.",
+      "examples": [
+        "claude-sonnet-4-5-20250929",
+        null
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of provider calls made: failed attempts plus returned calls.",
+      "examples": [
+        1,
+        3
+      ]
+    },
+    "failedAttempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of provider calls that failed.",
+      "examples": [
+        0,
+        2
+      ]
+    },
+    "correctionRetries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of provider calls made with a correction prompt after an invalid output.",
+      "examples": [
+        0,
+        1
+      ]
+    },
+    "toolRounds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of tool rounds, as in response/v2.",
+      "examples": [
+        0,
+        1
+      ]
+    },
+    "toolCalls": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of tool calls, as in response/v2.",
+      "examples": [
+        0,
+        2
+      ]
+    },
+    "stopReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "The completion decision (`stop` or `continue`) of the last provider response, or null when none was returned.",
+      "examples": [
+        "stop",
+        "continue",
+        null
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 time at which the call started.",
+      "examples": [
+        "2026-12-17T10:00:00.000Z"
+      ]
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Whole time of the call in milliseconds.",
+      "examples": [
+        0,
+        1840
+      ]
+    },
+    "usage": {
+      "$ref": "#/$defs/Usage",
+      "description": "Token counts summed over every provider call of the run, as in response/v2: failed attempts, correction retries and tool rounds included. A member is present only when at least one call reported it.",
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ]
+    },
+    "cost": {
+      "$ref": "#/$defs/Cost",
+      "description": "Cost as the provider reported it, summed over every provider call of the run, or unknown, as in response/v2. The source member says which: `reported` or `unknown`.",
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Outcome of the call: the status of the response/v2 envelope (`success`, `input_invalid`, `configuration_error`, `provider_error`, `output_invalid`, `attempts_exhausted`, `cancelled`, `tool_calls_pending`, ...). A plain string, so a later status does not change this schema.",
+      "examples": [
+        "success",
+        "attempts_exhausted"
+      ]
+    },
+    "schemaValid": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether the run returned an output that satisfies the request output schema: null when the request has none or no provider output was checked against it.",
+      "examples": [
+        null,
+        true,
+        false
+      ]
+    },
+    "errorCodes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The codes of the errors of the call, in order; [] on success.",
+      "examples": [
+        [],
+        [
+          "ATTEMPTS_EXHAUSTED"
+        ]
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. The content a request's data policy stores: `parameters` under `inputs` and `all`, `output` under `outputs` and `all`. A member is present only when the policy stores it and the call produced it.",
+      "properties": {
+        "parameters": {
+          "type": "object",
+          "description": "The constructed parameter object of the call (the object `inputDigest` is computed over), without the parameter names the policy redacts.",
+          "examples": [
+            {
+              "topic": "alpha"
+            }
+          ]
+        },
+        "output": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The content the call returned: the text of the model output, or null when the provider returned none.",
+          "examples": [
+            "done",
+            null
+          ]
+        }
+      },
+      "examples": [
+        {
+          "parameters": {
+            "topic": "alpha"
+          }
+        },
+        {
+          "output": "done"
+        },
+        {
+          "parameters": {
+            "topic": "alpha"
+          },
+          "output": "done"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Token usage summed over the provider calls of the run; each member is optional because a provider may not report it.",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input (prompt) tokens.",
+          "examples": [
+            1200
+          ]
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Output (completion) tokens.",
+          "examples": [
+            310
+          ]
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens read from the provider's prompt cache.",
+          "examples": [
+            800
+          ]
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens written to the provider's prompt cache.",
+          "examples": [
+            0
+          ]
+        }
+      },
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ]
+    },
+    "Cost": {
+      "description": "Provider-reported cost of the run, or unknown. `reported` means every provider call of the run reported a cost in one currency; otherwise the cost is `unknown` with a null amount and currency.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cost summed from the amounts the provider reported.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Sum of the reported amounts.",
+              "examples": [
+                0.0123
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The one currency of the reported amounts.",
+              "examples": [
+                "USD"
+              ]
+            },
+            "source": {
+              "const": "reported",
+              "description": "The provider reported every amount of the sum.",
+              "examples": [
+                "reported"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "No cost: a provider call reported none, the calls reported different currencies, or no provider call was made.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "null",
+              "description": "No amount.",
+              "examples": [
+                null
+              ]
+            },
+            "currency": {
+              "type": "null",
+              "description": "No currency.",
+              "examples": [
+                null
+              ]
+            },
+            "source": {
+              "const": "unknown",
+              "description": "The cost is not known.",
+              "examples": [
+                "unknown"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "tags": {},
+      "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "attempts": 1,
+      "failedAttempts": 0,
+      "correctionRetries": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "stopReason": "stop",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "status": "success",
+      "schemaValid": null,
+      "errorCodes": []
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+      "tags": {
+        "team": "core"
+      },
+      "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "attempts": 1,
+      "failedAttempts": 0,
+      "correctionRetries": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "stopReason": "stop",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "status": "success",
+      "schemaValid": true,
+      "errorCodes": [],
+      "requestName": "report",
+      "requestDirectory": "/home/user/.llm/requests/report",
+      "variant": {
+        "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "champion",
+        "selection": "split"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "runId": "7d3e1f66-2b9a-4e8d-8c55-1a2b3c4d5e6f",
+      "tags": {},
+      "inputDigest": null,
+      "provider": null,
+      "model": null,
+      "attempts": 0,
+      "failedAttempts": 0,
+      "correctionRetries": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "stopReason": null,
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {},
+      "cost": {
+        "amount": null,
+        "currency": null,
+        "source": "unknown"
+      },
+      "status": "configuration_error",
+      "schemaValid": null,
+      "errorCodes": [
+        "CONFIGURATION_INVALID"
+      ],
+      "requestName": "report",
+      "requestDirectory": "/home/user/.llm/requests/report"
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+      "tags": {
+        "team": "core"
+      },
+      "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "attempts": 1,
+      "failedAttempts": 0,
+      "correctionRetries": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "stopReason": "stop",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "status": "success",
+      "schemaValid": true,
+      "errorCodes": [],
+      "requestName": "report",
+      "requestDirectory": "/home/user/.llm/requests/report",
+      "variant": {
+        "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+      "runId": "9e4f2a88-5c3b-4d7e-8b11-6a7c8d9e0f12",
+      "tags": {
+        "team": "core"
+      },
+      "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "attempts": 1,
+      "failedAttempts": 0,
+      "correctionRetries": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "stopReason": "stop",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "status": "success",
+      "schemaValid": true,
+      "errorCodes": [],
+      "requestName": "report",
+      "requestDirectory": "/home/user/.llm/requests/report",
+      "variant": {
+        "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "champion",
+        "selection": "split"
+      },
+      "content": {
+        "parameters": {
+          "topic": "alpha"
+        },
+        "output": "done"
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "selection-outside-enum",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "random"
+        }
+      },
+      "reason": "selection is explicit, fixed or split."
+    },
+    {
+      "name": "name-without-selection",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt"
+        }
+      },
+      "reason": "name and selection are present together."
+    },
+    {
+      "name": "selection-without-name",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "selection": "fixed"
+        }
+      },
+      "reason": "name and selection are present together."
+    },
+    {
+      "name": "undefined-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "champion",
+          "selection": "split"
+        },
+        "score": 1
+      },
+      "reason": "A record allows only the members run-record/v1 defines."
+    },
+    {
+      "name": "undefined-variant-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "fixed",
+          "weight": 1
+        }
+      },
+      "reason": "variant allows only digest, name and selection."
+    },
+    {
+      "name": "v1-schema-identifier",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v1",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "champion",
+          "selection": "split"
+        }
+      },
+      "reason": "schema is the v3 identifier."
+    },
+    {
+      "name": "v2-schema-identifier",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v2",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "explicit"
+        },
+        "content": {
+          "output": "done"
+        }
+      },
+      "reason": "schema is the v3 identifier."
+    },
+    {
+      "name": "undefined-content-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "explicit"
+        },
+        "content": {
+          "files": []
+        }
+      },
+      "reason": "content allows only parameters and output."
+    },
+    {
+      "name": "parameters-not-an-object",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "explicit"
+        },
+        "content": {
+          "parameters": "alpha"
+        }
+      },
+      "reason": "content.parameters is an object."
+    },
+    {
+      "name": "output-not-a-string",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/run-record/v3",
+        "runId": "5b0c2d44-8a1e-4c6b-9a77-0f1e2d3c4b5a",
+        "tags": {
+          "team": "core"
+        },
+        "inputDigest": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+        "provider": "claude",
+        "model": "claude-sonnet-4-5-20250929",
+        "attempts": 1,
+        "failedAttempts": 0,
+        "correctionRetries": 0,
+        "toolRounds": 0,
+        "toolCalls": 0,
+        "stopReason": "stop",
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "status": "success",
+        "schemaValid": true,
+        "errorCodes": [],
+        "requestName": "report",
+        "requestDirectory": "/home/user/.llm/requests/report",
+        "variant": {
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "alt",
+          "selection": "explicit"
+        },
+        "content": {
+          "output": 7
+        }
+      },
+      "reason": "content.output is a string or null."
+    }
+  ]
+}

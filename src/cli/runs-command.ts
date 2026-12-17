@@ -1,12 +1,12 @@
 import { boundedMessage, LlmFailure } from '../errors.js';
-import { parseRunTime, selectRuns, type RunFilter } from '../run-filter.js';
+import { parseRunDuration, parseRunTime, selectRuns, type RunFilter } from '../run-filter.js';
 import type { RunRecord } from '../run-record.js';
 import type { Signal } from '../signal.js';
 import { RunStoreFactory, type InvalidRunRecordLine, type RunStore } from '../run-store.js';
-import { resolveRunStoreConfig } from '../run-store-config.js';
+import { resolveRunStoreConfig, resolveRunStoreRetention } from '../run-store-config.js';
 import type { ErrorCode, ErrorPhase } from '../types.js';
-import type { RunsFilterArguments, RunsListArguments } from './arguments.js';
-import type { OutputWriter } from './output.js';
+import { RUNS_PRUNE_USAGE, type RunsFilterArguments, type RunsListArguments, type RunsPruneArguments } from './arguments.js';
+import { printUsageError, type OutputWriter } from './output.js';
 
 const TABLE_COLUMNS = ['RUN_ID', 'STARTED_AT', 'STATUS', 'REQUEST', 'PROVIDER', 'MODEL', 'DURATION_MS'] as const;
 
@@ -21,6 +21,10 @@ export interface RunsCommandOptions {
 
 export interface RunsListCommandOptions extends RunsCommandOptions {
   readonly list: RunsListArguments;
+}
+
+export interface RunsPruneCommandOptions extends RunsCommandOptions {
+  readonly prune: RunsPruneArguments;
 }
 
 export interface RunsShowCommandOptions extends RunsCommandOptions {
@@ -128,5 +132,49 @@ export async function runRunsShowCommand(options: RunsShowCommandOptions): Promi
     return printFailure({ code: 'REQUEST_INVALID', phase: 'request', message: boundedMessage(`No run record has the run ID ${JSON.stringify(options.runId)}.`) }, writeError);
   }
   write([record, ...signals].map((document) => `${JSON.stringify(document)}\n`).join(''));
+  return 0;
+}
+
+/**
+ * `llm runs prune`: remove the run records and signals older than the cutoff from the configured run store, or with
+ * `--dry-run` only count them, and print one line with the counts. The duration is `--older-than`, otherwise the
+ * configured `runStore.retention`; without either the command is a usage error. Nothing else ever removes data.
+ */
+export async function runRunsPruneCommand(options: RunsPruneCommandOptions): Promise<number> {
+  const write = options.write ?? stdoutWriter;
+  const writeError = options.writeError ?? stderrWriter;
+  const failure = (error: unknown) => printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);
+  const now = options.now ?? new Date();
+  let milliseconds: number | undefined;
+  try {
+    let text = options.prune.olderThan;
+    if (text === undefined) {
+      text = resolveRunStoreRetention();
+      if (text === undefined) {
+        return printUsageError(`Usage: ${RUNS_PRUNE_USAGE}: --older-than is required when the configuration sets no runStore.retention.`, writeError);
+      }
+    }
+    milliseconds = parseRunDuration(text);
+    if (milliseconds === undefined) {
+      throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`runStore.retention must be a duration: a positive integer and one unit of s, m, h, d or w, for example 30d; it is ${JSON.stringify(text)}.`));
+    }
+  } catch (error) {
+    return failure(error);
+  }
+  const cutoff = new Date(now.getTime() - milliseconds);
+  if (Number.isNaN(cutoff.getTime())) {
+    return failure(new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The prune duration reaches back before the earliest representable time.'));
+  }
+  let result;
+  try {
+    const store = resolveStore(options);
+    if (typeof store.prune !== 'function') {
+      throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The configured run store does not implement prune, so it cannot be pruned.');
+    }
+    result = await store.prune(cutoff, { dryRun: options.prune.dryRun });
+  } catch (error) {
+    return failure(error);
+  }
+  write(`${options.prune.dryRun ? 'Would remove' : 'Removed'} ${result.records} run records and ${result.signals} signals older than ${cutoff.toISOString()}.\n`);
   return 0;
 }

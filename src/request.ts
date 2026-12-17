@@ -13,8 +13,9 @@ import { chooseRequestVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
+import { contentUnderPolicy, resolveDataPolicy, type DataPolicy } from './data-policy.js';
 import { appendRunRecord } from './run-store.js';
-import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, stopReasonOf, type RunRecord, type VariantSelectionKind } from './run-record.js';
+import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, RUN_RECORD_V3_SCHEMA, stopReasonOf, type RunRecord, type VariantSelectionKind } from './run-record.js';
 import { deterministicSignal, PARAMETERS_VALID_METRIC, SCHEMA_VALID_METRIC, type Signal } from './signal.js';
 import type {
   CompleteRequestOptions,
@@ -104,13 +105,22 @@ function providerFor(options: CompleteRequestOptions, providerName: string): Llm
 /** How far a call got with the parameters of its request: not to their construction, into it, or through their validation. */
 type ParameterStage = 'none' | 'constructing' | 'valid';
 
-/**
- * Load one request bundle, construct its parameters, and run its validation functions. `located` receives the
- * directory of the bundle as soon as it is loaded, so a call that fails afterwards can still name it, and
- * `parameterStage` receives `constructing` before the parameters are constructed and `valid` once they passed
- * every validation.
- */
-async function loadRequest(options: CompleteRequestOptions, located: (requestDirectory: string) => void = () => undefined, parameterStage: (stage: 'constructing' | 'valid') => void = () => undefined) {
+/** What a call learns while its bundle loads; every member is optional. */
+interface LoadObserver {
+  /** The directory of the bundle, as soon as it is loaded, so a call that fails afterwards can still name it. */
+  readonly located?: (requestDirectory: string) => void;
+  /** `constructing` before the parameters are constructed and `valid` once they passed every validation. */
+  readonly parameterStage?: (stage: 'constructing' | 'valid') => void;
+  /** The `defaults.json` object of the bundle, before its parameters are constructed. */
+  readonly defaultsLoaded?: (defaults: JsonObject | undefined) => void;
+  /** The constructed parameter object, before its validation functions run. */
+  readonly parametersConstructed?: (parameters: JsonObject) => void;
+}
+
+/** Load one request bundle, construct its parameters, and run its validation functions, reporting to `observer`. */
+async function loadRequest(options: CompleteRequestOptions, observer: LoadObserver = {}) {
+  const located = observer.located ?? (() => undefined);
+  const parameterStage = observer.parameterStage ?? (() => undefined);
   // The one configured directory that holds this request; its schemas resolve only within it.
   const requestsDirectory = options.requestsDirectory
     ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
@@ -120,6 +130,7 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
   const variant = await chooseRequestVariant(directory, options.variant);
   const loaded = variant === undefined ? directory : { ...directory, assets: variant.assets };
   const defaults = replaceAsset(loaded.assets.defaults, {}) as JsonObject | undefined;
+  observer.defaultsLoaded?.(defaults);
   parameterStage('constructing');
   const parameters = constructRequestParameters({
     schema: loaded.assets.parametersSchema?.value,
@@ -129,6 +140,7 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
     assignments: options.assignments,
     schemaRoots: [requestsDirectory],
   });
+  observer.parametersConstructed?.(parameters);
   await runParameterValidators(loaded.assets.parametersSchema?.value, parameters, {
     name: options.requestName,
     directory: loaded.requestDirectory,
@@ -222,6 +234,10 @@ interface RequestCallState {
   parameters: ParameterStage;
   /** Whether the content the provider returned satisfies the output schema; null without one. */
   schemaValid: boolean | null;
+  /** The data policy of the request; set once it is resolved and valid, so a call that fails before that stores no content. */
+  policy?: DataPolicy;
+  /** The parameters the call constructed, whole; the policy decides what of them a record holds. */
+  constructedParameters?: JsonObject;
 }
 
 /** The deterministic signals of a call, in recording order: `llm.parameters_valid` when it reached the parameters, then `llm.schema_valid`. */
@@ -253,7 +269,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     throw error;
   }
   const fields = run.fields();
-  const record = withVariantChoice(buildRunRecord({
+  const record = withContent(withVariantChoice(buildRunRecord({
     fields,
     status: 'success',
     errors: [],
@@ -265,7 +281,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     schemaValid: state.schemaValid,
     tags: options.tags,
     ...recordIdentity(options, state),
-  }), state);
+  }), state), state, { value: result.content });
   const storeError = await appendRunRecord(record, options.runStore, callSignals(record.runId, state));
   return { ...result, ...fields, errors: storeError === undefined ? [] : [storeError] };
 }
@@ -289,12 +305,22 @@ function withVariantChoice(record: RunRecord, state: RequestCallState): RunRecor
   return { ...record, schema: RUN_RECORD_V2_SCHEMA, variant: { ...record.variant, name: state.variantName, selection: state.variantSelection } };
 }
 
+/**
+ * The record with the `content` the request's data policy stores, as a run-record/v3 document; unchanged when the policy
+ * is unresolved or `none`, or has nothing to store for this call. `output` is absent for a call that did not return.
+ */
+function withContent(record: RunRecord, state: RequestCallState, output: { readonly value: string | null } | undefined): RunRecord {
+  if (state.policy === undefined) return record;
+  const content = contentUnderPolicy(state.policy, state.constructedParameters, output);
+  return content === undefined ? record : { ...record, schema: RUN_RECORD_V3_SCHEMA, content };
+}
+
 /** Append the record of a call that rejects. The rejection itself is never changed or hidden by the record. */
 async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<void> {
   try {
     const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
     const calls = state.providerCalled ? 1 : 0;
-    const record = withVariantChoice(buildRunRecord({
+    const record = withContent(withVariantChoice(buildRunRecord({
       fields: run.fields(),
       status: failureStatus(failure),
       errors: [{ code: failure.code }],
@@ -306,7 +332,7 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
       schemaValid: null,
       tags: options.tags,
       ...recordIdentity(options, state),
-    }), state);
+    }), state), state, undefined);
     await appendRunRecord(record, options.runStore, callSignals(record.runId, { ...state, schemaValid: null }));
   } catch {
     // A failed record of a failed call is not reported: the call rejects with its own error.
@@ -314,7 +340,13 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
 }
 
 async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
-  const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; }, (stage) => { state.parameters = stage; });
+  const resolved = await loadRequest(options, {
+    located: (requestDirectory) => { state.requestDirectory = requestDirectory; },
+    parameterStage: (stage) => { state.parameters = stage; },
+    // The policy is resolved, and an invalid one rejects the call, before parameters are constructed and before any provider call.
+    defaultsLoaded: (defaults) => { state.policy = resolveDataPolicy(options.requestName, defaults?.dataPolicy); },
+    parametersConstructed: (parameters) => { state.constructedParameters = parameters; },
+  });
   const { loaded, parameters } = resolved;
   if (resolved.variant !== undefined) {
     state.variantName = resolved.variant.name;

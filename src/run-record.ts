@@ -8,18 +8,33 @@ export const RUN_RECORD_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v
 /** @see schemas/run-record/v2/run-record.schema.json */
 export const RUN_RECORD_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v2' as const;
 
+/** @see schemas/run-record/v3/run-record.schema.json */
+export const RUN_RECORD_V3_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v3' as const;
+
 /** How the variant of a run was chosen: by the caller (`explicit`), or by the type of the policy that selected it. */
 export type VariantSelectionKind = 'explicit' | 'fixed' | 'split';
 
 /**
- * One durable record of one run: a run-record/v1 or a run-record/v2 document. v2 adds `variant.selection` and is
- * written only for a run of a bundle with a variants file. A record holds digests, never content: no parameter
+ * The content a request's data policy stores in a run-record/v3 record: the constructed parameters without the
+ * redacted names, and the content the call returned. A member is present only when the policy stores it and the
+ * call produced it.
+ */
+export interface RunRecordContent {
+  readonly parameters?: Readonly<Record<string, unknown>>;
+  readonly output?: string | null;
+}
+
+/**
+ * One durable record of one run: a run-record/v1, run-record/v2 or run-record/v3 document. v2 adds `variant.selection`
+ * and is written only for a run of a bundle with a variants file. v3 adds `content` and is written only for a request
+ * run whose data policy stores content. Without `content` a record holds digests, never content: no parameter
  * value, prompt, message, file content, output or credential.
  * @see schemas/run-record/v1/run-record.schema.json
  * @see schemas/run-record/v2/run-record.schema.json
+ * @see schemas/run-record/v3/run-record.schema.json
  */
 export interface RunRecord {
-  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA;
+  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA | typeof RUN_RECORD_V3_SCHEMA;
   readonly runId: string;
   readonly requestName?: string;
   readonly requestDirectory?: string | null;
@@ -43,7 +58,12 @@ export interface RunRecord {
   readonly status: string;
   readonly schemaValid: boolean | null;
   readonly errorCodes: readonly string[];
+  /** Only in a run-record/v3 document. */
+  readonly content?: RunRecordContent;
 }
+
+/** A run-record/v3 record: a run record that may hold `content`. */
+export type RunRecordV3 = RunRecord & { readonly schema: typeof RUN_RECORD_V3_SCHEMA };
 
 /** What a run learns about itself while it runs, beyond the run fields of its response. */
 export interface RunTrace {

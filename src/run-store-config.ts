@@ -11,7 +11,15 @@ interface RunStoreConfigFile {
   readonly runStore?: {
     readonly type?: unknown;
     readonly rootDirectory?: unknown;
+    readonly retention?: unknown;
   };
+  readonly dataPolicies?: unknown;
+}
+
+/** One layer of the layered configuration that is present: the file it was read from and its parsed object. */
+export interface ConfigurationLayer {
+  readonly path: string;
+  readonly value: Readonly<Record<string, unknown>>;
 }
 
 export interface RunStoreConfigResolutionOptions {
@@ -90,4 +98,36 @@ export function resolveRunStoreConfig(options: RunStoreConfigResolutionOptions =
     rootDirectory = resolve(environmentRoot);
   }
   return { type, rootDirectory };
+}
+
+/**
+ * The `config.json` objects of the layers that exist, lowest layer first: `<working directory>/.config`, `<home>/.llm`,
+ * then the directory `LLM_CONFIG` names, the layers `resolveRunStoreConfig` reads. A file that cannot be read, is not an
+ * object, or an invalid `LLM_CONFIG` is a CONFIGURATION_INVALID failure.
+ */
+export function readConfigurationLayers(options: RunStoreConfigResolutionOptions = {}): readonly ConfigurationLayer[] {
+  const workingDirectory = resolve(options.workingDirectory ?? process.cwd());
+  const homeDirectory = resolve(options.homeDirectory ?? homedir());
+  const environment = options.environment ?? process.env;
+  const layers: ConfigurationLayer[] = [];
+  for (const root of configurationRoots(workingDirectory, homeDirectory, environment)) {
+    const value = readConfigLayer(root);
+    if (value !== undefined) layers.push({ path: join(root, CONFIG_FILE), value: value as Readonly<Record<string, unknown>> });
+  }
+  return layers;
+}
+
+/**
+ * The configured default retention of `llm runs prune`: the member `runStore.retention` of the last layer that sets it
+ * (the layers of `resolveRunStoreConfig`), as written; undefined when no layer sets it. Only a string can be a retention.
+ */
+export function resolveRunStoreRetention(options: RunStoreConfigResolutionOptions = {}): string | undefined {
+  let retention: string | undefined;
+  for (const layer of readConfigurationLayers(options)) {
+    const configured = (layer.value as RunStoreConfigFile).runStore?.retention;
+    if (configured === undefined) continue;
+    if (typeof configured !== 'string') throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', `runStore.retention must be a duration such as 30d (${layer.path}).`);
+    retention = configured;
+  }
+  return retention;
 }

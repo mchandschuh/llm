@@ -8,7 +8,7 @@ import { runSummarizeCommand } from './cli/summarize-command.js';
 import { runRequestCommand } from './cli/request-command.js';
 import { runRequestHelpCommand } from './cli/request-help.js';
 import { runVariantPromoteCommand } from './cli/variant-command.js';
-import { runRunsListCommand, runRunsShowCommand } from './cli/runs-command.js';
+import { runRunsListCommand, runRunsPruneCommand, runRunsShowCommand } from './cli/runs-command.js';
 import { runRunsSummaryCommand } from './cli/runs-summary-command.js';
 import { printAgentHelp, printHelp, printRunsHelp, packageVersion } from './cli/help.js';
 import { printUsageError } from './cli/output.js';
@@ -35,6 +35,7 @@ export async function main(args: readonly string[] = process.argv.slice(2)): Pro
   if (parsed.command === 'variant') return runVariantPromoteCommand({ requestName: parsed.requestName!, variant: parsed.promoteVariant! });
   if (parsed.command === 'runs') return runRunsListCommand({ list: parsed.runsList! });
   if (parsed.command === 'runs-summary') return runRunsSummaryCommand({ summary: parsed.runsSummary! });
+  if (parsed.command === 'runs-prune') return runRunsPruneCommand({ prune: parsed.runsPrune! });
   if (parsed.command === 'runs-show') return runRunsShowCommand({ runId: parsed.runId! });
   if (parsed.command === 'prompt') return runPromptCommand({ prompt: parsed.prompt!, debug: parsed.debug, format: parsed.format, tags: parsed.tags });
   if (parsed.command === 'chat') return runChatCommand({ prompt: parsed.prompt!, chatId: parsed.chatId, continuation: false, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, tags: parsed.tags });

@@ -118,6 +118,25 @@ then individual path assignments in command-line order. An explicit caller
 value always overrides an asset default. Duplicate assignments and scalar/object
 path conflicts are errors rather than last-write-wins behavior.
 
+`defaults.json` may also hold `dataPolicy`, which is not a request setting and
+not a variant input: it decides what the run records of the request store
+beyond digests. It is an object with the required `storeContent` (`none`, the
+default, `inputs`, `outputs` or `all`) and the optional `redact`, an array of
+non-empty names of top-level parameters that are never stored:
+
+```json
+{ "dataPolicy": { "storeContent": "inputs", "redact": ["apiToken"] } }
+```
+
+`inputs` stores the constructed parameters without the redacted names, `outputs`
+stores the returned content, and `all` stores both, in a run-record/v3 record;
+`none` stores digests only. The member `dataPolicies` of the layered
+`config.json` (`<working directory>/.config`, then `~/.llm`, then the
+`LLM_CONFIG` directory) may set the policy per request name instead: its
+`storeContent` replaces the bundle's, a later layer winning, and the bundle's
+`redact` names stay redacted beside the configured ones. An invalid policy fails
+with `CONFIGURATION_INVALID` before provider invocation.
+
 ## Parameter contract
 
 The parameter schema defines the request-specific root namespace. Assignment
