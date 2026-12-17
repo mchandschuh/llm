@@ -5,7 +5,7 @@ import { constructRequestParameters } from './request-parameters.js';
 import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
 import { substituteRequestVariables } from './request-variables.js';
-import { complete } from './complete.js';
+import { RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant, type VariantInputs } from './variant.js';
@@ -14,11 +14,11 @@ import { parseSchema, assertMatchesSchema } from './schema.js';
 import { boundedMessage, LlmFailure } from './errors.js';
 import type {
   CompleteRequestOptions,
+  CompleteRequestResult,
   JsonObject,
   LlmRequest,
   LlmProvider,
   ProviderCompletionRequest,
-  ProviderCompletionResponse,
 } from './types.js';
 
 function requestFailure(message: string): LlmFailure {
@@ -153,9 +153,12 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
 /**
  * Resolve one request bundle and make exactly one raw provider delegation.
  * Runtime retries, output correction, and terminal response envelopes remain
- * owned by `complete`; this boundary returns the provider-neutral raw result.
+ * owned by `complete`; this boundary returns the provider-neutral raw result
+ * (including the provider's `report`) with the run fields of the call. A call
+ * that fails rejects with its error and returns no run fields.
  */
-export async function completeRequest(options: CompleteRequestOptions): Promise<ProviderCompletionResponse> {
+export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
+  const run = new RunContext();
   const resolved = await loadRequest(options);
   const { loaded, parameters } = resolved;
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
@@ -164,6 +167,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
       configurationRoot: loaded.requestDirectory,
       files: [...declaredFiles.files, ...(options.files ?? [])],
     });
+    run.identify(normalized.provider, normalized.model);
     const provider = providerFor(options, normalized.provider);
     if (provider.validate) {
       const validation = await provider.validate({ provider: normalized.provider, credentials: normalized.credentials });
@@ -183,7 +187,9 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
       ...(normalized.credentials === undefined ? {} : { credentials: normalized.credentials }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     };
-    return await provider.complete(providerRequest);
+    const result = await provider.complete(providerRequest);
+    run.record(result.report);
+    return { ...result, ...run.fields() };
   } finally {
     if (declaredFiles.temporaryRoot !== undefined) {
       await rm(declaredFiles.temporaryRoot, { recursive: true, force: true });

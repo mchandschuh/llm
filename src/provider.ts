@@ -1,9 +1,35 @@
-import type { LlmProvider, ProviderCompletionRequest, ProviderCompletionResponse, ProviderValidationResult, ToolCall, ToolCalls } from './types.js';
-import { boundedMessage, LlmFailure } from './errors.js';
+import type { LlmProvider, ProviderCompletionRequest, ProviderCompletionResponse, ProviderReport, ProviderValidationResult, ToolCall, ToolCalls } from './types.js';
+import { boundedMessage, failureWithReport, LlmFailure, sanitizeReport } from './errors.js';
 import { OpenRouterHttpProjection, type OpenRouterChatRequest } from './openrouter-projection.js';
 
 function credential(request: ProviderCompletionRequest): string | undefined {
   return request.credentials?.apiKey ?? request.credentials?.accessToken ?? process.env.OPENROUTER_API_KEY;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** What a chat completion body reports: its `usage` block (cost in US dollars) and `model`; only valid values are kept. */
+function bodyReport(body: unknown): ProviderReport | undefined {
+  if (!isRecord(body)) return undefined;
+  const usage = isRecord(body.usage) ? body.usage : {};
+  const details = isRecord(usage.prompt_tokens_details) ? usage.prompt_tokens_details : {};
+  return sanitizeReport({
+    usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens, cacheReadTokens: details.cached_tokens },
+    cost: usage.cost === undefined ? undefined : { amount: usage.cost, currency: 'USD' },
+    model: body.model,
+  });
+}
+
+function withReport(response: ProviderCompletionResponse, report: ProviderReport | undefined): ProviderCompletionResponse {
+  return report === undefined ? response : { ...response, report };
+}
+
+/** The failure thrown for a parsed body, keeping its code and message and carrying the body's report. */
+function parsedBodyFailure(error: unknown, report: ProviderReport | undefined): LlmFailure {
+  if (error instanceof LlmFailure) return failureWithReport(error, report);
+  return new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', boundedMessage('The provider returned an invalid response envelope.'), error, report);
 }
 
 function contentFromMessage(message: unknown): string {
@@ -73,11 +99,10 @@ export class OpenRouterProvider implements LlmProvider {
 
   async complete(request: ProviderCompletionRequest): Promise<ProviderCompletionResponse> {
     if (request.toolOptions) return this.completeWithTools(request);
-    const content = await this.completeText(request);
-    return { content, toolCalls: [], decision: 'stop' };
+    return this.completeText(request);
   }
 
-  private async completeText(request: ProviderCompletionRequest): Promise<string> {
+  private async completeText(request: ProviderCompletionRequest): Promise<ProviderCompletionResponse> {
     const apiKey = credential(request);
     if (!apiKey) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'No in-memory provider credential or OPENROUTER_API_KEY is configured.');
     let response: Response;
@@ -92,12 +117,19 @@ export class OpenRouterProvider implements LlmProvider {
       throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider request failed before a usable response was returned.', error);
     }
     if (!response.ok) throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', `The provider request failed with HTTP ${response.status}.`);
+    let parsed: unknown;
     try {
-      const body = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
-      return contentFromMessage(body.choices?.[0]?.message?.content);
+      parsed = await response.json();
     } catch (error) {
-      if (error instanceof LlmFailure) throw error;
       throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', boundedMessage('The provider returned an invalid response envelope.'), error);
+    }
+    const report = bodyReport(parsed);
+    try {
+      const body = parsed as { choices?: Array<{ message?: { content?: unknown } }> };
+      const content = contentFromMessage(body.choices?.[0]?.message?.content);
+      return withReport({ content, toolCalls: [], decision: 'stop' }, report);
+    } catch (error) {
+      throw parsedBodyFailure(error, report);
     }
   }
 
@@ -117,16 +149,22 @@ export class OpenRouterProvider implements LlmProvider {
       throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider request failed before a usable response was returned.', error);
     }
     if (!response.ok) throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', `The provider request failed with HTTP ${response.status}.`);
+    let parsed: unknown;
     try {
-      const bodyValue = await response.json() as { choices?: Array<{ finish_reason?: unknown; message?: unknown }> };
+      parsed = await response.json();
+    } catch (error) {
+      throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', boundedMessage('The provider returned an invalid response envelope.'), error);
+    }
+    const report = bodyReport(parsed);
+    try {
+      const bodyValue = parsed as { choices?: Array<{ finish_reason?: unknown; message?: unknown }> };
       const message = bodyValue.choices?.[0]?.message;
       const toolCalls = normalizedToolCalls(message);
       const content = contentOrNull(message);
       const calls = toolCalls.length > 0 ? [toolCalls] : [];
-      return { content, toolCalls: calls, decision: completionDecision(bodyValue.choices?.[0]?.finish_reason, calls) };
+      return withReport({ content, toolCalls: calls, decision: completionDecision(bodyValue.choices?.[0]?.finish_reason, calls) }, report);
     } catch (error) {
-      if (error instanceof LlmFailure) throw error;
-      throw new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', boundedMessage('The provider returned an invalid response envelope.'), error);
+      throw parsedBodyFailure(error, report);
     }
   }
 }

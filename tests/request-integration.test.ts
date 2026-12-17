@@ -373,7 +373,7 @@ test('WI-0022-10000000_TC-PACKAGE-GATES declares the package gate and exports co
     const request = await readFile(join(outDir, 'request.d.ts'), 'utf8');
     assert.match(index, /export \{ completeRequest \} from '\.\/request\.js';/u);
     assert.match(index, /CompleteRequestOptions/u);
-    assert.match(request, /export declare function completeRequest\(options: CompleteRequestOptions\): Promise<ProviderCompletionResponse>;/u);
+    assert.match(request, /export declare function completeRequest\(options: CompleteRequestOptions\): Promise<CompleteRequestResult>;/u);
     assert.doesNotMatch(index, /runRequestCommand|parseCliArguments/u);
   } finally {
     await rm(outDir, { recursive: true, force: true });

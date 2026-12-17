@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
-import { boundedMessage, LlmFailure } from './errors.js';
+import { boundedMessage, failureWithReport, LlmFailure, sanitizeReport } from './errors.js';
 import { DEFAULT_SYSTEM_PROMPT } from './normalize.js';
 import type {
   InlineJsonSchema,
@@ -9,6 +9,7 @@ import type {
   LlmProvider,
   ProviderCompletionRequest,
   ProviderCompletionResponse,
+  ProviderReport,
   ProviderValidationResult,
   Thinking,
   ToolCall,
@@ -53,6 +54,12 @@ interface ClaudeResultEnvelope {
   readonly is_error?: unknown;
   readonly result?: unknown;
   readonly structured_output?: unknown;
+  /** Token counts: `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens`. */
+  readonly usage?: unknown;
+  /** The cost of the run in US dollars, as the CLI reports it. */
+  readonly total_cost_usd?: unknown;
+  /** Per-model usage, keyed by the model name. */
+  readonly modelUsage?: unknown;
 }
 
 function failure(message: string, cause?: unknown): LlmFailure {
@@ -61,6 +68,25 @@ function failure(message: string, cause?: unknown): LlmFailure {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * What the envelope reports about the call: the counts of `usage`, `total_cost_usd` (currency USD) and the key of
+ * `modelUsage` when it names exactly one model. Only valid values are kept; undefined when the envelope has none.
+ */
+function envelopeReport(envelope: ClaudeResultEnvelope): ProviderReport | undefined {
+  const usage = isRecord(envelope.usage) ? envelope.usage : {};
+  const models = isRecord(envelope.modelUsage) ? Object.keys(envelope.modelUsage) : [];
+  return sanitizeReport({
+    usage: {
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+      cacheReadTokens: usage.cache_read_input_tokens,
+      cacheWriteTokens: usage.cache_creation_input_tokens,
+    },
+    cost: envelope.total_cost_usd === undefined ? undefined : { amount: envelope.total_cost_usd, currency: 'USD' },
+    model: models.length === 1 ? models[0] : undefined,
+  });
 }
 
 function isExecutableFile(path: string): boolean {
@@ -438,7 +464,7 @@ function parseEnvelope(result: ProcessResult): ClaudeResultEnvelope {
   const subtype = typeof envelope.subtype === 'string' ? envelope.subtype : undefined;
   if (envelope.is_error === true || subtype?.startsWith('error') === true || result.code !== 0) {
     const detail = typeof envelope.result === 'string' && envelope.result ? `: ${envelope.result}` : '.';
-    throw failure(`The claude CLI reported ${subtype ?? `exit status ${result.code ?? result.signal}`}${detail}`);
+    throw failureWithReport(failure(`The claude CLI reported ${subtype ?? `exit status ${result.code ?? result.signal}`}${detail}`), envelopeReport(envelope));
   }
   return envelope;
 }
@@ -484,6 +510,14 @@ export class ClaudeProvider implements LlmProvider {
     }
     const shape = responseShape(request);
     const result = await run(executable, claudeArguments(request, shape.schema), input, request, this.options.environment ?? process.env, timeoutFor(this.options));
-    return shape.read(parseEnvelope(result));
+    const envelope = parseEnvelope(result);
+    const report = envelopeReport(envelope);
+    try {
+      const response = shape.read(envelope);
+      return report === undefined ? response : { ...response, report };
+    } catch (error) {
+      // A reply that was parsed but cannot be read keeps its code and message and carries what it reported.
+      throw error instanceof LlmFailure ? failureWithReport(error, report) : error;
+    }
   }
 }

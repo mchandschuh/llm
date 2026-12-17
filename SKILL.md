@@ -123,8 +123,9 @@ llm <prompt> [--format=full|raw]  # continue the active LLM_CHAT_ID session
 ```
 
 Successful completions use `raw` by default. `--format=raw` prints exactly the
-model's completion text; `--format=full` prints the versioned response envelope
-with status, output, counters, and errors. Both formats print
+model's completion text; `--format=full` prints the versioned response/v2 envelope
+with status, output, counters, errors, and the run fields (`runId`, `provider`,
+`model`, `startedAt`, `durationMs`, `usage`, and `cost`). Both formats print
 errors as JSON, so error output is always deserializable. The legacy `--json`
 selector is not supported.
 
@@ -527,11 +528,11 @@ rollback or forced termination of an uncooperative tool.
 ## Response contract and retry behavior
 
 The response contract is
-`schemas/response/v1/response.schema.json`. Every normal completion returns:
+`schemas/response/v2/response.schema.json`. Every normal completion returns:
 
 ```json
 {
-  "schema": "https://schemas.handschuh.dev/llm/response/v1",
+  "schema": "https://schemas.handschuh.dev/llm/response/v2",
   "status": "success",
   "output": {
     "$type": "string",
@@ -540,9 +541,59 @@ The response contract is
   },
   "failedAttempts": 0,
   "iterations": 1,
-  "errors": []
+  "toolRounds": 0,
+  "toolCalls": 0,
+  "toolResults": [],
+  "errors": [],
+  "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+  "provider": "claude",
+  "model": "claude-sonnet-4-5-20250929",
+  "startedAt": "2026-12-17T10:00:00.000Z",
+  "durationMs": 1840,
+  "usage": { "inputTokens": 1200, "outputTokens": 310, "cacheReadTokens": 800, "cacheWriteTokens": 0 },
+  "cost": { "amount": 0.0123, "currency": "USD", "source": "reported" }
 }
 ```
+
+response/v2 keeps every response/v1 member and adds seven required fields that
+every response carries, failures and blocked chat turns included:
+
+- `runId`: a new unique identifier for each `complete` call, `completeRequest`
+  call, and chat turn.
+- `provider` and `model`: the provider of the normalized request and the model
+  that ran. `model` is the model the latest provider call reported, otherwise
+  the requested model. Both are `null` when the request could not be normalized
+  or no provider call was made (a blocked chat turn).
+- `startedAt` and `durationMs`: the RFC 3339 time at which the call started and
+  the whole time of the call in milliseconds.
+- `usage`: `inputTokens`, `outputTokens`, `cacheReadTokens`, and
+  `cacheWriteTokens`, each summed over every provider call of the run (failed
+  attempts, correction retries, and tool rounds included). A member is present
+  only when at least one call reported it, so `usage` is `{}` when the provider
+  reports nothing.
+- `cost`: `{ "amount", "currency", "source" }`. The cost is only what the
+  provider reports; there is no price table and no cost is estimated from
+  tokens. `source` is `reported` with the sum of the reported amounts and their
+  one currency, only when the run made a provider call and every provider call
+  of the run reported a cost in that currency. Otherwise `source` is `unknown`
+  with `amount` and `currency` `null`. A missing cost adds no error.
+
+The `claude` provider reads the report from the CLI's JSON result envelope:
+the counts from `usage` (`input_tokens`, `output_tokens`,
+`cache_read_input_tokens`, `cache_creation_input_tokens`), the cost from
+`total_cost_usd` (currency `USD`), and the model from `modelUsage` when it names
+exactly one model. The `openrouter` provider reads the response's `usage` block
+(`prompt_tokens`, `completion_tokens`, `prompt_tokens_details.cached_tokens`,
+and `cost`, currency `USD`) and its `model`. A provider that fails after it
+parsed a reply carries that reply's report on the error it throws, so a failed
+attempt still counts. An injected provider reports through the optional
+`report` of its `ProviderCompletionResponse` (`usage`, `cost`, `model`) and may
+set a `report` property of the same shape on an error it throws. A value that is
+not valid (a negative or non-integer count, a negative or non-numeric cost) is
+left out and never fails the call.
+
+`schemas/response/v1/response.schema.json` stays in the repository for history;
+nothing emits response/v1 any more.
 
 Possible statuses are:
 
@@ -591,7 +642,9 @@ The public exports also include:
 
 - `completeRequest({ requestName, parameters, assignments, files, settings, provider })`
   for running a named request bundle with one provider delegation; it returns
-  the raw provider result;
+  the raw provider result together with the run fields of the call (`runId`,
+  `provider`, `model`, `startedAt`, `durationMs`, `usage`, and `cost`), and a
+  call that fails rejects as before without them;
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
@@ -665,7 +718,7 @@ The raw provider seam is unified across protocol versions. Implement one
 requests return `ProviderCompletionResponse`. The tool-capable request overload must be
 declared before the broader v1 overload because tool-capable extends the common provider
 request shape. The high-level `complete` and `complete` functions remain
-versioned convenience entry points for terminal `llm/response/v1` and
+versioned convenience entry points for terminal `llm/response/v2` and
 `llm/response/tool-capable` envelopes.
 
 ### Workspace file tools

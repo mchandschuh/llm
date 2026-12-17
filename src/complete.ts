@@ -1,30 +1,96 @@
+import { randomUUID } from 'node:crypto';
 import { composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
 import { createProvider } from './providers.js';
 import { assertMatchesSchema, parseSchema, validateResponse } from './schema.js';
-import { boundedMessage, errorFromFailure, LlmFailure } from './errors.js';
+import { boundedMessage, errorFromFailure, LlmFailure, reportOfError } from './errors.js';
 import { normalizeRequest } from './normalize.js';
-import type { CompletionOptions, LlmAssistantMessage, LlmError, LlmOutput, LlmRequest, LlmResponse, LlmProvider, LlmToolMessage, LlmChatMessage, NormalizedRequest, ProviderCompletionRequest, ProviderCompletionResponse, ToolCall, ToolCalls, ToolResult } from './types.js';
+import type { CompletionOptions, LlmAssistantMessage, LlmError, LlmOutput, LlmRequest, LlmResponse, LlmProvider, LlmToolMessage, LlmChatMessage, NormalizedRequest, ProviderCompletionRequest, ProviderCompletionResponse, ProviderReport, RunCost, RunFields, TokenUsage, ToolCall, ToolCalls, ToolResult } from './types.js';
 import { RESPONSE_SCHEMA } from './types.js';
 import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 
-function response(status: LlmResponse['status'], output: LlmOutput | null, failedAttempts: number, iterations: number, errors: readonly LlmError[]): LlmResponse {
-  const result: LlmResponse = { schema: RESPONSE_SCHEMA, status, output, failedAttempts, iterations, toolRounds: 0, toolCalls: 0, toolResults: [], errors: errors.slice(0, 10) };
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
+
+/**
+ * The run of one `complete`, `completeRequest` or chat-turn call: its identity, its timing and the sum of what
+ * every provider call of the run reported. Created when the call starts, filled as provider calls finish, and
+ * read once when the response is built.
+ */
+export class RunContext {
+  readonly runId = randomUUID();
+  readonly startedAt = new Date().toISOString();
+  private readonly startMark = performance.now();
+  private provider: string | null = null;
+  private requestModel: string | null = null;
+  private reportedModel: string | undefined;
+  private readonly usage: { -readonly [Key in keyof TokenUsage]: number } = {};
+  private calls = 0;
+  private everyCallReportedCost = true;
+  private currency: string | undefined;
+  private mixedCurrencies = false;
+  private amount = 0;
+
+  /** Name the provider and the requested model once the request is normalized. */
+  identify(provider: string, model: string): void {
+    this.provider = provider;
+    this.requestModel = model;
+  }
+
+  /** Account for one provider call, whether it returned or threw: `report` is what it reported, if anything. */
+  record(report: ProviderReport | undefined): void {
+    this.calls += 1;
+    for (const key of USAGE_KEYS) {
+      const value = report?.usage?.[key];
+      if (value !== undefined) this.usage[key] = (this.usage[key] ?? 0) + value;
+    }
+    if (report?.model !== undefined) this.reportedModel = report.model;
+    if (report?.cost === undefined) {
+      this.everyCallReportedCost = false;
+      return;
+    }
+    this.currency ??= report.cost.currency;
+    if (report.cost.currency !== this.currency) this.mixedCurrencies = true;
+    this.amount += report.cost.amount;
+  }
+
+  private cost(): RunCost {
+    if (this.calls > 0 && this.everyCallReportedCost && !this.mixedCurrencies && this.currency !== undefined) {
+      return { amount: this.amount, currency: this.currency, source: 'reported' };
+    }
+    return { amount: null, currency: null, source: 'unknown' };
+  }
+
+  /** The run fields as they stand now; the duration is measured at this call. */
+  fields(): RunFields {
+    return {
+      runId: this.runId,
+      provider: this.provider,
+      model: this.provider === null ? null : this.reportedModel ?? this.requestModel,
+      startedAt: this.startedAt,
+      durationMs: Math.max(0, Math.round(performance.now() - this.startMark)),
+      usage: { ...this.usage },
+      cost: this.cost(),
+    };
+  }
+}
+
+function response(run: RunContext, status: LlmResponse['status'], output: LlmOutput | null, failedAttempts: number, iterations: number, errors: readonly LlmError[]): LlmResponse {
+  const result: LlmResponse = { schema: RESPONSE_SCHEMA, status, output, failedAttempts, iterations, toolRounds: 0, toolCalls: 0, toolResults: [], errors: errors.slice(0, 10), ...run.fields() };
   validateResponse(result);
   return result;
 }
 
-async function validateProvider(provider: LlmProvider, request: Pick<ProviderCompletionRequest, 'provider' | 'credentials'>, options: CompletionOptions): Promise<LlmResponse | undefined> {
+async function validateProvider(provider: LlmProvider, request: Pick<ProviderCompletionRequest, 'provider' | 'credentials'>, options: CompletionOptions, run: RunContext): Promise<LlmResponse | undefined> {
   if (!provider.validate) return undefined;
   try {
     const result = await provider.validate(request);
     if (result.success) return undefined;
     const errors = result.errors.map((error) => ({ code: error.code, phase: error.phase, message: boundedMessage(error.message) }));
     emitDebug(options.debug, 'llm.validation.failed', { provider: request.provider, errors });
-    return response('configuration_error', null, 0, 0, errors);
+    return response(run, 'configuration_error', null, 0, 0, errors);
   } catch (error) {
     emitDebug(options.debug, 'llm.error', { phase: 'provider-validation', error: debugException(error) });
-    return response('configuration_error', null, 0, 0, [errorFromFailure(new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'Provider configuration validation failed.'))]);
+    return response(run, 'configuration_error', null, 0, 0, [errorFromFailure(new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'Provider configuration validation failed.'))]);
   }
 }
 
@@ -52,8 +118,8 @@ function validationMessages(failure: LlmFailure): string[] {
   return [boundedMessage(failure.message)];
 }
 
-function toolResponse(status: LlmResponse['status'], output: LlmResponse['output'], failedAttempts: number, iterations: number, toolRounds: number, toolCalls: number, toolResults: readonly ToolResult[], errors: readonly LlmError[]): LlmResponse {
-  const result: LlmResponse = { schema: RESPONSE_SCHEMA, status, output, failedAttempts, iterations, toolRounds, toolCalls, toolResults: toolResults.slice(0, 128), errors: errors.slice(0, 10) };
+function toolResponse(run: RunContext, status: LlmResponse['status'], output: LlmResponse['output'], failedAttempts: number, iterations: number, toolRounds: number, toolCalls: number, toolResults: readonly ToolResult[], errors: readonly LlmError[]): LlmResponse {
+  const result: LlmResponse = { schema: RESPONSE_SCHEMA, status, output, failedAttempts, iterations, toolRounds, toolCalls, toolResults: toolResults.slice(0, 128), errors: errors.slice(0, 10), ...run.fields() };
   validateResponse(result);
   return result;
 }
@@ -156,8 +222,8 @@ async function invokeParallelToolBatch(request: NormalizedRequest, options: Comp
   return settledResults;
 }
 
-function cancelledResponse(completedToolResults: readonly ToolResult[], failedAttempts: number, iterations: number, toolRounds: number, toolCalls: number): LlmResponse {
-  return toolResponse('cancelled', null, failedAttempts, iterations, toolRounds, toolCalls, completedToolResults, [toolFailure('CANCELLED', 'The completion was cancelled.', 'cancellation')]);
+function cancelledResponse(run: RunContext, completedToolResults: readonly ToolResult[], failedAttempts: number, iterations: number, toolRounds: number, toolCalls: number): LlmResponse {
+  return toolResponse(run, 'cancelled', null, failedAttempts, iterations, toolRounds, toolCalls, completedToolResults, [toolFailure('CANCELLED', 'The completion was cancelled.', 'cancellation')]);
 }
 
 function observeCancellation(options: CompletionOptions, phase: string, iterations: number, toolRounds: number, toolCalls: number): void {
@@ -168,10 +234,11 @@ function completeCancellation(options: CompletionOptions, phase: string, iterati
   emitDebug(options.debug, 'llm.cancelled', { phase, iterations, toolRounds, toolCalls });
 }
 
-async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
+async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
+    run.identify(normalized.provider, normalized.model);
     if (normalized.taskSchema) {
       const schema = parseSchema(normalized.taskSchema);
       assertMatchesSchema(normalized.task, schema, 'TASK_SCHEMA_VALIDATION_FAILED', 'request');
@@ -180,19 +247,19 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   } catch (error) {
     emitDebug(options.debug, 'llm.error', { phase: 'request', error: debugException(error) });
     const failure = error instanceof Failure ? error : new Failure('REQUEST_INVALID', 'request', 'Request preparation failed.');
-    return toolResponse(failureStatus(failure), null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
+    return toolResponse(run, failureStatus(failure), null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
   }
   let provider: LlmProvider;
   try {
     provider = options.provider ?? createProvider(normalized.provider);
   } catch (error) {
     const failure = error instanceof Failure ? error : new Failure('CONFIGURATION_INVALID', 'configuration', 'The provider could not be created.');
-    return toolResponse('configuration_error', null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
+    return toolResponse(run, 'configuration_error', null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
   }
-  if (!normalized.toolOptions) return response('configuration_error', null, 0, 0, [toolFailure('CONFIGURATION_INVALID', 'toolOptions is required for tool completion.', 'configuration')]);
-  if (normalized.toolOptions.autoInvoke && !options.toolInvoker) return toolResponse('configuration_error', null, 0, 0, 0, 0, [], [toolFailure('CONFIGURATION_INVALID', 'autoInvoke requires an injected ToolInvoker.', 'configuration')]);
-  const validation = await validateProvider(provider, { provider: normalized.provider, credentials: normalized.credentials }, options);
-  if (validation) return toolResponse('configuration_error', null, 0, 0, 0, 0, [], validation.errors);
+  if (!normalized.toolOptions) return response(run, 'configuration_error', null, 0, 0, [toolFailure('CONFIGURATION_INVALID', 'toolOptions is required for tool completion.', 'configuration')]);
+  if (normalized.toolOptions.autoInvoke && !options.toolInvoker) return toolResponse(run, 'configuration_error', null, 0, 0, 0, 0, [], [toolFailure('CONFIGURATION_INVALID', 'autoInvoke requires an injected ToolInvoker.', 'configuration')]);
+  const validation = await validateProvider(provider, { provider: normalized.provider, credentials: normalized.credentials }, options, run);
+  if (validation) return toolResponse(run, 'configuration_error', null, 0, 0, 0, 0, [], validation.errors);
   let failedAttempts = 0;
   let iterations = 0;
   let toolRounds = 0;
@@ -205,7 +272,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   while (iterations < normalized.maxIterations) {
     if (options.signal?.aborted) {
       observeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
-      const result = cancelledResponse(completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+      const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
       completeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
       return result;
     }
@@ -215,53 +282,55 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
       providerResult = await provider.complete(providerRequest);
+      run.record(providerResult.report);
       emitDebug(options.debug, 'llm.provider.response', providerResult);
       iterations += 1;
       if (options.signal?.aborted) {
         observeCancellation(options, 'after-provider-response', iterations, toolRounds, totalToolCalls);
-        const result = cancelledResponse(completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+        const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
         completeCancellation(options, 'after-provider-response', iterations, toolRounds, totalToolCalls);
         return result;
       }
     } catch (error) {
+      run.record(reportOfError(error));
       if (options.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
         observeCancellation(options, 'provider-abort', iterations, toolRounds, totalToolCalls);
-        const result = cancelledResponse(completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+        const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
         completeCancellation(options, 'provider-abort', iterations, toolRounds, totalToolCalls);
         return result;
       }
       emitDebug(options.debug, 'llm.error', { phase: 'provider', attempt: failedAttempts + 1, error: debugException(error) });
       const failure = error instanceof Failure ? error : new Failure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider request failed before a usable response was returned.');
       failedAttempts += 1;
-      if (failedAttempts >= normalized.maxFailedAttempts) return toolResponse('attempts_exhausted', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(new Failure('ATTEMPTS_EXHAUSTED', 'retry', 'The provider failure-attempt limit was exhausted.'))]);
+      if (failedAttempts >= normalized.maxFailedAttempts) return toolResponse(run, 'attempts_exhausted', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(new Failure('ATTEMPTS_EXHAUSTED', 'retry', 'The provider failure-attempt limit was exhausted.'))]);
       continue;
     }
     const calls: ToolCalls = providerResult.toolCalls;
     if (providerResult.decision !== 'continue' && providerResult.decision !== 'stop') {
       const failure = new Failure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider returned a missing or unsupported completion decision.');
-      return toolResponse('provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
+      return toolResponse(run, 'provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
     }
     if (providerResult.decision === 'continue') {
       if (calls.length === 0) {
         const failure = new Failure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider selected continuation without returning tool calls.');
-        return toolResponse('provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
+        return toolResponse(run, 'provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
       }
       try { validateToolCalls(normalized, calls, toolRounds); } catch (error) {
         const failure = error instanceof Failure ? error : new Failure('TOOL_CALL_INVALID', 'tool-validation', 'The provider tool-call response was not validated.');
-        return toolResponse(failure.message.includes('round limit') ? 'unvalidated' : 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
+        return toolResponse(run, failure.message.includes('round limit') ? 'unvalidated' : 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
       }
       const count = toolCallCount(calls);
-      if (totalToolCalls + count > normalized.toolOptions.maxCalls) return toolResponse('unvalidated', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('TOOL_CALL_INVALID', 'The tool-call count would exceed the configured limit.')]);
+      if (totalToolCalls + count > normalized.toolOptions.maxCalls) return toolResponse(run, 'unvalidated', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('TOOL_CALL_INVALID', 'The tool-call count would exceed the configured limit.')]);
       totalToolCalls += count;
       const assistant = assistantMessage(providerResult);
       messages.push(assistant);
       emitMessage(options, assistant);
-      if (!normalized.toolOptions.autoInvoke) return toolResponse('tool_calls_pending', toolAwareOutput({ output: null, tool_calls: calls }), failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
+      if (!normalized.toolOptions.autoInvoke) return toolResponse(run, 'tool_calls_pending', toolAwareOutput({ output: null, tool_calls: calls }), failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
       toolResults = [];
       for (let batchIndex = 0; batchIndex < calls.length; batchIndex += 1) {
         if (options.signal?.aborted) {
           observeCancellation(options, 'before-tool-batch', iterations, toolRounds, totalToolCalls);
-          const result = cancelledResponse(completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+          const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
           completeCancellation(options, 'before-tool-batch', iterations, toolRounds, totalToolCalls);
           return result;
         }
@@ -279,7 +348,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       completedToolResults.push(...toolResults);
       if (options.signal?.aborted) {
         observeCancellation(options, 'after-tool-batch', iterations, toolRounds, totalToolCalls);
-        const result = cancelledResponse(completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+        const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
         completeCancellation(options, 'after-tool-batch', iterations, toolRounds, totalToolCalls);
         return result;
       }
@@ -289,37 +358,38 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
     }
     if (calls.length > 0) {
       const failure = new Failure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider selected final completion while returning tool calls.');
-      return toolResponse('provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
+      return toolResponse(run, 'provider_error', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
     }
     try {
       const text = providerResult.content ?? '';
       if (!outputSchema) {
         emitMessage(options, { role: 'assistant', content: text, toolCalls: [] });
-        return toolResponse('success', { $type: 'string', schema: null, value: text }, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
+        return toolResponse(run, 'success', { $type: 'string', schema: null, value: text }, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
       }
       const parsed = JSON.parse(text) as unknown;
       assertMatchesSchema(parsed, outputSchema, 'OUTPUT_SCHEMA_VALIDATION_FAILED', 'output-validation');
       emitMessage(options, { role: 'assistant', content: text, toolCalls: [] });
-      return toolResponse('success', toolAwareOutput({ output: parsed, tool_calls: [] }), failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
+      return toolResponse(run, 'success', toolAwareOutput({ output: parsed, tool_calls: [] }), failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
     } catch (error) {
       const failure = error instanceof Failure ? error : new Failure('OUTPUT_INVALID', 'output-validation', 'Provider output did not satisfy the configured output schema.');
-      if (iterations >= normalized.maxIterations) return toolResponse('output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
+      if (iterations >= normalized.maxIterations) return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
       prompt = composeCorrectionPrompt(normalized as unknown as NormalizedRequest, providerResult.content ?? '', validationMessages(failure));
     }
   }
-  return toolResponse('output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('OUTPUT_INVALID', 'Provider output did not satisfy the configured output schema.', 'output-validation')]);
+  return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('OUTPUT_INVALID', 'Provider output did not satisfy the configured output schema.', 'output-validation')]);
 }
 
-async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
-  const result = await completeToolInternalImpl(request, options);
+async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
+  const result = await completeToolInternalImpl(request, options, run);
   emitDebug(options.debug, 'llm.response', result);
   return result;
 }
 
-async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
+async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
+    run.identify(normalized.provider, normalized.model);
     if (normalized.taskSchema) {
       const schema = parseSchema(normalized.taskSchema);
       assertMatchesSchema(normalized.task, schema, 'TASK_SCHEMA_VALIDATION_FAILED', 'request');
@@ -328,7 +398,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   } catch (error) {
     emitDebug(options.debug, 'llm.error', { phase: 'request', error: debugException(error) });
     const failure = error instanceof LlmFailure ? error : new LlmFailure('REQUEST_INVALID', 'request', 'Request preparation failed.');
-    const result = response(failureStatus(failure), null, 0, 0, [errorFromFailure(failure)]);
+    const result = response(run, failureStatus(failure), null, 0, 0, [errorFromFailure(failure)]);
     emitDebug(options.debug, 'llm.response', result);
     return result;
   }
@@ -338,11 +408,11 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
     provider = options.provider ?? createProvider(normalized.provider);
   } catch (error) {
     const failure = error instanceof LlmFailure ? error : new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The provider could not be created.');
-    const result = response('configuration_error', null, 0, 0, [errorFromFailure(failure)]);
+    const result = response(run, 'configuration_error', null, 0, 0, [errorFromFailure(failure)]);
     emitDebug(options.debug, 'llm.response', result);
     return result;
   }
-  const validation = await validateProvider(provider, { provider: normalized.provider, credentials: normalized.credentials }, options);
+  const validation = await validateProvider(provider, { provider: normalized.provider, credentials: normalized.credentials }, options, run);
   if (validation) return validation;
   const outputSchema = normalized.outputSchema ? parseSchema(normalized.outputSchema) : undefined;
   let failedAttempts = 0;
@@ -356,15 +426,18 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: conversationMessages(normalized, prompt, options.conversationHistory), files: normalized.files, credentials: normalized.credentials, signal: options.signal };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
-      raw = (await provider.complete(providerRequest)).content ?? '';
+      const providerResult = await provider.complete(providerRequest);
+      run.record(providerResult.report);
+      raw = providerResult.content ?? '';
       emitDebug(options.debug, 'llm.provider.response', raw);
       iterations += 1;
     } catch (error) {
+      run.record(reportOfError(error));
       emitDebug(options.debug, 'llm.error', { phase: 'provider', attempt: failedAttempts + 1, error: debugException(error) });
       const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider request failed before a usable response was returned.');
       failedAttempts += 1;
       if (failedAttempts >= normalized.maxFailedAttempts) {
-        const result = response('attempts_exhausted', null, failedAttempts, iterations, [errorFromFailure(new LlmFailure('ATTEMPTS_EXHAUSTED', 'retry', 'The provider failure-attempt limit was exhausted.'))]);
+        const result = response(run, 'attempts_exhausted', null, failedAttempts, iterations, [errorFromFailure(new LlmFailure('ATTEMPTS_EXHAUSTED', 'retry', 'The provider failure-attempt limit was exhausted.'))]);
         emitDebug(options.debug, 'llm.response', result);
         return result;
       }
@@ -373,7 +446,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
     try {
       const output = outputFromText(raw, outputSchema, normalized.outputSchema);
       emitMessage(options, { role: 'assistant', content: raw, toolCalls: [] });
-      const result = response('success', output, failedAttempts, iterations, []);
+      const result = response(run, 'success', output, failedAttempts, iterations, []);
       emitDebug(options.debug, 'llm.response', result);
       return result;
     } catch (error) {
@@ -385,14 +458,15 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   }
 
   const failure = lastOutputFailure ?? new LlmFailure('OUTPUT_INVALID', 'output-validation', 'Provider output did not satisfy the configured output schema.');
-  const result = response('output_invalid', null, failedAttempts, iterations, [errorFromFailure(failure)]);
+  const result = response(run, 'output_invalid', null, failedAttempts, iterations, [errorFromFailure(failure)]);
   emitDebug(options.debug, 'llm.response', result);
   return result;
 }
 
 export async function complete(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
+  const run = new RunContext();
   if (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined) {
-    return completeToolInternal(request, options);
+    return completeToolInternal(request, options, run);
   }
-  return completeV1Internal(request, options);
+  return completeV1Internal(request, options, run);
 }

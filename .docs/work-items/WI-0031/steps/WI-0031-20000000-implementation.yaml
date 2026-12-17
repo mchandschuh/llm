@@ -114,7 +114,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -253,4 +253,193 @@ task:
       - "Tests. Add tests/response-v2.test.ts, following the pattern of tests/variant-digest.test.ts (WI-0032), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0031-10000000_TC-SCHEMA-ACCEPTS, WI-0031-10000000_TC-SCHEMA-REJECTS, WI-0031-10000000_TC-COMPLETE-RUN-FIELDS, WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS, WI-0031-10000000_TC-USAGE-COST-SUMMED, WI-0031-10000000_TC-COST-UNKNOWN, WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT, WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT, WI-0031-10000000_TC-OPENROUTER-REPORT, WI-0031-10000000_TC-COMPLETE-REQUEST-RUN, WI-0031-10000000_TC-CHAT-TURN-RUN-IDS, WI-0031-10000000_TC-CLI-FULL-OUTPUT, WI-0031-10000000_TC-CLI-RAW-UNCHANGED, WI-0031-10000000_TC-DOCUMENTATION. The operational case WI-0031-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers this file alone uses (the scripted provider, the fake-claude and fetch wrappers) in it, modelled on SequenceProvider of tests/llm.test.ts and withFake of tests/claude-provider.test.ts; restore every environment variable, globalThis.fetch and console.log, and remove every temporary directory, also when a test fails."
       - "Existing tests (no marker, no title change). tests/llm.test.ts: re-pin the `response/v1` identifiers asserted in the tests from `unified complete dispatches v1 and toolCapable requests to matching response schemas` to `ILlmProvider accepts a toolCapable request and returns response/toolCapable` to the response/v2 identifier, and the help path regex of `help documents minimal request and response contracts` to schemas/response/v2 (WI-0031_REQ_001, WI-0031_REQ_007); keep `published request and response schema examples validate` as it is. tests/request-integration.test.ts: in WI-0022-10000000_TC-PACKAGE-GATES, re-pin the regex of the generated completeRequest declaration to the new return type. tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, add the baseline line ranges of the changed completeRequest passage of requests/README.md to the `confirmed` list, as WI-0032 added its ranges. tests/request.test.ts: in WI-0018-10000000_TC-EXPORTED-API, which keeps its WI-0018 marker and title, replace the deep-equal of the whole completeRequest result by a deep-equal of its `content`, `toolCalls` and `decision` members, because the result now also holds generated run fields; the run fields are proven by TC-COMPLETE-REQUEST-RUN (WI-0031_REQ_005). Run the whole suite before changing any other existing assertion. A further existing test that must change is not changed silently: request the wording change of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0031-10000000_TC-COMPLETE-RUN-FIELDS, WI-0031-10000000_TC-USAGE-COST-SUMMED and WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT against master. Run the gates after the final edit and record a verification.tests entry for WI-0031-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: partially-implemented
+    implementation:
+      summary: 'schemas/response/v2 is the response contract: every response of complete (both paths), of every chat turn and of llm req carries runId, provider, model, startedAt, durationMs, usage and cost, and completeRequest returns the same run fields beside the raw provider result. usage sums the reported token counts of every provider call of the run (a failed attempt included, through the report an error carries), cost is reported only when every call reported one in a single currency, and the claude and openrouter providers fill the optional ProviderCompletionResponse.report from the CLI envelope and the usage block. README.md, SKILL.md, the completeRequest passage of requests/README.md and llm --help describe it.'
+      changes:
+      - id: WI-0031-20000000_CHANGE-001
+        type: schema
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-001
+        summary: 'Added schemas/response/v2/response.schema.json: a closed copy of response/v1 (every property, constraint and state kept) with the identifier llm/response/v2 and the seven required run fields runId, provider, model, startedAt, durationMs, usage and cost; usage is a closed object of four optional non-negative integers and cost is a oneOf of a reported cost (non-negative amount, non-empty currency) and an unknown cost (null amount and currency). Each field has a description and examples, and the five examples carry run fields. schemas/response/v1 is unchanged.'
+        paths:
+        - schemas/response/v2/response.schema.json
+      - id: WI-0031-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-001
+        summary: RESPONSE_SCHEMA, the LlmResponse interface (now extending RunFields), validateResponse and the CLI response schema path name response/v2. New types TokenUsage, ReportedAmount, ProviderReport, RunCost, RunFields and CompleteRequestResult in src/types.ts; src/index.ts is untouched.
+        paths:
+        - src/types.ts
+        - src/schema.ts
+        - src/cli/paths.ts
+      - id: WI-0031-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-002
+        - WI-0031-20000000_OBJ-003
+        - WI-0031-20000000_OBJ-005
+        summary: 'complete.ts: a RunContext (run ID from crypto.randomUUID, start time, monotonic start, provider, model, summed usage and cost) is created once at the start of each complete call, identified after normalization, told the report of every provider call (a returned result and the report an error carries, whatever its class), and read when every response of both paths is built (response, toolResponse, cancelledResponse, validateProvider). chat.ts: the blocked turn gets its own run fields (null provider and model, empty usage, unknown cost). request.ts: completeRequest returns the provider result with the run fields of the call and rejects as before.'
+        paths:
+        - src/complete.ts
+        - src/chat.ts
+        - src/request.ts
+      - id: WI-0031-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-004
+        summary: 'errors.ts: LlmFailure carries an optional report, failureWithReport copies a failure with a report, sanitizeReport keeps only valid members (non-negative integer counts, non-negative finite cost with a non-empty currency, non-empty model) and reportOfError reads a report from any thrown object. claude-provider.ts: envelopeReport maps usage, total_cost_usd and a single-model modelUsage; the error envelope and every unreadable success envelope (failure and toolCallInvalid alike) are rethrown with the same code and message and the report. provider.ts: bodyReport maps the usage block and model on the text and the tool path, and every failure for a parsed body carries it.'
+        paths:
+        - src/errors.ts
+        - src/claude-provider.ts
+        - src/provider.ts
+      - id: WI-0031-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-006
+        summary: llm req builds its response/v2 envelope from the run fields completeRequest returned; llm --help names schemas/response/v2 and shows an example with the run fields. The raw output and the stderr error objects are unchanged.
+        paths:
+        - src/cli/request-command.ts
+        - src/cli/help.ts
+      - id: WI-0031-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-007
+        summary: README.md (--format=full, completeRequest), SKILL.md (response contract section with response/v2 example and field rules, claude and openrouter report fields, completeRequest entry), requests/README.md (only the completeRequest signature and the sentence that says what it returns) and the header comment of tests/fixtures/fake-claude.mjs.
+        paths:
+        - README.md
+        - SKILL.md
+        - requests/README.md
+        - tests/fixtures/fake-claude.mjs
+      - id: WI-0031-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0031-20000000_OBJ-001
+        - WI-0031-20000000_OBJ-002
+        - WI-0031-20000000_OBJ-003
+        - WI-0031-20000000_OBJ-004
+        - WI-0031-20000000_OBJ-005
+        - WI-0031-20000000_OBJ-006
+        - WI-0031-20000000_OBJ-007
+        summary: 'Added tests/response-v2.test.ts with one marked test per executable case (14 tests, 14 markers). Re-pinned, without markers: the response schema identifiers and the help path in tests/llm.test.ts, the completeRequest declaration regex in tests/request-integration.test.ts and the confirmed requests/README.md line ranges [512, 513] and [518, 519] in tests/request-directories.test.ts. Changed the result assertion of WI-0018-10000000_TC-EXPORTED-API in tests/request.test.ts to compare content, toolCalls and decision.'
+        paths:
+        - tests/response-v2.test.ts
+        - tests/llm.test.ts
+        - tests/request-integration.test.ts
+        - tests/request-directories.test.ts
+        - tests/request.test.ts
+      testImplementations:
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-ACCEPTS
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-SCHEMA-ACCEPTS response/v2 accepts its examples and reported and unknown costs, and response/v1 keeps validating its own examples
+        traceMarker: WI-0031-10000000_TC-SCHEMA-ACCEPTS
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-REJECTS
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-SCHEMA-REJECTS response/v2 rejects a missing run field, the v1 identifier, an unknown cost source, an inconsistent cost and an invalid usage
+        traceMarker: WI-0031-10000000_TC-SCHEMA-REJECTS
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-RUN-FIELDS
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-COMPLETE-RUN-FIELDS complete returns runId, provider, reported model, startedAt and durationMs on its ordinary and its tool-capable path
+        traceMarker: WI-0031-10000000_TC-COMPLETE-RUN-FIELDS
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS every failure outcome of complete is a valid response/v2 with its own run ID and timing
+        traceMarker: WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-USAGE-COST-SUMMED
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-USAGE-COST-SUMMED usage and cost are summed over a failed attempt that carries a report, correction retries and tool rounds
+        traceMarker: WI-0031-10000000_TC-USAGE-COST-SUMMED
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-COST-UNKNOWN
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-COST-UNKNOWN cost is unknown when any provider call reported no cost or another currency, and a run that reports nothing has empty usage
+        traceMarker: WI-0031-10000000_TC-COST-UNKNOWN
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT the claude provider reads usage, total_cost_usd and modelUsage from the CLI envelope, also from an error envelope and a success envelope it cannot read, and complete returns them
+        traceMarker: WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT an envelope without the reporting fields gives today's provider result, and invalid values are left out without failing
+        traceMarker: WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-OPENROUTER-REPORT
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-OPENROUTER-REPORT the openrouter provider reads its usage block and model on the text and the tool path, also from a response body it rejects
+        traceMarker: WI-0031-10000000_TC-OPENROUTER-REPORT
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-REQUEST-RUN
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-COMPLETE-REQUEST-RUN completeRequest returns the run fields beside the provider result, one run ID per call, and failures still reject unchanged
+        traceMarker: WI-0031-10000000_TC-COMPLETE-REQUEST-RUN
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-CHAT-TURN-RUN-IDS
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-CHAT-TURN-RUN-IDS every chat turn, a blocked turn included, returns response/v2 with its own run ID
+        traceMarker: WI-0031-10000000_TC-CHAT-TURN-RUN-IDS
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-FULL-OUTPUT
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-CLI-FULL-OUTPUT --format=full of llm -p, llm -c and llm req prints response/v2 with the envelope's usage, cost and model
+        traceMarker: WI-0031-10000000_TC-CLI-FULL-OUTPUT
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-RAW-UNCHANGED
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-CLI-RAW-UNCHANGED --format=raw prints only the model text and llm req failures keep their error object
+        traceMarker: WI-0031-10000000_TC-CLI-RAW-UNCHANGED
+      - testCaseRef: WI-0031-10000000#test-case/WI-0031-10000000_TC-DOCUMENTATION
+        path: tests/response-v2.test.ts
+        selector: WI-0031-10000000_TC-DOCUMENTATION README.md, SKILL.md, the completeRequest passage of requests/README.md and llm --help describe response/v2
+        traceMarker: WI-0031-10000000_TC-DOCUMENTATION
+    verification:
+      status: partial
+      objectiveRefs:
+      - WI-0031-20000000_OBJ-001
+      - WI-0031-20000000_OBJ-002
+      - WI-0031-20000000_OBJ-003
+      - WI-0031-20000000_OBJ-004
+      - WI-0031-20000000_OBJ-005
+      - WI-0031-20000000_OBJ-006
+      - WI-0031-20000000_OBJ-007
+      - WI-0031-20000000_OBJ-008
+      tests:
+      - id: WI-0031-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-ACCEPTS
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-REJECTS
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-RUN-FIELDS
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-USAGE-COST-SUMMED
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-COST-UNKNOWN
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-OPENROUTER-REPORT
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-REQUEST-RUN
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CHAT-TURN-RUN-IDS
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-FULL-OUTPUT
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-RAW-UNCHANGED
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/response-v2.test.ts
+        status: passed
+        result: 'Fail-without-change proof: tests/response-v2.test.ts alone, run before any production change (output in .claude/.scratch/WI-0031/implementer-failbefore-run1.txt): 13 of 14 tests failed and 1 passed. TC-COMPLETE-RUN-FIELDS failed because the response had no runId or model, TC-USAGE-COST-SUMMED because it had no usage and cost, TC-CLAUDE-ENVELOPE-REPORT because ClaudeProvider.complete returned no report; the other eleven failures are the schema file that did not exist, the failure paths, the unknown-cost cases, the OpenRouter report, completeRequest, chat, the --format=full output and the documentation. TC-CLI-RAW-UNCHANGED passes with and without the change, by design: it pins the raw output and the stderr error object that must stay as they are (a regression case).'
+      - id: WI-0031-20000000_EXEC-FIELD-NAMES
+        type: inspection
+        testCaseRefs:
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-OPENROUTER-REPORT
+        status: partial
+        target: claude CLI envelope and OpenRouter usage field names
+        result: 'Field names (task step 2), checked without a paid provider call and without network access (curl returned 000 for docs.anthropic.com and openrouter.ai). claude: strings of the installed claude 2.1.346 binary (/home/michael/.local/share/claude/versions/2.1.346, searched with grep -a and strings -a) contain total_cost_usd, modelUsage, cache_creation_input_tokens and cache_read_input_tokens, and describe modelUsage as per-model usage keyed by model name; the binary also states that it keys the per-call counts like modelUsage. The nesting of usage under the result envelope and the names input_tokens and output_tokens were not confirmed from the binary and follow the request text and the Claude Code headless output format. openrouter: prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens, cost and model were NOT confirmed in this environment (no network, no local copy of the documentation); they follow the request text. No evidence suggested a different name, so
+          no amendment was requested. npm run test:live:claude (not a gate) would confirm the claude names against the real CLI.'
+      - id: WI-0031-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCOPE-AND-GATES
+        status: failed
+        target: the context branch, each gate through STATE gate-run
+        command: npm run typecheck; npm run build; npm test
+        result: 'npm run typecheck and npm run build exited 0. npm test: 236 tests, 235 passed, 1 failed (.claude/.scratch/WI-0031/implementer-run5.txt). The failing test is tests/cli.test.ts "default, raw, and full formats serialize provider errors identically as JSON", outside ownedPaths and outside the named test changes of WI-0031_REQ_008_AC_001: it compares the stderr text of three runs byte for byte, and every response now carries its own runId, startedAt and durationMs. A scope request for tests/cli.test.ts and an amendment of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES follow this commit; the change is to compare the three outputs after removing the three generated fields.'
+    limitations:
+    - The OpenRouter field names and the nesting of the claude usage object are not confirmed against provider documentation in this environment (see EXEC-FIELD-NAMES); the fake claude CLI and the stubbed fetch prove only the mapping of the fields they emit.
+    - completeRequest returns the provider's own `report` beside the run fields (the raw result is returned unchanged); a call that fails still rejects with its error and returns no run fields (non-goal no-run-store-or-recording).
+    - model is the model of the latest provider call that reported one, so a run that switched models reports the last; usage and cost are sums over the run.
+    - cost is a float sum of the reported amounts and carries ordinary floating-point rounding for amounts that are not exact binary fractions.
+    - A request that fails task-schema validation after normalization is input_invalid but already names its provider and model; provider and model are null only when normalization itself failed.
+    - durationMs is the rounded monotonic time until the response is built, so it can exceed the wall-clock time measured by a caller by at most 1 ms.
+    - Evidence is local and provider-free; no real claude or OpenRouter call was made.

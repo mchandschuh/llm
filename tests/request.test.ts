@@ -63,7 +63,8 @@ test('WI-0018-10000000_TC-EXPORTED-API exports completeRequest with usable fake-
       configurationRoot: fixtureValue.root,
       provider: provider({ content: 'done', toolCalls: [], decision: 'stop' }, calls),
     }));
-    assert.deepEqual(response, { content: 'done', toolCalls: [], decision: 'stop' });
+    // The result also holds the generated run fields (WI-0031); the provider's own members are compared here.
+    assert.deepEqual({ content: response.content, toolCalls: response.toolCalls, decision: response.decision }, { content: 'done', toolCalls: [], decision: 'stop' });
     assert.equal(calls.length, 1);
   } finally {
     await rm(fixtureValue.root, { recursive: true, force: true });

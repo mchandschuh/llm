@@ -1,4 +1,4 @@
-import { complete } from './complete.js';
+import { complete, RunContext } from './complete.js';
 import { composePrompt, composeRequestPrompt } from './prompt.js';
 import { normalizeRequest } from './normalize.js';
 import { RESPONSE_SCHEMA } from './types.js';
@@ -19,8 +19,10 @@ const DEFAULT_REQUEST: LlmRequest = {
   systemPrompt: 'Respond helpfully and concisely.',
 };
 
+/** The response of a turn sent while another is active: no provider call is made, so only its own run fields. */
 function blockedResponse(): LlmResponse {
   return {
+    ...new RunContext().fields(),
     schema: RESPONSE_SCHEMA,
     status: 'tool_calls_pending',
     output: null,
