@@ -10,6 +10,9 @@ import type {
   ToolCalls,
 } from './types.js';
 
+export { FIXTURE_RESPONSE_VERSIONS, FIXTURE_SCENARIOS, requestFixture, responseFixture } from './response-fixtures.js';
+export type { FixtureResponse, FixtureResponseVersion, FixtureScenario } from './response-fixtures.js';
+
 /**
  * One scripted answer of a provider. Every member is optional: `content` defaults to `null`, `toolCalls` to
  * `[]` and `decision` to `stop`. `usage`, `cost` and `model` become the provider `report` of the call, exactly as

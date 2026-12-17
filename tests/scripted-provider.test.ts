@@ -117,7 +117,7 @@ test('WI-0052-10000000_TC-SUBPATH-EXPORT exposes createScriptedProvider on the l
 
   await access(join(repositoryRoot, 'src/testing.ts'));
   assert.ok(testingModule, 'src/testing.ts can be imported');
-  assert.deepEqual(Object.keys(testingModule), ['createScriptedProvider']);
+  assert.deepEqual(Object.keys(testingModule), ['FIXTURE_RESPONSE_VERSIONS', 'FIXTURE_SCENARIOS', 'createScriptedProvider', 'requestFixture', 'responseFixture']);
   assert.equal(typeof testingModule.createScriptedProvider, 'function');
 
   assert.equal('createScriptedProvider' in root, false);
