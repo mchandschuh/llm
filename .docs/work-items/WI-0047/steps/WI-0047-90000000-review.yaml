@@ -1,0 +1,101 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0047
+taskUid: WI-0047-90000000
+orderKey: "90000000"
+parentTaskUid: WI-0047-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the llm agent command
+objective: Independently review the WI-0047 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0047/work-item.json
+    - .docs/work-items/WI-0047/steps/WI-0047-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0047/steps/WI-0047-20000000-implementation.yaml
+    - README.md
+    - SKILL.md
+  informational:
+    - src/complete.ts
+    - src/workspace-tools.ts
+    - .docs/work-items/WI-0046/work-item.json
+dependsOn:
+  - WI-0047-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0047/steps/WI-0047-90000000-review.yaml
+  commitSubject: "WI-0047: review(agent): inspect the llm agent command"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0047
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the agent command, its loop, options, defaults, allowlist, stop reasons and exit statuses, the agent-run/v1 schema, the help, the documentation, tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0047-20000000
+      result:
+        ref: WI-0047-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0047_REQ_001 to WI-0047_REQ_005 hold: the workspace and tool defaults, read-only by default; only the selected tools are offered and run in the workspace; `run` needs `--allow-command` and only those executables run; the loop stops at the final answer, after the given or default 20 rounds with the last round performed, or on a failure, with the stated output and exit status; the agent-run/v1 document is closed and carries a new run ID per run; the help documents every option."
+        purpose: Verify the command, the loop and the document.
+        required: true
+        evidenceRefs:
+          - WI-0047-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0047_REQ_006 holds: README.md and SKILL.md describe llm agent as implemented; the diff stays in ownedPaths and outside every forbiddenFileWrites; no existing test changes; tests are provider-free and restore the current directory and environment; and the gates pass."
+        purpose: Verify documentation, scope and isolation.
+        required: true
+        evidenceRefs:
+          - WI-0047-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0047-20000000#result/implementation
+        purpose: Inspect the module, the command, the schema, the documentation, the tests and the recorded gate run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not run the live claude suite.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0047/steps/WI-0047-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
