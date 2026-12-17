@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+  "title": "LLM Variant Promotion v1",
+  "description": "What `llm variant promote <request-name> <variant>` prints: the variant that was the default before the promotion and the variant that is the default after it, each with its variant digest. A promotion changes no variant digest, and it neither reads nor writes the run store.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request",
+    "before",
+    "after"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+      "description": "Version identity of this document."
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of the request.",
+      "examples": [
+        "report"
+      ]
+    },
+    "before": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "digest"
+      ],
+      "description": "The variant `default` named before the rewrite.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the variant.",
+          "examples": [
+            "champion"
+          ]
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The variant digest (variant/v1) of that variant, as `llm req <request-name> --dry-run --variant <name>` prints it with valid parameters.",
+          "examples": [
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          ]
+        }
+      }
+    },
+    "after": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "digest"
+      ],
+      "description": "The promoted variant, the `default` after the rewrite.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the variant.",
+          "examples": [
+            "champion"
+          ]
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The variant digest (variant/v1) of that variant, as `llm req <request-name> --dry-run --variant <name>` prints it with valid parameters.",
+          "examples": [
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          ]
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+      "request": "report",
+      "before": {
+        "name": "champion",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "after": {
+        "name": "challenger",
+        "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-after",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+        "request": "report",
+        "before": {
+          "name": "champion",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "reason": "after is required."
+    },
+    {
+      "name": "undefined-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+        "request": "report",
+        "before": {
+          "name": "champion",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "after": {
+          "name": "challenger",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "extra": true
+      },
+      "reason": "The document allows only the members it defines."
+    },
+    {
+      "name": "undefined-side-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+        "request": "report",
+        "before": {
+          "name": "champion",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "after": {
+          "name": "challenger",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+          "weight": 1
+        }
+      },
+      "reason": "before and after allow only name and digest."
+    },
+    {
+      "name": "digest-not-hex",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+        "request": "report",
+        "before": {
+          "name": "champion",
+          "digest": "ABC"
+        },
+        "after": {
+          "name": "challenger",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      },
+      "reason": "digest is 64 lowercase hexadecimal characters."
+    },
+    {
+      "name": "missing-before-name",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v1",
+        "request": "report",
+        "before": {
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "after": {
+          "name": "challenger",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      },
+      "reason": "name is required."
+    },
+    {
+      "name": "wrong-schema-identifier",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant-promotion/v2",
+        "request": "report",
+        "before": {
+          "name": "champion",
+          "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "after": {
+          "name": "challenger",
+          "digest": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      },
+      "reason": "schema is the v1 identifier."
+    }
+  ]
+}

@@ -16,6 +16,9 @@ export type AgentToolName = typeof AGENT_TOOL_NAMES[number];
 /** The usage line of `llm agent`, shared by the help and the usage errors. */
 export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
 
+/** The usage line of `llm variant promote`, shared by the help and the usage errors. */
+export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <variant>';
+
 /** The usage line of `llm runs`, shared by the help and the usage errors. */
 export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
@@ -64,7 +67,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-help' | 'feedback';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-help' | 'feedback' | 'variant';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -99,6 +102,8 @@ export interface ParsedCliArguments {
   readonly runsSummary?: RunsSummaryArguments;
   /** Set only on `llm runs show` results. */
   readonly runId?: string;
+  /** Set only on `llm variant promote` results: the variant to make the default of `requestName`. */
+  readonly promoteVariant?: string;
   /** Set only when `llm req <request-name>` was given `--dry-run`. */
   readonly dryRun?: true;
   /** Set only when `llm req <request-name>` was given `--variant <variant>`. */
@@ -356,6 +361,15 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   };
 }
 
+/** `llm variant promote <request-name> <variant>` exactly; anything else is a usage error. */
+function parseVariantArguments(args: readonly string[], common: Common): ParsedCliArguments {
+  const [, subcommand, requestName, variant, ...rest] = args;
+  if (subcommand !== 'promote' || !requestName || !variant || rest.length > 0) {
+    return { ...common, command: 'variant', usageError: `Usage: ${VARIANT_PROMOTE_USAGE}`, exitCode: 2 };
+  }
+  return { ...common, command: 'variant', requestName, promoteVariant: variant };
+}
+
 const RUNS_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
 const RUNS_SUMMARY_OPTIONS = [...RUNS_OPTIONS, 'by'] as const;
 
@@ -609,6 +623,7 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   if (cleanArgs[0] === 'agent') return parseAgentArguments(cleanArgs, common);
 
   if (cleanArgs[0] === 'feedback') return parseFeedbackArguments(cleanArgs, common);
+  if (cleanArgs[0] === 'variant') return parseVariantArguments(cleanArgs, common);
 
   if (cleanArgs[0] === 'req') return { ...common, command: 'req', exitCode: 2 };
 

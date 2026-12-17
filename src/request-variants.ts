@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { resolve } from 'node:path';
 import {
   configurationFailure,
@@ -9,7 +10,9 @@ import {
   type RequestDirectoryAssets,
   type RequestTaskAsset,
 } from './request-directory.js';
-import { requestVariantsProblems } from './schema.js';
+import { requestVariantsProblems, requestVariantsVersion } from './schema.js';
+import type { VariantSelectionKind } from './run-record.js';
+import { SEED_BOUND, selectVariant, type VariantPolicy } from './variant-selection.js';
 import type { RequestSettingsOverrides, ToolDefinition, ToolOptions } from './types.js';
 
 /** @see schemas/request-variants/v1/request-variants.schema.json */
@@ -32,15 +35,22 @@ interface VariantDefinition {
   };
 }
 
-interface VariantsFile {
-  readonly schema: typeof REQUEST_VARIANTS_SCHEMA;
+/** @see schemas/request-variants/v2/request-variants.schema.json */
+export const REQUEST_VARIANTS_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/request-variants/v2' as const;
+
+/** A variants file: request-variants/v1, or request-variants/v2 with its `policy`. A v1 file selects as `fixed` does. */
+export interface VariantsFile {
+  readonly schema: typeof REQUEST_VARIANTS_SCHEMA | typeof REQUEST_VARIANTS_V2_SCHEMA;
   readonly default: string;
   readonly variants: Readonly<Record<string, VariantDefinition>>;
+  readonly policy?: VariantPolicy;
 }
 
 /** The variant a request resolves to, applied to the assets and settings of its bundle. */
 export interface ChosenVariant {
   readonly name: string;
+  /** How the name was chosen: `explicit` for the caller's choice, otherwise the type of the policy (`fixed` for a v1 file). */
+  readonly selection: VariantSelectionKind;
   /** The bundle's assets, with the files the variant names in place of the assets they replace. */
   readonly assets: RequestDirectoryAssets;
   /** The settings the variant overrides: they lie between defaults.json and the caller's explicit settings. */
@@ -55,20 +65,38 @@ function declared(variants: Readonly<Record<string, VariantDefinition>>): string
   return Object.keys(variants).join(', ');
 }
 
-/** Read and validate the variants file; absent when the bundle has none. */
-async function readVariantsFile(loaded: LoadedRequestDirectory): Promise<VariantsFile | undefined> {
-  const { requestName, requestDirectory } = loaded;
-  const path = resolve(requestDirectory, `${requestName}.variants.json`);
+/** The path of the variants file of a loaded bundle, whether or not it exists. */
+export function variantsFilePath(loaded: LoadedRequestDirectory): string {
+  return resolve(loaded.requestDirectory, `${loaded.requestName}.variants.json`);
+}
+
+/**
+ * Read and validate the variants file against the version its `schema` names (request-variants/v1 unless it names v2);
+ * absent when the bundle has none. A `split` policy must be able to select: it names declared variants only, and its weights do not sum to 0.
+ */
+export async function readVariantsFile(loaded: LoadedRequestDirectory): Promise<VariantsFile | undefined> {
+  const { requestName } = loaded;
+  const path = variantsFilePath(loaded);
   const source = await readAsset(requestName, path, VARIANTS_ASSET, false);
   if (source === undefined) return undefined;
   const value = parseObject(requestName, VARIANTS_ASSET, source);
   const problems = requestVariantsProblems(value);
   if (problems.length > 0) {
-    throw configurationFailure(requestName, `the variants asset does not satisfy request-variants/v1: ${problems.join('; ')}.`);
+    throw configurationFailure(requestName, `the variants asset does not satisfy request-variants/${requestVariantsVersion(value)}: ${problems.join('; ')}.`);
   }
   const file = value as unknown as VariantsFile;
   if (!Object.hasOwn(file.variants, file.default)) {
     throw configurationFailure(requestName, `the variants asset names the default variant '${file.default}', which it does not declare. Declared variants: ${declared(file.variants)}.`);
+  }
+  if (file.policy?.type === 'split') {
+    const weights = Object.entries(file.policy.weights);
+    const undeclared = weights.map(([name]) => name).filter((name) => !Object.hasOwn(file.variants, name));
+    if (undeclared.length > 0) {
+      throw configurationFailure(requestName, `the split policy of the variants asset gives a weight to ${undeclared.map((name) => `'${name}'`).join(', ')}, which it does not declare. Declared variants: ${declared(file.variants)}.`);
+    }
+    if (weights.every(([, weight]) => weight === 0)) {
+      throw configurationFailure(requestName, 'the split policy of the variants asset has only weights of 0, so it cannot select a variant.');
+    }
   }
   for (const [name, variant] of Object.entries(file.variants)) {
     const names = (variant.tools ?? []).map((tool) => tool.name);
@@ -91,7 +119,8 @@ function toolOptionsOf(variant: VariantDefinition): ToolOptions | undefined {
 }
 
 /**
- * Choose the variant of one loaded bundle: `requested`, otherwise the variants file's `default`. A bundle without
+ * Choose the variant of one loaded bundle: `requested`, which always wins, otherwise the one the file's policy selects
+ * (`default` for `fixed` and for a request-variants/v1 file, a weighted draw with a new random seed for `split`). A bundle without
  * a variants file resolves to nothing, and fails when a variant is requested for it. The variants file and the
  * files of the chosen variant are read here, when the request is resolved, never when a bundle is merely loaded.
  */
@@ -102,7 +131,7 @@ export async function chooseRequestVariant(loaded: LoadedRequestDirectory, reque
     if (requested === undefined) return undefined;
     throw configurationFailure(requestName, `variant '${requested}' is not declared; the request declares no variants.`);
   }
-  const name = requested ?? file.default;
+  const { name, selection } = selectVariant(file.policy, file.default, requested, randomInt(SEED_BOUND));
   if (!Object.hasOwn(file.variants, name)) {
     throw configurationFailure(requestName, `variant '${name}' is not declared. Declared variants: ${declared(file.variants)}.`);
   }
@@ -134,6 +163,7 @@ export async function chooseRequestVariant(loaded: LoadedRequestDirectory, reque
   const toolOptions = toolOptionsOf(variant);
   return {
     name,
+    selection,
     assets: {
       ...assets,
       task,

@@ -58,7 +58,7 @@ arbitrary asset suffixes.
 | `<request-name>.taskSchema.json` | Required when `task.json` exists; otherwise optional | `LlmRequest.taskSchema` | JSON Schema object |
 | `<request-name>.parameters.schema.json` | No | Parameter grammar and validation | JSON Schema object |
 | `<request-name>.outputSchema.json` | No | `LlmRequest.outputSchema` | JSON Schema object |
-| `<request-name>.variants.json` | No | Named variants that override the assets and settings above | JSON object |
+| `<request-name>.variants.json` | No | Named variants that override the assets and settings above, and optionally a policy that selects one | JSON object |
 
 Exactly one of `prompt.md` and `task.json` must exist. Both present is an
 ambiguous configuration error. Neither present is a missing-task error.
@@ -576,9 +576,11 @@ A request bundle may declare named variants in the optional asset
 `--dry-run`), never when a request directory is only loaded for the request
 listing or for `llm req <request-name> -h`, and it validates against
 `schemas/request-variants/v1/request-variants.schema.json`
-(`https://schemas.handschuh.dev/llm/request-variants/v1`): a closed object with
+(`https://schemas.handschuh.dev/llm/request-variants/v1`), or, for a file that
+declares a `policy`, `schemas/request-variants/v2/request-variants.schema.json`
+(`https://schemas.handschuh.dev/llm/request-variants/v2`): a closed object with
 `schema`, `default` (the name of one declared variant) and `variants` (at least
-one, keyed by name).
+one, keyed by name), and in v2 the required `policy`.
 
 A variant is a closed object whose optional members override the bundle; a member
 it omits keeps the bundle's value, so `{}` asks as the bundle does:
@@ -613,6 +615,28 @@ of the chosen variant's resolved inputs and does not include the name. The run
 record that `completeRequest` appends carries `variant.name` beside
 `variant.digest`; a bundle without a variants file prints `variant/v1` and records
 no `variant.name`.
+
+The `policy` of a request-variants/v2 file selects the variant when the caller
+names none: `{ "type": "fixed" }` selects `default` (as a request-variants/v1
+file does), and `{ "type": "split", "weights": { "<variant>": <weight> } }` selects
+one variant that `weights` names at random, with a probability proportional to its
+weight (a non-negative integer); a variant of weight 0 is never selected by the
+policy, and each call that selects by `split` draws a new seed. An explicit
+`--variant` or `CompleteRequestOptions.variant` always wins over the policy. A
+`split` that names a variant the file does not declare, whose weights are all 0,
+or a v2 file without a `policy` is a `configuration_error` before any provider call.
+
+For a bundle with a variants file the run record is a `run-record/v2` document
+(`schemas/run-record/v2/run-record.schema.json`) whose `variant.selection`
+(`explicit`, `fixed` or `split`) notes how `variant.name` was chosen; every other
+record stays `run-record/v1`.
+
+`llm variant promote <request-name> <variant>` makes a variant the default: it
+rewrites the variants file so that `default` is the variant and a `split` policy
+becomes `fixed`, and prints a `variant-promotion/v1` document
+(`schemas/variant-promotion/v1/variant-promotion.schema.json`) with the variant
+digests before and after. It leaves the run store and every variant digest
+unchanged.
 
 ## Prompt, schema, and summarize compatibility
 

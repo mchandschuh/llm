@@ -5,17 +5,25 @@ import type { RunCost, RunFields, TokenUsage } from './types.js';
 /** @see schemas/run-record/v1/run-record.schema.json */
 export const RUN_RECORD_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v1' as const;
 
+/** @see schemas/run-record/v2/run-record.schema.json */
+export const RUN_RECORD_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v2' as const;
+
+/** How the variant of a run was chosen: by the caller (`explicit`), or by the type of the policy that selected it. */
+export type VariantSelectionKind = 'explicit' | 'fixed' | 'split';
+
 /**
- * One durable record of one run. It holds digests, never content: no parameter value, prompt, message, file
- * content, output or credential.
+ * One durable record of one run: a run-record/v1 or a run-record/v2 document. v2 adds `variant.selection` and is
+ * written only for a run of a bundle with a variants file. A record holds digests, never content: no parameter
+ * value, prompt, message, file content, output or credential.
  * @see schemas/run-record/v1/run-record.schema.json
+ * @see schemas/run-record/v2/run-record.schema.json
  */
 export interface RunRecord {
-  readonly schema: typeof RUN_RECORD_SCHEMA;
+  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA;
   readonly runId: string;
   readonly requestName?: string;
   readonly requestDirectory?: string | null;
-  readonly variant?: { readonly digest: string; readonly name?: string };
+  readonly variant?: { readonly digest: string; readonly name?: string; readonly selection?: VariantSelectionKind };
   readonly parentRunId?: string;
   readonly evaluationId?: string;
   readonly tags: Readonly<Record<string, string>>;

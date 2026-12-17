@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { resolveRequestDirectories } from './requests-config.js';
-import { loadRequestDirectory, locateRequest, type RequestDirectoryAssets } from './request-directory.js';
+import { loadRequestDirectory, locateRequest, type LoadedRequestDirectory, type RequestDirectoryAssets } from './request-directory.js';
 import { constructRequestParameters } from './request-parameters.js';
 import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
@@ -14,7 +14,7 @@ import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
 import { appendRunRecord } from './run-store.js';
-import { buildRunRecord, inputDigest, stopReasonOf, type RunRecord } from './run-record.js';
+import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, stopReasonOf, type RunRecord, type VariantSelectionKind } from './run-record.js';
 import { deterministicSignal, PARAMETERS_VALID_METRIC, SCHEMA_VALID_METRIC, type Signal } from './signal.js';
 import type {
   CompleteRequestOptions,
@@ -170,6 +170,27 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
   return { schema: VARIANT_SCHEMA, digest: variantDigest(inputs), ...inputs };
 }
 
+/**
+ * The variant digest of one named variant of a loaded bundle, resolved without parameter values: the digest that
+ * `llm req <name> --dry-run --variant <variant>` prints for valid parameters. The variant inputs never depend on a
+ * parameter value (templates and the output schema are taken before substitution), so the parameters are neither
+ * constructed nor validated and the task is a placeholder that only keeps the request well formed.
+ */
+export async function resolveVariantDigest(directory: LoadedRequestDirectory, variant: string): Promise<string> {
+  const chosen = await chooseRequestVariant(directory, variant);
+  if (chosen === undefined) throw requestFailure(`The request declares no variants.`);
+  const defaults = replaceAsset(chosen.assets.defaults, {}) as JsonObject | undefined;
+  const request: LlmRequest = {
+    schema: 'https://schemas.handschuh.dev/llm/request/v1',
+    ...requestSettings(defaults, chosen.settings),
+    task: { variant },
+    systemPrompt: null,
+    ...(chosen.toolOptions === undefined ? {} : { toolOptions: chosen.toolOptions }),
+  };
+  const normalized = await normalizeRequest(request, { configurationRoot: directory.requestDirectory });
+  return variantDigest(variantInputs(chosen.assets, normalized));
+}
+
 /** The variant inputs of a bundle's loaded assets and its normalized request: the one place that defines them. */
 function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedRequest): VariantInputs {
   return {
@@ -195,6 +216,8 @@ interface RequestCallState {
   variantDigest?: string;
   /** The name of the chosen variant; set only for a bundle with a variants file. */
   variantName?: string;
+  /** How that name was chosen; set together with `variantName`. */
+  variantSelection?: VariantSelectionKind;
   providerCalled: boolean;
   parameters: ParameterStage;
   /** Whether the content the provider returned satisfies the output schema; null without one. */
@@ -230,7 +253,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     throw error;
   }
   const fields = run.fields();
-  const record = withVariantName(buildRunRecord({
+  const record = withVariantChoice(buildRunRecord({
     fields,
     status: 'success',
     errors: [],
@@ -257,10 +280,13 @@ function recordIdentity(options: CompleteRequestOptions, state: RequestCallState
   };
 }
 
-/** The record with the name of the chosen variant beside its digest; unchanged for a bundle without a variants file. */
-function withVariantName(record: RunRecord, state: RequestCallState): RunRecord {
-  if (state.variantName === undefined || record.variant === undefined) return record;
-  return { ...record, variant: { ...record.variant, name: state.variantName } };
+/**
+ * The record with the name of the chosen variant and how it was chosen beside its digest, as a run-record/v2 document;
+ * unchanged, a run-record/v1 document, for a bundle without a variants file and for a call that fails before a variant is chosen.
+ */
+function withVariantChoice(record: RunRecord, state: RequestCallState): RunRecord {
+  if (state.variantName === undefined || state.variantSelection === undefined || record.variant === undefined) return record;
+  return { ...record, schema: RUN_RECORD_V2_SCHEMA, variant: { ...record.variant, name: state.variantName, selection: state.variantSelection } };
 }
 
 /** Append the record of a call that rejects. The rejection itself is never changed or hidden by the record. */
@@ -268,7 +294,7 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
   try {
     const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
     const calls = state.providerCalled ? 1 : 0;
-    const record = withVariantName(buildRunRecord({
+    const record = withVariantChoice(buildRunRecord({
       fields: run.fields(),
       status: failureStatus(failure),
       errors: [{ code: failure.code }],
@@ -290,7 +316,10 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
 async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
   const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; }, (stage) => { state.parameters = stage; });
   const { loaded, parameters } = resolved;
-  if (resolved.variant !== undefined) state.variantName = resolved.variant.name;
+  if (resolved.variant !== undefined) {
+    state.variantName = resolved.variant.name;
+    state.variantSelection = resolved.variant.selection;
+  }
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
   try {
     const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), {
