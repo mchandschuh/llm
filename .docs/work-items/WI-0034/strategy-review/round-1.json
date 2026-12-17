@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0034",
+  "round": 1,
+  "commit": "c4534b70dcc146ddb14c2c8aaf5493c43bc20d63",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0034-10000000_TC-PARSE-TIME",
+      "problem": "WI-0034_REQ_001 says an ISO date or timestamp without an offset is read as UTC (the Decisions repeat it), but no case asserts it. The ISO inputs are `2026-01-01T00:00:00Z` and `2026-01-01T02:00:00+02:00`, both with an explicit offset. An implementation that passes `2026-01-01T00:00:00` to `new Date()` reads it as local time. It would pass every case on a UTC machine and fail on any other machine.",
+      "fix": "Add two inputs to TC-PARSE-TIME step 1 and its pass criteria: `2026-01-01` and `2026-01-01T00:00:00` each return 2026-01-01T00:00:00.000Z. Add no new case."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0034_REQ_005_AC_002",
+      "problem": "AC_002 requires `llm -h` to keep every existing usage line. TC-HELP checks only the `llm req` and `llm summarize` lines. An implementation that drops or rewrites the `llm -p`, `llm -c`, `llm --config`, `llm <prompt>` or `llm --debug` line would still pass.",
+      "fix": "In TC-HELP, assert that each usage line printed by printHelp today (a literal list in the test) is still present in the `--help` output, instead of only the `llm req` and `llm summarize` lines."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0034-10000000_TC-LIST-OPTIONS",
+      "problem": "The case seeds records at 1 hour, 3 days and 10 days before the test and passes `24h` and `7d`, so its result depends on the wall clock at run time. The margins are hours and days, so it is stable in practice. It would be fragile if the seeded ages were close to a boundary.",
+      "fix": "Keep the wide margins stated in the case. Compute every seeded `startedAt` from one `Date.now()` captured before the first invocation, and keep no seeded record within an hour of a 24h or 7d boundary."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-3"],
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "WI-0033 is active and not yet merged, so the RunStore, RunStoreFactory, resolveRunStoreConfig and invalid-line entry shapes the plan relies on were checked only against WI-0033's work-item.json and implementation task, not against landed code. The plan tells the implementer to use the landed names.",
+    "The behavior of the jsonl store on a missing root (iterate or read) is unspecified by WI-0033. The plan's conditional change to src/run-store.ts could not be checked.",
+    "Planning ran no tests. Whether the existing tests keep passing once the first argument `runs` is routed ahead of the flag validation was inferred from grep results: no existing test uses `runs` as a bare prompt, and the pinned help-line tests match only `llm req ` and `llm summarize ` lines."
+  ]
+}
