@@ -1,0 +1,283 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0038",
+  "status": "planned",
+  "title": "Named request variants selected with llm req --variant",
+  "type": "feature",
+  "priority": "medium",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Define request variants as configuration: a request bundle may declare named variants in `<request-name>.variants.json` (new schema request-variants/v1), each overriding any of the prompt, system prompt and output schema files, provider, model, thinking, tools and limits, with one default variant. `llm req <name> --variant <variant>` and `CompleteRequestOptions.variant` choose one, an unknown name is a configuration_error naming the declared ones, `--dry-run` prints the chosen variant with its name and digest (new schema variant/v2), the WI-0033 run record carries `variant.name` beside the digest, and README.md, SKILL.md and requests/README.md document it. A bundle without the file behaves exactly as today.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0038-request-variants",
+      "created": false,
+      "rationale": "Isolates the variants file and its schema, variant selection, the variant/v2 dry-run document, the run-record variant name, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Evolve\": define a variant as configuration, not code.\n\n- A request bundle may declare named variants (e.g. `<name>.variants.json`, schema in schemas/request-variants/v1):\n  each variant overrides any of prompt file, system prompt file, output schema file, provider, model, thinking,\n  tools, and limits. One variant is the default; a bundle without the file behaves exactly as today.\n- `llm req <name> --variant <variant>` and `CompleteRequestOptions.variant` choose one; an unknown variant name is a\n  configuration_error naming the available ones. `--dry-run` shows the chosen variant and its digest.\n- The run record carries `variant.name` and the digest of the resolved variant. requests/README.md documents it.\n\nDepends on: WI-0033 (records the variant name); WI-0032 (digest of each resolved variant).\nUnblocks: WI-0039, WI-0040, WI-0041.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "3dfd76a1c858b02e5c1c2b10e1f485038a7a309a2110ed7556c773cb882dd033"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0032"
+  ],
+  "scope": [
+    {
+      "name": "variants-file",
+      "description": "The optional asset `<request-name>.variants.json`, its new schema schemas/request-variants/v1/request-variants.schema.json, and loading the files and settings a variant overrides.",
+      "reason": "Request, bullet 1."
+    },
+    {
+      "name": "variant-selection",
+      "description": "`CompleteRequestOptions.variant`, the `--variant <variant>` option of `llm req <name>`, the default variant, the unknown-name error, and a run that asks with the chosen variant's values.",
+      "reason": "Request, bullets 1 and 2."
+    },
+    {
+      "name": "dry-run-variant-v2",
+      "description": "The new schema schemas/variant/v2/variant.schema.json and the dry-run document of a bundle with a variants file.",
+      "reason": "Request, bullet 2: \"`--dry-run` shows the chosen variant and its digest.\""
+    },
+    {
+      "name": "run-record-variant-name",
+      "description": "`variant.name` in the run record that completeRequest appends (WI-0033).",
+      "reason": "Request, bullet 3."
+    },
+    {
+      "name": "documentation",
+      "description": "README.md, SKILL.md, requests/README.md, and the `llm req` usage lines of `llm --help` and `llm req -h`.",
+      "reason": "Request, bullet 3 and the documentation constraint."
+    },
+    {
+      "name": "tests",
+      "description": "Marked tests in the new file tests/request-variants.test.ts and one recorded operational run of the gates.",
+      "reason": "The repository adds one test file per work item."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-variant-items",
+      "description": "Do not add selection policies (fixed or split), promotion, an `llm variant` command, a record of how a variant was chosen, evaluation sets, or `llm runs` filtering by variant.",
+      "reason": "Request: \"Unblocks: WI-0039, WI-0040, WI-0041.\"; WI-0039 adds policies and promotion to the variants file, WI-0040 runs cases against variants and WI-0034 filters runs.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not change variant/v1, request/v1, response or run-record/v1, or the members `variantDigest` hashes; request-variants/v1 and variant/v2 are new files. Do not add root exports: `CompleteRequestOptions` gains the member `variant`, and the variant/v2 identifier and types stay internal.",
+      "reason": "Constraint: \"a changed shape is a new schema version\". run-record/v1 (schemas/run-record/, added by WI-0033) already defines the optional `variant.name` (WI-0033_REQ_001). The request asks for an option, not new exports, and the root export list is pinned by tests/library-api.test.ts (WI-0051).",
+      "forbiddenFileWrites": [
+        "schemas/variant/v1/",
+        "schemas/request/",
+        "schemas/response/",
+        "schemas/run-record/",
+        "src/index.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "completion-providers-and-other-commands",
+      "description": "Do not change `complete`, the providers, provider selection or the OpenRouter projection, `llm summarize`, or the per-request help (`llm req <name> -h`) and the request listing.",
+      "reason": "The request names `llm req` and `CompleteRequestOptions` only. Constraint: \"No new providers.\" The per-request help usage line is pinned by WI-0028 tests.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts",
+        "src/cli/summarize-command.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only in the variant passages WI-0038_REQ_005 names; requests/decisions.md and the bundled request assets do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request says \"requests/README.md documents it\" and requires README.md, SKILL.md and requests/README.md to describe behavior as implemented, which confirms exactly the variant passages named in WI-0038_REQ_005 and nothing beyond them, as for WI-0031, WI-0032 and WI-0033.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; variants are user-visible behavior of `llm req` and the request bundle contract.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write configuration or run records in the user's HOME; they use injected providers and stores, tests/fixtures/fake-claude.mjs under the guard of tests/support/claude-guard.ts, and temporary directories.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider\".",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/",
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0038_REQ_001",
+        "name": "variants-file",
+        "description": "A request bundle may contain `<request-name>.variants.json`, a document that validates against the new schema schemas/request-variants/v1/request-variants.schema.json (`$id` `https://schemas.handschuh.dev/llm/request-variants/v1`): a closed object with `schema` (that identifier), `default` (the name of one declared variant) and `variants` (at least one variant, keyed by its name). A variant is a closed object whose optional members override the bundle: `promptFile`, `systemPromptFile` and `outputSchemaFile` each name a file directly in the request's bundle directory that is used in place of the task source (`<request-name>.prompt.md` or `<request-name>.task.json`, read with the kind of the bundle's own task source), `<request-name>.prompt.system.md` and `<request-name>.outputSchema.json`, loaded with the rules of the asset it replaces; `provider`, `model` and `thinking` override the settings of defaults.json; `tools` (tool definitions in the shape of tool-definition/v1) and `limits` (`maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls`) override the tools and limits. A member the variant omits keeps the bundle's value, and the caller's explicit settings (`CompleteRequestOptions.settings`) still win over the variant, as they win over defaults.json. A run asks the provider with the chosen variant's resolved values; a variant with `tools` or a tool limit sends its tool definitions and tool-round limits as the request's `toolOptions` (without `autoInvoke`). The variants file and the files of the chosen variant are read when the request is resolved (for a run and for `--dry-run`), not when the request listing or the per-request help loads the bundle. A variants file that does not validate, whose `default` names no declared variant, or whose chosen variant names a file that cannot be loaded as its asset fails the request with a configuration_error (an LlmFailure of code `CONFIGURATION_INVALID`) before any provider call.",
+        "reason": "Request, bullet 1: \"A request bundle may declare named variants (e.g. `<name>.variants.json`, schema in schemas/request-variants/v1): each variant overrides any of prompt file, system prompt file, output schema file, provider, model, thinking, tools, and limits. One variant is the default\". The schema follows the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\".",
+        "amends": [
+          {
+            "ref": "WI-0015_REQ_002",
+            "kind": "amends",
+            "reason": "A request bundle also has the optional asset `<request-name>.variants.json`, which requests/README.md#asset-mapping-and-optionality now lists, and the files a variant names. Request resolution reads them, with the rules of the other assets; loadRequestDirectory, the request listing and the per-request help do not, and every other asset rule is unchanged."
+          },
+          {
+            "ref": "WI-0032_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_003_AC_001 says that `tools` is [] and both tool-round limits are null \"because a request bundle declares no tools\". A variant may now declare tools and tool limits, and its run and dry-run carry them; a bundle without a variants file is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_001_AC_001",
+            "description": "For a bundle with a prompt, a system prompt, an output schema and defaults.json, and a variants file that declares `base` (no overrides) and `alt` (all eight overrides: its own prompt, system prompt and output schema files, another provider, model and thinking, one tool, and all four limits), `completeRequest` with variant `alt` makes exactly one provider call whose request holds alt's prompt (parameters substituted), system prompt, output schema, provider, model and thinking, and `toolOptions` whose `tools` are alt's tool and whose `maxRounds` and `maxCalls` are alt's tool limits; with `settings.model` given, the model is that setting; with variant `base` the provider request equals the one the same bundle without a variants file gives; and for a bundle whose task source is task.json, a variant's `promptFile` is used as the parsed task object."
+          },
+          {
+            "id": "WI-0038_REQ_001_AC_002",
+            "description": "A variants file with a member the schema does not define, one whose `default` names an undeclared variant, and one whose chosen variant's `promptFile` names a file that does not exist in the bundle directory each make `completeRequest` reject with an LlmFailure of code `CONFIGURATION_INVALID` and `llm req <name>` exit 1 with a `configuration_error` JSON error on stderr and nothing on stdout, and the provider's `complete` is called zero times."
+          },
+          {
+            "id": "WI-0038_REQ_001_AC_003",
+            "description": "schemas/request-variants/v1/request-variants.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/request-variants/v1`, its `examples` validate, and its `x-negativeExamples`, among them a file without `default`, a variant with an undefined member and a `promptFile` that contains a path separator, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0038_REQ_002",
+        "name": "variant-selection",
+        "description": "`llm req <name> --variant <variant>` and `CompleteRequestOptions.variant` choose a variant by name; without a choice the bundle's `default` variant is used. A name the bundle does not declare, any name for a bundle without a variants file included, fails with a configuration_error (an LlmFailure of code `CONFIGURATION_INVALID`) whose message names the unknown name and every declared variant, or says that the request declares none, before any provider call. `--variant` without a value is a usage error (exit 2).",
+        "reason": "Request, bullet 2: \"`llm req <name> --variant <variant>` and `CompleteRequestOptions.variant` choose one; an unknown variant name is a configuration_error naming the available ones.\" and bullet 1: \"One variant is the default\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_002_AC_001",
+            "description": "For a variants file that declares `base` first and `alt` second with `default` `alt`, `completeRequest` without `variant` and `llm req <name> --dry-run` without `--variant` resolve `alt`, while `completeRequest` with variant `base` and `llm req <name> --dry-run --variant base` resolve `base`."
+          },
+          {
+            "id": "WI-0038_REQ_002_AC_002",
+            "description": "For a bundle that declares `base`, `alt` and `brief`, `completeRequest` with variant `missing` rejects with an LlmFailure of code `CONFIGURATION_INVALID` whose message contains `missing`, `base`, `alt` and `brief`, and `llm req <name> --variant missing` exits 1 with nothing on stdout and a `configuration_error` JSON error on stderr whose message contains the same four names; `llm req <name> --variant base` for a bundle without a variants file exits 1 with a `configuration_error`; `llm req <name> --variant` without a value exits 2; and the provider's `complete` is called zero times."
+          }
+        ]
+      },
+      {
+        "id": "WI-0038_REQ_003",
+        "name": "dry-run-named-variant",
+        "description": "`llm req <name> --dry-run` for a bundle with a variants file, with or without `--variant`, prints the chosen variant as one JSON document of the new schema schemas/variant/v2/variant.schema.json (`$id` `https://schemas.handschuh.dev/llm/variant/v2`): the members of variant/v1, `schema` being the v2 identifier, plus `name`, the chosen variant's name. Its eight variant inputs are the chosen variant's resolved values (the templates and the output schema before parameter substitution) and `digest` is `variantDigest` of them; the name is not hashed. For a bundle without a variants file the dry-run prints the variant/v1 document as before.",
+        "reason": "Request, bullet 2: \"`--dry-run` shows the chosen variant and its digest.\" variant/v1 is closed, so showing the name is a new schema version, by the constraint \"a changed shape is a new schema version\"; bullet 1, \"a bundle without the file behaves exactly as today\", keeps variant/v1 for such bundles.",
+        "amends": [
+          {
+            "ref": "WI-0032_REQ_003",
+            "kind": "amends",
+            "reason": "For a bundle with a variants file, `llm req <name> --dry-run` prints a variant/v2 document (variant/v1 plus `name`) of the chosen variant instead of a variant/v1 document; for a bundle without one it prints variant/v1 as before."
+          },
+          {
+            "ref": "WI-0032_REQ_004",
+            "kind": "amends",
+            "reason": "The dry-run document of a bundle with a variants file is defined by the new schema variant/v2; variant/v1 stays unchanged and still defines the document of a bundle without one."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_003_AC_001",
+            "description": "`llm req <name> --dry-run --variant alt` for the bundle of WI-0038_REQ_001_AC_001 exits 0, writes nothing to stderr, calls no provider, and prints one JSON document that validates against variant/v2 with `schema` `https://schemas.handschuh.dev/llm/variant/v2`, `name` `alt`, alt's prompt template, system prompt and output schema before substitution, provider, model, thinking, tools and four limits, and `digest` equal to `variantDigest` of the eight printed members; the dry-run of `base` prints `name` `base` and another digest, equal to the digest that the dry-run of the same bundle without a variants file prints."
+          },
+          {
+            "id": "WI-0038_REQ_003_AC_002",
+            "description": "schemas/variant/v2/variant.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/variant/v2`, requires `name` besides the members variant/v1 requires and allows no other member; its `examples` validate and its `x-negativeExamples`, among them a document without `name`, one with an extra member and one whose `schema` is the variant/v1 identifier, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0038_REQ_004",
+        "name": "run-record-variant-name",
+        "description": "The run record that `completeRequest`, and so `llm req`, appends (WI-0033) carries `variant` `{ digest, name }` for a bundle with a variants file: `name` is the chosen variant's name, the default variant included, and `digest` is the digest that `llm req <name> --dry-run` prints for the same variant and options. For a bundle without a variants file the record carries `variant` `{ digest }` without `name`, as WI-0033 records it.",
+        "reason": "Request, bullet 3: \"The run record carries `variant.name` and the digest of the resolved variant.\"",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_005 records `variant` `{ digest }` for every request run, and WI-0033 leaves `variant.name` unfilled. A run of a bundle with a variants file now also records `variant.name`, and its digest is the digest of the chosen variant; a bundle without a variants file is recorded as WI-0033 states."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_004_AC_001",
+            "description": "Through an injected provider and recording run store, `completeRequest` with variant `alt` appends one record that validates against run-record/v1 whose `variant` is `{ digest: <dry-run digest of alt>, name: 'alt' }`, one without `variant` appends `{ digest: <dry-run digest of the default variant>, name: <the default's name> }`, and one for a bundle without a variants file appends a `variant` without `name` whose digest is that bundle's dry-run digest; and `llm req <name> --variant brief` (a variant that keeps the default `claude` provider and declares no tools) with the fake claude CLI and a temporary run-store root adds exactly one record whose `variant.name` is `brief`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0038_REQ_005",
+        "name": "documentation",
+        "description": "README.md, SKILL.md and requests/README.md describe as implemented the variants file and its schema path, the members a variant overrides, the default variant, that explicit settings win over a variant, `--variant` and `CompleteRequestOptions.variant`, the unknown-name configuration_error, the variant/v2 dry-run document with `name`, and `variant.name` in the run record. requests/README.md lists `<request-name>.variants.json` in its bundle layout and asset table, shows `[--variant <variant>]` in its `llm req` CLI form and `variant` in its `CompleteRequestOptions` block, and adds one section on variants; its other passages and requests/decisions.md stay unchanged. The `llm req <request-name>` usage lines that `llm --help` and `llm req -h` print show `[--variant <variant>]` directly before `[--debug] [--dry-run]`.",
+        "reason": "Request, bullet 3: \"requests/README.md documents it.\" and the constraint \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The usage lines describe the same command form; keeping `[--debug] [--dry-run]` at their end keeps WI-0032_REQ_006_AC_002 in force.",
+        "amends": [
+          {
+            "ref": "WI-0032_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_006 limits the changes to requests/README.md to its llm req CLI form and the --dry-run passage. requests/README.md now also lists the variants asset in its layout and asset table, shows --variant in its CLI form and `variant` in its CompleteRequestOptions block, and gains one section on variants, because the request requires it; requests/decisions.md stays unchanged."
+          },
+          {
+            "ref": "WI-0031_REQ_007",
+            "kind": "amends",
+            "reason": "WI-0031_REQ_007 admits the completeRequest passage of requests/README.md and keeps every other passage. requests/README.md now also changes in the variant passages of WI-0038_REQ_005, which the request requires; requests/decisions.md stays unchanged."
+          },
+          {
+            "ref": "WI-0033_REQ_011",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_011 adds one run-record passage to requests/README.md and keeps its other passages, and keeps the `llm req` usage lines unchanged. requests/README.md now also changes in the variant passages of WI-0038_REQ_005, which the request requires, and the `llm req <request-name>` usage lines of `llm --help` and `llm req -h`, with the CLI form of requests/README.md, README.md and SKILL.md, gain `[--variant <variant>]` before `[--debug] [--dry-run]`; requests/decisions.md stays unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each contain `variants.json`, `schemas/request-variants/v1/request-variants.schema.json`, `--variant`, `schemas/variant/v2/variant.schema.json` and `variant.name`, and README.md contains `CompleteRequestOptions.variant`; requests/README.md contains `<request-name>.variants.json` in its \"Request bundle layout\" section and a row for it in its \"Asset mapping and optionality\" table, `[--variant <variant>]` in its line that starts with `llm req <request-name> `, `variant` in its `CompleteRequestOptions` block, and a `## ` section whose heading contains `variant` and whose text names `default`, `--variant`, `CompleteRequestOptions.variant`, `configuration_error`, `variant/v2` and `variant.name`."
+          },
+          {
+            "id": "WI-0038_REQ_005_AC_002",
+            "description": "The `llm req <request-name>` usage line that `llm --help` prints and the one that `llm req -h` prints each end in `[--variant <variant>] [--debug] [--dry-run]`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0038_REQ_006",
+        "name": "existing-behavior",
+        "description": "A bundle without a variants file behaves exactly as before: it loads, resolves, dry-runs, completes and is recorded as before. `llm summarize`, the per-request help (`llm req <name> -h`), the bundled requests, variant/v1 and `variantDigest` are unchanged, and the existing test suite passes with only the test change this plan names.",
+        "reason": "Request, bullet 1: \"a bundle without the file behaves exactly as today\"; this is also the one criterion that existing behavior is otherwise unchanged.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0038_REQ_006_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0038/; schemas/variant/v1/, schemas/request/, schemas/response/, schemas/run-record/, src/variant.ts's `variantDigest`, src/complete.ts, the provider modules, src/cli/summarize-command.ts, src/index.ts, requests/decisions.md and requests/summarize/ are unchanged; and no assertion of an existing test changes except the confirmed requests/README.md line ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0038/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an optional request asset with a new schema, a new dry-run schema version used only for bundles with that asset, an optional option member and a new `llm req` option, and fills an optional run-record member. A bundle without a variants file behaves as before.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
