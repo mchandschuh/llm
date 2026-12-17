@@ -1,0 +1,363 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0033",
+  "status": "planned",
+  "title": "Run-record schema and pluggable local run store; record every call",
+  "type": "feature",
+  "priority": "urgent",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Record every run. A new closed schema, run-record/v1 (schemas/run-record/v1), defines one record with the fields the request lists, the optional ones later work items fill included. A pluggable `RunStore` (append, read by run ID, iterate a time range) is resolved from layered configuration like the chat session store, with a default local store of append-only, validated JSON lines under `~/.llm/runs`. `complete`, every chat turn, `completeRequest` and the CLI completion commands append exactly one record per call, failed calls included, carrying the WI-0031 run fields, the WI-0032 variant digest for request runs, an input digest and no content. A store failure is reported in the response errors without losing the result. Callers tag runs with `CompletionOptions.tags` and `--tag key=value`, the test suite writes its records to a temporary root, and README.md, SKILL.md, requests/README.md and `llm --help` describe the behavior.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0033-run-records",
+      "created": false,
+      "rationale": "Isolates the run-record schema, the run store and its configuration, the recording in complete, chat, completeRequest and the CLI, the --tag option, the test isolation, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision concept \"Run record\": every completion, request run, and agent run appends one durable, schema-validated\nrecord to a pluggable run store. Measurement comes first: runs made before this exists are never seen.\n\n- schemas/run-record/v1 defines the record. Include now the optional fields later items fill, so they do not bump\n  the schema: identity (runId, request name and directory, variant `{ digest, name? }`, `parentRunId`, caller\n  `tags` map, `evaluation` ID), inputs (`inputDigest` over parameters and files; no content), execution\n  (provider, model, attempts and correction retries, tool rounds and calls, stop reason, startedAt, durationMs),\n  usage and cost (as in response/v2, with the reported/unknown flag), outcome (status, schema validity, error codes).\n- A RunStore interface (append, read by run ID, iterate a time range) resolved from layered config like the chat\n  session store (src/chat-session-store.ts, src/chat-session-config.ts). Default: local append-only JSON lines\n  under a configurable root (one file per day is acceptable). Records are never edited. Records are validated\n  when read; an invalid line is reported, not silently skipped.\n- `complete`, `completeRequest`, chat turns, and the CLI (`llm`, `llm -c`, `llm req`, `llm summarize`)\n  append one record per call, including failed calls. A store write failure is reported in the response errors\n  and does not lose the completion result.\n- Callers attach tags: `CompletionOptions.tags` and repeatable `--tag key=value` on the CLI.\n- Tests use a temporary store root; no test writes to the user's home.\n\nDepends on: WI-0031 (response/v2 supplies runId, model, timing, usage, cost to record); WI-0032 (variant digest to record).\nUnblocks: WI-0034 llm runs, WI-0036 signals, WI-0038 variants, WI-0042 budgets, WI-0043 data policy, WI-0049 agent\nchild runs, and transitively the rest of phase 4.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "0ab5ad40c277a1a8e5a981e92c0a7e6f4401872c8f5cd71b5686d3c068089e58"
+  },
+  "dependsOn": [
+    "WI-0031",
+    "WI-0032"
+  ],
+  "scope": [
+    {
+      "name": "run-record-schema",
+      "description": "Add schemas/run-record/v1/run-record.schema.json, the RunRecord type and the RUN_RECORD_SCHEMA constant.",
+      "reason": "Request: \"schemas/run-record/v1 defines the record.\""
+    },
+    {
+      "name": "run-store",
+      "description": "Add the RunStore interface, RunStoreFactory with the default `jsonl` store, and resolveRunStoreConfig, modelled on src/chat-session-store.ts and src/chat-session-config.ts, and export them from src/index.ts.",
+      "reason": "Request: \"A RunStore interface (append, read by run ID, iterate a time range) resolved from layered config like the chat session store\"."
+    },
+    {
+      "name": "recording",
+      "description": "Append one record per call in src/complete.ts (both paths), src/chat.ts (the blocked turn), src/request.ts (completeRequest, rejected calls included) and the CLI commands (only for failures before a library call); report store failures in the response errors and in completeRequest's new `errors` member.",
+      "reason": "Request: \"`complete`, `completeRequest`, chat turns, and the CLI ... append one record per call, including failed calls. A store write failure is reported in the response errors and does not lose the completion result.\""
+    },
+    {
+      "name": "tags",
+      "description": "`CompletionOptions.tags`, the chat session option `tags`, and the repeatable CLI option `--tag key=value` parsed in src/cli/arguments.ts.",
+      "reason": "Request: \"Callers attach tags: `CompletionOptions.tags` and repeatable `--tag key=value` on the CLI.\""
+    },
+    {
+      "name": "test-isolation",
+      "description": "A test support module, loaded by the npm test scripts before every test file, points the run store at a temporary root; marked tests in the new file tests/run-records.test.ts.",
+      "reason": "Request: \"Tests use a temporary store root; no test writes to the user's home.\""
+    },
+    {
+      "name": "documentation",
+      "description": "README.md (including its \"Library API\" tiers), SKILL.md, the help of src/cli/help.ts, and one added passage of requests/README.md.",
+      "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-measurement-items",
+      "description": "Do not add `llm runs` or any command that lists, summarizes, prunes or exports runs, quality signals, budgets, data policies or content fields, named variants, evaluation sets, or agent child runs. `parentRunId`, `evaluationId` and `variant.name` exist in the schema only; this work item never fills them.",
+      "reason": "Request: \"Unblocks: WI-0034 llm runs, WI-0036 signals, WI-0038 variants, WI-0042 budgets, WI-0043 data policy, WI-0049 agent child runs\"; those work items own these features.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "response-and-request-contracts-unchanged",
+      "description": "Do not add a response, request or variant schema version or a response error code: a store failure uses the existing codes `SOURCE_RESOLUTION_FAILED` and `CONFIGURATION_INVALID`.",
+      "reason": "Constraint: \"a changed shape is a new schema version\"; the request asks for a run-record schema only, and WI-0031 introduced response/v2 \"so later items do not bump it again\".",
+      "forbiddenFileWrites": [
+        "schemas/response/",
+        "schemas/request/",
+        "schemas/variant/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Constraint: \"No new providers.\"; recording reads the run fields WI-0031 already provides.",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-usage-lines-unchanged",
+      "description": "Do not change the `llm req` usage lines that `llm --help`, `llm req -h` and `llm req <name> -h` print; `--tag` is described in a separate help line.",
+      "reason": "WI-0032_REQ_006_AC_002 pins the end of the shared `llm req` usage line, and WI-0022 requires README.md, SKILL.md and requests/README.md to repeat it with the same options; a separate line documents `--tag` without changing these pins.",
+      "forbiddenFileWrites": [
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only by one added passage on the run record and `--tag` after its `llm req` CLI form; requests/decisions.md and the bundled request assets do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request, committed to master by the repository owner, requires requests/README.md to describe behavior as implemented in the same item, which confirms exactly that passage and nothing beyond it, as for WI-0031 and WI-0032.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; recording and `--tag` are user-visible behavior of `llm req`.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write run records, configuration or sessions in the user's HOME; they use tests/fixtures/fake-claude.mjs, the guard in tests/support/claude-guard.ts, injected providers and stores, and temporary directories.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider\" and \"no test writes to the user's home\".",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0033_REQ_001",
+        "name": "run-record-schema",
+        "description": "schemas/run-record/v1/run-record.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-record/v1` of one run record with the fields the request lists. Required members: `schema` (that identifier); `runId` (a non-empty string); `tags` (an object whose member names are non-empty strings and whose values are strings); `inputDigest` (64 lowercase hexadecimal characters, or null); `provider` and `model` (each a non-empty string, or null); `attempts`, `failedAttempts`, `correctionRetries`, `toolRounds` and `toolCalls` (non-negative integers); `stopReason` (a non-empty string, or null); `startedAt` (an RFC 3339 date-time); `durationMs` (a non-negative integer); `usage` and `cost` (the shapes of the response/v2 `usage` and `cost` of WI-0031, with the `reported`/`unknown` cost source); `status` (a non-empty string); `schemaValid` (a boolean, or null); and `errorCodes` (an array of non-empty strings). Optional members, which later work items fill: `requestName` (a non-empty string), `requestDirectory` (a non-empty string, or null), `variant` (a closed object with the required `digest`, 64 lowercase hexadecimal characters, and the optional `name`, a non-empty string), `parentRunId` (a non-empty string) and `evaluationId` (a non-empty string). No member holds parameter values, file content, prompts, messages or output. src/index.ts exports the identifier as `RUN_RECORD_SCHEMA` and the record type `RunRecord`.",
+        "reason": "Request: \"schemas/run-record/v1 defines the record. Include now the optional fields later items fill, so they do not bump the schema: identity (runId, request name and directory, variant `{ digest, name? }`, `parentRunId`, caller `tags` map, `evaluation` ID), inputs (`inputDigest` over parameters and files; no content), execution (provider, model, attempts and correction retries, tool rounds and calls, stop reason, startedAt, durationMs), usage and cost (as in response/v2, with the reported/unknown flag), outcome (status, schema validity, error codes).\" and the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_001_AC_001",
+            "description": "Every example of schemas/run-record/v1/run-record.schema.json, a record with only the required members, and a record that also has every optional member (`requestName`, `requestDirectory`, `variant` with `digest` and `name`, `parentRunId`, `evaluationId`) validate against run-record/v1 with Ajv 2020 and ajv-formats; a record whose `usage` and `cost` are copied from a response that validates against response/v2 validates; and `RUN_RECORD_SCHEMA` imported from src/index.ts equals the schema's `$id` `https://schemas.handschuh.dev/llm/run-record/v1`."
+          },
+          {
+            "id": "WI-0033_REQ_001_AC_002",
+            "description": "run-record/v1 rejects a record that lacks any one of its required members; a record with a member the schema does not define (`parameters`, `output`); a `variant` without `digest`, or with a `digest` that is not 64 lowercase hexadecimal characters; a tag whose value is not a string; a negative `attempts`; a `reported` cost whose `amount` is null; and an `inputDigest` that is neither null nor 64 lowercase hexadecimal characters."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_002",
+        "name": "run-store-contract-and-configuration",
+        "description": "A `RunStore` interface must offer `append(record)`, `read(runId)` (the record with that run ID, or undefined) and `iterate(range)` (the records whose `startedAt` lies within an inclusive range of optional `from` and `to` dates, every record without a range). `RunStoreFactory.register(type, factory)` adds a store type and `RunStoreFactory.createRunStore(config)` creates the store of a configuration's `type`; the built-in type `jsonl` is the default store (WI-0033_REQ_003). `resolveRunStoreConfig` resolves `{ type, rootDirectory }` like the chat session store configuration: from the member `runStore` (`type`, `rootDirectory`) of `config.json` in `<working directory>/.config`, then `<home>/.llm`, then the directory `LLM_CONFIG` names, each later layer winning and a `rootDirectory` given in a file resolving against the working directory, and then from the environment variables `LLM_RUN_STORE` (the type) and `LLM_RUN_STORE_ROOT` (an absolute directory), which win over every file. Without any setting the configuration is type `jsonl` with root `<home>/.llm/runs`. A configured type or root that is not a non-empty string, a relative `LLM_RUN_STORE_ROOT`, and a type no factory is registered for fail with an LlmFailure of code `CONFIGURATION_INVALID`. src/index.ts exports `RunStoreFactory`, `resolveRunStoreConfig` and the type `RunStore`.",
+        "reason": "Request: \"A RunStore interface (append, read by run ID, iterate a time range) resolved from layered config like the chat session store (src/chat-session-store.ts, src/chat-session-config.ts). Default: local append-only JSON lines under a configurable root\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_002_AC_001",
+            "description": "With a temporary home whose `.llm/config.json` sets `runStore.rootDirectory` to an absolute directory A and an `LLM_CONFIG` directory whose `config.json` sets it to B, `resolveRunStoreConfig` returns type `jsonl` and root B; with `LLM_RUN_STORE_ROOT` set to an absolute C as well it returns root C; without any configuration file or variable it returns type `jsonl` and root `<home>/.llm/runs`. A type registered with `RunStoreFactory.register` and named by `runStore.type` in the `LLM_CONFIG` file is the store a `complete` call without a `runStore` option appends its record to."
+          },
+          {
+            "id": "WI-0033_REQ_002_AC_002",
+            "description": "`resolveRunStoreConfig` throws an LlmFailure of code `CONFIGURATION_INVALID` for a relative `LLM_RUN_STORE_ROOT` and for a `runStore.type` that is an empty string or a number in a configuration file, and `RunStoreFactory.createRunStore` throws one for a type no factory is registered for."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_003",
+        "name": "jsonl-run-store",
+        "description": "The `jsonl` store must keep records as JSON lines in files under its root directory, which it creates on the first append when missing; creating the store does not touch the file system, so a root that cannot be created is a failed append. `append` validates the record against run-record/v1, rejects an invalid record without writing anything, and otherwise appends it as one line without rewriting or removing any byte already written; the store never edits or deletes a record. `read` and `iterate` validate every line they read. `read(runId)` resolves the valid record with that run ID, or undefined when no line holds it, and rejects with an error that names the file and the line number when the line that holds that run ID (a JSON object whose `runId` is that ID) is not a valid run record. `iterate` yields each valid record of its range once and, for every line it reads that is not a valid run record, JSON or not, an entry that names the file and the 1-based line number in place of a record, so an invalid line is reported and never silently skipped. One file per day is permitted.",
+        "reason": "Request: \"Default: local append-only JSON lines under a configurable root (one file per day is acceptable). Records are never edited. Records are validated when read; an invalid line is reported, not silently skipped.\" and the vision: \"every completion ... appends one durable, schema-validated record\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_003_AC_001",
+            "description": "Appending three valid records, two with `startedAt` on one UTC day and one on the next, to a store whose root does not exist yet creates the root, and the bytes of every file under the root before each append are a prefix of that file's bytes after it; `read` returns each record deep-equal to the appended one and undefined for an unknown run ID; `iterate` with a range covering only the first day yields exactly the two records of that day, and without a range all three, each once."
+          },
+          {
+            "id": "WI-0033_REQ_003_AC_002",
+            "description": "After a line that is not JSON and a JSON line holding a run ID but no `usage` are appended to a file the store wrote, `iterate` yields the valid records and two invalid-line entries that name that file and the two line numbers; `read` of the run ID on the invalid JSON line rejects with an error that names the file and that line number; and `append` of a record without `runId` rejects and leaves every file under the root byte for byte unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_004",
+        "name": "complete-and-chat-recording",
+        "description": "`complete` must append exactly one run record per call, for every outcome of its ordinary and its tool-capable path, before it returns, to `CompletionOptions.runStore` when given, otherwise to the store that `resolveRunStoreConfig` and `RunStoreFactory` give. The record's `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`, `status`, `failedAttempts`, `toolRounds` and `toolCalls` equal those of the returned response (WI-0031); `attempts` is the number of provider calls made (the response's `failedAttempts` plus `iterations`); `correctionRetries` is the number of provider calls made with a correction prompt; `stopReason` is the `decision` of the last provider response, or null when none was returned; `schemaValid` is null unless the request has an output schema and the run checked at least one provider output against it, and then true when the run returned an output that satisfies the schema and false otherwise; `errorCodes` are the codes of the response's errors in order; `tags` are `CompletionOptions.tags`, or `{}`; `inputDigest` follows WI-0033_REQ_009; and the record has no `requestName`, `requestDirectory`, `variant`, `parentRunId` or `evaluationId`. Every chat turn must append exactly one record: a turn that runs `complete` is recorded by it, and a blocked turn, which makes no call, is recorded by the chat session with the run fields of its response. `ChatFactoryCreateSessionOptions` gains `runStore` and `tags`, which every turn of the session uses.",
+        "reason": "Request: \"`complete`, `completeRequest`, chat turns, and the CLI (`llm`, `llm -c`, `llm req`, `llm summarize`) append one record per call, including failed calls.\" and the field list of the record (\"attempts and correction retries, tool rounds and calls, stop reason\", \"outcome (status, schema validity, error codes)\").",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_004_AC_001",
+            "description": "Through an injected recording store and a provider that first throws, then returns output that fails the output schema, then returns valid output (maxFailedAttempts 2, maxIterations 3), an ordinary `complete` with tags `{ team: 'a' }` appends exactly one record that validates against run-record/v1, whose `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`, `status`, `failedAttempts`, `toolRounds` and `toolCalls` equal the response's, with `attempts` 3, `correctionRetries` 1, `stopReason` `stop`, `schemaValid` true, `errorCodes` [] and `tags` `{ team: 'a' }`. A tool-capable `complete` with autoInvoke and one tool round appends exactly one record whose `toolRounds` and `toolCalls` equal the response's; one without autoInvoke that ends `tool_calls_pending` records `stopReason` `continue`; and a call without an output schema and without tags records `schemaValid` null and `tags` `{}`."
+          },
+          {
+            "id": "WI-0033_REQ_004_AC_002",
+            "description": "Each failure outcome of `complete` appends exactly one record that validates against run-record/v1 and carries the response's `runId`, `status` and error codes: `input_invalid` for a request that fails the request schema (with `provider`, `model`, `inputDigest` and `stopReason` null and `attempts` 0), `configuration_error` for a provider whose validation fails, `attempts_exhausted` for a provider that always throws (`attempts` equal to its `failedAttempts`), `output_invalid` for output that never satisfies the output schema (`schemaValid` false), and `cancelled` for a tool-capable request whose signal is aborted before the call."
+          },
+          {
+            "id": "WI-0033_REQ_004_AC_003",
+            "description": "A chat session created with a recording store and tags `{ session: 'x' }` appends exactly one record per turn for two sequential `sendUserMessage` turns, a third turn that is active and a turn sent while it is active (blocked, without interruption): four records, whose `runId`s are the four turns' response `runId`s, each with tags `{ session: 'x' }`, the blocked turn's with status `tool_calls_pending` and `provider` and `model` null."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_005",
+        "name": "complete-request-recording",
+        "description": "`completeRequest` must append exactly one run record per call, a call that rejects included, to `options.runStore` when given, otherwise to the configured store (WI-0033_REQ_002). For a call that returns, the record's `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost` equal those of its result (WI-0031_REQ_005), `status` is `success`, `attempts` is 1, `failedAttempts`, `correctionRetries` and `toolRounds` are 0, `toolCalls` is the number of tool calls returned, `stopReason` is the returned `decision`, `schemaValid` is null (completeRequest does not validate output) and `errorCodes` is []. Every record of a call carries `requestName` (the requested name), `requestDirectory` (the directory of the request bundle it loaded, or null when none was located), `variant` `{ digest }` with the digest that `resolveRequestVariant` (and `llm req <name> --dry-run`) gives for the same options whenever the call normalized its request, `inputDigest` per WI-0033_REQ_009 and `tags` from `options.tags` or `{}`. A call that rejects still rejects with the error it rejects with today; its record has its own new `runId`, the status `complete` gives that error's code (`input_invalid` for `REQUEST_INVALID` and `TASK_SCHEMA_VALIDATION_FAILED`, `configuration_error` for `CONFIGURATION_INVALID` and `SOURCE_RESOLUTION_FAILED`, `output_invalid` for the output codes, `provider_error` otherwise), `errorCodes` holding the code of the LlmFailure it rejects with (`PROVIDER_REQUEST_FAILED` for any other error), `attempts` and `failedAttempts` 1 when the provider call threw and 0 when the call failed before it, null for each of `provider`, `model`, `inputDigest` and `stopReason` that the call did not reach, and `usage` and `cost` by the rules of WI-0031_REQ_003 over the provider calls it made.",
+        "reason": "Request: \"`complete`, `completeRequest`, chat turns, and the CLI (...) append one record per call, including failed calls.\" with the identity fields \"request name and directory, variant `{ digest, name? }`\" and the dependency \"WI-0032 (variant digest to record)\".",
+        "amends": [
+          {
+            "ref": "WI-0018_REQ_001",
+            "kind": "amends",
+            "reason": "completeRequest now also appends one run record per call, a rejected call included, and its result gains the `errors` member of WI-0033_REQ_006 beside the provider result members and the WI-0031 run fields. Rejected calls still reject with the error they reject with today."
+          },
+          {
+            "ref": "WI-0031_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0031_REQ_005 lists what completeRequest returns; its result also holds `errors` (empty unless the run record could not be written, WI-0033_REQ_006), and every call, a rejected one included, appends a run record. Rejections stay unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_005_AC_001",
+            "description": "Two `completeRequest` calls for one request bundle with different parameter values, through an injected provider and recording store, with tags `{ ci: '1' }`, each append exactly one record that validates against run-record/v1 with the result's `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost`, `status` `success`, `attempts` 1, `stopReason` the provider's decision, `schemaValid` null, `requestName` the bundle name, `requestDirectory` the bundle's directory and `tags` `{ ci: '1' }`; both records carry the same `variant.digest`, equal to the `digest` of `resolveRequestVariant` for the same request, while their `inputDigest`s differ."
+          },
+          {
+            "id": "WI-0033_REQ_005_AC_002",
+            "description": "A `completeRequest` call whose parameters fail validation rejects with the error code and message it rejects with today, makes no provider call and appends exactly one record with status `configuration_error`, `errorCodes` [`CONFIGURATION_INVALID`], `requestName` and `requestDirectory` set, `provider`, `model` and `inputDigest` null and `attempts` 0; a call whose provider throws rejects as today and appends exactly one record with status `provider_error`, `attempts` 1, `failedAttempts` 1 and `variant.digest` set; and a call for a request name that no configured directory holds rejects as today and appends exactly one record with `requestDirectory` null."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_006",
+        "name": "store-failure-reported",
+        "description": "When the run store cannot be resolved or its `append` fails, the call must still return its completion result unchanged (status, output, counters and run fields) and report the failure as one added entry of the response's `errors` (`complete` and every chat turn), or of the `errors` member that `completeRequest`'s result gains (empty when the record was appended): code `SOURCE_RESOLUTION_FAILED` with phase `source-resolution` for a failed append, and code `CONFIGURATION_INVALID` with phase `configuration` for a store that cannot be resolved, each with a message that names the run store; the response keeps validating against response/v2, at most 10 errors included. `llm req` and `llm summarize` add `completeRequest`'s `errors` to the response/v2 envelope they print, and every CLI command keeps its exit status. A call that rejects keeps its rejection, so a failed append of its record is not reported.",
+        "reason": "Request: \"A store write failure is reported in the response errors and does not lose the completion result.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_006_AC_001",
+            "description": "With an injected store whose `append` rejects, `complete` returns status `success` with the provider's output and exactly one error, `{ code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }` with a message containing `run store`, and the response validates against response/v2; `completeRequest` returns the provider's content with that one error in `errors`, and `errors` [] when the append succeeds; with `LLM_RUN_STORE` naming an unregistered type and no `runStore` option, `complete` returns `success` with its output and exactly one `CONFIGURATION_INVALID` error; and `llm req <name> --format=full` with `LLM_RUN_STORE_ROOT` naming a regular file prints a response/v2 envelope with status `success`, the model text and the `SOURCE_RESOLUTION_FAILED` error, and exits 0."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_007",
+        "name": "caller-tags",
+        "description": "Callers must be able to attach tags: `CompletionOptions.tags` (string keys to string values, which `CompleteRequestOptions` inherits) and the chat session option `tags` are written to the `tags` of the records of those calls, and the CLI takes a repeatable `--tag key=value` on `llm <request.json>`, `llm -p`, `llm <prompt>`, `llm -c`, `llm req` and `llm summarize`, splitting each value at its first `=` into a key and a value and writing every pair to the record of that invocation. A `--tag` value without `=`, one with an empty key, and a key given twice are usage errors (exit 2) that append no record.",
+        "reason": "Request: \"Callers attach tags: `CompletionOptions.tags` and repeatable `--tag key=value` on the CLI.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_007_AC_001",
+            "description": "`complete` and `completeRequest` given `tags`, a chat session given `tags`, and each of the six CLI completion commands given `--tag team=core --tag run=7` append records whose `tags` equal the given map, `{ team: 'core', run: '7' }` for the CLI."
+          },
+          {
+            "id": "WI-0033_REQ_007_AC_002",
+            "description": "`llm -p hello --tag novalue`, `llm -p hello --tag =x` and `llm -p hello --tag a=1 --tag a=2` each exit 2 with a usage error, start no provider and append no record."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_008",
+        "name": "cli-recording",
+        "description": "Every invocation of `llm <request.json>`, `llm -p`, `llm <prompt>` (which continues the `LLM_CHAT_ID` session), `llm -c`, `llm req` and `llm summarize` that passes argument parsing must append exactly one run record, whatever its outcome: the `complete`, chat turn or `completeRequest` it runs appends it, and a command that fails before running one appends it itself, with the `status` and error codes of the JSON error object it prints, the invocation's tags, `requestName` when it names a request, and null `provider`, `model`, `inputDigest`, `stopReason` and `schemaValid`. `llm --help`, `llm --version`, `llm req -h`, `llm req <name> -h`, `llm req <name> --dry-run` and an argument usage error (exit 2) append none.",
+        "reason": "Request: \"the CLI (`llm`, `llm -c`, `llm req`, `llm summarize`) append one record per call, including failed calls.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_008_AC_001",
+            "description": "With the fake claude CLI and `LLM_RUN_STORE_ROOT` naming a temporary root, `llm <request.json>`, `llm -p <prompt>`, `llm -c <prompt>`, `llm <prompt>` with the `LLM_CHAT_ID` of that `llm -c` session, `llm req <name>` and `llm summarize --content <text>`, each with `--format=full`, each add exactly one record to the store, whose `runId` equals the `runId` of the envelope that invocation printed; the `llm req` record's `requestName` is the request's name and the `llm summarize` record's is `summarize`."
+          },
+          {
+            "id": "WI-0033_REQ_008_AC_002",
+            "description": "`llm <prompt>` without `LLM_CHAT_ID` adds exactly one record with status `configuration_error`; `llm <missing>.json` adds exactly one with status `input_invalid`; `llm req <name>` with parameters that fail validation adds exactly one record, not two, with status `configuration_error`; and `llm --help`, `llm req <name> --dry-run` and `llm -p` without a prompt add none."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_009",
+        "name": "input-digest-without-content",
+        "description": "`inputDigest` must be the lowercase hexadecimal SHA-256 of the canonical serialization of WI-0032_REQ_002 of the object `{ parameters, files }`: `files` lists, for each file given to the provider in order, `{ name, sha256 }` with the SHA-256 of the file's content (never its path), and `parameters` is the constructed parameter object for a request run (`completeRequest`, `llm req`, `llm summarize`) and the object `{ task, messages }` of the request's task and messages for a `complete` call or chat turn. It is null when the call failed before its inputs were resolved. A record holds no parameter value, task, message, file content, output or credential, only their digest.",
+        "reason": "Request: \"inputs (`inputDigest` over parameters and files; no content)\" and the constraint \"Run records store digests, not content, unless a data policy says otherwise.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_009_AC_001",
+            "description": "For a `completeRequest` call with parameters `{ topic: 'alpha' }` (a bundle without defaults) and one explicit file, the record's `inputDigest` equals the SHA-256 of the text `{\"files\":[{\"name\":\"<file name>\",\"sha256\":\"<SHA-256 of its content>\"}],\"parameters\":{\"topic\":\"alpha\"}}`; a second call with the same inputs records the same digest, while a call with `topic` `beta` and a call with the same file name but other content each record a different one; two `complete` calls with the same task record equal digests and a call with another task a different one."
+          },
+          {
+            "id": "WI-0033_REQ_009_AC_002",
+            "description": "With one marker string in a parameter value, one in the content of a file, one in the provider's output and one in the request's credentials (`apiKey`), none of the markers appears anywhere in the files under the store root after a `completeRequest` call and a `complete` call whose task holds the parameter marker."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_010",
+        "name": "test-store-isolation",
+        "description": "`npm test` must keep run records out of the user's home: a module that the test scripts of package.json load before every test file sets `LLM_RUN_STORE` to `jsonl` and `LLM_RUN_STORE_ROOT` to a temporary directory it creates, which the processes the tests spawn inherit, and removes it when the process exits; tests that inspect records use their own temporary roots or injected stores.",
+        "reason": "Request: \"Tests use a temporary store root; no test writes to the user's home.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_010_AC_001",
+            "description": "In a test file run by `npm test`, `LLM_RUN_STORE_ROOT` is an absolute path inside the system temporary directory and outside `HOME`, `resolveRunStoreConfig()` without options returns it as the root, and a `complete` call without a `runStore` option adds its record under it."
+          },
+          {
+            "id": "WI-0033_REQ_010_AC_002",
+            "description": "`npm test` run with `HOME` set to a new empty temporary directory exits 0 and leaves no `.llm` directory in it."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_011",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: the run record and its schema schemas/run-record/v1/run-record.schema.json; that `complete`, `completeRequest`, every chat turn and the CLI completion commands append one record per call, failed calls included; the `RunStore` interface and `RunStoreFactory`; the configuration member `runStore` and the variables `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT`; the default store (append-only JSON lines under `~/.llm/runs`, records never edited, validated when read, invalid lines reported); that a store failure is reported in the response errors without losing the result; and tags (`CompletionOptions.tags` and `--tag key=value`). README.md's \"Library API\" lists every new root export in the experimental tier. `llm --help` names `--tag` and the run record in a line that does not start with `llm `, so its usage lines stay unchanged. requests/README.md gains one passage after the `llm req` CLI form, with no line that starts with `llm req `, saying that `llm req`, `llm summarize` and `completeRequest` append one run record per call and accept `--tag key=value` (`tags` in the library), and that completeRequest's result holds `errors`, which reports a failed run-record write; when the declared return type of completeRequest changes textually because of `errors`, its `completeRequest` signature in requests/README.md follows it; its other passages and requests/decisions.md stay unchanged.",
+        "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\"",
+        "amends": [
+          {
+            "ref": "WI-0032_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_006 amended WI-0029_REQ_004_AC_003, which limits the changes to requests/README.md, to admit the --dry-run passages. requests/README.md now also gains one passage on the run record that llm req, llm summarize and completeRequest append and on --tag, because recording and tags are user-visible behavior of llm req; its other passages and requests/decisions.md stay unchanged."
+          },
+          {
+            "ref": "WI-0031_REQ_007",
+            "kind": "amends",
+            "reason": "WI-0031_REQ_007 admits the completeRequest passage of requests/README.md and keeps every other passage. requests/README.md now also gains one passage on the run record and --tag after the llm req CLI form; requests/decisions.md stays unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_011_AC_001",
+            "description": "README.md and SKILL.md each contain `schemas/run-record/v1/run-record.schema.json`, `RunStore`, `runStore`, `LLM_RUN_STORE_ROOT`, `~/.llm/runs` and `--tag`, and README.md contains `CompletionOptions.tags` or `tags`; the output of `llm --help` contains `--tag` and `run record`; and requests/README.md contains `--tag` and `run record` between its line that starts with `llm req <request-name> ` and its next `## ` heading."
+          }
+        ]
+      },
+      {
+        "id": "WI-0033_REQ_012",
+        "name": "existing-behavior",
+        "description": "Apart from the appended records, the reported store failures and the `--tag` option, `complete`, chat sessions, `completeRequest` and the CLI keep their results, output and exit statuses, and the existing test suite passes with only the test changes this plan names.",
+        "reason": "At most one criterion that existing behavior is otherwise unchanged (planning rule), within the request's \"does not lose the completion result\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0033_REQ_012_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0033/; schemas/response/, schemas/request/, schemas/variant/, requests/decisions.md, requests/summarize/, src/cli/request-help.ts and the provider modules are unchanged; and no assertion of an existing test changes except the pinned root export list of tests/library-api.test.ts, the confirmed requests/README.md line ranges of tests/request-directories.test.ts and, only when adding `errors` changes the generated declaration of completeRequest, the declaration regex of WI-0022-10000000_TC-PACKAGE-GATES in tests/request-integration.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0033/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a new schema, a run store with its configuration, new optional options (`tags`, `runStore`), the `--tag` option, new experimental root exports and an `errors` member on completeRequest's result, and makes every call append a record to the local run store. No existing field, option, status or schema changes incompatibly.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

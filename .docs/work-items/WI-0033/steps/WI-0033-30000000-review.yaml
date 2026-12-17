@@ -1,0 +1,144 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0033
+taskUid: WI-0033-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0033-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review run records and the run store
+objective: Independently review the WI-0033 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0018, WI-0031 and WI-0032 it amends.
+references:
+  required:
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0033/steps/WI-0033-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0033/steps/WI-0033-20000000-implementation.yaml
+  - src/types.ts
+  - src/complete.ts
+  - src/chat.ts
+  - src/request.ts
+  - src/index.ts
+  - src/cli/arguments.ts
+  - src/cli/request-command.ts
+  - src/cli/chat-command.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0018/work-item.json
+  - .docs/work-items/WI-0031/work-item.json
+  - .docs/work-items/WI-0032/work-item.json
+  - requests/README.md
+  - requests/decisions.md
+  - package.json
+dependsOn:
+- WI-0033-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0033/steps/WI-0033-30000000-review.yaml
+  commitSubject: 'WI-0033: review(runs): inspect run records and the run store'
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0033
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the run-record schema, the run store and its configuration, the recording in complete, chat, completeRequest and the CLI, the tags, the store-failure errors, the input digest, the test isolation, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0033-20000000
+      result:
+        ref: WI-0033-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0033_REQ_001 to WI-0033_REQ_003 hold:
+
+        - run-record/v1 is closed, has exactly the required and optional members stated, and holds no content member;
+
+        - the RunStore contract, RunStoreFactory and resolveRunStoreConfig follow the chat session store pattern, with the stated layers, variables, default and errors;
+
+        - the jsonl store validates before appending, only appends, never rewrites, and reports every invalid line it reads with file and line instead of skipping it.'
+      purpose: Verify the contract and the store.
+      required: true
+      evidenceRefs:
+      - WI-0033-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0033_REQ_004 to WI-0033_REQ_009 hold:
+
+        - complete, every chat turn (the blocked one included), completeRequest (rejected calls included) and every CLI completion invocation append exactly one record, with no double recording between the CLI and the library;
+
+        - record fields equal the response or result, with the stated attempts, correctionRetries, stopReason, schemaValid and errorCodes rules, the dry-run variant digest and the bundle directory for request runs;
+
+        - a store failure keeps the result and adds exactly one error with an existing code, rejections are unchanged;
+
+        - tags reach the record from the library options and --tag, malformed --tag is a usage error;
+
+        - inputDigest follows the formula over parameters and file-content digests, and no content, output or credential reaches the store.'
+      purpose: Verify the recording, tags, failure reporting and input digest.
+      required: true
+      evidenceRefs:
+      - WI-0033-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0033_REQ_010 to WI-0033_REQ_012 hold:
+
+        - the npm test scripts load the run-store guard, which points the default store at a temporary root, and the recorded run with an empty temporary HOME leaves no .llm directory;
+
+        - README.md (with the Library API tiers), SKILL.md, the help and the one added requests/README.md passage describe the behavior, the llm req usage lines, requests/decisions.md and src/cli/request-help.ts are unchanged;
+
+        - the changes to existing tests are only the pinned export entries, the confirmed-range re-pin and, when the completeRequest declaration changed, its regex re-pin, carry no new marker, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+
+        - tests reach no real provider, network, HOME or user configuration, and the gates pass.'
+      purpose: Verify test isolation, documentation, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0033-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0033-20000000#result/implementation
+      purpose: Inspect the schema, the store, the recording paths, the CLI, the guard, the documentation, the tests and the recorded fail-before runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify concurrent multi-process appends or a real provider.
+    - id: NON-002
+      statement: Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires requests/README.md to describe behavior as implemented, which confirms exactly the added run-record passage and nothing beyond it, as for WI-0031 and WI-0032.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0033/steps/WI-0033-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
