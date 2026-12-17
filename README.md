@@ -974,6 +974,18 @@ whose `runId` names no run of the records is ignored; without signals every grou
 `metrics: {}`), with `percentile(values, p)` (nearest rank, `null` for an
 empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
 
+### Reference consumer flow
+
+[`samples/consumer-measurement.mjs`](samples/consumer-measurement.mjs) is the reference consumer flow: the
+measurement loop a program that uses llm follows, working provider-free. It runs a request of its own request
+directory, `samples/consumer-requests/`, with `completeRequest` and tags under two variants (two `settings.model` values)
+and a scripted provider (`llm/testing`), records a consumer quality signal for the `runId` of each call with
+`recordSignal`, selects the runs by their tag with `selectRuns`, and reads the per-variant summary with
+`summarizeRuns(records, 'variant', signals)`, whose groups hold the `consumer.accepted` metric. It passes a run store
+of its own, in a temporary directory that it removes at its end, to every call, so a standalone run writes nothing to the
+configured run store, and it prints one JSON line `{ sample, ok, feature, assertions }`. `tests/samples.test.ts` runs
+it.
+
 ## Evaluation sets: `llm eval`
 
 A request bundle may ship fixed evaluation cases: the directory
