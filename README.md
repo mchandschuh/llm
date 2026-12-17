@@ -422,6 +422,74 @@ llm -p 'Say hello.' --tag team=core --tag run=7
 `tests/support/run-store-guard.ts`, which sets `LLM_RUN_STORE` and
 `LLM_RUN_STORE_ROOT`, so no test writes into `~/.llm/runs`.
 
+### Listing runs: `llm runs`
+
+`llm runs` lists the runs of the configured run store, newest first, and
+`llm runs show <run-id>` prints one record. Both read the store that
+`resolveRunStoreConfig()` selects (`LLM_RUN_STORE_ROOT` and the `runStore`
+configuration apply as for every command) and only read it: they append no
+record, create no file or directory, and change no byte. A root that does not
+exist holds no runs and stays absent. They start no provider.
+
+```text
+llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
+         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
+llm runs show <run-id>
+llm runs -h
+```
+
+`runs` as the first argument selects the command before any other argument is
+read, so `llm runs` lists runs and no longer continues the `LLM_CHAT_ID` session
+with the prompt `runs` (every other bare prompt continues it as before).
+Each option takes its value as the next argument or after `=`, and every option
+but `--tag` may be given once. A run is listed when it matches every given
+option:
+
+| Option | Matches the runs whose |
+| --- | --- |
+| `--request <name>` | `requestName` equals the name |
+| `--variant <digest-or-name>` | `variant.digest` or `variant.name` equals the value |
+| `--model <m>`, `--provider <p>`, `--status <s>` | `model`, `provider` or `status` equals the value |
+| `--tag key=value` | `tags` hold that pair; repeat the option to require several pairs (split at the first `=`, the key is not empty and not repeated) |
+| `--since <time>`, `--until <time>` | `startedAt` is at or after, or at or before, the time (both ends are inclusive) |
+| `--limit <n>` | only the `n` newest of the matching runs are listed; a positive integer |
+
+A run without the member an option names (no `requestName`, a `null` provider,
+no `variant`) matches no filter on that member. A time is an ISO 8601 date or
+timestamp (`2026-06-01`, `2026-06-01T10:00:00Z`, `2026-06-01T10:00:00+02:00`; UTC
+when it has no offset) or a duration back from the time of the command: a
+positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `24h` or
+`7d`.
+
+`--format=table` (the default) prints a header line (`RUN_ID`, `STARTED_AT`,
+`STATUS`, `REQUEST`, `PROVIDER`, `MODEL`, `DURATION_MS`) and one line per run,
+a missing value written `-`; with no match it prints the header alone.
+`--format=jsonl` prints each run record as stored, one JSON object per line, and
+nothing when no run matches. `llm runs show <run-id>` prints the record with that
+run ID as JSON. Exit statuses: `0` success; `1` when the store holds a line that
+is not a valid run record (the valid runs are still listed, and a line on stderr
+names the file and the line number of each invalid line), when `show` finds no
+record with the ID (the JSON error envelope with status `input_invalid`, code
+`REQUEST_INVALID`; a line that holds the ID but is invalid gives
+`configuration_error`, `SOURCE_RESOLUTION_FAILED`, with a message that names the
+file and the line), or when the run store cannot be resolved (`configuration_error`,
+`CONFIGURATION_INVALID`); `2` for a usage error (the JSON error envelope on
+stderr, nothing on stdout): an unknown option, an option without a value, a
+repeated option other than `--tag`, a `--limit`, `--since`, `--until` or
+`--format` value that is not accepted, a `--since` after the `--until`, a
+`--tag` value without `=` or with an empty key, a further argument, and a missing
+or extra run ID for `show`. `llm runs -h` prints this usage without reading a
+store.
+
+The filter is a library function that later summaries and exports share:
+`selectRuns(store, filter)` reads `store.iterate` and resolves to `{ runs,
+invalid }`, the matching records newest first (at most `filter.limit`) and every
+invalid-line entry the store reported, whatever the filter. The members of
+`RunFilter` are `requestName`, `variant`, `model`, `provider`, `status`, `tags`,
+`since` and `until` (Dates, inclusive, also passed to the store as its range) and
+`limit`. `parseRunTime(text, now)` returns the Date of a time text as above, or
+`undefined`.
+
 ## Library API
 
 The package root (`import ... from 'llm'`, built as `dist/index.js` and
@@ -486,6 +554,7 @@ carry.
   `RunStoreFactory`, `RunStoreFactoryFunction`, `RunStoreConfig`,
   `RunStoreTimeRange`, `RunStoreEntry`, `InvalidRunRecordLine`,
   `resolveRunStoreConfig`, `RunStoreConfigResolutionOptions`
+- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunSelection`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

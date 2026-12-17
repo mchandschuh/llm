@@ -15,6 +15,8 @@ export { RUN_RECORD_SCHEMA } from './run-record.js';
 export type { RunRecord } from './run-record.js';
 export { RunStoreFactory } from './run-store.js';
 export type { InvalidRunRecordLine, RunStore, RunStoreConfig, RunStoreEntry, RunStoreFactoryFunction, RunStoreTimeRange } from './run-store.js';
+export { selectRuns, parseRunTime } from './run-filter.js';
+export type { RunFilter, RunSelection } from './run-filter.js';
 export { resolveRunStoreConfig } from './run-store-config.js';
 export type { RunStoreConfigResolutionOptions } from './run-store-config.js';
 export { LlmFailure } from './errors.js';

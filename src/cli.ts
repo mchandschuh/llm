@@ -6,7 +6,8 @@ import { runAgentCommand } from './cli/agent-command.js';
 import { runSummarizeCommand } from './cli/summarize-command.js';
 import { runRequestCommand } from './cli/request-command.js';
 import { runRequestHelpCommand } from './cli/request-help.js';
-import { printAgentHelp, printHelp, packageVersion } from './cli/help.js';
+import { runRunsListCommand, runRunsShowCommand } from './cli/runs-command.js';
+import { printAgentHelp, printHelp, printRunsHelp, packageVersion } from './cli/help.js';
 import { printUsageError } from './cli/output.js';
 import { boundedMessage } from './errors.js';
 import { recordInvocationFailure } from './run-store.js';
@@ -26,7 +27,10 @@ export async function main(args: readonly string[] = process.argv.slice(2)): Pro
     return 1;
   }
   if (parsed.command === 'agent-help') return printAgentHelp();
+  if (parsed.command === 'runs-help') return printRunsHelp();
   if (parsed.exitCode !== undefined) return printUsageError(parsed.usageError);
+  if (parsed.command === 'runs') return runRunsListCommand({ list: parsed.runsList! });
+  if (parsed.command === 'runs-show') return runRunsShowCommand({ runId: parsed.runId! });
   if (parsed.command === 'prompt') return runPromptCommand({ prompt: parsed.prompt!, debug: parsed.debug, format: parsed.format, tags: parsed.tags });
   if (parsed.command === 'chat') return runChatCommand({ prompt: parsed.prompt!, chatId: parsed.chatId, continuation: false, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, tags: parsed.tags });
   if (parsed.command === 'continue') return runChatCommand({ prompt: parsed.prompt!, continuation: true, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, tags: parsed.tags });
