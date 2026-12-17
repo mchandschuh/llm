@@ -103,7 +103,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -246,4 +246,193 @@ task:
     - 'Documentation (WI-0043_REQ_007). Add a `llm runs prune` usage line to printHelp in src/cli/help.ts (a new line that does not start with `llm req ` or `llm summarize `) and the prune usage and options to the `llm runs -h` text. Describe dataPolicy, storeContent, redact, dataPolicies and its precedence, that only request runs store content, run-record/v3 and when it is written, llm runs prune with its options, output lines and exit statuses, and runStore.retention in README.md (with the new exports in the experimental tier of "Library API") and SKILL.md. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12): the request, committed to master by the repository owner, confirms exactly one passage at the end of the section "Request defaults and parameter defaults" that describes dataPolicy, its storeContent values, redact and the configured dataPolicies; add that passage and nothing else, and do not change requests/decisions.md.'
     - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the new root exports to PINNED_ROOT_EXPORTS (pinned-list entries). tests/request-directories.test.ts: unless the insertion anchor of the new requests/README.md passage already lies in a confirmed range, add its baseline line range to the `confirmed` list of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, as WI-0031 and WI-0032 did (a re-pin). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0043_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
     - Record fail-before evidence for WI-0043-10000000_TC-CONTENT-LEVELS, WI-0043-10000000_TC-PRUNE-CLI and WI-0043-10000000_TC-PRUNE-STORE against master. Run the gates after the final edit and record the verification.tests entry for WI-0043-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'A request''s data policy (`dataPolicy: { storeContent: none|inputs|outputs|all, redact? }` in its defaults.json, or a `dataPolicies` entry for its name in the layered configuration, which wins while the bundle redact names stay redacted) decides whether the run record of completeRequest, `llm req` and `llm summarize` holds the constructed parameters (without the redacted names) and/or the returned output; under the default `none` the record is the run-record/v1 (or v2) record of WI-0033 and WI-0039 unchanged, with content it is a run-record/v3 record (schemas/run-record/v3: run-record/v2 plus the optional `content`), which the jsonl store validates by the version each record names and stores and reads beside v1 and v2. `llm runs prune [--older-than <duration>] [--dry-run]` removes the run records and signals older than the cutoff through the optional RunStore `prune`, or with --dry-run only counts them, and prints the counts; `runStore.retention` is its default duration. README.md, SKILL.md, one requests/README.md passage and the help describe it. complete calls, chat turns, run-record/v1, v2, signal/v1, the response, request and variant schemas, variantDigest, the providers and every other command are unchanged.'
+      changes:
+      - id: WI-0043-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-001
+        summary: 'Added schemas/run-record/v3/run-record.schema.json: run-record/v2 with the v3 `$id` and `schema` const and the optional closed `content` (`parameters` an object, `output` a string or null), with examples (a minimal record, a record with a variant, a record whose content holds parameters and output) and x-negativeExamples (the v1 and v2 identifiers, an undefined content member, parameters that are not an object, a non-string output). schemas/run-record/v1/ and v2/ are untouched.'
+        paths:
+        - schemas/run-record/v3/run-record.schema.json
+      - id: WI-0043-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-001
+        - WI-0043-20000000_OBJ-005
+        summary: src/run-record.ts adds RUN_RECORD_V3_SCHEMA, RunRecordContent and RunRecordV3 and widens RunRecord to the three versions with the optional `content`; src/schema.ts compiles run-record/v3 and runRecordVersion and runRecordProblems pick the validator by the `schema` a record names (v1, v2, v3), so the jsonl store validates append, read and iterate against the version of each record; src/run-store.ts adds the optional RunStore method `prune(cutoff, options)` with RunStorePruneOptions and RunStorePruneResult and its jsonl implementation, which plans every day file and signal file first, counts the valid records whose startedAt and the valid signals whose recordedAt is before the cutoff, keeps every other line (invalid lines included), and without dryRun rewrites a file that keeps lines through a temporary file and a rename in the same directory and removes a file left with no line.
+        paths:
+        - src/run-record.ts
+        - src/schema.ts
+        - src/run-store.ts
+      - id: WI-0043-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-002
+        - WI-0043-20000000_OBJ-003
+        - WI-0043-20000000_OBJ-004
+        summary: 'New src/data-policy.ts: parseDataPolicy checks the shape (closed object, storeContent none|inputs|outputs|all, redact an array of non-empty strings), resolveDataPolicy takes the bundle dataPolicy and the entry for the request name of the last configuration layer that has one (a configured entry replaces an earlier layer entry, its storeContent replaces the bundle storeContent, the bundle redact names stay beside the configured ones), none without either, and contentUnderPolicy builds `content` (a copy of the constructed parameters without the redacted top-level names under inputs and all, the returned content under outputs and all). src/run-store-config.ts exports readConfigurationLayers (the layers of resolveRunStoreConfig, which still returns the same type and root) and resolveRunStoreRetention (`runStore.retention` of the last layer that sets it). src/request.ts loads a bundle through a LoadObserver, resolves the policy in completeRequest right after the defaults load (so an invalid policy rejects with CONFIGURATION_INVALID before parameters are constructed and before any provider call, and resolveRequestVariant and the dry-run never read it) and records the constructed parameters and the returned content: a record with content is a run-record/v3 document with the same members, the variant included; a call without a resolved policy, under none, or without content to store writes the record it wrote before. inputDigest is still computed over the whole parameter object.'
+        paths:
+        - src/data-policy.ts
+        - src/run-store-config.ts
+        - src/request.ts
+      - id: WI-0043-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-005
+        - WI-0043-20000000_OBJ-006
+        - WI-0043-20000000_OBJ-007
+        summary: '`llm runs prune [--older-than <duration>] [--dry-run]`: src/cli/arguments.ts parses `runs prune` (RUNS_PRUNE_USAGE, RunsPruneArguments; --older-than as the next argument or after =, --dry-run a flag, each once, an unknown option, a further argument, a missing value and a value that is not a duration are usage errors through the existing exit-2 envelope); src/run-filter.ts adds parseRunDuration (the relative form of parseRunTime, no ISO form); src/cli/runs-command.ts adds runRunsPruneCommand, which takes the duration from --older-than or runStore.retention (neither: usage error, exit 2; an invalid retention, an unresolvable store, a store without prune: CONFIGURATION_INVALID envelope, exit 1), computes the cutoff from the time of the command and prints the one line `Removed|Would remove <n> run records and <m> signals older than <ISO cutoff>.`; src/cli.ts dispatches it; src/cli/help.ts adds the usage line to `llm --help` and the usage, options and exit statuses to `llm runs -h`, keeping the lines both printed before.'
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/runs-command.ts
+        - src/cli.ts
+        - src/run-filter.ts
+        - src/cli/help.ts
+      - id: WI-0043-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-001
+        - WI-0043-20000000_OBJ-005
+        - WI-0043-20000000_OBJ-007
+        summary: src/index.ts exports RUN_RECORD_V3_SCHEMA, RunRecordV3, DataPolicy, RunStorePruneOptions and RunStorePruneResult.
+        paths:
+        - src/index.ts
+      - id: WI-0043-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-007
+        summary: 'README.md (run-record/v3 beside v1 and v2, new subsections "Data policies" and "Pruning runs: `llm runs prune`", the append-only paragraph, the retention, and the new exports in the experimental tier of "Library API"), SKILL.md (the data policy, run-record/v3, `llm runs prune`, retention) and one passage at the end of the section "Request defaults and parameter defaults" of requests/README.md describe the behavior as implemented. requests/decisions.md is unchanged.'
+        paths:
+        - README.md
+        - SKILL.md
+        - requests/README.md
+      - id: WI-0043-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0043-20000000_OBJ-001
+        - WI-0043-20000000_OBJ-002
+        - WI-0043-20000000_OBJ-003
+        - WI-0043-20000000_OBJ-004
+        - WI-0043-20000000_OBJ-005
+        - WI-0043-20000000_OBJ-006
+        - WI-0043-20000000_OBJ-007
+        - WI-0043-20000000_OBJ-008
+        summary: 'Added the fourteen marked tests of tests/data-policies.test.ts. Pinned-list entries and a re-pin, no marker and no title change: PINNED_ROOT_EXPORTS of tests/library-api.test.ts gains DataPolicy, RUN_RECORD_V3_SCHEMA, RunRecordV3, RunStorePruneOptions and RunStorePruneResult; the `confirmed` list of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts gains [116, 116], the baseline anchor line of the new requests/README.md passage. No other assertion of an existing test changed.'
+        paths:
+        - tests/data-policies.test.ts
+        - tests/library-api.test.ts
+        - tests/request-directories.test.ts
+      testImplementations:
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-SCHEMA-V3
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-SCHEMA-V3 run-record/v3 accepts the run-record/v2 members plus content and rejects what it does not define
+        traceMarker: WI-0043-10000000_TC-SCHEMA-V3
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-STORE-V3
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-STORE-V3 the jsonl store appends, reads and iterates v1, v2 and v3 records alike
+        traceMarker: WI-0043-10000000_TC-STORE-V3
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-SOURCES
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-POLICY-SOURCES the data policy comes from the bundle or the configured entry for its name, the later layer and the configuration winning, outside the variant
+        traceMarker: WI-0043-10000000_TC-POLICY-SOURCES
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-INVALID
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-POLICY-INVALID an invalid data policy rejects before any provider call
+        traceMarker: WI-0043-10000000_TC-POLICY-INVALID
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-LEVELS
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-CONTENT-LEVELS none, inputs, outputs and all decide the record version and its content, also for a call that rejects
+        traceMarker: WI-0043-10000000_TC-CONTENT-LEVELS
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-CLI
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-CONTENT-CLI llm req and llm summarize store content under their policies, llm -p never does
+        traceMarker: WI-0043-10000000_TC-CONTENT-CLI
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-REDACTION
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-REDACTION redacted parameter names are never stored, from the bundle or the configured entry, and inputDigest is unchanged
+        traceMarker: WI-0043-10000000_TC-REDACTION
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-CLI
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-PRUNE-CLI llm runs prune removes records and signals older than the cutoff and --dry-run only counts them
+        traceMarker: WI-0043-10000000_TC-PRUNE-CLI
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-REFUSED
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-PRUNE-REFUSED invalid prune arguments, an unresolvable store and a store without prune change nothing
+        traceMarker: WI-0043-10000000_TC-PRUNE-REFUSED
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-STORE
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-PRUNE-STORE the jsonl prune keeps what is at or after the cutoff in a file that straddles it, and keeps invalid lines
+        traceMarker: WI-0043-10000000_TC-PRUNE-STORE
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-RETENTION the configured retention is the default duration of prune, --older-than wins, and nothing else removes
+        traceMarker: WI-0043-10000000_TC-RETENTION
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION-REFUSED
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-RETENTION-REFUSED prune without a duration is a usage error and an invalid retention a configuration error
+        traceMarker: WI-0043-10000000_TC-RETENTION-REFUSED
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-HELP
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-HELP llm --help and llm runs -h document llm runs prune and keep their lines
+        traceMarker: WI-0043-10000000_TC-HELP
+      - testCaseRef: WI-0043-10000000#test-case/WI-0043-10000000_TC-DOCUMENTATION
+        path: tests/data-policies.test.ts
+        selector: WI-0043-10000000_TC-DOCUMENTATION README.md, SKILL.md and requests/README.md name data policies, run-record/v3, prune and retention
+        traceMarker: WI-0043-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0043-20000000_OBJ-001
+      - WI-0043-20000000_OBJ-002
+      - WI-0043-20000000_OBJ-003
+      - WI-0043-20000000_OBJ-004
+      - WI-0043-20000000_OBJ-005
+      - WI-0043-20000000_OBJ-006
+      - WI-0043-20000000_OBJ-007
+      - WI-0043-20000000_OBJ-008
+      tests:
+      - id: WI-0043-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs: &id001
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-SCHEMA-V3
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-STORE-V3
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-SOURCES
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-INVALID
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-LEVELS
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-CLI
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-REDACTION
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-CLI
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-REFUSED
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-STORE
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION-REFUSED
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-HELP
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/data-policies.test.ts (against a `git archive master` copy at 454b9ab in .claude/.scratch/WI-0043/base2, with the final test file copied in; a second run with only schemas/run-record/v3/ copied in as well)
+        status: passed
+        result: 'Fail-without-change proof against unchanged master source (outputs .claude/.scratch/WI-0043/implementer-fail-before-final.txt and implementer-fail-before-schema-only.txt): 14 tests, 14 failed, none passed, with and without the v3 schema file. Reasons: SCHEMA-V3 fails with ENOENT on the missing schema file, and with only the file present on the missing RUN_RECORD_V3_SCHEMA export; STORE-V3 fails because the store rejects a v2 record with `variant.selection` and a v3 record as invalid run-record/v1 documents; POLICY-SOURCES, CONTENT-LEVELS, CONTENT-CLI and REDACTION fail on the record: the bundle policy and the configured entries are ignored, so every record is run-record/v1 without content; POLICY-INVALID fails because a bundle with `storeContent: some` does not reject; PRUNE-CLI, PRUNE-REFUSED, RETENTION and RETENTION-REFUSED fail because `llm runs prune` is a usage error (the base parses `prune` as an unexpected argument); PRUNE-STORE fails with `store.prune is not a function`; HELP fails on the missing `llm runs prune` usage line; DOCUMENTATION on the missing `dataPolicy` in README.md. The named cases CONTENT-LEVELS, PRUNE-CLI and PRUNE-STORE therefore fail on the absent behavior. An earlier run against the pre-rebase base 58c2f15 (implementer-fail-before.txt) failed 14 of 14 as well.'
+      - id: WI-0043-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs: *id001
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/data-policies.test.ts
+        status: passed
+        result: 'All 14 tests passed after the change (tests 14, pass 14, fail 0). The expected help lines of TC-HELP (PREVIOUS_USAGE_LINES and PREVIOUS_RUNS_HELP_LINES) were compared with the `--help` and `runs -h` output of the unchanged master source (454b9ab): both arrays equal it line for line.'
+      - id: WI-0043-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0043-10000000#test-case/WI-0043-10000000_TC-SCOPE-AND-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only master...HEAD; git diff master...HEAD -- schemas/run-record/v1/ schemas/run-record/v2/ schemas/signal/ schemas/response/ schemas/request/ schemas/variant/ src/variant.ts requests/decisions.md requests/summarize/ src/cli/request-help.ts tests/request-help.test.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts; git diff master...HEAD -- tests/'
+        status: passed
+        result: 'After the final code edit and the rebase onto master 454b9ab (WI-0037 landed; the rebase stopped on two conflicts, the run-filter import of src/cli/arguments.ts and the experimental run-record list of README.md "Library API", each resolved by keeping both sides), each gate through STATE gate-run in the worktree: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 391, pass 391, fail 0; outputs .claude/.scratch/WI-0043/implementer-final-*.txt, run on the commit tip the record was written for). `git diff --name-only master...HEAD` lists only ownedPaths of the implementation task (and the WI-0043 records). The diff of schemas/run-record/v1/, schemas/run-record/v2/, schemas/signal/, schemas/response/, schemas/request/, schemas/variant/, src/variant.ts, requests/decisions.md, requests/summarize/, src/cli/request-help.ts, tests/request-help.test.ts and the provider modules is empty. The only change to an existing test file other than the new tests/data-policies.test.ts is the five entries of PINNED_ROOT_EXPORTS in tests/library-api.test.ts (DataPolicy, RUN_RECORD_V3_SCHEMA, RunRecordV3, RunStorePruneOptions, RunStorePruneResult) and the [116, 116] entry of the `confirmed` list in tests/request-directories.test.ts; no test, marker or other assertion was removed or changed. requests/README.md changes in one hunk, the added passage at the end of "Request defaults and parameter defaults".'
+    limitations:
+    - 'completeRequest now resolves the data policy on every call, so it reads the configuration layers (`<working directory>/.config`, `<home>/.llm`, the `LLM_CONFIG` directory) even for a call with an injected requestsDirectory or runStore and no policy. A layer whose config.json cannot be read or is not an object, or a relative or missing `LLM_CONFIG`, now rejects the call with CONFIGURATION_INVALID before the provider call where it returned the result with a run-store error before. The strictness is deliberate: an unreadable layer may hold a `dataPolicies` entry, a `none` or a `redact`, that must win, and a call must not store content a policy forbids. No existing test is affected, and a call without such a configuration problem is unchanged.'
+    - 'Redaction removes the listed top-level parameter names from `content.parameters` and keeps inputDigest over the whole object. It does not scrub the returned output: under `outputs` or `all` a model that echoes a redacted value in its output stores it in `content.output`. `redact` matches top-level parameter names only; a nested path is not a name.'
+    - The constructed parameters are stored once the call has constructed them. A call that fails in a parameter validation function after construction, or later (a provider failure), has them under inputs and all; a call whose parameters do not satisfy the parameter schema fails while they are constructed (checked against the unchanged construction code, whose schema check throws before any object is returned), so it has no content. A record with nothing to store stays run-record/v1 or run-record/v2 rather than carrying an empty `content`. Only the entry for the called request name is validated; an invalid entry for another name is not reported.
+    - '`prune` of the jsonl store rewrites a day file through a temporary file and a rename after it planned every file, so a record appended by another process between the read and the rename can be lost. Pruning is a manual command, and the documentation says to run it while nothing appends to the store. Signal files are named by the day of the append, so a signal file can straddle the cutoff; it is rewritten the same way.'
+    - When `--older-than` is given, `runStore.retention` is not read, so an invalid retention does not fail that run; without `--older-than` an invalid retention is a CONFIGURATION_INVALID failure.
+    - The schema authoring check `schema-validate` is not a gate of this repository (`STATE gates` lists npm ci, typecheck, build and test); schemas/run-record/v3 was derived from run-record/v2 and was not run through it.
+    - 'Evidence is local and provider-free: injected providers and stores, the fake claude CLI under the guard of tests/support/claude-guard.ts, and temporary directories under the system temporary directory; no real provider or claude CLI was called, and no run record, signal or configuration in the user HOME was read or written.'

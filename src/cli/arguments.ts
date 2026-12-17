@@ -4,7 +4,7 @@ import type { Thinking } from '../types.js';
 import { resolveRequestDirectories } from '../requests-config.js';
 import { AmbiguousRequestFailure, loadRequestDirectory, locateRequest } from '../request-directory.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
-import { parseRunTime, type RunMetricFilter, type RunMetricOperator } from '../run-filter.js';
+import { parseRunDuration, parseRunTime, type RunMetricFilter, type RunMetricOperator } from '../run-filter.js';
 import type { RunSummaryGrouping } from '../run-summary.js';
 
 export type ResponseFormat = 'full' | 'raw';
@@ -23,6 +23,8 @@ export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <varian
 export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
 export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
+/** The usage line of `llm runs prune`, shared by the help and the usage errors. */
+export const RUNS_PRUNE_USAGE = 'llm runs prune [--older-than <duration>] [--dry-run]';
 /** The usage line of `llm runs show`. */
 export const RUNS_SHOW_USAGE = 'llm runs show <run-id>';
 
@@ -52,6 +54,12 @@ export const FEEDBACK_USAGE = 'llm feedback <run-id> --metric <name> --value <nu
 
 export type RunsSummaryFormat = 'table' | 'json';
 
+/** The options of `llm runs prune`: `olderThan` is the duration text as given, already checked; absent means the configured retention. */
+export interface RunsPruneArguments {
+  readonly olderThan?: string;
+  readonly dryRun: boolean;
+}
+
 /** The options of `llm runs summary`. */
 export interface RunsSummaryArguments extends RunsFilterArguments {
   readonly by: RunSummaryGrouping;
@@ -69,7 +77,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-help' | 'feedback' | 'variant';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-help' | 'feedback' | 'variant';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -102,6 +110,8 @@ export interface ParsedCliArguments {
   readonly runsList?: RunsListArguments;
   /** Set only on `llm runs summary` results. */
   readonly runsSummary?: RunsSummaryArguments;
+  /** Set only on `llm runs prune` results. */
+  readonly runsPrune?: RunsPruneArguments;
   /** Set only on `llm runs show` results. */
   readonly runId?: string;
   /** Set only on `llm variant promote` results: the variant to make the default of `requestName`. */
@@ -478,6 +488,40 @@ function parseRunsOptions(args: readonly string[], from: number, allowed: readon
   };
 }
 
+/** `llm runs prune [--older-than <duration>] [--dry-run]`: each option once, `--older-than` taking its value as the next argument or after `=`. */
+function parseRunsPruneArguments(args: readonly string[]): ParsedCliArguments {
+  let olderThan: string | undefined;
+  let dryRun = false;
+  for (let index = 2; index < args.length; index += 1) {
+    const token = args[index]!;
+    if (!token.startsWith('--')) return runsUsageError(RUNS_PRUNE_USAGE, `unexpected argument ${JSON.stringify(token)}.`);
+    const separator = token.indexOf('=');
+    const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
+    if (name === 'dry-run') {
+      if (separator !== -1) return runsUsageError(RUNS_PRUNE_USAGE, '--dry-run takes no value.');
+      if (dryRun) return runsUsageError(RUNS_PRUNE_USAGE, '--dry-run may be given once.');
+      dryRun = true;
+      continue;
+    }
+    if (name !== 'older-than') return runsUsageError(RUNS_PRUNE_USAGE, `unknown option ${token.split('=', 1)[0]}.`);
+    let value: string | undefined;
+    if (separator !== -1) {
+      value = token.slice(separator + 1);
+    } else {
+      const next = args[index + 1];
+      if (next !== undefined && !next.startsWith('--')) {
+        value = next;
+        index += 1;
+      }
+    }
+    if (value === undefined || value === '') return runsUsageError(RUNS_PRUNE_USAGE, '--older-than requires a value.');
+    if (olderThan !== undefined) return runsUsageError(RUNS_PRUNE_USAGE, '--older-than may be given once.');
+    if (parseRunDuration(value) === undefined) return runsUsageError(RUNS_PRUNE_USAGE, '--older-than must be a duration: a positive integer and one unit of s, m, h, d or w, for example 30d.');
+    olderThan = value;
+  }
+  return { ...runsCommon(), command: 'runs-prune', runsPrune: { ...(olderThan === undefined ? {} : { olderThan }), dryRun } };
+}
+
 const RUNS_SUMMARY_GROUPING = /^(?:request|variant|model|provider|tag:.+)$/u;
 
 /** `llm runs summary ...`: the filter options of `llm runs`, `--by` and `--format=table|json`. */
@@ -508,6 +552,7 @@ function parseRunsArguments(args: readonly string[]): ParsedCliArguments {
     return { ...runsCommon(), command: 'runs-show', runId: rest[0] };
   }
   if (second === 'summary') return parseRunsSummaryArguments(args);
+  if (second === 'prune') return parseRunsPruneArguments(args);
   const options = parseRunsOptions(args, 1, RUNS_OPTIONS, RUNS_USAGE);
   if (!('given' in options)) return options;
   const format = options.given.get('format') ?? 'table';

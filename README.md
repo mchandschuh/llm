@@ -451,8 +451,9 @@ run-record/v1 plus `variant.selection`, which notes how `variant.name` was
 chosen: `explicit` when the caller named the variant, otherwise the type of the
 policy that selected it (`fixed`, `split`). `variant.name` and `variant.selection`
 are present together. Every other record, a bundle without a variants file
-included, stays a run-record/v1 document, and the `jsonl` run store accepts both
-versions.
+included, stays a run-record/v1 document unless its request's data policy stores
+content (run-record/v3, see "Data policies"), and the `jsonl` run store accepts
+every version.
 
 `llm variant promote <request-name> <variant>` makes a variant the default:
 
@@ -490,7 +491,10 @@ A record conforms to
 [`schemas/run-record/v1/run-record.schema.json`](schemas/run-record/v1/run-record.schema.json)
 (or, for a run of a bundle with a variants file, to
 [`schemas/run-record/v2/run-record.schema.json`](schemas/run-record/v2/run-record.schema.json),
-which adds `variant.selection`) and holds:
+which adds `variant.selection`; or, for a request run whose data policy stores
+content, to
+[`schemas/run-record/v3/run-record.schema.json`](schemas/run-record/v3/run-record.schema.json),
+which adds `content`, see "Data policies") and holds:
 
 | Group | Members |
 | --- | --- |
@@ -500,8 +504,9 @@ which adds `variant.selection`) and holds:
 | Usage and cost | `usage` and `cost` as in response/v2, with the `reported` or `unknown` cost source |
 | Outcome | `status` (the response/v2 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
 
-A record holds digests and never content: no parameter value, prompt, message,
-file content, output or credential. The optional members that a later version
+Without a data policy a record holds digests and never content: no parameter
+value, prompt, message, file content, output or credential; only a request's
+data policy (see "Data policies") adds content, in a run-record/v3 record. The optional members that a later version
 fills (`parentRunId`, `evaluationId`) are in the schema now so that filling
 them does not change it; llm does not fill them. A `completeRequest` record
 carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
@@ -513,7 +518,8 @@ directory of the request bundle it loaded (`null` when none was located).
 
 `RunStore` is the interface of a store: `append(record)`, `read(runId)` and
 `iterate(range)`, whose range holds an optional inclusive `from` and `to` that
-bound `startedAt`. Its optional methods `appendSignal(signal)` and `readSignals(runId)` store quality signals (see "Quality signals"). `RunStoreFactory.register(type, factory)` adds a store type
+bound `startedAt`. Its optional methods `appendSignal(signal)` and `readSignals(runId)` store quality signals (see "Quality signals"), and its optional method
+`prune(cutoff, options)` removes what is older than the cutoff (see "Pruning runs: `llm runs prune`"). `RunStoreFactory.register(type, factory)` adds a store type
 and `RunStoreFactory.createRunStore(config)` creates the store of a
 configuration. `resolveRunStoreConfig()` resolves the configuration like the
 chat-session store does: the `runStore` member (`type` and `rootDirectory`) of
@@ -522,7 +528,9 @@ directory `LLM_CONFIG` names, each later layer winning (a relative
 `rootDirectory` resolves against the working directory), then the environment
 variables `LLM_RUN_STORE` (the type) and `LLM_RUN_STORE_ROOT` (an absolute
 directory), which win over every file. Without a setting the store is the
-default `jsonl` store under `~/.llm/runs`. A configured value that is not a
+default `jsonl` store under `~/.llm/runs`. The member `runStore.retention` of the
+same layers is the default duration of `llm runs prune` (see "Pruning runs: `llm runs prune`"); no
+other command reads it. A configured value that is not a
 non-empty string, a relative `LLM_RUN_STORE_ROOT` and an unregistered type fail
 with `CONFIGURATION_INVALID`.
 
@@ -532,9 +540,11 @@ with `CONFIGURATION_INVALID`.
 
 The default `jsonl` store keeps one file per UTC day of `startedAt`,
 `<root>/<YYYY-MM-DD>.jsonl`, with one record per line. It is append-only: a
-record is validated against run-record/v1 and appended, and no byte already
-written is rewritten and no record is edited or deleted. The root is created on
-the first append. Records are validated again when they are read: `iterate`
+record is validated against the run-record version its `schema` member names (v1,
+v2 or v3) and appended, and no byte already written is rewritten and no record is
+edited. Only `llm runs prune` removes records and signals, and only the ones
+older than its cutoff. The root is created on
+the first append. Records are validated again when they are read, each against the version it names: `iterate`
 yields every valid record of its range and, for each line that is not a valid
 run record, an entry that names the file and the 1-based line number
 (`{ invalid: { file, line, reason } }`) instead of skipping it, and `read`
@@ -552,6 +562,69 @@ append, each with a message that names the run store. `llm req` and
 `llm summarize` print these errors in their `--format=full` envelope and keep
 their exit status. A call that rejects keeps its rejection, so a failed append
 of its record is not reported.
+
+### Data policies
+
+By default a run record holds digests and never content. A request can decide
+otherwise: its data policy is `dataPolicy`, an object with the required
+`storeContent` and the optional `redact`, in its
+`<request-name>.defaults.json`:
+
+```json
+{
+  "model": "sonnet",
+  "dataPolicy": { "storeContent": "all", "redact": ["token"] }
+}
+```
+
+| `storeContent` | The run record of a call of the request holds |
+| --- | --- |
+| `none` (the default) | digests only: the run-record/v1 record (run-record/v2 for a run with a named variant) that the call writes without a policy |
+| `inputs` | `content.parameters`, the constructed parameter object of the call (the object `inputDigest` is computed over) without the names in `redact` |
+| `outputs` | `content.output`, the content the call returned |
+| `all` | both |
+
+`redact` is an array of non-empty names of top-level parameters. A redacted
+parameter is never stored, whatever its value and whatever `storeContent`
+says, and no value of it appears in any file of the store; `inputDigest` is still
+computed over the whole parameter object.
+
+The configuration can set the policy per request name, and wins over the bundle.
+The member `dataPolicies` of `config.json` is an object whose member names are
+request names and whose values have the shape of `dataPolicy`. The layers are
+those of the run store configuration (`<working directory>/.config`, then
+`~/.llm`, then the directory `LLM_CONFIG` names), a later layer winning, and a
+later layer's entry for a request name replaces an earlier layer's entry. A
+configured entry's `storeContent` replaces the bundle's, while every name in the
+bundle's `redact` stays redacted beside the names of the entry's `redact`:
+
+```json
+{ "dataPolicies": { "summarize": { "storeContent": "outputs" } } }
+```
+
+Only the run records of requests store content: `completeRequest`, `llm req`
+and `llm summarize` (a request run) follow the policy of their request name.
+`complete` calls, chat turns, `llm -p`, `llm -c`, `llm agent` and the records
+that the CLI appends for an invocation that failed before a call never store
+content. A record with content is a
+[`schemas/run-record/v3/run-record.schema.json`](schemas/run-record/v3/run-record.schema.json)
+document: run-record/v2 with the optional closed object `content`, whose members
+are `parameters` (an object) and `output` (a string or `null`). A member is present
+only when the policy stores it and the call produced it: a call that rejects
+(a provider failure, for example) has the `parameters` it constructed and no
+`output`, and a call that fails before its parameters are constructed has no
+`content`, so its record stays run-record/v1 or run-record/v2. The `jsonl` store
+validates each record against the version it names and stores and reads all three
+versions alike.
+
+A policy that has not the shape above (a `storeContent` other than `none`,
+`inputs`, `outputs` or `all`, a `redact` that is not an array of non-empty
+strings, a member it does not define, or a `dataPolicies` that is not an object)
+makes `completeRequest`, and so `llm req` and `llm summarize`, reject with
+`CONFIGURATION_INVALID` before any provider call. The policy is not a variant
+input: the variant digest of `llm req <name> --dry-run` is the same with and
+without it. Content is stored where the run store is, locally; nothing is sent
+anywhere by it.
 
 ### Tags
 
@@ -662,6 +735,55 @@ invalid-line entry the store reported, whatever the filter. The members of
 not at all, applied before `limit`; `readSignals` is called only when `metric` is given,
 and a rejection of it rejects `selectRuns`) and `limit`. `parseRunTime(text, now)` returns the Date of a time text as above, or
 `undefined`.
+
+### Pruning runs: `llm runs prune`
+
+`llm runs prune` is the one command that removes data from the run store: it
+removes every run record whose `startedAt` and every signal whose `recordedAt`
+lies before a cutoff, the time of the command minus a duration, from the store
+that `resolveRunStoreConfig()` selects. Nothing prunes automatically (not an
+append, not a timer, not any other command).
+
+```text
+llm runs prune [--older-than <duration>] [--dry-run]
+```
+
+`--older-than <duration>` (or `--older-than=<duration>`) is a positive integer
+and one unit of `s`, `m`, `h`, `d` or `w`, for example `30d`; an ISO date is not
+accepted. Without it the command uses the configured retention, the member
+`retention` of `runStore` in `config.json` (the layers of `resolveRunStoreConfig()`, a
+later layer winning), a duration of the same form: `{ "runStore": { "retention": "90d" } }`.
+`--older-than` wins over `runStore.retention`, and no other command or call reads it.
+`--dry-run` removes nothing and changes no file.
+
+A record or signal at or after the cutoff stays unchanged, also when a day file
+holds records on both sides of it; the `jsonl` store rewrites such a file through a
+temporary file and a rename, removes a file left with no line, and keeps every line
+that is not a valid record or signal. The command prints one line on stdout and
+exits 0:
+
+```text
+Removed 2 run records and 3 signals older than 2026-12-10T10:00:00.000Z.
+Would remove 2 run records and 3 signals older than 2026-12-10T10:00:00.000Z.
+```
+
+The second form is the output of `--dry-run`, with the counts a removal would give;
+the cutoff is an ISO 8601 UTC timestamp. Exit statuses: `2` for a usage error (the JSON
+error envelope with status `input_invalid` and code `REQUEST_INVALID` on stderr,
+nothing on stdout): an `--older-than` that is not a duration, an option without a
+value, a repeated or unknown option, a further argument, and no `--older-than` with
+no configured `runStore.retention`; `1` for a run store that cannot be resolved, a
+store that does not implement `prune`, or a configured `retention` that is not a
+duration (the envelope with status `configuration_error`, code `CONFIGURATION_INVALID`
+and phase `configuration`). No failure changes a file.
+
+The library side is the optional `RunStore` method `prune(cutoff, options)`, which
+removes the records and signals before the `cutoff` Date (with `options.dryRun`,
+only counts them) and resolves their counts, `{ records, signals }`
+(`RunStorePruneResult`; `RunStorePruneOptions`); the `jsonl` store implements it, and
+a store without it cannot be pruned. Pruning is meant to be run by hand or from a
+scheduler of your own, not while another process appends to the same store: a record
+appended between the read and the rewrite of a day file can be lost.
 
 ## Quality signals
 
@@ -965,10 +1087,13 @@ carry.
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
 - Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
-- Run records and run stores: `RUN_RECORD_SCHEMA`, `RunRecord`, `RunStore`,
-  `RunStoreFactory`, `RunStoreFactoryFunction`, `RunStoreConfig`,
-  `RunStoreTimeRange`, `RunStoreEntry`, `InvalidRunRecordLine`,
-  `resolveRunStoreConfig`, `RunStoreConfigResolutionOptions`
+- Run records and run stores: `RUN_RECORD_SCHEMA`, `RUN_RECORD_V3_SCHEMA`,
+  `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
+  `RunStoreFactoryFunction`, `RunStoreConfig`, `RunStoreTimeRange`,
+  `RunStoreEntry`, `InvalidRunRecordLine`, `RunStorePruneOptions`,
+  `RunStorePruneResult`, `resolveRunStoreConfig`,
+  `RunStoreConfigResolutionOptions`
+- Data policies: `DataPolicy`
 - Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunMetricFilter`, `RunSelection`
 - Quality signals: `SIGNAL_SCHEMA`, `Signal`, `SignalSource`, `recordSignal`,
   `RecordSignalInput`, `RecordSignalOptions`

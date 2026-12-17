@@ -13,6 +13,7 @@ const runRecordSchemaPath = fileURLToPath(new URL('../schemas/run-record/v1/run-
 const requestVariantsSchemaPath = fileURLToPath(new URL('../schemas/request-variants/v1/request-variants.schema.json', import.meta.url));
 const signalSchemaPath = fileURLToPath(new URL('../schemas/signal/v1/signal.schema.json', import.meta.url));
 const runRecordV2SchemaPath = fileURLToPath(new URL('../schemas/run-record/v2/run-record.schema.json', import.meta.url));
+const runRecordV3SchemaPath = fileURLToPath(new URL('../schemas/run-record/v3/run-record.schema.json', import.meta.url));
 const requestVariantsV2SchemaPath = fileURLToPath(new URL('../schemas/request-variants/v2/request-variants.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
@@ -34,10 +35,13 @@ const requestVariantsSchema = JSON.parse(await readFile(requestVariantsSchemaPat
 const requestVariantsValidator = createSchemaValidator().compile(requestVariantsSchema);
 
 const runRecordV2Validator = createSchemaValidator().compile(JSON.parse(await readFile(runRecordV2SchemaPath, 'utf8')) as Record<string, unknown>);
+const runRecordV3Validator = createSchemaValidator().compile(JSON.parse(await readFile(runRecordV3SchemaPath, 'utf8')) as Record<string, unknown>);
 const requestVariantsV2Validator = createSchemaValidator().compile(JSON.parse(await readFile(requestVariantsV2SchemaPath, 'utf8')) as Record<string, unknown>);
 
 /** The identifier of run-record/v2, which a record names in `schema`. @see schemas/run-record/v2/run-record.schema.json */
 const RUN_RECORD_V2_ID = 'https://schemas.handschuh.dev/llm/run-record/v2';
+/** The identifier of run-record/v3, which a record names in `schema`. @see schemas/run-record/v3/run-record.schema.json */
+const RUN_RECORD_V3_ID = 'https://schemas.handschuh.dev/llm/run-record/v3';
 /** The identifier of request-variants/v2. @see schemas/request-variants/v2/request-variants.schema.json */
 const REQUEST_VARIANTS_V2_ID = 'https://schemas.handschuh.dev/llm/request-variants/v2';
 
@@ -69,14 +73,16 @@ export function validateResponse(value: LlmResponse): void {
   }
 }
 
-/** The version of the run-record schema a record is validated against: v2 when it names run-record/v2, otherwise v1. */
-export function runRecordVersion(value: unknown): 'v1' | 'v2' {
+/** The version of the run-record schema a record is validated against: v3 or v2 when it names that version, otherwise v1. */
+export function runRecordVersion(value: unknown): 'v1' | 'v2' | 'v3' {
+  if (namesSchema(value, RUN_RECORD_V3_ID)) return 'v3';
   return namesSchema(value, RUN_RECORD_V2_ID) ? 'v2' : 'v1';
 }
 
-/** The reasons `value` is not a valid run record of the version its `schema` names (run-record/v1 unless it names v2), or an empty list when it is one. */
+/** The reasons `value` is not a valid run record of the version its `schema` names (run-record/v1 unless it names v2 or v3), or an empty list when it is one. */
 export function runRecordProblems(value: unknown): string[] {
-  const validator = runRecordVersion(value) === 'v2' ? runRecordV2Validator : runRecordValidator;
+  const version = runRecordVersion(value);
+  const validator = version === 'v3' ? runRecordV3Validator : version === 'v2' ? runRecordV2Validator : runRecordValidator;
   if (validator(value)) return [];
   return validationErrors(validator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
 }

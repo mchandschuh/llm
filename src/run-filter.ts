@@ -158,3 +158,11 @@ export function parseRunTime(text: string, now: Date): Date | undefined {
   }
   return isoTime(text);
 }
+
+/** The length in milliseconds of a relative duration, a positive integer and one unit of `s`, `m`, `h`, `d` or `w`; undefined for any other text, an ISO date included. */
+export function parseRunDuration(text: string): number | undefined {
+  const relative = RELATIVE_TIME.exec(text);
+  if (relative === null) return undefined;
+  const milliseconds = Number(relative[1]) * UNIT_MS[relative[2]!]!;
+  return Number.isSafeInteger(milliseconds) ? milliseconds : undefined;
+}

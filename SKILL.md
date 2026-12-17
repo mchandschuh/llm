@@ -270,6 +270,28 @@ stdout) or when the store cannot be resolved (`configuration_error`, `CONFIGURAT
 `--by` value, an unknown or repeated option, an invalid `--format`, filter or `--limit`
 value, or a further argument.
 
+### Pruning runs
+
+```text
+llm runs prune [--older-than <duration>] [--dry-run]
+```
+
+`llm runs prune` is the one command that removes data from the run store: it removes
+every run record whose `startedAt` and every signal whose `recordedAt` lies before the
+cutoff, the time of the command minus a duration, and keeps everything else (lines that
+are not valid records or signals too). `--older-than <duration>` (or `--older-than=<duration>`)
+is a positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `30d`; without
+it the command uses the configured retention, `runStore.retention` in `config.json` (the
+layers of `resolveRunStoreConfig()`, a duration of the same form), and `--older-than` wins.
+`--dry-run` removes nothing. One line is printed on stdout, `Removed <n> run records and <m>
+signals older than <cutoff>.` or, with `--dry-run`, `Would remove <n> run records and <m>
+signals older than <cutoff>.`, the cutoff an ISO 8601 UTC timestamp. Exit statuses: `0`
+success; `1` for a store that cannot be resolved or does not implement the optional
+`RunStore` method `prune`, or a `retention` that is not a duration (`configuration_error`,
+`CONFIGURATION_INVALID`); `2` for a usage error (JSON error envelope on stderr, nothing on
+stdout): a bad `--older-than`, a repeated or unknown option, a further argument, or no
+duration at all. No failure changes a file; nothing else ever removes a record or a signal.
+
 ### Dynamic requests
 
 ```text
@@ -442,17 +464,33 @@ the name and content digest of each file; `null` when the inputs were not
 resolved), the execution (`provider`, `model`, `attempts`, `failedAttempts`,
 `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason`, `startedAt`,
 `durationMs`), `usage` and `cost` as in response/v2, and the outcome (`status`,
-`schemaValid`, `errorCodes`). It stores digests, never parameter values,
-prompts, messages, file content, output or credentials.
+`schemaValid`, `errorCodes`). Without a data policy it stores digests, never parameter
+values, prompts, messages, file content, output or credentials.
+
+A request's data policy decides whether the records of its runs (`completeRequest`,
+`llm req`, `llm summarize`; never `complete`, chat turns or `llm -p`) hold content: `dataPolicy`
+in `<request-name>.defaults.json` is `{ "storeContent": "none|inputs|outputs|all", "redact": ["<parameter name>"] }`,
+and the member `dataPolicies` of `config.json` (the layers of `resolveRunStoreConfig()`, a later
+layer winning) maps a request name to the same shape and wins over the bundle: its `storeContent`
+replaces the bundle's, and the names in the bundle's `redact` stay redacted beside its own.
+`none` (the default) keeps the record as it is (run-record/v1, or v2 with a named variant);
+`inputs` adds `content.parameters`, the constructed parameters without the `redact` names (never
+stored, whatever their value; `inputDigest` still covers them); `outputs` adds `content.output`,
+the returned content; `all` adds both. A record with content is a run-record/v3 document
+(`schemas/run-record/v3/run-record.schema.json`: run-record/v2 plus `content`), which the `jsonl`
+store stores and reads beside v1 and v2. An invalid policy rejects with `CONFIGURATION_INVALID`
+before any provider call, and the policy is not a variant input.
 
 The store is a `RunStore` (`append`, `read(runId)`, `iterate(range)`), created by
 `RunStoreFactory` from the configuration that `resolveRunStoreConfig()` returns:
 the `runStore` member (`type`, `rootDirectory`) of `config.json` in
 `<working directory>/.config`, `~/.llm` and the `LLM_CONFIG` directory, then the
 variables `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` (an absolute directory),
-which win. The default `jsonl` store appends JSON lines to one file per UTC day
-under `~/.llm/runs`; records are never edited, are validated when read, and an
-invalid line is reported with its file and line number, not skipped.
+which win; `runStore.retention` is the default duration of `llm runs prune`. The default `jsonl` store appends JSON lines to one file per UTC day
+under `~/.llm/runs`; records are never edited, are validated when read against the run-record
+version they name (v1, v2 or v3), and an invalid line is reported with its file and line number,
+not skipped. Only `llm runs prune` (see "Pruning runs") removes records and signals, through the
+optional `RunStore` method `prune(cutoff, options)`.
 
 A store that cannot be resolved or written does not lose the result: the call
 returns it and adds one error to `errors` (`CONFIGURATION_INVALID` for an

@@ -58,7 +58,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -110,4 +110,131 @@ task:
       ref: .docs/work-items/WI-0043/steps/WI-0043-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of b82a9c8 (branch WI-0043-data-policies, rebased on master 454b9ab). Every requirement and acceptance
+      criterion of WI-0043 is met by the code and no high finding remains. The trace gate passes: the four configured gates
+      (the node_modules link check, npm run typecheck, npm run build, npm test) pass through gate-run, npm test 391 of 391
+      with 0 failed and 0 skipped, and the 14 executable cases of WI-0043 each have one testImplementations entry and one
+      marker on a passing test whose title holds its id; sdlc work-item trace exits 0 with every acceptance criterion
+      covered, and TC-SCOPE-AND-GATES (operational) has its verification entry, reproduced here through gate-run.
+      work-item validate is valid. This sdlc build registers no work-item merge-check command (sdlc answers "Unknown
+      arguments"), so there is no merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation
+      area and no escalation. One advisory finding is recorded and not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        schemas/run-record/v3 differs from run-record/v2 only by the identifier, title, description, the schema const, the
+        examples and the optional closed `content` (parameters an object, output a string or null); v1 and v2 files are
+        unchanged. schema.ts picks the validator by the `schema` a record names, so append, read and iterate validate against
+        v1, v2 or v3. data-policy.ts parseDataPolicy is closed (storeContent none|inputs|outputs|all, redact an array of
+        non-empty strings, no other member) and resolveDataPolicy takes the bundle policy, replaced by the entry for the
+        request name of the last configuration layer that has one, with the bundle redact names kept beside the configured
+        ones; an invalid policy throws CONFIGURATION_INVALID from the defaultsLoaded observer, before the parameters are
+        constructed and before any provider call, and resolveRequestVariant and the dry run never read it. completeRequest
+        and the rejection path build the record through withContent: v3 only when the policy yields content, parameters
+        (a clone without the redacted top-level names) under inputs and all once constructed, output under outputs and all
+        when the call returned; the default none leaves the v1 or v2 record unchanged; inputDigest stays over the whole
+        object. defaults.json `parameters` alone feeds construction, so dataPolicy never becomes a parameter, and variants
+        replace task, system prompt, output schema and settings but not defaults, so the policy is not a variant input.
+        complete calls and chat turns never reach this path. Mutation spot-check on a copy outside the worktree (scratchpad
+        mut/): removing the redaction filter fails TC-REDACTION.
+      evidenceRefs:
+      - WI-0043-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0043-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        JsonlRunStore.prune plans every day file and signal file first (a file that cannot be read changes nothing), keeps
+        invalid lines and every record or signal at or after the cutoff, counts removed valid lines, returns the counts
+        without writing under dryRun, and otherwise rewrites a file that keeps lines through a temporary file in the same
+        directory and a rename (mode 0600 as appends use) and removes a file left with no line. runRunsPruneCommand takes
+        --older-than, else runStore.retention (only then read), with neither a usage error (exit 2, nothing on stdout), an
+        invalid retention, an unresolvable store and a store without prune the CONFIGURATION_INVALID envelope (exit 1); the
+        argument parser rejects a non-duration, a missing, repeated or unknown option and a further argument as usage errors
+        and takes --older-than after = as well. Nothing but prune reads the retention or removes data. Mutation spot-check:
+        changing the cutoff comparison fails TC-PRUNE-CLI, TC-PRUNE-STORE and TC-RETENTION.
+      evidenceRefs:
+      - WI-0043-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        llm --help gains a line that starts with llm runs prune and llm runs -h names the command, --older-than and
+        --dry-run, keeping every earlier line (TC-HELP compares the previous lines with the master output). README.md
+        ("Data policies", "Pruning runs: llm runs prune", the record-version and append-only paragraphs, the Library API
+        experimental tier), SKILL.md and one passage at the end of requests/README.md "Request defaults and parameter
+        defaults" describe the behavior; requests/decisions.md, requests/summarize/, the bundled requests, schemas/run-record/v1
+        and v2, signal, response, request and variant schemas, src/variant.ts and the provider modules are unchanged
+        (git diff --name-only master...HEAD matches none of them). All 20 changed non-record paths are in the implementation
+        task's ownedPaths, and none is in a forbiddenFileWrites entry. Existing tests changed only in the five
+        pinned export entries of tests/library-api.test.ts and the [116, 116] confirmed range of
+        tests/request-directories.test.ts, markers and titles kept. The amends declared on WI-0033_REQ_003, WI-0033_REQ_005,
+        WI-0033_REQ_009, WI-0034_REQ_002, WI-0036_REQ_002 (and WI-0039_REQ_003, WI-0039_REQ_006, WI-0049_REQ_001,
+        WI-0049_REQ_007, WI-0042_REQ_005) match the change: the store validates by version and prune removes records and
+        signals only before the cutoff, which is what the amends say; the work item states WI-0042 and WI-0049 have not
+        landed, so their code is not in this branch. The gates pass.
+      evidenceRefs:
+      - WI-0043-20000000#result/implementation
+      findingRefs: []
+    findings:
+    - id: WI-0043-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: >-
+        Lesser. completeRequest now reads the configuration layers (<working directory>/.config, <home>/.llm, LLM_CONFIG) on
+        every request call, because a `dataPolicies` entry there can win over the bundle. A layer file that cannot be read
+        or is not an object, or a relative or missing LLM_CONFIG, therefore rejects the call with CONFIGURATION_INVALID
+        before the provider call where it returned a result with a run-store error before, also for a call with an injected
+        runStore and no policy. The implementation record states it as a deliberate fail-closed limitation and no existing
+        test is affected; README.md does not mention it.
+      requestedChange: 'Not pursued: the strictness is deliberate (an unreadable layer may hold a policy that must win), a malformed config.json is a rare local setup error that the message names, and a documentation line adds little. No draft filed.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0043-20000000#result/implementation
+      evidenceRefs:
+      - WI-0043-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0043-20000000#result/implementation
+      claim: git diff master...HEAD adds the run-record/v3 schema, src/data-policy.ts, prune in the store, the CLI, the help and the exports, changes request.ts, schema.ts, run-record.ts and run-store-config.ts, README.md, SKILL.md, one passage of requests/README.md, the new tests/data-policies.test.ts with 14 marked tests, and two existing test files in the named places.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0043-20000000#result/implementation
+      claim: 'The four configured gates pass through gate-run on b82a9c8: npm ci check, typecheck, build exit 0 and npm test 391 of 391 with 0 failed, 0 skipped, the 14 WI-0043 cases among them (output .claude/.scratch/WI-0043/reviewer-gates.txt).'
+      tier: integration
+      source: host
+    - id: EVID-003
+      kind: validation
+      ref: WI-0043-20000000#result/verification
+      claim: 'work-item validate through gate-run exits 0 (.claude/.scratch/WI-0043/reviewer-validate.txt); work-item trace exits 0 with no gap. TC-SCOPE-AND-GATES reproduced: the gates pass and the diff of the forbidden paths is empty.'
+      tier: cli-audit
+      source: host
+    - id: EVID-004
+      kind: test
+      ref: WI-0043-20000000#result/implementation
+      claim: 'Mutation spot-check on a git archive copy outside the worktree: removing the redaction filter fails TC-REDACTION (13 of 14 pass); making the prune cutoff comparison never keep a line fails TC-PRUNE-CLI, TC-PRUNE-STORE and TC-RETENTION. The recorded EXEC-RED run failed all 14 tests against unchanged master.'
+      tier: cli-audit
+      source: host
+    limitations:
+    - All evidence is local and provider-free; no live provider run was made.
+    - No merge-check command is registered in this sdlc build.
+    - Store types other than the jsonl store and the test-registered one, concurrent writers (the documented loss of a record appended during a prune) and stores of production size were not verified, as the review intent excludes them.
+    - The exact-equality boundary (a record at the cutoff to the millisecond) is covered by reading the code (time >= limit keeps it), not by a test; the acceptance criteria use one minute either side.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0043-30000000_EXEC-REVIEW
+      status: succeeded

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, open, readdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
@@ -38,9 +38,21 @@ export type RunStoreEntry =
   | { readonly record: RunRecord }
   | { readonly invalid: InvalidRunRecordLine };
 
-/** An append-only store of run records: a record is never edited or deleted. */
+/** The options of `RunStore.prune`. */
+export interface RunStorePruneOptions {
+  /** Only count what a removal would remove; change nothing. */
+  readonly dryRun?: boolean;
+}
+
+/** What `RunStore.prune` removed, or with `dryRun` would remove. */
+export interface RunStorePruneResult {
+  readonly records: number;
+  readonly signals: number;
+}
+
+/** An append-only store of run records: a record is never edited, and is deleted only by the optional `prune`. */
 export interface RunStore {
-  /** Validate the record against the run-record version its `schema` names (v1 or v2) and append it; rejects an invalid record without writing. */
+  /** Validate the record against the run-record version its `schema` names (v1, v2 or v3) and append it; rejects an invalid record without writing. */
   append(record: RunRecord): Promise<void>;
   /** The valid record with that run ID, or undefined; rejects when the line that holds the run ID is not a valid record. */
   read(runId: string): Promise<RunRecord | undefined>;
@@ -53,6 +65,12 @@ export interface RunStore {
   appendSignal?(signal: Signal): Promise<void>;
   /** Optional, with `appendSignal`. The signals of that run in the order they were appended; empty when there is none. */
   readSignals?(runId: string): Promise<readonly Signal[]>;
+  /**
+   * Optional. Remove every run record whose `startedAt` and every signal whose `recordedAt` lies before `cutoff`, and keep
+   * everything else unchanged, lines that are not valid records or signals included; with `dryRun` change nothing. Resolves
+   * the counts of what was (or would be) removed. A store without it cannot be pruned.
+   */
+  prune?(cutoff: Date, options?: RunStorePruneOptions): Promise<RunStorePruneResult>;
 }
 
 export interface RunStoreConfig {
@@ -89,6 +107,23 @@ function parseLine(text: string): { readonly record: RunRecord } | { readonly re
 
 function runIdOf(json: unknown): unknown {
   return json && typeof json === 'object' && !Array.isArray(json) ? (json as { runId?: unknown }).runId : undefined;
+}
+
+/** The `startedAt` time of a line that is a valid run record, otherwise undefined. */
+function startedAtOf(text: string): number | undefined {
+  const parsed = parseLine(text);
+  return 'record' in parsed ? Date.parse(parsed.record.startedAt) : undefined;
+}
+
+/** The `recordedAt` time of a line that is a valid signal, otherwise undefined. */
+function recordedAtOf(text: string): number | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+  return signalProblems(value).length === 0 ? Date.parse((value as Signal).recordedAt) : undefined;
 }
 
 /** One file per UTC day of `startedAt`, one record per line, only ever appended to. */
@@ -176,6 +211,43 @@ class JsonlRunStore implements RunStore {
       }
     }
     return found;
+  }
+
+  async prune(cutoff: Date, options: RunStorePruneOptions = {}): Promise<RunStorePruneResult> {
+    const limit = cutoff.getTime();
+    if (Number.isNaN(limit)) throw new LlmFailure('REQUEST_INVALID', 'request', 'The prune cutoff must be a valid date.');
+    // Plan every file first, so that a file that cannot be read changes nothing.
+    const plans: { readonly path: string; readonly kept: readonly string[] }[] = [];
+    let records = 0;
+    let signals = 0;
+    for (const kind of ['record', 'signal'] as const) {
+      const directory = kind === 'record' ? this.rootDirectory : join(this.rootDirectory, SIGNAL_DIRECTORY);
+      for (const file of await this.files(directory)) {
+        const lines = (await readFile(file.path, 'utf8')).split('\n');
+        if (lines[lines.length - 1] === '') lines.pop();
+        const kept = lines.filter((text) => {
+          const time = kind === 'record' ? startedAtOf(text) : recordedAtOf(text);
+          return time === undefined || Number.isNaN(time) || time >= limit;
+        });
+        const removed = lines.length - kept.length;
+        if (removed === 0) continue;
+        if (kind === 'record') records += removed;
+        else signals += removed;
+        plans.push({ path: file.path, kept });
+      }
+    }
+    if (options.dryRun === true) return { records, signals };
+    for (const plan of plans) {
+      if (plan.kept.length === 0) {
+        await rm(plan.path, { force: true });
+        continue;
+      }
+      // Through a temporary file in the same directory and a rename, so a crash never leaves a half-written day file.
+      const temporary = `${plan.path}.${randomUUID()}.tmp`;
+      await writeFile(temporary, `${plan.kept.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 });
+      await rename(temporary, plan.path);
+    }
+    return { records, signals };
   }
 
   private async files(directory: string = this.rootDirectory): Promise<readonly { readonly path: string; readonly dayStart: number }[]> {
