@@ -124,8 +124,8 @@ task:
         required: true
   result:
     status: complete
-    decision: accepted
-    summary: 'Round 1 review of branch tip cba1dfe (merge base 674b505; master has since moved to 58c2f15 and the integrator rebases). Accepted: every requirement and acceptance criterion of WI-0040 is met by the code and no high finding was found. Gates run through gate-run after reading the diff: the configured gates ([ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test) exit 0, npm test with 352 tests, 352 passed, 0 failed (outputs .claude/.scratch/WI-0040/reviewer-gate-1.txt to reviewer-gate-4.txt), and sdlc work-item validate exits 0 (reviewer-validate.txt). sdlc work-item trace: 15 rows, 0 gaps, 0 unresolved references; the seven executable cases each have one implementation entry and one marker above a test whose title starts with the id, and the operational case TC-SCOPE-AND-GATES has a passed execution and no marker. sdlc work-item amendments shows that WI-0041 (planned, not complete) amends WI-0040_REQ_001, REQ_002 and REQ_003 without changing what is in force; WI-0040 amends requirements of the complete WI-0033, WI-0036 and WI-0047, which it follows. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
+    decision: changes_requested
+    summary: 'Round 1, re-review of branch tip a75e7c7 (base 454b9ab = master after WI-0037; the branch was rebased onto master, which WI-0039 and WI-0050 changed since the first review at cba1dfe). Changes requested: one required finding. WI-0040_REQ_003 says that without --variant llm eval runs the variant that the variants file names as default, but since the rebase onto WI-0039 (WI-0039_REQ_002: without an explicit choice the policy selects the variant) runEvaluation passes no variant name for a bundle with a variants file, so chooseRequestVariant lets a request-variants/v2 split policy draw a variant at random. Reproduced with the fake claude CLI (.claude/.scratch/WI-0040/reviewer-split/setup.mjs; default base, policy split with weights alt 100 and base 0): llm eval report printed the row alt, not base. Everything else holds on the rebased tip: gates through gate-run exit 0 (npm run typecheck, npm run build, npm test with 384 tests, 384 passed, 0 failed; outputs .claude/.scratch/WI-0040/reviewer-rereview-gate-*.txt), sdlc work-item validate exits 0, sdlc work-item trace has 15 rows, 0 gaps, 0 unresolved references. Files both branches changed: src/cli.ts, src/cli/arguments.ts and src/cli/help.ts changed on master through WI-0039 (llm variant command and usage line) and WI-0050 (agent session options and usage lines), src/schema.ts through WI-0039 (run-record/v2 and request-variants/v2 validators); the merged content keeps the variant and agent dispatch branches, both usage lines and every earlier validator beside the eval ones, and parseCliArguments selects eval before the common flags as it selects runs. tests/evaluation-sets.test.ts is not on master (git log master -- tests/evaluation-sets.test.ts is empty); it is in this work item only, and its one change since the first review is the re-version of the run-record check in a75e7c7. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
     actor:
       id: sdlc-reviewer
       role: code-reviewer
@@ -138,12 +138,13 @@ task:
       - WI-0040-20000000#result/implementation
       findingRefs: []
     - criterionRef: '#criterion/CRIT-002'
-      status: satisfied
-      summary: 'runEvaluation resolves the cases (unknown --case is a harness error before any call) and the variants (chooseRequestVariant, so an undeclared --variant is the WI-0038 configuration_error; the variants file default is passed by name; a bundle without a variants file runs as it is, labelled default) before the first call, then makes one completeRequest call per pair, variant by variant, in ascending case-ID order. completeEvaluationRequest in src/request.ts is an internal, non-exported path that sets evaluationId on the call state, and recordIdentity puts it on the record of every call, rejected calls included; CompleteRequestOptions, completeRequest and src/index.ts are unchanged. Each returned call is checked for store errors (a store failure throws a harness error), graded, and gets one recordSignal eval.pass with source deterministic in the same store; a rejected call counts as not passed and gets no signal. The table follows the run fields (tokens from usage, cost only when the source is reported, mean durationMs of returned runs rounded, - when none returned); exit 0 after every case ran, one configuration_error JSON on stderr, no table and exit 1 for a harness error, exit 2 through printUsageError for a missing request name, a missing option value and an unknown option, because parseCliArguments selects eval before the common flags.'
+      status: unsatisfied
+      summary: 'runEvaluation resolves the cases (unknown --case is a harness error before any call) and the variants (chooseRequestVariant, so an undeclared --variant is the WI-0038 configuration_error; without --variant the call is made with no variant name, which is NOT the variants file default once a split policy exists (FIND-004, unsatisfied); a bundle without a variants file runs as it is, labelled default) before the first call, then makes one completeRequest call per pair, variant by variant, in ascending case-ID order. completeEvaluationRequest in src/request.ts is an internal, non-exported path that sets evaluationId on the call state, and recordIdentity puts it on the record of every call, rejected calls included; CompleteRequestOptions, completeRequest and src/index.ts are unchanged. Each returned call is checked for store errors (a store failure throws a harness error), graded, and gets one recordSignal eval.pass with source deterministic in the same store; a rejected call counts as not passed and gets no signal. The table follows the run fields (tokens from usage, cost only when the source is reported, mean durationMs of returned runs rounded, - when none returned); exit 0 after every case ran, one configuration_error JSON on stderr, no table and exit 1 for a harness error, exit 2 through printUsageError for a missing request name, a missing option value and an unknown option, because parseCliArguments selects eval before the common flags.'
       evidenceRefs:
       - WI-0040-20000000#result/implementation
       findingRefs:
       - '#finding/WI-0040-30000000_FIND-001'
+      - '#finding/WI-0040-30000000_FIND-004'
     - criterionRef: '#criterion/CRIT-003'
       status: satisfied
       summary: 'README.md and SKILL.md contain the Evaluation sets sections with every required phrase (.eval/, the schema path, equals, subset, the usage line, evaluationId, eval.pass, deterministic, latency_ms, harness error) and the metric passages that earlier said llm defines only two metrics now name eval.pass; llm --help prints the usage line from the shared EVAL_USAGE constant. The diff (git diff --name-only master...HEAD) touches only ownedPaths of the implementation task and .docs/work-items/WI-0040/; none of schemas/run-record, schemas/signal, schemas/request-variants, schemas/variant, schemas/request, schemas/response, requests/, src/index.ts, tests/library-api.test.ts, the provider modules or tests/support/claude-guard.ts appears in it, and tests/ has only the added tests/evaluation-sets.test.ts, so no existing assertion changed. The tests use temporary request and run-store directories, a temporary HOME and LLM_CONFIG, the fake claude CLI under the claude and run-store guards, and restore the environment and remove the directories in finally blocks. TC-BUNDLE-UNCHANGED compares the dry-run and completion output of a bundle with a valid and an invalid case file against the same bundle without the directory.'
@@ -186,30 +187,48 @@ task:
       - WI-0040-20000000#result/implementation
       evidenceRefs:
       - WI-0040-20000000#result/implementation
+    - id: WI-0040-30000000_FIND-004
+      severity: required
+      status: open
+      message: 'High. WI-0040_REQ_003 (and the request sentence "default: the default variant") says that without --variant llm eval runs the variant that the variants file names as default; README.md and SKILL.md say the same. src/eval.ts lines 184 to 188 call chooseRequestVariant(bundle, undefined) for that case (the comment above them says the default is passed by name, but the code passes nothing). Before the rebase onto WI-0039 undefined meant the default; since WI-0039_REQ_002 it means that the policy selects, so for a request-variants/v2 file with a split policy llm eval draws a weighted random variant. Reproduced on the rebased tip with the fake claude CLI: .claude/.scratch/WI-0040/reviewer-split/setup.mjs builds a bundle with default base and policy split with weights alt 100 and base 0; llm eval report printed the row alt (exit 0), not base. The evaluation is then nondeterministic and compares a variant the user did not ask for. No test catches it: the REPORT fixture of tests/evaluation-sets.test.ts uses a request-variants/v1 file.'
+      requestedChange: 'Fix in code, no amendment: WI-0039_REQ_002 says an explicit choice always wins over the policy, so for a bundle with a variants file and no --variant, runEvaluation resolves the file default (the default member of the variants file, read through the existing variants-file reader in src/request-variants.ts, a read-only helper that does not change the variants schemas, the library API or the root exports) and passes it by name, so both requirements hold and a split policy never applies to llm eval. A bundle without a variants file still runs as it is, labelled default. Add a marked test in tests/evaluation-sets.test.ts, on the test of an existing WI-0040 test case or on a new case of the test strategy, that runs llm eval without --variant against a request-variants/v2 split bundle whose weights put all weight on a variant other than the default (and one with weight 0 on the default) and asserts the row, the invoked prompt and the run record variant.name are the default; it must fail on the current code. Passing the name makes variant.selection explicit instead of fixed on the records of a default eval; check that this matches WI-0039_REQ_003 (explicit when the caller chose) and that no WI-0040 assertion pins fixed. If the implementer instead holds that llm eval should follow the policy, that is an amendment request with --conflicts-with WI-0039_REQ_002 and is not the recommended path, because the request sentence asks for the default variant.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0040-20000000#result/implementation
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
     evidence:
     - id: EVID-001
       kind: diff
       ref: WI-0040-20000000#result/implementation
       source: repository
       tier: inspection
-      claim: 'git diff master...HEAD at cba1dfe adds schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts and tests/evaluation-sets.test.ts, changes src/request.ts, src/run-record.ts, src/schema.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md and SKILL.md, and updates the two task records. The implementer recorded the fail-before proof against an export of master: 6 of 7 tests fail on their own assertions, and TC-BUNDLE-UNCHANGED passes on both by design.'
+      claim: 'git diff master...HEAD (first review at cba1dfe, re-review at a75e7c7) adds schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts and tests/evaluation-sets.test.ts, changes src/request.ts, src/run-record.ts, src/schema.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md and SKILL.md, and updates the two task records. The implementer recorded the fail-before proof against an export of master: 6 of 7 tests fail on their own assertions, and TC-BUNDLE-UNCHANGED passes on both by design.'
     - id: EVID-002
       kind: test
       ref: WI-0040-20000000#result/verification
       source: host
       tier: integration
-      claim: 'Reviewer run through gate-run: typecheck and build exit 0; npm test 352 tests, 352 passed, 0 failed, the seven WI-0040-10000000 tests among them. sdlc work-item trace: 15 rows, 0 gaps, 0 unresolved references. sdlc work-item validate exits 0.'
+      claim: 'Re-review run through gate-run on a75e7c7: typecheck and build exit 0; npm test 384 tests, 384 passed, 0 failed (first review at cba1dfe: 352 of 352), the seven WI-0040-10000000 tests among them. sdlc work-item trace: 15 rows, 0 gaps, 0 unresolved references. sdlc work-item validate exits 0.'
     - id: EVID-003
       kind: command
       ref: WI-0040-20000000#result/implementation
       source: host
       tier: cli-audit
       claim: 'Mutation check on a temporary export of HEAD outside the worktree: making jsonSubset a plain equality and removing evaluationId from recordIdentity failed TC-GRADERS, TC-RUNS-AND-SIGNALS and TC-TABLE-AND-FAILED-RUN (3 of 7); the unmutated tree passes 7 of 7.'
+    - id: EVID-004
+      kind: command
+      ref: WI-0040-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Reproduction of FIND-004 on a75e7c7 with the fake claude CLI in a temporary HOME, request directory and run store under .claude/.scratch/WI-0040/reviewer-split (setup.mjs): a bundle with a request-variants/v2 file, default base, policy split with weights alt 100 and base 0, one equals case; node bin/cli.js eval report printed the row alt (1 case, 1 passed) and exited 0.'
     limitations:
     - All evidence is local and provider-free; no real provider, claude CLI or network was used.
     - The mutation check covers two mutations; the other tests were judged by reading their assertions against the code. TC-BUNDLE-UNCHANGED is a regression guard that also passes on master, by design.
     - This sdlc build registers no work-item merge-check command.
-    - The branch is behind master (merge base 674b505, master 58c2f15 after WI-0039); the gates ran on the branch as it is, and the integrator rebases and re-runs them.
+    - 'Re-review of tip a75e7c7 on base 454b9ab: the gates ran on that rebased tip; master has moved to b2f7fd9 by two start commits that change only .docs/work-items/WI-0048 and WI-0049.'
+    - The split-policy reproduction is one run with weights alt 100 and base 0; the mutation check of the first review was not repeated.
     nonClaims:
     - This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider.
     executionReceipt:
