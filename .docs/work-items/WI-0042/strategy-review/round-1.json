@@ -1,0 +1,52 @@
+{
+  "workItemId": "WI-0042",
+  "round": 1,
+  "commit": "22a574d388ff731a8e2ff468d5d1a143c1c6d951",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0042_REQ_003",
+      "problem": "WI-0042_REQ_003 states that a run store that cannot be resolved makes the call fail with CONFIGURATION_INVALID before the provider, but no acceptance criterion and no test case exercises that branch. WI-0042-10000000_TC-SPEND-UNREADABLE covers only the `iterate` throw (SOURCE_RESOLUTION_FAILED) and the nonexistent root. An implementation that fails open when the store type is unknown (the budget check swallows the resolution error) would pass every case.",
+      "fix": "Optional, within the 15-case budget: in WI-0042-10000000_TC-SPEND-UNREADABLE add one more call under the same budget with LLM_RUN_STORE set to an unregistered type, expecting `configuration_error` with one CONFIGURATION_INVALID error from `complete`, a CONFIGURATION_INVALID rejection from `completeRequest` and no provider call. Or drop the sentence about an unresolvable store from REQ_003."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0042-10000000_TC-BUDGET-INVALID",
+      "problem": "For the `config.json` that is not JSON, WI-0042_REQ_002_AC_002 allows two errors (the budgets error and the run-store error WI-0033_REQ_006 adds). The case's passCriteria say 'exactly one error for the five budgets' and 'a CONFIGURATION_INVALID error whose message contains `budgets`' for each call. The pass criterion for the not-JSON call is therefore ambiguous about whether the budgets error must be present, and an implementation that reports only the run-store error (message naming the file, not `budgets`) could pass or fail depending on how the test is written.",
+      "fix": "In the passCriteria say that for the file that is not JSON at least one CONFIGURATION_INVALID error names `budgets` and no provider call is made, and that for the five invalid budgets there is exactly one error."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "WI-0042_REQ_006",
+      "problem": "The planner's Decisions record that the behavior of the claude CLI when a call reaches `--max-budget-usd` is unobserved, and that complete's failed-attempt retries could repeat a capped call if the cap surfaces as a provider failure. WI-0042_REQ_007 does not ask the documentation to say that the effect of the cap is the claude CLI's own behavior, so users read `maxCallCostUsd` as a guarantee.",
+      "fix": "In the REQ_007 description add one clause: README.md and SKILL.md state that what happens when a call reaches the cap is the claude CLI's own behavior. No new test case is needed beyond the existing string checks."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": ["SR-1"],
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "WI-0033 is active, not complete: the run-store names the plan builds on (RunStore.iterate with invalid-line entries, options.runStore, recordInvocationFailure, resolveRunStoreConfig) were checked on the WI-0033 context branch (/home/michael/src/github/llm-WI-0033-run-records), not on master. The implementation task's step 1 already waits for WI-0033 and says to build on the code as landed.",
+    "Whether the existing tests pin more than the response/v2 identifier and path and the requests/README.md line ranges (the implementation task's step 10 lists them) was checked only by grep for `response/v2`, not by running the suite.",
+    "I did not run the real claude CLI beyond reading its help: `claude --help` lists `--max-budget-usd <amount>`, which matches the plan; what the CLI does at the cap is not verified.",
+    "Which file tests/budgets.test.ts uses for the fake-claude CLI helpers and the exact `FAKE_CLAUDE_LOG` handling is an implementation matter; tests/fixtures/fake-claude.mjs does log `{ argv, stdin }` when FAKE_CLAUDE_LOG is set.",
+    "The complexity ratings (planning, implementation, testing all high) were judged against the plan; there is no tier budget for high."
+  ]
+}

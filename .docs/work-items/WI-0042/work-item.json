@@ -1,0 +1,345 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0042",
+  "status": "planned",
+  "title": "Budgets that refuse a run before the provider is called",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Limit spend with budgets that refuse a run before the provider is called. The layered config.json declares `budgets`, each global or for one request name, over a period such as `1h`, `1d` or `30d`, limiting run count (`maxRuns`), total tokens (`maxTokens`) and reported cost (`maxCostUsd`). Before `complete` (so every chat turn and CLI completion) or `completeRequest` (so `llm req` and `llm summarize`) calls the provider, the spend of each budget that applies is computed from the WI-0033 run store over the period ending now; a run at or over a limit makes no provider call, ends with the new status `budget_exceeded` of a new response schema version, response/v3, whose `BUDGET_EXCEEDED` error names the budget, the period, the limit and the current spend, and is itself recorded with that status. Runs of unknown cost count toward run and token limits only. A budget may also set `maxCallCostUsd`, a per-call cap passed to the claude CLI as `--max-budget-usd`, the one provider mechanism found. README.md, SKILL.md, requests/README.md and `llm --help` describe the behavior, and `npm test` never applies budgets from the user's HOME.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0042-budgets",
+      "created": false,
+      "rationale": "Isolates response/v3, the budget configuration, the spend check and refusal in complete and completeRequest, the per-call cap of the claude provider, the CLI output of a refusal, the test guard, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Limit\": budgets per request and per period, which refuse a run before the provider is called.\n\n- Layered config declares budgets: global and per request name, over a period (`1h`, `1d`, `30d`), limiting run\n  count, total tokens, and reported cost. Spend is computed from the run store.\n- A run that would start over budget is refused with a new response status `budget_exceeded` (new response schema\n  version) and is itself recorded with that status; no provider call happens. The error names the budget, the\n  period, the limit, and current spend.\n- Runs of unknown cost count toward run and token limits only; this is stated in the docs.\n- Per-call cost caps are out of scope unless the planner finds a provider mechanism; record that finding.\n\nDepends on: WI-0033 (spend is read from the store; the refusal is recorded).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "1a9105a8abe26f201946a80420dc5a0356fd460a07b1ead60eb38c20b7c66d7e"
+  },
+  "dependsOn": [
+    "WI-0031",
+    "WI-0033"
+  ],
+  "scope": [
+    {
+      "name": "response-v3",
+      "description": "Add schemas/response/v3/response.schema.json (response/v2 plus the status `budget_exceeded`, the error code `BUDGET_EXCEEDED` and the error phase `budget`) and move RESPONSE_SCHEMA, the LlmResponse type, validateResponse and the help's schema path to it.",
+      "reason": "Request: \"refused with a new response status `budget_exceeded` (new response schema version)\"."
+    },
+    {
+      "name": "budget-configuration",
+      "description": "Read the `budgets` member of the layered config.json in a new module src/budgets.ts and reject an invalid one with CONFIGURATION_INVALID.",
+      "reason": "Request: \"Layered config declares budgets: global and per request name, over a period (`1h`, `1d`, `30d`), limiting run count, total tokens, and reported cost.\""
+    },
+    {
+      "name": "spend-and-refusal",
+      "description": "Compute each applicable budget's spend from the run store and refuse a run at or over a limit before the provider is called, in src/complete.ts (both paths) and src/request.ts, with the CLI output of a refusal in src/cli/request-command.ts.",
+      "reason": "Request: \"Spend is computed from the run store.\" and \"A run that would start over budget is refused ... no provider call happens. The error names the budget, the period, the limit, and current spend.\""
+    },
+    {
+      "name": "refusal-recording",
+      "description": "Record every refused run in the run store with status `budget_exceeded`, and leave such records out of spend.",
+      "reason": "Request: \"is itself recorded with that status\"."
+    },
+    {
+      "name": "per-call-cost-cap",
+      "description": "Pass a budget's `maxCallCostUsd` to the claude CLI as `--max-budget-usd` in src/claude-provider.ts.",
+      "reason": "Request: \"Per-call cost caps are out of scope unless the planner finds a provider mechanism; record that finding.\" The planner found `--max-budget-usd` in the Claude Code CLI help."
+    },
+    {
+      "name": "test-isolation",
+      "description": "A test support module, loaded by the npm test scripts, keeps budgets of the user's HOME and LLM_CONFIG out of the test processes; marked tests in the new file tests/budgets.test.ts.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider\"; a budget in the user's configuration would otherwise refuse test runs."
+    },
+    {
+      "name": "documentation",
+      "description": "README.md, SKILL.md, the help of src/cli/help.ts, and one added passage of requests/README.md.",
+      "reason": "Request: \"this is stated in the docs\" and constraint \"README.md, SKILL.md and requests/README.md describe behavior as implemented\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-measurement-items",
+      "description": "Do not add `llm runs` or any command that lists, summarizes, prunes or exports runs, or quality signals, named variants, evaluation sets, data policies or retention.",
+      "reason": "Request: \"Unblocks: none.\"; WI-0034, WI-0035, WI-0036, WI-0038, WI-0043 and WI-0044 own those features.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-cost-estimate-or-reservation",
+      "description": "Do not estimate cost from tokens or keep prices per model: cost spend sums only provider-reported USD costs. Do not lock the run store or reserve spend: two processes that check a budget at the same time may both start their runs.",
+      "reason": "Request: \"limiting ... reported cost\" and constraint \"No daemon: one process per call.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "schema-history",
+      "description": "Do not edit response/v1, response/v2 or run-record/v1; a refused run fits run-record/v1, whose `status` and `errorCodes` are non-empty strings.",
+      "reason": "Constraint: \"a changed shape is a new schema version\"; earlier versions stay for history.",
+      "forbiddenFileWrites": [
+        "schemas/response/v1/",
+        "schemas/response/v2/",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-providers-or-request-change",
+      "description": "Do not add providers or change the request/v1 contract, provider selection, the OpenRouter provider or its projection; the per-call cap reaches only the claude provider.",
+      "reason": "Constraint: \"No new providers.\"; no per-call cost mechanism of OpenRouter exists in this code.",
+      "forbiddenFileWrites": [
+        "schemas/request/",
+        "src/providers.ts",
+        "src/provider-defaults.ts",
+        "src/provider.ts",
+        "src/openrouter-projection.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "root-exports-unchanged",
+      "description": "Do not add, rename or remove exports of the package root (src/index.ts); budgets are configuration, and the new shapes are reached through the exported LlmResponse, LlmFailure and ProviderCompletionRequest types.",
+      "reason": "The request asks for configuration and behavior, not a library API.",
+      "forbiddenFileWrites": [
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only by one added passage on budgets after its `llm req` CLI form; requests/decisions.md and the bundled request assets do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request, committed to master by the repository owner, requires requests/README.md to describe behavior as implemented in the same item, which confirms exactly that passage and nothing beyond it, as for WI-0031, WI-0032 and WI-0033.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; a budget refusal is user-visible behavior of `llm req`, `llm summarize` and completeRequest.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read budgets, run records or configuration in the user's HOME; they use tests/fixtures/fake-claude.mjs, the guard in tests/support/claude-guard.ts, injected providers and stores, and temporary directories.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0042_REQ_001",
+        "name": "response-v3",
+        "description": "schemas/response/v3/response.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/response/v3`: every property and constraint of response/v2 (WI-0031_REQ_001), with `schema` the v3 identifier, the `status` values of response/v2 and `budget_exceeded`, the error `code` values of response/v2 and `BUDGET_EXCEEDED`, and the error `phase` values of response/v2 and `budget`. RESPONSE_SCHEMA, the LlmResponse type and validateResponse name response/v3, so every response of `complete`, every chat turn and the CLI carries the v3 identifier, and `llm --help` names schemas/response/v3/response.schema.json in place of the response/v2 path. schemas/response/v1/ and schemas/response/v2/ stay unchanged for history.",
+        "reason": "Request: \"refused with a new response status `budget_exceeded` (new response schema version)\" and constraint \"a changed shape is a new schema version\".",
+        "amends": [
+          {
+            "ref": "WI-0031_REQ_001",
+            "kind": "amends",
+            "reason": "RESPONSE_SCHEMA, the LlmResponse type and validateResponse name response/v3 instead of response/v2; response/v2 stays in the tree unchanged, as response/v1 does."
+          },
+          {
+            "ref": "WI-0031_REQ_002",
+            "kind": "amends",
+            "reason": "`complete` returns a valid response/v3, which keeps every response/v2 field and rule, instead of a response/v2."
+          },
+          {
+            "ref": "WI-0031_REQ_005",
+            "kind": "amends",
+            "reason": "Every chat turn returns a valid response/v3 instead of a response/v2; its run fields are unchanged."
+          },
+          {
+            "ref": "WI-0031_REQ_006",
+            "kind": "amends",
+            "reason": "The `--format=full` output and a non-success response printed whole are the response/v3 envelope instead of the response/v2 envelope."
+          },
+          {
+            "ref": "WI-0033_REQ_006",
+            "kind": "amends",
+            "reason": "A response that reports a run-store failure keeps validating against response/v3, the response contract in force after this work item, instead of response/v2."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_001_AC_001",
+            "description": "Each example of schemas/response/v3/response.schema.json, each example of response/v2 with its `schema` set to the v3 identifier, and a `budget_exceeded` response with `output` null, one `BUDGET_EXCEEDED` error of phase `budget`, `usage` `{}` and an `unknown` cost validate against response/v3 with Ajv 2020 and ajv-formats; RESPONSE_SCHEMA imported from src/index.ts equals `https://schemas.handschuh.dev/llm/response/v3`; and a response returned by `complete` validates against response/v3."
+          },
+          {
+            "id": "WI-0042_REQ_001_AC_002",
+            "description": "response/v3 rejects the `budget_exceeded` response of WI-0042_REQ_001_AC_001 with its `schema` set to the response/v2 identifier, and the same response without `runId`, with the status `budget_refused`, with the error code `BUDGET_REFUSED`, or with the error phase `limits`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_002",
+        "name": "budget-configuration",
+        "description": "Budgets must be declared in the member `budgets` of the layered `config.json`, read from `<working directory>/.config`, `<home>/.llm` and the directory `LLM_CONFIG` names, in that order, as WI-0033_REQ_002 reads `runStore`, and merged member by member with each later layer winning. `budgets` is an object whose member names are the budget names. Each budget is an object with the optional members `request` (a non-empty request name; a budget without it is global), `period` (a positive integer followed by `h` for hours or `d` for days, such as `1h`, `1d` or `30d`), `maxRuns` and `maxTokens` (non-negative integers), `maxCostUsd` (a non-negative number) and `maxCallCostUsd` (a positive number, WI-0042_REQ_006); it sets at least one of the four limits, and `period` whenever it sets `maxRuns`, `maxTokens` or `maxCostUsd`. Without a `budgets` member in any layer there are no budgets. A layer whose `config.json` exists but cannot be read as a JSON object counts as an invalid `budgets`, because the budgets cannot be known. A `budgets` value that breaks this rule makes `complete` (and every chat turn) return status `configuration_error` with exactly one `CONFIGURATION_INVALID` error whose message names `budgets`, and makes `completeRequest` reject with an LlmFailure of code `CONFIGURATION_INVALID`, each without validating or calling the provider.",
+        "reason": "Request: \"Layered config declares budgets: global and per request name, over a period (`1h`, `1d`, `30d`), limiting run count, total tokens, and reported cost.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_002_AC_001",
+            "description": "With a temporary home whose `.llm/config.json` declares the global budget `daily` with `period` `1d` and `maxRuns` 1, and an `LLM_CONFIG` directory whose `config.json` sets only `budgets.daily.maxRuns` to 2, a `complete` call whose run store holds one run started in the last day calls the provider and returns `success`, and with two such runs it returns `budget_exceeded` without calling the provider, with an error that names `daily`."
+          },
+          {
+            "id": "WI-0042_REQ_002_AC_002",
+            "description": "Each of these budgets, declared in an `LLM_CONFIG` file: one with `period` `2w`, one with `maxRuns` -1, one with `maxCostUsd` `\"5\"`, one with `maxRuns` 1 and no `period`, one with `period` `1d` and no limit, and an `LLM_CONFIG` `config.json` that is not JSON, makes `complete` return `configuration_error` with a `CONFIGURATION_INVALID` error (exactly one, except for the file that is not JSON, from which the run store cannot be resolved either) and `completeRequest` reject with an LlmFailure of code `CONFIGURATION_INVALID`, and the provider's `validate` and `complete` are never called."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_003",
+        "name": "spend-and-refusal",
+        "description": "Before a run of `complete` (its ordinary and its tool-capable path, so also every chat turn that runs it) or of `completeRequest` validates or calls the provider, the budgets that apply to it must be checked against spend computed from the run store that the call appends its record to (`options.runStore` when given, otherwise the configured store, WI-0033_REQ_002). A global budget applies to every such run and counts every record; a budget with `request` applies only to `completeRequest` calls for that request name (so to `llm req` and `llm summarize`) and counts only the records whose `requestName` equals it. A budget's spend is taken over the valid records that `RunStore.iterate` yields whose `startedAt` lies between the current time less the budget's period and the current time, leaving out records with status `budget_exceeded`: runs is their number, tokens is the sum of the `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` present in their `usage`, and cost is the sum of the `amount`s of their `reported` costs whose currency is `USD`, so a run of `unknown` cost adds to runs and tokens and nothing to cost. A run is refused (WI-0042_REQ_004) when, for any budget that applies, runs is at least `maxRuns`, tokens is at least `maxTokens`, or cost is at least `maxCostUsd`. A store that holds no records, the default store whose root does not exist yet included, has zero spend. When no budget with `maxRuns`, `maxTokens` or `maxCostUsd` applies, the store is not read for spend. When spend cannot be computed because the store cannot be resolved or `iterate` throws, the run is not started: `complete` returns `configuration_error` with one error of the code WI-0033_REQ_006 uses for that failure (`CONFIGURATION_INVALID` for a store that cannot be resolved, `SOURCE_RESOLUTION_FAILED` for a failed read), and `completeRequest` rejects with an LlmFailure of that code, each without validating or calling the provider.",
+        "reason": "Request: \"Spend is computed from the run store.\", \"A run that would start over budget is refused\", \"global and per request name\" and \"Runs of unknown cost count toward run and token limits only\".",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_006",
+            "kind": "amends",
+            "reason": "While a budget that limits runs, tokens or cost applies, a run store that cannot be resolved or read makes the call fail before the provider is called (the budget cannot be checked), instead of the call running and reporting the store failure beside its result. Without such a budget WI-0033_REQ_006 is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_003_AC_001",
+            "description": "Under a global budget with `period` `1h` and `maxRuns` 3, with a run store holding two runs started within the last hour, one run started two hours ago and one `budget_exceeded` record started within the last hour, `complete` calls the provider and returns `success`; with a store holding three runs started within the last hour beside the same older run and `budget_exceeded` record, `complete` returns `budget_exceeded` and the provider's `validate` and `complete` are not called. Each call has its own store, seeded as stated."
+          },
+          {
+            "id": "WI-0042_REQ_003_AC_002",
+            "description": "A budget with `period` `1d` and `maxTokens` 100 refuses a run when the records of its period hold 40 input, 30 output, 20 cache-read and 10 cache-write tokens, and lets it start when they hold 40, 30, 20 and 9; a budget with `period` `1d` and `maxCostUsd` 1 refuses a run when the `reported` USD costs of its period sum to 1, and lets it start when they sum to 0.99."
+          },
+          {
+            "id": "WI-0042_REQ_003_AC_003",
+            "description": "With a run store holding only records of `unknown` cost started in the last day (three records holding 300 tokens in all), a budget with `period` `1d` and only `maxCostUsd` 0.01 lets a run start, while a budget with `maxRuns` 3 and one with `maxTokens` 300, each with `period` `1d`, each refuse it."
+          },
+          {
+            "id": "WI-0042_REQ_003_AC_004",
+            "description": "Under a budget with `request` `alpha`, `period` `1d` and `maxRuns` 1, with a run store holding one record of the last day whose `requestName` is `alpha`, `completeRequest` for `alpha` is refused, while `completeRequest` for `beta` and `complete` start; with a store holding only one such record whose `requestName` is `beta`, `completeRequest` for `alpha` starts; and a global budget with `period` `1d` and `maxRuns` 1 over that store refuses `completeRequest` for `alpha` and `beta` and `complete`."
+          },
+          {
+            "id": "WI-0042_REQ_003_AC_005",
+            "description": "Without a `budgets` member, `complete` and `completeRequest` never call the run store's `iterate` and return as they return today; with a global budget with `period` `1d` and `maxRuns` 5 and a run store whose `iterate` throws, `complete` returns `configuration_error` with exactly one `SOURCE_RESOLUTION_FAILED` error and `completeRequest` rejects with an LlmFailure of that code, and the provider is not called; and with that budget and the default jsonl store whose root does not exist yet, `complete` calls the provider and returns `success`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_004",
+        "name": "refusal-outcome",
+        "description": "A refused run must neither validate nor call the provider. `complete` returns a response/v3 with status `budget_exceeded`, `output` null, `failedAttempts`, `iterations`, `toolRounds` and `toolCalls` 0, `toolResults` [], `usage` `{}`, an `unknown` cost, the normalized request's `provider` and `model`, and exactly one error with code `BUDGET_EXCEEDED` and phase `budget` whose message names a budget whose limit is reached, its period, that limit (`maxRuns`, `maxTokens` or `maxCostUsd`) with its value, and the current spend of that limit. `completeRequest` rejects with an LlmFailure of code `BUDGET_EXCEEDED`, phase `budget` and that message. `llm <request.json>`, `llm -p`, `llm -c` and `llm <prompt>` print that response as they print every non-success response and exit 1; `llm req` and `llm summarize` write on stderr the JSON error object `{ \"status\": \"budget_exceeded\", \"errors\": [ { \"code\": \"BUDGET_EXCEEDED\", \"phase\": \"budget\", \"message\": <message> } ] }`, nothing on stdout, and exit 1.",
+        "reason": "Request: \"A run that would start over budget is refused with a new response status `budget_exceeded` ...; no provider call happens. The error names the budget, the period, the limit, and current spend.\"",
+        "amends": [
+          {
+            "ref": "WI-0018_REQ_003",
+            "kind": "amends",
+            "reason": "A valid `completeRequest` call that a budget refuses makes zero provider calls and rejects with `BUDGET_EXCEEDED`, instead of delegating once; valid input within its budgets still delegates once, and invalid input still makes zero provider calls."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_004_AC_001",
+            "description": "Under a global budget `hourly` with `period` `1h` and `maxRuns` 2 and a run store holding three runs of the last hour, an ordinary `complete`, a tool-capable `complete`, a chat-session turn and a `completeRequest` call through an injected provider leave the provider's `validate` and `complete` uncalled; the three responses validate against response/v3 with status `budget_exceeded` and the fields WI-0042_REQ_004 states; and their one error and the LlmFailure that `completeRequest` rejects with have code `BUDGET_EXCEEDED`, phase `budget` and a message that contains `hourly`, `1h`, `maxRuns`, `2` (the limit) and `3` (the spend)."
+          },
+          {
+            "id": "WI-0042_REQ_004_AC_002",
+            "description": "With the fake claude CLI logging its invocations, `LLM_RUN_STORE_ROOT` naming a temporary root and an `LLM_CONFIG` file declaring a global budget with `period` `1d` and `maxRuns` 0: `llm -p hello --format=full` writes on stderr a response that validates against response/v3 with status `budget_exceeded`, writes nothing on stdout and exits 1; `llm req <name>` and `llm summarize --content <text>` each write on stderr the JSON error object with status `budget_exceeded` and exactly one `BUDGET_EXCEEDED` error of phase `budget`, write nothing on stdout and exit 1; and the fake CLI logs no invocation."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_005",
+        "name": "refusal-recording",
+        "description": "Every refused run must append exactly one run record (WI-0033) with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts`, `failedAttempts`, `correctionRetries`, `toolRounds` and `toolCalls` 0, `usage` `{}` and an `unknown` cost. The record of a refused `complete` or chat turn has the `runId` of its response; the record of a refused `completeRequest` call has its own new `runId`, the `requestName` and the `variant.digest` (WI-0033_REQ_005). The record validates against run-record/v1, which is not versioned. A record with status `budget_exceeded` never counts toward a budget's spend (WI-0042_REQ_003).",
+        "reason": "Request: \"is itself recorded with that status\" and \"Depends on: WI-0033 (spend is read from the store; the refusal is recorded).\"",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "The record of a `completeRequest` call that rejects with `BUDGET_EXCEEDED` has the status `budget_exceeded`, which `complete` gives that code, instead of `provider_error`, which WI-0033_REQ_005 gives every code it does not list."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_005_AC_001",
+            "description": "Each refused call of WI-0042_REQ_004_AC_001 appends exactly one record to its run store that validates against run-record/v1 with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts` 0, `usage` `{}` and an `unknown` cost; the records of the `complete` calls and the chat turn have their responses' `runId`, and the record of the `completeRequest` call has its `requestName` and a `variant.digest`. Each CLI invocation of WI-0042_REQ_004_AC_002 adds exactly one record with status `budget_exceeded` to the temporary root."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_006",
+        "name": "per-call-cost-cap",
+        "description": "A budget's `maxCallCostUsd` must cap each provider call of the runs the budget applies to where the provider has a mechanism for it. The Claude Code CLI has one: its help lists `--max-budget-usd <amount>`, \"Maximum dollar amount to spend on API calls (only works with --print)\", and the claude provider runs it with `-p`. For each provider call of a run that budgets with `maxCallCostUsd` apply to, the claude provider passes `--max-budget-usd` with the smallest of their values; without such a budget it passes no `--max-budget-usd`. No OpenRouter mechanism exists in this code, so the openrouter provider sends nothing for the cap. What the claude CLI does when a call reaches the cap is its own behavior, which this work item does not change. A budget with only `maxCallCostUsd` needs no `period` and never refuses a run.",
+        "reason": "Request: \"Per-call cost caps are out of scope unless the planner finds a provider mechanism; record that finding.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_006_AC_001",
+            "description": "With the fake claude CLI logging its arguments, a `complete` through the claude provider under one global budget with `maxCallCostUsd` 0.5 and another with `maxCallCostUsd` 0.25 starts the CLI with `--max-budget-usd` followed by `0.25`; a `completeRequest` for the request name of a budget with `request` set and `maxCallCostUsd` 0.3 starts it with `--max-budget-usd` followed by `0.3`, while a `completeRequest` for another request name under that configuration and every call without a `maxCallCostUsd` budget start it without `--max-budget-usd`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_007",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: the `budgets` member and its layers; global and per-request budgets; the period syntax; `maxRuns`, `maxTokens` (the sum of the four token counts) and `maxCostUsd` (provider-reported USD costs); that spend is computed from the run store over the period ending now, leaving out refused runs; that a run at or over a limit is refused before the provider is called, with status `budget_exceeded` and error code `BUDGET_EXCEEDED`, and is recorded with that status; the sentence `Runs of unknown cost count toward run and token limits only.`; `maxCallCostUsd`, passed to the claude CLI as `--max-budget-usd` and applied by no other provider; and response/v3 (schemas/response/v3/response.schema.json), with response/v1 and response/v2 kept for history. SKILL.md's response example names response/v3. `llm --help` names schemas/response/v3/response.schema.json and `budgets`. requests/README.md gains one passage after the passages that follow its `llm req` CLI form, with no line that starts with `llm req `, saying that budgets in config.json, global or for a request name, can refuse `llm req`, `llm summarize` and `completeRequest` before the provider is called (`budget_exceeded`, a `BUDGET_EXCEEDED` rejection); its other passages and requests/decisions.md stay unchanged.",
+        "reason": "Request: \"Runs of unknown cost count toward run and token limits only; this is stated in the docs.\" and constraint \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\"",
+        "amends": [
+          {
+            "ref": "WI-0031_REQ_007",
+            "kind": "amends",
+            "reason": "The response contract that README.md, SKILL.md (its example included) and `llm --help` name is response/v3 instead of response/v2; response/v2 stays documented as history."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_007_AC_001",
+            "description": "README.md and SKILL.md each contain `budgets`, `maxRuns`, `maxTokens`, `maxCostUsd`, `maxCallCostUsd`, `--max-budget-usd`, `budget_exceeded`, `BUDGET_EXCEEDED`, `schemas/response/v3/response.schema.json` and `Runs of unknown cost count toward run and token limits only.`; SKILL.md has a line `\"schema\": \"https://schemas.handschuh.dev/llm/response/v3\",` and no line `\"schema\": \"https://schemas.handschuh.dev/llm/response/v2\",`; the output of `llm --help` contains `schemas/response/v3/response.schema.json` and `budgets` and no `response/v2`; and requests/README.md contains `budget_exceeded` between its line that starts with `llm req <request-name> ` and its next `## ` heading."
+          }
+        ]
+      },
+      {
+        "id": "WI-0042_REQ_008",
+        "name": "unchanged-and-gates",
+        "description": "Apart from the budgets (a `config.json` that cannot be read included, WI-0042_REQ_002), the response/v3 identifier and the documentation, `complete`, chat sessions, `completeRequest` and the CLI must keep their results, output, records and exit statuses; the existing test suite passes with only the test changes this plan names; and `npm test` applies no budget declared in the user's HOME or in an inherited `LLM_CONFIG`.",
+        "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\" A budget in the developer's configuration would otherwise refuse the suite's runs.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0042_REQ_008_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit, and `npm test` also exits 0 when run with `HOME` set to a temporary directory whose `.llm/config.json` declares a global budget with `period` `1d` and `maxRuns` 0 and with `LLM_CONFIG` naming a directory whose `config.json` declares the same budget; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0042/; schemas/response/v1/, schemas/response/v2/, schemas/run-record/, schemas/request/, src/index.ts and requests/decisions.md are unchanged; and no assertion of an existing test changes except re-pins of the response identifier and schema path from response/v2 to response/v3 and the confirmed requests/README.md line ranges of tests/request-directories.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0042/steps/",
+  "versionSuggestion": {
+    "impact": "major",
+    "rationale": "Every response now carries the identifier response/v3 instead of response/v2, so a caller that validates responses against the closed response/v2 schema rejects them, and the LlmResponse status and error unions gain members. RESPONSE_SCHEMA and LlmResponse are stable exports (README.md \"Library API\", WI-0051), which change incompatibly only in a major release, as WI-0031 inferred for response/v2.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
