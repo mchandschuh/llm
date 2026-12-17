@@ -240,8 +240,13 @@ export interface RunFields {
   readonly cost: RunCost;
 }
 
-/** What `completeRequest` returns: the raw result of its one provider call and the run fields of the call. */
-export interface CompleteRequestResult extends ProviderCompletionResponse, RunFields {}
+/**
+ * What `completeRequest` returns: the raw result of its one provider call, the run fields of the call and
+ * `errors`, which is empty unless the run record could not be written.
+ */
+export interface CompleteRequestResult extends ProviderCompletionResponse, RunFields {
+  readonly errors: readonly LlmError[];
+}
 
 export interface ProviderValidationError {
   readonly code: ErrorCode;
@@ -280,6 +285,10 @@ export interface ChatFactoryCreateSessionOptions {
   readonly eventSink?: import('./debug.js').DebugSink;
   readonly userMessageInterruptsToolRound?: boolean;
   readonly configurationRoot?: string;
+  /** The run store every turn of the session appends its run record to; the configured store when absent. */
+  readonly runStore?: import('./run-store.js').RunStore;
+  /** Tags written to the run record of every turn of the session. */
+  readonly tags?: Readonly<Record<string, string>>;
 }
 
 export interface LlmChatTurn {
@@ -418,6 +427,10 @@ export interface CompletionOptions {
   readonly signal?: AbortSignal;
   readonly messageSink?: (message: LlmChatMessage) => void;
   readonly conversationHistory?: readonly LlmChatMessage[];
+  /** The run store the call appends its run record to; the configured store (`resolveRunStoreConfig`) when absent. */
+  readonly runStore?: import('./run-store.js').RunStore;
+  /** Tags written to the run record of the call: string keys to string values. */
+  readonly tags?: Readonly<Record<string, string>>;
 }
 
 export type RequestSettingsOverrides = Partial<Pick<LlmRequest, 'provider' | 'model' | 'thinking' | 'maxFailedAttempts' | 'maxIterations'>>;

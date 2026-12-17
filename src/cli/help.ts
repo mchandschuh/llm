@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { AGENT_USAGE } from './arguments.js';
+import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
+
+const runRecordSchemaPath = join(dirname(packagePath), 'schemas/run-record/v1/run-record.schema.json');
 
 export async function packageVersion(): Promise<string> {
   const packageJson = JSON.parse(await readFile(packagePath, 'utf8')) as { version: string };
@@ -25,6 +28,7 @@ export function printHelp(): number {
   console.log('Successful responses default to raw model output; use --format=full for the response envelope.');
   console.log('Errors are always emitted as JSON for both response formats.');
   console.log('The --help path loads package metadata only and does not initialize a provider.');
+  console.log(`Every call, a failed one included, appends one run record (${runRecordSchemaPath}) to the run store, JSON lines under ~/.llm/runs by default; tag it with the repeatable --tag key=value.`);
   console.log(`\nMinimal request (${requestSchemaPath}):`);
   console.log('{');
   console.log('  "schema": "https://schemas.handschuh.dev/llm/request/v1",');

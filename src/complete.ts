@@ -8,6 +8,8 @@ import type { CompletionOptions, LlmAssistantMessage, LlmError, LlmOutput, LlmRe
 import { RESPONSE_SCHEMA } from './types.js';
 import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
+import { appendRunRecord, withStoreError } from './run-store.js';
+import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf } from './run-record.js';
 
 const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
 
@@ -19,6 +21,8 @@ const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWrit
 export class RunContext {
   readonly runId = randomUUID();
   readonly startedAt = new Date().toISOString();
+  /** What the run learns about itself beyond its run fields: the facts its run record needs. */
+  readonly trace = newRunTrace();
   private readonly startMark = performance.now();
   private provider: string | null = null;
   private requestModel: string | null = null;
@@ -34,6 +38,11 @@ export class RunContext {
   identify(provider: string, model: string): void {
     this.provider = provider;
     this.requestModel = model;
+  }
+
+  /** Digest what a normalized `complete` request asks, once its inputs are resolved. */
+  digestInputs(request: NormalizedRequest): void {
+    this.trace.inputDigest = completionInputDigest({ task: request.task, messages: request.messages, files: request.files });
   }
 
   /**
@@ -99,8 +108,9 @@ async function validateProvider(provider: LlmProvider, request: Pick<ProviderCom
   }
 }
 
-function outputFromText(text: string, schema: ReturnType<typeof parseSchema> | undefined, source: NormalizedRequest['outputSchema']): LlmOutput {
+function outputFromText(text: string, schema: ReturnType<typeof parseSchema> | undefined, run: RunContext): LlmOutput {
   if (!schema) return { $type: 'string', schema: null, value: text };
+  run.trace.outputChecked = true;
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -112,7 +122,7 @@ function outputFromText(text: string, schema: ReturnType<typeof parseSchema> | u
   return { $type: type, schema: { name: schema.name, ...(schema.path ? { path: schema.path } : {}) }, value: parsed };
 }
 
-function failureStatus(failure: LlmFailure): LlmResponse['status'] {
+export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
   if (failure.code === 'REQUEST_INVALID' || failure.code === 'TASK_SCHEMA_VALIDATION_FAILED') return 'input_invalid';
   if (failure.code === 'SOURCE_RESOLUTION_FAILED' || failure.code === 'CONFIGURATION_INVALID') return 'configuration_error';
   if (failure.code === 'OUTPUT_JSON_INVALID' || failure.code === 'OUTPUT_SCHEMA_VALIDATION_FAILED' || failure.code === 'OUTPUT_INVALID') return 'output_invalid';
@@ -244,6 +254,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   try {
     normalized = await normalizeRequest(request, options);
     run.identify(normalized.provider, normalized.model);
+    run.digestInputs(normalized);
     if (normalized.taskSchema) {
       const schema = parseSchema(normalized.taskSchema);
       assertMatchesSchema(normalized.task, schema, 'TASK_SCHEMA_VALIDATION_FAILED', 'request');
@@ -274,6 +285,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   let toolResults: ToolResult[] = [];
   const completedToolResults: ToolResult[] = [];
   const outputSchema = normalized.outputSchema ? parseSchema(normalized.outputSchema) : undefined;
+  let correcting = false;
   while (iterations < normalized.maxIterations) {
     if (options.signal?.aborted) {
       observeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
@@ -286,8 +298,10 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: messages.slice(), files: normalized.files, credentials: normalized.credentials, signal: options.signal, toolOptions: normalized.toolOptions, toolResults };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
+      if (correcting) run.trace.correctionRetries += 1;
       providerResult = await provider.complete(providerRequest);
       run.record(providerResult.report);
+      run.trace.stopReason = stopReasonOf(providerResult.decision);
       emitDebug(options.debug, 'llm.provider.response', providerResult);
       iterations += 1;
       if (options.signal?.aborted) {
@@ -359,6 +373,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       }
       toolRounds += calls.length;
       prompt = composeRequestPrompt(normalized as unknown as NormalizedRequest);
+      correcting = false;
       continue;
     }
     if (calls.length > 0) {
@@ -371,6 +386,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
         emitMessage(options, { role: 'assistant', content: text, toolCalls: [] });
         return toolResponse(run, 'success', { $type: 'string', schema: null, value: text }, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, []);
       }
+      run.trace.outputChecked = true;
       const parsed = JSON.parse(text) as unknown;
       assertMatchesSchema(parsed, outputSchema, 'OUTPUT_SCHEMA_VALIDATION_FAILED', 'output-validation');
       emitMessage(options, { role: 'assistant', content: text, toolCalls: [] });
@@ -379,6 +395,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       const failure = error instanceof Failure ? error : new Failure('OUTPUT_INVALID', 'output-validation', 'Provider output did not satisfy the configured output schema.');
       if (iterations >= normalized.maxIterations) return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [errorFromFailure(failure)]);
       prompt = composeCorrectionPrompt(normalized as unknown as NormalizedRequest, providerResult.content ?? '', validationMessages(failure));
+      correcting = true;
     }
   }
   return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('OUTPUT_INVALID', 'Provider output did not satisfy the configured output schema.', 'output-validation')]);
@@ -395,6 +412,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   try {
     normalized = await normalizeRequest(request, options);
     run.identify(normalized.provider, normalized.model);
+    run.digestInputs(normalized);
     if (normalized.taskSchema) {
       const schema = parseSchema(normalized.taskSchema);
       assertMatchesSchema(normalized.task, schema, 'TASK_SCHEMA_VALIDATION_FAILED', 'request');
@@ -424,6 +442,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   let iterations = 0;
   let prompt = composeRequestPrompt(normalized);
   let lastOutputFailure: LlmFailure | undefined;
+  let correcting = false;
 
   while (iterations < normalized.maxIterations) {
     let raw: string;
@@ -431,8 +450,10 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: conversationMessages(normalized, prompt, options.conversationHistory), files: normalized.files, credentials: normalized.credentials, signal: options.signal };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
+      if (correcting) run.trace.correctionRetries += 1;
       const providerResult = await provider.complete(providerRequest);
       run.record(providerResult.report);
+      run.trace.stopReason = stopReasonOf(providerResult.decision);
       raw = providerResult.content ?? '';
       emitDebug(options.debug, 'llm.provider.response', raw);
       iterations += 1;
@@ -449,7 +470,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       continue;
     }
     try {
-      const output = outputFromText(raw, outputSchema, normalized.outputSchema);
+      const output = outputFromText(raw, outputSchema, run);
       emitMessage(options, { role: 'assistant', content: raw, toolCalls: [] });
       const result = response(run, 'success', output, failedAttempts, iterations, []);
       emitDebug(options.debug, 'llm.response', result);
@@ -459,6 +480,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       lastOutputFailure = failure;
       if (!outputSchema || iterations >= normalized.maxIterations) break;
       prompt = composeCorrectionPrompt(normalized, raw, validationMessages(failure));
+      correcting = true;
     }
   }
 
@@ -468,10 +490,34 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   return result;
 }
 
+/**
+ * Append the run record of a finished call to the run store and return the response. A store that cannot be
+ * resolved or written never loses the result: the failure is added to the response's `errors` (at most 10).
+ */
+export async function recordRun(response: LlmResponse, run: RunContext, options: Pick<CompletionOptions, 'runStore' | 'tags'>): Promise<LlmResponse> {
+  const record = buildRunRecord({
+    fields: response,
+    status: response.status,
+    errors: response.errors,
+    attempts: response.failedAttempts + response.iterations,
+    failedAttempts: response.failedAttempts,
+    toolRounds: response.toolRounds,
+    toolCalls: response.toolCalls,
+    trace: run.trace,
+    schemaValid: run.trace.outputChecked ? response.status === 'success' : null,
+    tags: options.tags,
+  });
+  const storeError = await appendRunRecord(record, options.runStore);
+  if (storeError === undefined) return response;
+  const result: LlmResponse = { ...response, errors: withStoreError(response.errors, storeError) };
+  validateResponse(result);
+  return result;
+}
+
 export async function complete(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
   const run = new RunContext();
-  if (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined) {
-    return completeToolInternal(request, options, run);
-  }
-  return completeV1Internal(request, options, run);
+  const result = request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
+    ? await completeToolInternal(request, options, run)
+    : await completeV1Internal(request, options, run);
+  return recordRun(result, run, options);
 }

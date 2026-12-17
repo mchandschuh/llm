@@ -39,7 +39,7 @@ export interface RequestVariant extends VariantInputs {
  * every depth and no whitespace. The text is built member by member because a
  * rebuilt object would list integer-like keys first, in numeric order.
  */
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>;

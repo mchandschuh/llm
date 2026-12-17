@@ -128,7 +128,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -352,4 +352,299 @@ task:
     - 'Tests. Add tests/run-records.test.ts, following the pattern of tests/variant-digest.test.ts (WI-0032) and the configuration tests of tests/chat-session-config.test.ts, with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0033-10000000_TC-SCHEMA-ACCEPTS, WI-0033-10000000_TC-SCHEMA-REJECTS, WI-0033-10000000_TC-STORE-CONFIGURATION, WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID, WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE, WI-0033-10000000_TC-JSONL-INVALID-LINES, WI-0033-10000000_TC-COMPLETE-RECORD, WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS, WI-0033-10000000_TC-CHAT-TURN-RECORDS, WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD, WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS, WI-0033-10000000_TC-STORE-FAILURE-REPORTED, WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS, WI-0033-10000000_TC-CLI-FAILURE-RECORDS, WI-0033-10000000_TC-INPUT-DIGEST, WI-0033-10000000_TC-NO-CONTENT, WI-0033-10000000_TC-TEST-STORE-ISOLATION, WI-0033-10000000_TC-DOCUMENTATION. The operational case WI-0033-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses (the recording store, the scripted provider, the fake-claude and request-bundle wrappers) in it; restore every environment variable (the guard''s `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` included) and console.log, and remove every temporary directory, also when a test fails.'
     - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the new root exports to PINNED_ROOT_EXPORTS (a pinned-list entry). tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, add the line range of the added requests/README.md passage (and of the completeRequest signature, if it changed), counted against BASELINE_COMMIT as the ranges WI-0031 and WI-0032 added are, to the `confirmed` list (a re-pin). tests/request-integration.test.ts: only if the generated declaration of completeRequest changed, re-pin the declaration regex of WI-0022-10000000_TC-PACKAGE-GATES to it (a re-pin, no marker). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0033_REQ_012_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
     - Record fail-before evidence for WI-0033-10000000_TC-COMPLETE-RECORD, WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD and WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS against master. Run the gates after the final edit, then the `HOME=<new empty temporary directory> npm test` run, and record verification.tests entries for WI-0033-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    {
+      "status": "partially-implemented",
+      "implementation": {
+        "summary": "Every call now appends one run-record/v1 record to a pluggable run store (default: append-only jsonl under ~/.llm/runs). complete, chat turns, completeRequest and the CLI record failed calls too; a store failure is reported in the response errors; --tag attaches tags; npm test records to a temporary root; README.md, SKILL.md, llm --help and requests/README.md describe it.",
+        "changes": [
+          {
+            "id": "WI-0033-20000000_CHANGE-001",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-001"
+            ],
+            "summary": "Added the run-record/v1 schema, RUN_RECORD_SCHEMA, the RunRecord type, the validator in src/schema.ts and buildRunRecord/inputDigest in src/run-record.ts.",
+            "paths": [
+              "schemas/run-record/v1/run-record.schema.json",
+              "src/run-record.ts",
+              "src/schema.ts"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-002",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-002"
+            ],
+            "summary": "Added the RunStore contract, RunStoreFactory, the append-only jsonl store (one file per UTC day, validated on append and on read, invalid lines reported with file and line) and resolveRunStoreConfig; exported them from src/index.ts.",
+            "paths": [
+              "src/run-store.ts",
+              "src/run-store-config.ts",
+              "src/index.ts",
+              "src/types.ts"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-003",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-004"
+            ],
+            "summary": "complete, every chat turn (the blocked one and init failures included) and completeRequest (rejected calls included) append exactly one record; a store failure is added to errors without losing the result; completeRequest's result gained errors; src/variant.ts exports canonicalJson.",
+            "paths": [
+              "src/complete.ts",
+              "src/chat.ts",
+              "src/request.ts",
+              "src/variant.ts",
+              "src/types.ts"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-004",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-007"
+            ],
+            "summary": "Added the repeatable --tag key=value option and the recording of CLI failures that happen before a library call; added the run-record line to llm --help.",
+            "paths": [
+              "src/cli.ts",
+              "src/cli/arguments.ts",
+              "src/cli/prompt-command.ts",
+              "src/cli/config-command.ts",
+              "src/cli/chat-command.ts",
+              "src/cli/request-command.ts",
+              "src/cli/summarize-command.ts",
+              "src/cli/help.ts"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-005",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-010"
+            ],
+            "summary": "Added tests/support/run-store-guard.ts, imported by the test and test:pattern scripts, so npm test records into a temporary root; added the eighteen marked tests of tests/run-records.test.ts; added the new root exports to PINNED_ROOT_EXPORTS of tests/library-api.test.ts.",
+            "paths": [
+              "package.json",
+              "tests/support/run-store-guard.ts",
+              "tests/run-records.test.ts",
+              "tests/library-api.test.ts"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-006",
+            "type": "documentation",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-011"
+            ],
+            "summary": "Documented run records, the run store, its configuration, store-failure errors and --tag in README.md (new section and experimental export tier), SKILL.md and, as one added passage, requests/README.md.",
+            "paths": [
+              "README.md",
+              "SKILL.md",
+              "requests/README.md"
+            ]
+          }
+        ],
+        "testImplementations": [
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-ACCEPTS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-SCHEMA-ACCEPTS run-record/v1 accepts its examples, a minimal record, a record with every optional member and response/v2 usage and cost",
+            "traceMarker": "WI-0033-10000000_TC-SCHEMA-ACCEPTS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-REJECTS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-SCHEMA-REJECTS run-record/v1 rejects a missing required member, an unknown member, an invalid variant, tag, count, cost and input digest",
+            "traceMarker": "WI-0033-10000000_TC-SCHEMA-REJECTS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-STORE-CONFIGURATION resolveRunStoreConfig layers the config files and the environment, defaults to jsonl under ~/.llm/runs, and a registered type receives records",
+            "traceMarker": "WI-0033-10000000_TC-STORE-CONFIGURATION"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID an invalid run-store configuration fails with CONFIGURATION_INVALID",
+            "traceMarker": "WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE the jsonl store appends lines without rewriting, reads records by run ID and iterates a time range",
+            "traceMarker": "WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-INVALID-LINES",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-JSONL-INVALID-LINES the jsonl store reports invalid lines with file and line number, rejects reading an invalid record, and refuses an invalid append",
+            "traceMarker": "WI-0033-10000000_TC-JSONL-INVALID-LINES"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-RECORD",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-COMPLETE-RECORD complete appends one record per call that matches the response on the ordinary and the tool-capable path",
+            "traceMarker": "WI-0033-10000000_TC-COMPLETE-RECORD"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS every failure outcome of complete appends exactly one matching record",
+            "traceMarker": "WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-CHAT-TURN-RECORDS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-CHAT-TURN-RECORDS every chat turn, the blocked one included, appends exactly one record with the session tags",
+            "traceMarker": "WI-0033-10000000_TC-CHAT-TURN-RECORDS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD completeRequest appends one record per call with request name, bundle directory, the dry-run variant digest and the input digest",
+            "traceMarker": "WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS a rejected completeRequest still rejects as today and appends exactly one record",
+            "traceMarker": "WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-FAILURE-REPORTED",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-STORE-FAILURE-REPORTED a failed append or an unresolvable store is reported in the response errors and keeps the result",
+            "traceMarker": "WI-0033-10000000_TC-STORE-FAILURE-REPORTED"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS each CLI completion command appends exactly one record with its --tag pairs and the printed run ID",
+            "traceMarker": "WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-FAILURE-RECORDS",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-CLI-FAILURE-RECORDS failed CLI invocations append exactly one record, while help, dry-run and usage errors, a malformed --tag included, append none",
+            "traceMarker": "WI-0033-10000000_TC-CLI-FAILURE-RECORDS"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-INPUT-DIGEST",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-INPUT-DIGEST inputDigest is the canonical digest of parameters and file content, stable for the same inputs and different for others",
+            "traceMarker": "WI-0033-10000000_TC-INPUT-DIGEST"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-NO-CONTENT",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-NO-CONTENT no parameter value, file content, output or credential reaches the store",
+            "traceMarker": "WI-0033-10000000_TC-NO-CONTENT"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-TEST-STORE-ISOLATION",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-TEST-STORE-ISOLATION npm test points the default run store at a temporary root outside HOME",
+            "traceMarker": "WI-0033-10000000_TC-TEST-STORE-ISOLATION"
+          },
+          {
+            "testCaseRef": "WI-0033-10000000#test-case/WI-0033-10000000_TC-DOCUMENTATION",
+            "path": "tests/run-records.test.ts",
+            "selector": "WI-0033-10000000_TC-DOCUMENTATION README.md, SKILL.md, llm --help and requests/README.md describe run records and --tag",
+            "traceMarker": "WI-0033-10000000_TC-DOCUMENTATION"
+          }
+        ]
+      },
+      "verification": {
+        "status": "partial",
+        "objectiveRefs": [
+          "WI-0033-20000000_OBJ-001",
+          "WI-0033-20000000_OBJ-002",
+          "WI-0033-20000000_OBJ-003",
+          "WI-0033-20000000_OBJ-004",
+          "WI-0033-20000000_OBJ-005",
+          "WI-0033-20000000_OBJ-006",
+          "WI-0033-20000000_OBJ-007",
+          "WI-0033-20000000_OBJ-008",
+          "WI-0033-20000000_OBJ-009",
+          "WI-0033-20000000_OBJ-010",
+          "WI-0033-20000000_OBJ-011",
+          "WI-0033-20000000_OBJ-012"
+        ],
+        "tests": [
+          {
+            "id": "WI-0033-20000000_EXEC-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-ACCEPTS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-REJECTS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-INVALID-LINES",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-RECORD",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CHAT-TURN-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-FAILURE-REPORTED",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-INPUT-DIGEST",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-NO-CONTENT",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-TEST-STORE-ISOLATION",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-DOCUMENTATION"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/run-records.test.ts",
+            "status": "passed",
+            "result": "Fail-without-change proof: tests/run-records.test.ts and tests/support/run-store-guard.ts added alone to a copy of the unchanged base commit d663601 (output .claude/.scratch/WI-0033/implementer-fail-before.txt): 18 of 18 tests failed, 0 passed. The file imports the library as a namespace, so it loads against the base. SCHEMA-ACCEPTS and SCHEMA-REJECTS: schemas/run-record/v1 does not exist. STORE-CONFIGURATION, STORE-CONFIGURATION-INVALID, JSONL-APPEND-READ-ITERATE, JSONL-INVALID-LINES: RunStoreFactory and resolveRunStoreConfig are not exported. COMPLETE-RECORD, COMPLETE-FAILURE-RECORDS, CHAT-TURN-RECORDS, COMPLETE-REQUEST-RECORD, COMPLETE-REQUEST-FAILURE-RECORDS, STORE-FAILURE-REPORTED, INPUT-DIGEST, NO-CONTENT: the calls accept no runStore option and append no record (complete-request results have no errors member). CLI-RECORDS-AND-TAGS and CLI-FAILURE-RECORDS: --tag is rejected as a usage error and no record is appended. TEST-STORE-ISOLATION: resolveRunStoreConfig is not exported. DOCUMENTATION: the documents do not mention run records or --tag. No test passes both with and without the change."
+          },
+          {
+            "id": "WI-0033-20000000_EXEC-FOCUSED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-ACCEPTS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCHEMA-REJECTS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-CONFIGURATION-INVALID",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-APPEND-READ-ITERATE",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-JSONL-INVALID-LINES",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-RECORD",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CHAT-TURN-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-COMPLETE-REQUEST-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-STORE-FAILURE-REPORTED",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-CLI-FAILURE-RECORDS",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-INPUT-DIGEST",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-NO-CONTENT",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-TEST-STORE-ISOLATION",
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-DOCUMENTATION"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/run-records.test.ts",
+            "status": "passed",
+            "result": "All 18 tests passed after the change (tests 18, pass 18, fail 0)."
+          },
+          {
+            "id": "WI-0033-20000000_EXEC-GATES",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCOPE-AND-GATES"
+            ],
+            "command": "npm run typecheck; npm run build; npm test; HOME=<new empty temporary directory> npm test; git diff --name-only master...HEAD",
+            "status": "blocked",
+            "result": "npm run typecheck exited 0 and npm run build exited 0 after the final production edit. npm test exited 0 with HOME unchanged: 279 tests, 279 passed, 0 failed. HOME=<new empty temporary directory> npm test exited 1: 279 tests, 278 passed, 1 failed, and the directory held no .llm entry (only .npm, which npm created). The one failure is WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in tests/request-parameter-files.test.ts, which fails the same way on the unchanged base commit d663601 with an empty HOME (output .claude/.scratch/WI-0033/implementer-empty-home-base.txt): it passes the option configurationRoot, which completeRequest does not use to find the configuration, so it reads the real ~/.llm/config.json. The file is outside ownedPaths, so a scope request was recorded; the empty-HOME run must be repeated after it is approved."
+          }
+        ]
+      },
+      "limitations": [
+        "The HOME=<empty directory> npm test run of WI-0033-10000000_TC-SCOPE-AND-GATES does not pass yet: WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in tests/request-parameter-files.test.ts depends on the real ~/.llm/config.json, on the unchanged base as well. It needs a scope request for that file.",
+        "No test case was added to the strategy; the eighteen executable cases of the strategy are all implemented, each by one marked test of tests/run-records.test.ts.",
+        "A chat call whose CLI --chat-id is invalid (exit 2 after parsing) is recorded as input_invalid with REQUEST_INVALID; the requirements do not name this path, it follows from the rule that a failure after parsing appends one record.",
+        "The debug llm.response event is emitted before the record is appended, so on a store failure the event lacks the store error that the returned response carries.",
+        "Evidence is local and provider-free: the tests use injected providers, the fake claude CLI and temporary directories."
+      ]
+    }

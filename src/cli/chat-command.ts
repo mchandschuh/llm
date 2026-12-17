@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { chatFactory } from '../chat.js';
 import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
 import { ChatSessionStoreFactory, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
+import { recordInvocationFailure, type RunStore } from '../run-store.js';
 import type { LlmChatMessage, LlmProvider, LlmRequest, LlmResponse } from '../types.js';
 import { stderrDebugSink } from '../debug.js';
 import { printResponse, type OutputWriter } from './output.js';
@@ -18,6 +19,9 @@ export interface ChatCommandOptions {
   readonly sessionStoreConfig?: ChatSessionStoreConfig;
   readonly sessionStore?: ChatSessionStore;
   readonly provider?: LlmProvider;
+  /** Tags for the run record of the turn (`--tag key=value`). */
+  readonly tags?: Readonly<Record<string, string>>;
+  readonly runStore?: RunStore;
   readonly write?: OutputWriter;
   readonly writeError?: OutputWriter;
   readonly writeHandoff?: OutputWriter;
@@ -53,11 +57,14 @@ const DEFAULT_CHAT_REQUEST: Omit<LlmRequest, 'task'> = {
 
 export async function runChatCommand(options: ChatCommandOptions): Promise<number> {
   const writeError = options.writeError ?? ((text: string) => process.stderr.write(`${text}\n`));
+  const failBeforeTurn = (status: string, code: string): Promise<void> => recordInvocationFailure({ status, errorCodes: [code], tags: options.tags, runStore: options.runStore });
+  let turnStarted = false;
   try {
     const sessionStore = options.sessionStore ?? ChatSessionStoreFactory.createChatSessionStore(options.sessionStoreConfig ?? (options.rootDirectory
       ? { type: 'tempFile', rootDirectory: options.rootDirectory }
       : resolveChatSessionStoreConfig()));
     if (options.continuation && !process.env.LLM_CHAT_ID) {
+      await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
       writeError(JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: 'No active chat session. Start one with llm -c <prompt> or llm -c --chat-id <id> <prompt>.' }] }));
       return 1;
     }
@@ -67,6 +74,7 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
     if (options.continuation) {
       const persisted = await sessionStore.load(chatId);
       if (!persisted) {
+        await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
         writeError(JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: `No valid chat session was found for LLM_CHAT_ID=${chatId}. Start a new session with llm -c <prompt>.` }] }));
         return 1;
       }
@@ -80,13 +88,18 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
       ...(initialHistory ? { initialHistory } : {}),
       provider: options.provider,
       eventSink: options.debug ? stderrDebugSink() : undefined,
+      ...(options.runStore === undefined ? {} : { runStore: options.runStore }),
+      ...(options.tags === undefined ? {} : { tags: options.tags }),
     });
+    // From here the session records the turn, whatever its outcome; a failure to save it must not record a second one.
+    turnStarted = true;
     const turn = options.continuation ? await session.sendUserMessage(options.prompt) : await session.complete();
     printTurn(turn.response, turn.history, options);
     await sessionStore.save({ chatId, request, history: session.history });
     handoff(chatId, options.printChatId, options.writeHandoff);
     return turn.response.status === 'success' ? 0 : 1;
   } catch (error) {
+    if (!turnStarted) await failBeforeTurn('input_invalid', 'REQUEST_INVALID');
     writeError(JSON.stringify({ status: 'input_invalid', errors: [{ code: 'REQUEST_INVALID', phase: 'request', message: error instanceof Error ? error.message : 'The chat session could not be processed.' }] }));
     return error instanceof Error && error.message.includes('identifier') ? 2 : 1;
   }

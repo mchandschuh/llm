@@ -1,4 +1,7 @@
-import { complete, RunContext } from './complete.js';
+import { complete, failureStatus, RunContext, recordRun } from './complete.js';
+import { LlmFailure } from './errors.js';
+import { appendRunRecord } from './run-store.js';
+import { buildRunRecord } from './run-record.js';
 import { composePrompt, composeRequestPrompt } from './prompt.js';
 import { normalizeRequest } from './normalize.js';
 import { RESPONSE_SCHEMA } from './types.js';
@@ -20,9 +23,9 @@ const DEFAULT_REQUEST: LlmRequest = {
 };
 
 /** The response of a turn sent while another is active: no provider call is made, so only its own run fields. */
-function blockedResponse(): LlmResponse {
+function blockedResponse(run: RunContext): LlmResponse {
   return {
-    ...new RunContext().fields(),
+    ...run.fields(),
     schema: RESPONSE_SCHEMA,
     status: 'tool_calls_pending',
     output: null,
@@ -65,12 +68,20 @@ class ChatSession implements LlmChatSession {
     if (!message) throw new Error('A user message must not be empty.');
     if (this.activeTurn) {
       if (!this.options.userMessageInterruptsToolRound) {
-        return { response: blockedResponse(), blocked: true, history: this.history };
+        const run = new RunContext();
+        return { response: await recordRun(blockedResponse(run), run, this.options), blocked: true, history: this.history };
       }
       return this.interrupt(message);
     }
-    await this.initialize();
-    const normalized = await this.normalized();
+    const run = new RunContext();
+    let normalized: Awaited<ReturnType<typeof normalizeRequest>>;
+    try {
+      await this.initialize();
+      normalized = await this.normalized();
+    } catch (error) {
+      await this.recordRejectedTurn(error, run);
+      throw error;
+    }
     this.messages.push({ role: 'user', content: composePrompt({
       task: message,
       taskSchema: normalized.taskSchema ? JSON.stringify(normalized.taskSchema) : undefined,
@@ -82,8 +93,35 @@ class ChatSession implements LlmChatSession {
 
   async complete(): Promise<LlmChatTurn> {
     if (this.activeTurn) return this.activeTurn;
-    await this.initialize();
+    try {
+      await this.initialize();
+    } catch (error) {
+      await this.recordRejectedTurn(error, new RunContext());
+      throw error;
+    }
     return this.runCanonicalTurn();
+  }
+
+  /** A turn that rejects before it reaches `complete` appends its own record; the rejection is not changed. */
+  private async recordRejectedTurn(error: unknown, run: RunContext): Promise<void> {
+    try {
+      const failure = error instanceof LlmFailure ? error : new LlmFailure('REQUEST_INVALID', 'request', 'The chat turn could not be prepared.');
+      const record = buildRunRecord({
+        fields: run.fields(),
+        status: failureStatus(failure),
+        errors: [{ code: failure.code }],
+        attempts: 0,
+        failedAttempts: 0,
+        toolRounds: 0,
+        toolCalls: 0,
+        trace: run.trace,
+        schemaValid: null,
+        tags: this.options.tags,
+      });
+      await appendRunRecord(record, this.options.runStore);
+    } catch {
+      // A failed record of a failed turn is not reported: the turn rejects with its own error.
+    }
   }
 
   private async initialize(): Promise<void> {
@@ -113,6 +151,8 @@ class ChatSession implements LlmChatSession {
       configurationRoot: this.options.configurationRoot,
       messageSink: (message) => pending.push(message),
       conversationHistory: this.messages,
+      runStore: this.options.runStore,
+      tags: this.options.tags,
     };
     const request = { ...this.request, messages: this.messages };
     const turn = complete(request, completionOptions).then((response) => {
@@ -146,6 +186,8 @@ class ChatSession implements LlmChatSession {
       debug: this.options.eventSink,
       configurationRoot: this.options.configurationRoot,
       conversationHistory: interruptRequest.messages,
+      runStore: this.options.runStore,
+      tags: this.options.tags,
     });
     return { response, interrupted: true, history: this.history };
   }

@@ -16,6 +16,8 @@ export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read
 
 export interface ParsedCliArguments {
   readonly debug: boolean;
+  /** The `--tag key=value` pairs; present only when at least one was given. */
+  readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
   readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help';
@@ -45,8 +47,11 @@ export interface ParsedCliArguments {
   readonly exitCode?: number;
 }
 
-function parseFlags(args: readonly string[]): { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean; readonly invalid: boolean; readonly args: string[] } {
+type Common = { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean; readonly tags?: Readonly<Record<string, string>> };
+
+function parseFlags(args: readonly string[]): Common & { readonly invalid: boolean; readonly args: string[] } {
   const cleanArgs: string[] = [];
+  const tags = new Map<string, string>();
   let format: ResponseFormat = 'raw';
   let formatSpecified = false;
   let invalid = false;
@@ -67,6 +72,14 @@ function parseFlags(args: readonly string[]): { readonly debug: boolean; readonl
       invalid = true;
       continue;
     }
+    if (arg === '--tag' || arg.startsWith('--tag=')) {
+      // `key=value`, split at the first `=`: a missing `=`, an empty key and a key given twice are usage errors.
+      const value = arg === '--tag' ? args[++index] : arg.slice('--tag='.length);
+      const separator = value === undefined ? -1 : value.indexOf('=');
+      if (value === undefined || separator <= 0 || tags.has(value.slice(0, separator))) invalid = true;
+      else tags.set(value.slice(0, separator), value.slice(separator + 1));
+      continue;
+    }
     if (arg === '--format' || arg.startsWith('--format=')) {
       const value = arg === '--format' ? args[++index] : arg.slice('--format='.length);
       if (formatSpecified || (value !== 'full' && value !== 'raw')) {
@@ -84,6 +97,7 @@ function parseFlags(args: readonly string[]): { readonly debug: boolean; readonl
     debug,
     format,
     printChatId,
+    ...(tags.size === 0 ? {} : { tags: Object.fromEntries(tags) }),
     invalid,
     args: cleanArgs,
   };
@@ -101,7 +115,7 @@ const THINKING_VALUES = new Set<Thinking>(['minimal', 'low', 'medium', 'high', '
 const PROVIDER_PATTERN = /^[A-Za-z][A-Za-z0-9._-]*$/u;
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/u;
 
-function parseSummarizeArguments(args: readonly string[], common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }): ParsedCliArguments {
+function parseSummarizeArguments(args: readonly string[], common: Common): ParsedCliArguments {
   if (common.printChatId) return { ...common, command: 'summarize', exitCode: 2 };
   let path: string | undefined;
   let content: string | undefined;
@@ -236,7 +250,7 @@ function isHelpToken(token: string): boolean {
   return token === '-h' || token === '--help';
 }
 
-async function parseRequestArguments(args: readonly string[], common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }): Promise<ParsedCliArguments> {
+async function parseRequestArguments(args: readonly string[], common: Common): Promise<ParsedCliArguments> {
   if (args.length < 2) return { ...common, command: 'req', exitCode: 2 };
   // Help is recognized only immediately after `req` (listing) or after the request name (request help).
   if (isHelpToken(args[1]!)) return { ...common, command: 'req-help' };
@@ -297,7 +311,7 @@ async function parseRequestArguments(args: readonly string[], common: { readonly
 
 export async function parseCliArgumentsAsync(args: readonly string[]): Promise<ParsedCliArguments> {
   const parsed = parseFlags(args);
-  const common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId };
+  const common: Common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, ...(parsed.tags === undefined ? {} : { tags: parsed.tags }) };
   if (!parsed.invalid && parsed.args[0] === 'req') return parseRequestArguments(parsed.args, common);
   return parseCliArguments(args);
 }
@@ -305,7 +319,7 @@ export async function parseCliArgumentsAsync(args: readonly string[]): Promise<P
 export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   const parsed = parseFlags(args);
   const cleanArgs = parsed.args;
-  const common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId };
+  const common: Common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, ...(parsed.tags === undefined ? {} : { tags: parsed.tags }) };
   if (parsed.invalid) return { ...common, command: 'config', exitCode: 2 };
   if (cleanArgs.length === 0 || cleanArgs[0] === '--help' || cleanArgs[0] === '-h') return { ...common, command: 'help', exitCode: 0 };
   if (cleanArgs[0] === '--version' || cleanArgs[0] === '-v') return { ...common, command: 'version', exitCode: 0 };

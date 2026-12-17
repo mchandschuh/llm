@@ -9,6 +9,7 @@ import { runRequestHelpCommand } from './cli/request-help.js';
 import { printAgentHelp, printHelp, packageVersion } from './cli/help.js';
 import { printUsageError } from './cli/output.js';
 import { boundedMessage } from './errors.js';
+import { recordInvocationFailure } from './run-store.js';
 
 export async function main(args: readonly string[] = process.argv.slice(2)): Promise<number> {
   const parsed = await parseCliArgumentsAsync(args);
@@ -20,16 +21,17 @@ export async function main(args: readonly string[] = process.argv.slice(2)): Pro
   if (parsed.command === 'req-help') return runRequestHelpCommand({ requestName: parsed.requestName });
   if (parsed.command === 'req' && parsed.configurationError !== undefined) {
     // The same configuration_error envelope that `llm req` prints for failures after parsing.
+    await recordInvocationFailure({ status: 'configuration_error', errorCodes: ['CONFIGURATION_INVALID'], tags: parsed.tags, requestName: parsed.requestName });
     process.stderr.write(`${JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: boundedMessage(parsed.configurationError) }] })}\n`);
     return 1;
   }
   if (parsed.command === 'agent-help') return printAgentHelp();
   if (parsed.exitCode !== undefined) return printUsageError(parsed.usageError);
-  if (parsed.command === 'prompt') return runPromptCommand({ prompt: parsed.prompt!, debug: parsed.debug, format: parsed.format });
-  if (parsed.command === 'chat') return runChatCommand({ prompt: parsed.prompt!, chatId: parsed.chatId, continuation: false, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId });
-  if (parsed.command === 'continue') return runChatCommand({ prompt: parsed.prompt!, continuation: true, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId });
-  if (parsed.command === 'summarize') return runSummarizeCommand({ path: parsed.summarizePath, content: parsed.summarizeContent, providerName: parsed.summarizeProvider, model: parsed.summarizeModel, thinking: parsed.summarizeThinking, debug: parsed.debug, format: parsed.format });
+  if (parsed.command === 'prompt') return runPromptCommand({ prompt: parsed.prompt!, debug: parsed.debug, format: parsed.format, tags: parsed.tags });
+  if (parsed.command === 'chat') return runChatCommand({ prompt: parsed.prompt!, chatId: parsed.chatId, continuation: false, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, tags: parsed.tags });
+  if (parsed.command === 'continue') return runChatCommand({ prompt: parsed.prompt!, continuation: true, debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, tags: parsed.tags });
+  if (parsed.command === 'summarize') return runSummarizeCommand({ path: parsed.summarizePath, content: parsed.summarizeContent, providerName: parsed.summarizeProvider, model: parsed.summarizeModel, thinking: parsed.summarizeThinking, debug: parsed.debug, format: parsed.format, tags: parsed.tags });
   if (parsed.command === 'agent') return runAgentCommand({ prompt: parsed.prompt!, workspace: parsed.agentWorkspace, tools: parsed.agentTools!, allowCommands: parsed.agentAllowCommands!, system: parsed.agentSystem, maxRounds: parsed.agentMaxRounds, debug: parsed.debug, format: parsed.format });
-  if (parsed.command === 'req') return runRequestCommand({ requestName: parsed.requestName!, parameters: parsed.requestParameters, assignments: parsed.requestAssignments, dryRun: parsed.dryRun, debug: parsed.debug, format: parsed.format });
-  return runConfigCommand(parsed.requestPath!, parsed.debug, parsed.format);
+  if (parsed.command === 'req') return runRequestCommand({ requestName: parsed.requestName!, parameters: parsed.requestParameters, assignments: parsed.requestAssignments, dryRun: parsed.dryRun, debug: parsed.debug, format: parsed.format, tags: parsed.tags });
+  return runConfigCommand(parsed.requestPath!, parsed.debug, parsed.format, undefined, undefined, undefined, { tags: parsed.tags });
 }

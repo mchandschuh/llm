@@ -544,6 +544,14 @@ use existing nonzero exit conventions. Parameter validation failures add
 `parameterPath` and `remediation` fields to their error entries, as described in
 [Validation result objects](#validation-result-objects).
 
+`llm req`, `llm summarize` and `completeRequest` append one run record per call,
+a failed or rejected call included, as the repository `README.md` describes
+under "Run records"; the record holds digests and never parameter values or file
+content. They accept `--tag key=value` (`tags` in the library), which the run
+record carries. The result of `completeRequest` holds `errors`, which is empty
+unless the run record could not be written; a call that rejects still rejects
+with its own error.
+
 With `--dry-run`, `llm req` resolves the request without calling the provider,
 prints the resolved variant with its digest as one JSON document, and exits 0.
 Parameter construction and validation, placeholder substitution, and
