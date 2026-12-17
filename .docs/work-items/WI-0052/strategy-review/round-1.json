@@ -1,0 +1,42 @@
+{
+  "workItemId": "WI-0052",
+  "round": 1,
+  "commit": "7fe5914680388c6c32e928a1c2d5f9f18379c11f",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 4,
+      "subject": "WI-0052_REQ_003_AC_003 / WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED",
+      "problem": "The plan says a complete call whose array script is exhausted returns a non-success response with an error of code PROVIDER_REQUEST_FAILED. That is not what complete does. In src/complete.ts the ordinary path (catch block near line 442) and the tool path (near line 308) wrap the provider rejection, count a failed attempt and retry until normalized.maxFailedAttempts (default 3, src/normalize.ts). They then return status 'attempts_exhausted' with the single error { code: 'ATTEMPTS_EXHAUSTED', phase: 'retry' }. PROVIDER_REQUEST_FAILED never reaches response.errors; it is only thrown by the provider and seen in debug output. The case cannot pass as written: its passCriteria require 'the stated error code' PROVIDER_REQUEST_FAILED. The scripted provider will also have received 3 requests, not 1. The same wrong claim is in the REQ_003 description and AC_003 of work-item.json.",
+      "fix": "Change the REQ_003 description and WI-0052_REQ_003_AC_003 to say that a complete call whose array script is exhausted returns status attempts_exhausted with a runId and an error with code ATTEMPTS_EXHAUSTED (the provider failure PROVIDER_REQUEST_FAILED stays on the provider call itself, WI-0052_REQ_002_AC_004), and appends one record with that runId. In TC-EXHAUSTED-RUN-RECORDED and its purpose, expectedOutcome and passCriteria, replace PROVIDER_REQUEST_FAILED with status 'attempts_exhausted' and error code ATTEMPTS_EXHAUSTED; optionally pass maxFailedAttempts 1 so the provider receives exactly one request. Keep the exactly-one-record and runId equality assertions."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0052_REQ_004_AC_002",
+      "problem": "Only the claim that the sample passes its own run store is checked, and only by reading the source text for a run store. Nothing shows that a standalone run (outside npm test, where WI-0033 sets a temporary LLM_RUN_STORE_ROOT) writes no record under HOME. The one-JSON-line and ok:true parts are covered only by the operational gates case.",
+      "fix": "In TC-DOCS-AND-SAMPLE, additionally assert that the sample source passes a runStore option to the complete call. Do not add a run of the sample with a temporary HOME."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The RunStore contract and the runStore option of complete/completeRequest do not exist on master yet (WI-0033 is active); they were checked only against the WI-0033 requirements (REQ_002, REQ_004, REQ_005).",
+    "The sdlc work-item trace output lists ACCEPTANCE_CRITERION_UNCOVERED rows because the strategy has no acceptanceCriterion inputs; WI-0051 shows the same pattern on master, so it was treated as the repository convention and not raised.",
+    "The package self-reference import of llm/testing by package name was not run (needs the built subpath)."
+  ]
+}

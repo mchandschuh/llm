@@ -1,0 +1,205 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0052",
+  "status": "planned",
+  "title": "Export a scripted provider for consumer tests",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let consumers test against llm without a provider. A new `llm/testing` package subpath (package.json `exports` entry `./testing`, built from src/testing.ts) exports `createScriptedProvider`, which returns an `LlmProvider` whose responses (content, tool calls, decision, usage, cost and model) come from a list or from a function of the request and which records every request it received. Passed to `complete` or `completeRequest`, it yields the ordinary responses with run IDs and recorded runs of WI-0031 and WI-0033. README.md documents it with a short sample, samples/scripted-provider.mjs, which tests/samples.test.ts runs, and its names are listed in the README \"Library API\" section and in SKILL.md.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0052-scripted-provider",
+      "created": false,
+      "rationale": "Isolates the new testing subpath, the scripted provider, its documentation, sample and tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision principle \"Provider-free tests\": consumers get an exported scripted provider for their own tests. Today the\nfake claude CLI lives in tests/fixtures and is not exported.\n\n- Export from a `llm/testing` subpath a scripted `LlmProvider` whose responses (content, tool calls, decision, usage,\n  cost, model) are given as a list or a function of the request, and which records the requests it received.\n- Consumers can pass it to `complete`/`completeRequest` and get ordinary responses with run IDs and recorded runs.\n- Documented in README with a short sample under samples/, covered by the samples test.\n\nDepends on: WI-0051 (adds the testing subpath to the curated exports); WI-0031 (scripted responses include usage and cost).\nUnblocks: WI-0053.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "3a28e4eaf55bb31c260155ccd35975ff3d471d1b461043eda4574b73fe3400aa"
+  },
+  "dependsOn": [
+    "WI-0031",
+    "WI-0033",
+    "WI-0051"
+  ],
+  "scope": [
+    {
+      "name": "testing-subpath",
+      "description": "Add the `./testing` entry to package.json `exports` and the module src/testing.ts that it exposes as `llm/testing`; the root entry src/index.ts is not changed.",
+      "reason": "Request: \"Export from a `llm/testing` subpath a scripted `LlmProvider`\"."
+    },
+    {
+      "name": "scripted-provider",
+      "description": "Implement `createScriptedProvider`: an `LlmProvider` that answers from a list or a function of the request, reports usage, cost and model through the provider `report` of WI-0031, and records the requests it received.",
+      "reason": "Request: \"whose responses (content, tool calls, decision, usage, cost, model) are given as a list or a function of the request, and which records the requests it received\"."
+    },
+    {
+      "name": "documentation-and-sample",
+      "description": "Document the subpath in README.md (usage and the \"Library API\" section) and SKILL.md, and add the sample samples/scripted-provider.mjs, which the existing samples test runs.",
+      "reason": "Request: \"Documented in README with a short sample under samples/, covered by the samples test.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/scripted-provider.test.ts with the executable cases of this work item and re-pin the package.json `exports` key list in tests/library-api.test.ts.",
+      "reason": "Request: \"Consumers can pass it to `complete`/`completeRequest` and get ordinary responses with run IDs and recorded runs.\"; the exports key list pinned by WI-0051 changes with the new subpath."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "package-installability",
+      "description": "Do not change `private: true`, the `file:../nodejs-common` and `file:../json-schema-authoring` dependencies, the scripts, or any member of package.json other than adding the `./testing` entry to `exports`, and do not change package-lock.json.",
+      "reason": "Making the package installable outside sibling checkouts needs a user decision first (WI-0051 follow-up).",
+      "forbiddenFileWrites": [
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "root-export-and-behavior",
+      "description": "Do not add or remove a name of the root entry, and do not change the behavior, signatures or source modules of `complete`, `completeRequest`, chat sessions, the providers, run records or the CLI.",
+      "reason": "The request adds a separate subpath; the root export list is pinned by WI-0051.",
+      "forbiddenFileWrites": [
+        "src/index.ts",
+        "src/complete.ts",
+        "src/request.ts",
+        "src/chat.ts",
+        "src/types.ts",
+        "src/claude-provider.ts",
+        "src/provider.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-and-live-calls",
+      "description": "Add no real provider, start no real `claude` CLI and call no provider or network in `npm test`, the sample or the documentation; the scripted provider is a fake and the tests keep using tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts where they need the CLI at all.",
+      "reason": "Common constraint of the vision series.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "consumer-logic-and-pricing",
+      "description": "Put no consumer domain logic, no price table and no cost estimation in the scripted provider: usage, cost and model are exactly the values the script gives.",
+      "reason": "Common constraint of the vision series (\"No optimizer and no consumer domain logic\"); WI-0031 records only provider-reported cost.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0052_REQ_001",
+        "name": "testing-subpath",
+        "description": "The package exposes a `llm/testing` subpath: package.json `exports` gains the entry `./testing` with `types` `./dist/testing.d.ts` and `import` `./dist/testing.js`, built from a new src/testing.ts, which exports the function `createScriptedProvider` and no other value. The root entry (src/index.ts) is not changed: it exports neither `createScriptedProvider` nor any type of the testing module.",
+        "reason": "Request: \"Export from a `llm/testing` subpath a scripted `LlmProvider`\" and \"Depends on: WI-0051 (adds the testing subpath to the curated exports)\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0052_REQ_001_AC_001",
+            "description": "The keys of package.json `exports` are exactly `.` and `./testing`; `./testing` is `{ \"types\": \"./dist/testing.d.ts\", \"import\": \"./dist/testing.js\" }`; the `.` entry is unchanged; src/testing.ts exists and its runtime exports are exactly `createScriptedProvider`; after `npm run build`, importing `llm/testing` by package name from the repository root yields `createScriptedProvider`."
+          },
+          {
+            "id": "WI-0052_REQ_001_AC_002",
+            "description": "The root entry src/index.ts is unchanged by this work item: the module it builds does not export `createScriptedProvider`, and the root export names pinned by tests/library-api.test.ts are neither added to nor removed from by this work item."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_001_AC_002",
+            "kind": "amends",
+            "reason": "WI-0051 pinned the keys of package.json `exports` to `.` in tests/library-api.test.ts (TC-INTERNAL-OUTSIDE-ROOT); this work item adds the `./testing` subpath, which exports no internal symbol, and re-pins that list to `.` and `./testing`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0052_REQ_002",
+        "name": "scripted-provider",
+        "description": "`createScriptedProvider(script)` returns an `LlmProvider` with a readonly `requests` array. `script` is an array of scripted responses, answered in order (the n-th call returns the n-th), or a function of the `ProviderCompletionRequest` whose return value is the response. A scripted response has the optional members `content` (default null), `toolCalls` (default []), `decision` (default `stop`), `usage`, `cost` and `model`; the provider returns `content`, `toolCalls` and `decision`, and a `report` (the WI-0031 provider report) holding exactly the `usage`, `cost` and `model` given, and no `report` when none is given. The provider appends every request it receives to `requests`, in order. A call that finds an array script exhausted rejects with an `LlmFailure` with code `PROVIDER_REQUEST_FAILED` and phase `provider` whose message names the position of that request.",
+        "reason": "Request: \"a scripted `LlmProvider` whose responses (content, tool calls, decision, usage, cost, model) are given as a list or a function of the request, and which records the requests it received.\"; the exhausted-script rejection is the failure the list form implies.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0052_REQ_002_AC_001",
+            "description": "With an array script, the first call returns the first response and the second call the second; a response that gives `content`, `toolCalls`, `decision`, `usage`, `cost` and `model` is returned with that content, tool calls and decision and with a `report` whose `usage`, `cost` and `model` equal the given values; a response with only `content` is returned with `toolCalls` `[]`, decision `stop` and no `report`; a response that gives only `model` has a `report` that holds only `model`."
+          },
+          {
+            "id": "WI-0052_REQ_002_AC_002",
+            "description": "With a function script, the response of each call is the function's return value for the request that call received, so two different requests receive the responses the function gives for each of them."
+          },
+          {
+            "id": "WI-0052_REQ_002_AC_003",
+            "description": "`requests` holds, in order, the `ProviderCompletionRequest` of every call the provider received (for example its `llmPrompt` and `messages`), for an array and for a function script, and a call that the script could not answer is recorded too."
+          },
+          {
+            "id": "WI-0052_REQ_002_AC_004",
+            "description": "The call after the last response of an array script rejects with an `LlmFailure` with code `PROVIDER_REQUEST_FAILED`, phase `provider` and a message that names that request's position; `requests` has grown by that request; the earlier responses are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0052_REQ_003",
+        "name": "ordinary-responses-and-recorded-runs",
+        "description": "Passed as the `provider` option to `complete` and to `completeRequest`, the scripted provider yields the ordinary results of those calls. A `complete` response has a non-empty `runId` that differs between calls, the scripted `model`, and `usage` and `cost` summed over every provider call of the run (tool rounds included) by the WI-0031 rules; a `completeRequest` result carries the scripted `content`, `toolCalls` and `decision` with the WI-0031 run fields. Each call appends exactly one run record (WI-0033) to the injected run store, a call whose array script is exhausted included, and the record's `runId` is the response's.",
+        "reason": "Request: \"Consumers can pass it to `complete`/`completeRequest` and get ordinary responses with run IDs and recorded runs.\" and \"Depends on: ... WI-0031 (scripted responses include usage and cost).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0052_REQ_003_AC_001",
+            "description": "A `complete` call with a scripted provider whose first response continues with a tool call and whose second stops, and a tool invoker, returns a successful response with the scripted final output, a non-empty `runId`, `model` equal to the scripted model, `usage` token counts equal to the sums over both scripted responses and a `reported` `cost` equal to the sum of both scripted costs; a second call returns a different `runId`."
+          },
+          {
+            "id": "WI-0052_REQ_003_AC_002",
+            "description": "A `completeRequest` call for a request bundle with a scripted provider returns the scripted `content`, `toolCalls` and `decision` and the run fields of the WI-0031 rules: a non-empty `runId`, the scripted `model`, and the `usage` and `cost` of the scripted report; the provider received exactly one request, whose `provider` and `model` are those of the bundle."
+          },
+          {
+            "id": "WI-0052_REQ_003_AC_003",
+            "description": "Each `complete` and `completeRequest` call above appends exactly one run record to the run store passed in the call options, whose `runId` equals the response's or result's `runId`; a `complete` call whose array script is exhausted (the provider rejects with `PROVIDER_REQUEST_FAILED`, WI-0052_REQ_002_AC_004, which `complete` counts as a failed attempt) returns status `attempts_exhausted` with a `runId` and an error with code `ATTEMPTS_EXHAUSTED`, and appends one record with that `runId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0052_REQ_004",
+        "name": "documented-with-sample",
+        "description": "README.md documents the `llm/testing` subpath: how to import `createScriptedProvider`, the two script forms, the scripted response members and their defaults, the `report`, the recorded `requests` and the exhausted-script failure, with a short sample, samples/scripted-provider.mjs, that the existing tests/samples.test.ts runs. The README \"Library API\" section lists the exports of the testing subpath in a section of their own in the experimental tier and no longer says that the package declares no other subpath. SKILL.md describes the subpath.",
+        "reason": "Request: \"Documented in README with a short sample under samples/, covered by the samples test.\" and \"README.md, SKILL.md and requests/README.md describe behavior as implemented\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0052_REQ_004_AC_001",
+            "description": "README.md has a section that names `llm/testing` and `createScriptedProvider`, states both script forms, the `content`, `toolCalls`, `decision`, `usage`, `cost` and `model` members, the `requests` record and the exhausted-script failure, and links `samples/scripted-provider.mjs`; its \"Library API\" section lists `createScriptedProvider` and the exported types of the testing module in a section outside the stable and experimental root lists, marks them experimental, and does not say that the package declares no other subpath; SKILL.md names `llm/testing` and `createScriptedProvider`."
+          },
+          {
+            "id": "WI-0052_REQ_004_AC_002",
+            "description": "samples/scripted-provider.mjs imports the scripted provider from the built testing module, uses no real provider, passes its own run store so that a standalone run writes no run record under the home directory, and prints one JSON line with `ok` true that tests/samples.test.ts accepts, without a change to that test."
+          }
+        ]
+      },
+      {
+        "id": "WI-0052_REQ_005",
+        "name": "existing-behavior-unchanged",
+        "description": "Apart from the new subpath, the sample, the documentation and the re-pinned exports key list, existing behavior is unchanged and `npm run typecheck`, `npm test`, `npm run build` and `git diff --check` pass.",
+        "reason": "Request: \"`npm test` never starts the real `claude` CLI or calls a provider\" and the shared-files note of the common constraints.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0052_REQ_005_AC_001",
+            "description": "The gates pass with no source file other than src/testing.ts added or changed, no existing test changed except the re-pin of the `package.json` `exports` key list in tests/library-api.test.ts, and every existing sample run by tests/samples.test.ts unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0052/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a new package subpath `llm/testing` with one new function and its types, a sample and documentation; no existing export, option, schema or behavior changes incompatibly.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

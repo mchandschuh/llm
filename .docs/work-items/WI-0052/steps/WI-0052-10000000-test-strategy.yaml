@@ -1,0 +1,487 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0052
+taskUid: WI-0052-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the scripted provider test strategy
+objective: Define provider-free evidence that the llm/testing subpath exports the scripted provider and nothing else, that the provider answers from a list or a function of the request with the scripted usage, cost and model, records the requests it received and fails on an exhausted list, that complete and completeRequest return ordinary responses with run IDs and recorded runs with it, and that README.md, SKILL.md and a sample document it.
+references:
+  required:
+    - .docs/work-items/WI-0052/work-item.json
+    - .docs/work-items/WI-0052/work-item-request.md
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0051/work-item.json
+    - package.json
+    - src/types.ts
+    - src/complete.ts
+    - src/request.ts
+    - src/errors.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - tests/library-api.test.ts
+    - tests/samples.test.ts
+    - tests/workspace-tools.test.ts
+    - tests/request-integration.test.ts
+    - tests/support/claude-guard.ts
+    - samples/unified-provider.mjs
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0052/steps/WI-0052-10000000-test-strategy.yaml
+  commitSubject: "WI-0052: docs(planning): plan the scripted provider for consumer tests"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0052
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/result
+  intent:
+    summary: Nine marked tests in the new file tests/scripted-provider.test.ts plus one operational case. They use the scripted provider itself, an in-memory run store and a temporary request directory; none starts the real claude CLI or reaches a provider, the network or the user's HOME. The operational case records the gates, the import of llm/testing by package name after the build and the diff scope.
+    inputs:
+      - id: WI-0052-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0052#work-item.json#requirement/WI-0052_REQ_001
+        purpose: Define evidence for WI-0052_REQ_001.
+        required: true
+      - id: WI-0052-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0052#work-item.json#requirement/WI-0052_REQ_002
+        purpose: Define evidence for WI-0052_REQ_002.
+        required: true
+      - id: WI-0052-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0052#work-item.json#requirement/WI-0052_REQ_003
+        purpose: Define evidence for WI-0052_REQ_003.
+        required: true
+      - id: WI-0052-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0052#work-item.json#requirement/WI-0052_REQ_004
+        purpose: Define evidence for WI-0052_REQ_004.
+        required: true
+      - id: WI-0052-10000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0052#work-item.json#requirement/WI-0052_REQ_005
+        purpose: Define evidence for WI-0052_REQ_005.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The package exposes a llm/testing subpath that exports createScriptedProvider and no other value, and the root entry is unchanged.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The scripted provider answers from a list or a function of the request, reports the scripted usage, cost and model, records every request it received, and rejects when a list is exhausted.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: Passed to complete and completeRequest, the scripted provider yields ordinary results with run IDs, usage and cost, and one run record per call.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: README.md, SKILL.md and a sample run by the samples test document the subpath.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-004
+        required: true
+      - id: REQ-005
+        kind: requirement
+        statement: Existing behavior is unchanged and the gates pass.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-005
+        required: true
+    invariants:
+      - id: WI-0052-10000000_INV-001
+        statement: The scripted provider returns exactly the values its script gives; it adds no usage, cost, model or pricing of its own.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-002
+        required: true
+      - id: WI-0052-10000000_INV-002
+        statement: npm test never starts the real claude CLI, calls a provider or writes run records outside a temporary location.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-003
+          - WI-0052-10000000_INPUT-REQ-004
+        required: true
+    objectives:
+      - id: WI-0052-10000000_OBJ-001
+        statement: Verify WI-0052_REQ_001.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-001
+        requirementRefs:
+          - WI-0052_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_001_AC_001
+          - WI-0052_REQ_001_AC_002
+      - id: WI-0052-10000000_OBJ-002
+        statement: Verify WI-0052_REQ_002.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-002
+        requirementRefs:
+          - WI-0052_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_002_AC_001
+          - WI-0052_REQ_002_AC_002
+          - WI-0052_REQ_002_AC_003
+          - WI-0052_REQ_002_AC_004
+      - id: WI-0052-10000000_OBJ-003
+        statement: Verify WI-0052_REQ_003.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-003
+        requirementRefs:
+          - WI-0052_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-001"
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_003_AC_001
+          - WI-0052_REQ_003_AC_002
+          - WI-0052_REQ_003_AC_003
+      - id: WI-0052-10000000_OBJ-004
+        statement: Verify WI-0052_REQ_004.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-004
+        requirementRefs:
+          - WI-0052_REQ_004
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_004_AC_001
+          - WI-0052_REQ_004_AC_002
+      - id: WI-0052-10000000_OBJ-005
+        statement: Verify WI-0052_REQ_005.
+        inputRefs:
+          - WI-0052-10000000_INPUT-REQ-005
+        requirementRefs:
+          - WI-0052_REQ_005
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_005_AC_001
+    nonGoals:
+      - Do not retest the response/v2 run fields, the usage and cost summing rules or the run record schema; the cases of WI-0031 and WI-0033 prove them, and the cases here only check that a scripted run shows them.
+      - Do not test the real claude CLI or openrouter, or change package.json other than its exports.
+      - Do not invoke a provider or the network in npm test.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0052-10000000_TC-SUBPATH-EXPORT
+        title: Expose createScriptedProvider on the llm/testing subpath and keep it off the root entry
+        type: unit
+        requirementLevel: required
+        purpose: "Positive and negative: covers WI-0052_REQ_001_AC_001 and WI-0052_REQ_001_AC_002. Prove the package manifest maps the testing subpath to the built testing module, the module exports the one value, and the root entry does not export it."
+        procedure:
+          executionMode: executable
+          target: package.json exports, src/testing.ts and the root module src/index.ts (tests/scripted-provider.test.ts, new)
+          steps:
+            - Read the keys and the "./testing" and "." members of package.json exports.
+            - Check that src/testing.ts exists and import it; list its runtime exports.
+            - Import the root module and look for createScriptedProvider.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-SUBPATH-EXPORT
+        expectedOutcome: The exports keys are "." and "./testing"; "./testing" is { types ./dist/testing.d.ts, import ./dist/testing.js }; the "." member is as before; the testing module's runtime exports are exactly createScriptedProvider, a function; the root module has no createScriptedProvider.
+        passCriteria: "Exact equality of the key list ['.', './testing'] and of the './testing' member, and of the runtime export names of the testing module with ['createScriptedProvider']; createScriptedProvider is undefined on the root module. A manifest that maps './testing' elsewhere, an extra runtime export, or an export added to the root fails."
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations:
+          - The test runs against src; the import of the built subpath by package name is proven by WI-0052-10000000_TC-QUALITY-GATES.
+      - id: WI-0052-10000000_TC-LIST-SCRIPT
+        title: Answer from a list in order with the scripted content, tool calls, decision, usage, cost and model
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_002_AC_001. Prove each call of a list script returns the next response, with the given members mapped to the provider response and its report, defaults for omitted members, and no report when none of usage, cost and model is given."
+        procedure:
+          executionMode: executable
+          target: createScriptedProvider imported from the testing module, called directly with a ProviderCompletionRequest (tests/scripted-provider.test.ts, new)
+          steps:
+            - Create a provider from a list of three responses, the first giving content, toolCalls, decision continue, usage with four counts, a cost with amount and currency and a model, the second giving only content, the third giving only model.
+            - Call complete three times with a request and read each result.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-LIST-SCRIPT
+        expectedOutcome: The first result has the given content, toolCalls and decision and a report whose usage, cost and model equal the given values; the second has toolCalls [], decision stop and no report; the third has content null and a report that holds only the model.
+        passCriteria: "Deep equality of each result with the expected object; the second result has no 'report' key; the third report equals { model } exactly. An implementation that returns the first response every time, drops the cost or the model, adds a default usage or report, or defaults decision to continue fails."
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0052-10000000_TC-FUNCTION-SCRIPT
+        title: Answer from a function of the request
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_002_AC_002. Prove a function script receives the request of each call and its return value is the response."
+        procedure:
+          executionMode: executable
+          target: createScriptedProvider with a function script (tests/scripted-provider.test.ts, new)
+          steps:
+            - Create a provider from a function that returns a response depending on the llmPrompt it receives, including a usage and a model.
+            - Call complete with two requests that differ in llmPrompt and read both results.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-FUNCTION-SCRIPT
+        expectedOutcome: Each result is the response the function gives for that call's request, including its report.
+        passCriteria: The two results differ as the function dictates and each equals the response built for its own request. An implementation that calls the function once and reuses the value, or does not pass the request, fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0052-10000000_TC-REQUESTS-RECORDED
+        title: Record every request received, in order, for both script forms
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_002_AC_003. Prove the provider records each received request in order for a list and for a function script, including a call the script cannot answer."
+        procedure:
+          executionMode: executable
+          target: The requests member of createScriptedProvider results (tests/scripted-provider.test.ts, new)
+          steps:
+            - Call a list provider with one response three times with different requests, catching the rejection of the unanswered calls, then read its requests.
+            - Call a function provider twice and read its requests.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-REQUESTS-RECORDED
+        expectedOutcome: The list provider's requests hold the three requests in call order, the unanswered ones included; the function provider's requests hold both.
+        passCriteria: The requests arrays have the lengths 3 and 2 and each element is the request of its call (compared by its llmPrompt and messages). An implementation that records only answered calls, records in the wrong order or does not record for a function script fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+        title: Reject the call after the last response of a list
+        type: unit
+        requirementLevel: required
+        purpose: "Negative: covers WI-0052_REQ_002_AC_004. Prove a call after the last scripted response rejects with the stated failure and leaves earlier results as they were."
+        procedure:
+          executionMode: executable
+          target: createScriptedProvider with a one-response list (tests/scripted-provider.test.ts, new)
+          steps:
+            - Call the provider once and keep the result, then call it again and capture the rejection.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+        expectedOutcome: The first call returns the response; the second call rejects with an LlmFailure with code PROVIDER_REQUEST_FAILED and phase provider whose message names request number 2; the first result is unchanged.
+        passCriteria: "The rejection is an LlmFailure with exactly that code and phase and a message that contains the position 2; the first result still equals the scripted response. An implementation that wraps around, repeats the last response, returns an empty response or rejects with another code fails."
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0052-10000000_TC-COMPLETE-ORDINARY
+        title: Return an ordinary complete response with run ID, usage, cost and a run record per call
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_003_AC_001 and the complete part of WI-0052_REQ_003_AC_003. Prove a scripted provider passed to complete over a tool round gives a successful response with a run ID, the model, usage and cost summed over both provider calls, and one run record per call."
+        procedure:
+          executionMode: executable
+          target: complete from src/index.ts with a scripted provider, a tool invoker and the recording run store (tests/scripted-provider.test.ts, new)
+          steps:
+            - Script two responses, the first with decision continue, one tool call, usage and cost, the second with decision stop, the final content, usage, cost and the same model.
+            - Call complete with a request that has an enabled tool and an invoker that returns a value, passing the provider and the recording run store.
+            - Call complete a second time with a new provider of the same script and the same store.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-COMPLETE-ORDINARY
+        expectedOutcome: The first response has status success, the scripted final output, a non-empty runId, the scripted model, each usage count equal to the sum of the two scripted counts and a reported cost equal to the sum of the two amounts in the scripted currency; the second response has a different runId; the store holds two records whose runIds are those of the two responses.
+        passCriteria: "Exact equality of the summed usage counts and cost amount (an implementation that reports only the last response's usage, or an unknown cost, fails); runId values are non-empty and distinct; the store holds exactly two records, matched to the responses by runId; the provider received two requests in the first run."
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-RECORDING-STORE"
+        limitations:
+          - The summing rules and the record fields are proven by WI-0031 and WI-0033; this case proves that scripted values reach them.
+      - id: WI-0052-10000000_TC-COMPLETE-REQUEST
+        title: Return the scripted result and run fields from completeRequest and record the run
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_003_AC_002 and the completeRequest part of WI-0052_REQ_003_AC_003. Prove a scripted provider passed to completeRequest for a request bundle gives the scripted content, tool calls and decision with run fields, one received request and one run record."
+        procedure:
+          executionMode: executable
+          target: completeRequest from src/index.ts with a scripted provider, a temporary request directory and the recording run store (tests/scripted-provider.test.ts, new)
+          steps:
+            - Create a request bundle in a temporary requests directory, as the request integration tests do.
+            - Script one response with content, a tool call batch, decision stop, usage, cost and model, and call completeRequest for the bundle with the provider and the recording run store.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-COMPLETE-REQUEST
+        expectedOutcome: The result has the scripted content, toolCalls and decision, a non-empty runId, the scripted model, and the scripted usage and a reported cost; the provider's requests hold exactly one request whose provider and model are the bundle's; the store holds one record with the result's runId.
+        passCriteria: "Equality of content, toolCalls, decision, usage and cost with the script, model equal to the scripted model, exactly one received request and exactly one record whose runId equals the result's. An implementation whose provider is not used by completeRequest, or that loses the report, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-RECORDING-STORE"
+          - "#result/fixtures/FIX-REQUEST-BUNDLE"
+        limitations: []
+      - id: WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+        title: Return an attempts_exhausted complete response with a run ID and a record when the list is exhausted
+        type: integration
+        requirementLevel: required
+        purpose: "Negative: covers the exhausted-script part of WI-0052_REQ_003_AC_003. Prove a complete call whose list script has no response returns status attempts_exhausted with a run ID and the error code ATTEMPTS_EXHAUSTED (complete wraps the provider's PROVIDER_REQUEST_FAILED rejection as a failed attempt), and still appends one run record."
+        procedure:
+          executionMode: executable
+          target: complete from src/index.ts with an empty list script and the recording run store (tests/scripted-provider.test.ts, new)
+          steps:
+            - Call complete with maxFailedAttempts 1, a provider created from an empty list and the recording run store.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+        expectedOutcome: The response has status attempts_exhausted, a non-empty runId and an error with code ATTEMPTS_EXHAUSTED; the provider received exactly one request; the store holds one record with that runId; the call does not throw.
+        passCriteria: "Status attempts_exhausted, error code ATTEMPTS_EXHAUSTED present, a non-empty runId and exactly one record with the same runId. An implementation that lets the rejection escape, returns a success or records nothing fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-RECORDING-STORE"
+        limitations: []
+      - id: WI-0052-10000000_TC-DOCS-AND-SAMPLE
+        title: Document the testing subpath in README.md and SKILL.md and add a sample
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_004_AC_001 and WI-0052_REQ_004_AC_002. Prove the documentation describes the subpath as the criteria state, the Library API section classifies its exports outside the root lists, and the sample is provider-free and discovered by the samples test."
+        procedure:
+          executionMode: executable
+          target: README.md, SKILL.md and samples/scripted-provider.mjs (tests/scripted-provider.test.ts, new)
+          steps:
+            - Read the README section that names llm/testing and check that it names createScriptedProvider, both script forms, the six response members, the requests record and the exhausted-script failure, and links samples/scripted-provider.mjs.
+            - Read the README Library API section, find the testing exports outside its stable and experimental lists and the experimental marking, and check that the sentence that the package declares no other subpath is gone.
+            - Read SKILL.md for llm/testing and createScriptedProvider.
+            - Read the sample source; check that it imports from the built testing module, imports no real provider (ClaudeProvider, OpenRouterProvider, createProvider), passes a runStore option to its complete call, and is a .mjs file directly under samples/.
+          command: npm test -- --test-name-pattern=WI-0052-10000000_TC-DOCS-AND-SAMPLE
+        expectedOutcome: Every statement above holds; the existing library API documentation case of WI-0051 still passes with the root lists unchanged.
+        passCriteria: Each named item is found by its own assertion, so a README that omits the exhausted-script failure, a sample that imports a real provider or has no run store, a Library API section that lists the testing names among the root lists, or a SKILL.md without the names fails.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations:
+          - The sample is run by tests/samples.test.ts, which this work item does not change; the run is recorded by WI-0052-10000000_TC-QUALITY-GATES.
+      - id: WI-0052-10000000_TC-QUALITY-GATES
+        title: Pass the gates, import llm/testing by package name and keep the diff in scope
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0052_REQ_005_AC_001, the built-import part of WI-0052_REQ_001_AC_001 and the sample run of WI-0052_REQ_004_AC_002. Prove the whole suite, the build and the samples test pass with the new subpath and that nothing outside the plan changed."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check, and record the run in the implementation result.
+            - After the build, import llm/testing by package name from the repository root and record its export names.
+            - Run git diff master...HEAD --stat and git diff master...HEAD -- package.json tests/library-api.test.ts, and record that package.json differs only in exports, that package-lock.json is unchanged, that the only changed source file is src/testing.ts and that the only change to an existing test is the exports key list of tests/library-api.test.ts.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0; tests/samples.test.ts runs samples/scripted-provider.mjs with the other samples and passes; importing llm/testing lists createScriptedProvider; the diff matches the scope above.
+        passCriteria: Exit code 0 for the whole command, the import output and the diff inspection recorded in the implementation result, and each executable WI-0052 case has exactly one SDLC-TEST-CASE marker.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations:
+          - Local gates do not prove installation from another repository; the package stays private and sibling-dependent.
+    fixtures:
+      - id: FIX-RECORDING-STORE
+        name: recording-run-store
+        purpose: Collect the run records of the calls under test in memory, so no test writes records to the home directory.
+        setup: Create an in-memory object that implements the RunStore contract of WI-0033 (append, read by run ID, iterate) and pass it as the runStore option of the call.
+        teardown: Drop the object.
+        sourceRefs:
+          - WI-0052#work-item.json#requirement/WI-0052_REQ_003
+      - id: FIX-REQUEST-BUNDLE
+        name: temporary-request-bundle
+        purpose: Provide one request bundle for completeRequest.
+        setup: Create a temporary requests directory with one request bundle, following the helpers the request integration tests use.
+        teardown: Remove the temporary directory.
+        sourceRefs:
+          - WI-0052#work-item.json#requirement/WI-0052_REQ_003
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - WI-0052_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        objectiveRefs:
+          - "#objective/WI-0052-10000000_OBJ-001"
+        testCaseRefs:
+          - "#result/testCases/WI-0052-10000000_TC-SUBPATH-EXPORT"
+          - "#result/testCases/WI-0052-10000000_TC-QUALITY-GATES"
+        rationale: The unit case proves the manifest mapping, the one runtime export and the untouched root; the gate case proves the built subpath resolves by package name.
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_001_AC_001
+          - WI-0052_REQ_001_AC_002
+      - id: COV-002
+        requirementRefs:
+          - WI-0052_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0052-10000000_OBJ-002"
+        testCaseRefs:
+          - "#result/testCases/WI-0052-10000000_TC-LIST-SCRIPT"
+          - "#result/testCases/WI-0052-10000000_TC-FUNCTION-SCRIPT"
+          - "#result/testCases/WI-0052-10000000_TC-REQUESTS-RECORDED"
+          - "#result/testCases/WI-0052-10000000_TC-SCRIPT-EXHAUSTED"
+        rationale: One case for each script form and the response mapping, one for the request record and one for the exhausted list, which is the failure the list form implies.
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_002_AC_001
+          - WI-0052_REQ_002_AC_002
+          - WI-0052_REQ_002_AC_003
+          - WI-0052_REQ_002_AC_004
+      - id: COV-003
+        requirementRefs:
+          - WI-0052_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-001"
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        objectiveRefs:
+          - "#objective/WI-0052-10000000_OBJ-003"
+        testCaseRefs:
+          - "#result/testCases/WI-0052-10000000_TC-COMPLETE-ORDINARY"
+          - "#result/testCases/WI-0052-10000000_TC-COMPLETE-REQUEST"
+          - "#result/testCases/WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED"
+        rationale: The two positive cases run each entry point with the scripted provider and an injected store; the negative case proves a failing scripted call still has a run ID and a record.
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_003_AC_001
+          - WI-0052_REQ_003_AC_002
+          - WI-0052_REQ_003_AC_003
+      - id: COV-004
+        requirementRefs:
+          - WI-0052_REQ_004
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        objectiveRefs:
+          - "#objective/WI-0052-10000000_OBJ-004"
+        testCaseRefs:
+          - "#result/testCases/WI-0052-10000000_TC-DOCS-AND-SAMPLE"
+          - "#result/testCases/WI-0052-10000000_TC-QUALITY-GATES"
+        rationale: The documentation case checks the text and the sample source; the gate case records that the samples test runs the sample.
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_004_AC_001
+          - WI-0052_REQ_004_AC_002
+      - id: COV-005
+        requirementRefs:
+          - WI-0052_REQ_005
+        invariantRefs:
+          - "#intent/invariants/WI-0052-10000000_INV-002"
+        objectiveRefs:
+          - "#objective/WI-0052-10000000_OBJ-005"
+        testCaseRefs:
+          - "#result/testCases/WI-0052-10000000_TC-QUALITY-GATES"
+        rationale: The gates and the diff inspection prove the rest of the suite and the scope stay as they were.
+        acceptanceCriterionRefs:
+          - WI-0052_REQ_005_AC_001
+    minimumRequiredTestCaseRefs:
+      - "#result/testCases/WI-0052-10000000_TC-SUBPATH-EXPORT"
+      - "#result/testCases/WI-0052-10000000_TC-LIST-SCRIPT"
+      - "#result/testCases/WI-0052-10000000_TC-FUNCTION-SCRIPT"
+      - "#result/testCases/WI-0052-10000000_TC-REQUESTS-RECORDED"
+      - "#result/testCases/WI-0052-10000000_TC-SCRIPT-EXHAUSTED"
+      - "#result/testCases/WI-0052-10000000_TC-COMPLETE-ORDINARY"
+      - "#result/testCases/WI-0052-10000000_TC-COMPLETE-REQUEST"
+      - "#result/testCases/WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED"
+      - "#result/testCases/WI-0052-10000000_TC-DOCS-AND-SAMPLE"
+      - "#result/testCases/WI-0052-10000000_TC-QUALITY-GATES"
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All cases are provider-free; they do not establish provider behavior, publication, or consumption from another repository.
