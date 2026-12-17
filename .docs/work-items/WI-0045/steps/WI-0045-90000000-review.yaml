@@ -112,25 +112,25 @@ task:
       required: true
   result:
     status: complete
-    decision: changes_requested
+    decision: accepted
     summary: |-
-      Round 1 review of branch tip df12a390b5a7c65c068c90c75a3439d40c241252 (merge base f57ed7e). Changes requested: two high findings, FIND-001 and FIND-002. The module, its sandbox, the edit rule, the cap, the export, the live check and the documentation are sound and well tested, and every gate passes; the two findings are the integration state of the branch and one knowingly unmet clause of an acceptance criterion.
-      Gates reproduced through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` each exit 0 (npm test: 235 tests, 235 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0045/reviewer-gate-test.txt). `STATE validate --work-item WI-0045` reports valid. `sdlc work-item trace --work-item WI-0045 --json` exits 0 with valid true, 60 rows, 0 gaps and 0 unresolved references (.claude/.scratch/WI-0045/reviewer-trace.json); all 17 executable cases have one testImplementations entry and one marker, and the operational case WI-0045-10000000_TC-SCOPE-AND-GATES was reproduced by the gates above plus `git diff --name-only master...HEAD`, which lists only owned paths and the task records and nothing under src/cli/ or src/cli.ts. `sdlc work-item merge-check` is not registered in this build: the command prints "Unknown arguments: work-item, workItem, merge-check". Mutation spot-checks on a copy outside the worktree: dropping the inside-the-root check after a symlink fails TC-ESCAPE-SYMLINK; counting only non-overlapping matches fails TC-EDIT-OVERLAP-EMPTY and forcing truncated false fails TC-READ-CAP. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+      Round 2 review of branch tip 32386792cb3c9dd8d0e6067e0ad26d3bf66af913 (merge base a8eec71, the WI-0051 merge). Accepted: no high finding. Round 1 findings FIND-001 and FIND-002 are resolved. FIND-001: the branch is now based on master with WI-0051 (merge base a8eec71), tests/library-api.test.ts holds WorkspaceTools, WorkspaceToolsOptions and createWorkspaceTools in PINNED_ROOT_EXPORTS (path granted by the scope approval d3be52d, a pinned-list entry needing no marker) and README "Library API" lists them in the experimental tier (f38a6ab). `git merge-tree --write-tree master HEAD` against the current master tip 6a0f818 prints a tree and no conflict. FIND-002: the amendment of WI-0045_REQ_004_AC_001 (f3e40b0) scopes the whole-text clause to valid UTF-8; the cap, the truncation report and the 65536 default are kept, which is everything the request sentence "read_file caps returned bytes and reports truncation" asks; TC-READ-NON-UTF8 proves the stated behavior.
+      Gates reproduced through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` each exit 0 (npm test: 239 tests, 239 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0045/reviewer2-gate-test.txt). `STATE validate --work-item WI-0045` reports valid. `sdlc work-item trace --work-item WI-0045 --json` exits 0 with valid true, 60 rows, 0 gaps and 0 unresolved references (.claude/.scratch/WI-0045/reviewer2-trace.json). The operational case WI-0045-10000000_TC-SCOPE-AND-GATES is reproduced by those gates plus `git diff --name-only master...HEAD`, which lists only the nine ownedPaths and the four task records and work-item.json, nothing under src/cli/ or src/cli.ts, and no forbiddenFileWrites path. `sdlc work-item merge-check` is not registered in this build: the command prints "Unknown arguments: work-item, workItem, merge-check". `sdlc work-item amendments --work-item WI-0045` shows WI-0045_REQ_004_AC_001 with one history entry and the WI-0046 amendments of REQ_001 (WI-0046 is planned, so REQ_001 stays in force); WI-0045_REQ_005 amends WI-0027_REQ_002_AC_001 (WI-0027 complete), which the live check follows. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. Mutation spot-checks on a copy outside the worktree: disabling the cut-back of decoded text in readCapped fails TC-READ-NON-UTF8, and dropping the inside-the-root check after a resolved symlink fails TC-ESCAPE-SYMLINK (the other failures in the copy come from README and SKILL.md and dist being absent there).
     actor:
       id: sdlc-reviewer
       role: code-reviewer
       authorityRef: repository-local-review-policy
     criteriaEvaluations:
     - criterionRef: '#criterion/CRIT-001'
-      status: unsatisfied
-      summary: 'The four definitions with JSON Schema input strings, the lstat walk that rejects `..`, absolute paths outside and symlinks resolving outside (also a new file under a symlinked directory, and a link to a missing target), the single-occurrence edit on bytes (overlaps counted as several, empty oldText refused) and the byte cap with truncated hold in src/workspace-tools.ts and are proven by tests that fail under mutation. One clause is knowingly unmet: WI-0045_REQ_004_AC_001 says a file of maxReadBytes bytes or fewer returns its whole text with truncated false, and the code returns a cut text with truncated true for a file that is not valid UTF-8 (FIND-002).'
+      status: satisfied
+      summary: 'src/workspace-tools.ts returns exactly the four definitions with JSON Schema input strings and an invoker bound to the real root; resolveTarget normalizes the path, walks it with lstat and rejects `..`, absolute paths outside, symlinks resolving outside, links to missing targets and a new file under a symlinked directory, before any read, list or write; editFile works on bytes and writes nothing for zero, several (overlapping counted) or empty matches; readCapped returns at most maxReadBytes bytes (65536 default) with truncated, and for non-UTF-8 input stays within the cap as the amended WI-0045_REQ_004_AC_001 states. Each is proven by a marked test that fails under mutation.'
       evidenceRefs:
       - WI-0045-20000000#result/implementation
       findingRefs:
       - '#finding/WI-0045-90000000_FIND-002'
     - criterionRef: '#criterion/CRIT-002'
-      status: unsatisfied
-      summary: 'src/index.ts exports the function and its two types, no CLI file changes, the live check takes tools and invoker from the module behind a recording wrapper and keeps its name, prompts and pass conditions, README.md and SKILL.md name every required element, the only changed existing assertion is the two-string re-pin of WI-0027-10000000_TC-LIVE-SUITE-WIRING, tests use temporary directories and the claude guard, and the gates pass. WI-0045_REQ_006_AC_002 also requires the pinned export list of tests/library-api.test.ts to gain the new names when WI-0051 has landed first; WI-0051 has landed on master and the branch is not brought up to date with it (FIND-001).'
+      status: satisfied
+      summary: 'src/index.ts exports the function and its two types and no CLI file changes; the live check takes tools and invoker from the module behind a recording wrapper and keeps its name, prompts and pass conditions; README.md and SKILL.md name every required element and README lists the exports in the experimental tier; the only changed existing assertions are the two-string re-pin of WI-0027-10000000_TC-LIVE-SUITE-WIRING and the three pinned names in tests/library-api.test.ts; every changed path is in ownedPaths and outside forbiddenFileWrites; tests use temporary directories and the claude guard; the gates pass.'
       evidenceRefs:
       - WI-0045-20000000#result/implementation
       findingRefs:
@@ -139,10 +139,10 @@ task:
       - '#finding/WI-0045-90000000_FIND-004'
     findings:
     - id: WI-0045-90000000_FIND-001
-      severity: required
-      status: open
-      message: 'High. WI-0045_REQ_006_AC_002 carves out "if WI-0051 has landed first, the pinned export list of tests/library-api.test.ts, which gains the new export names". WI-0051 is complete and merged on master (a8eec71) after this branch was cut (merge base f57ed7e); `git log HEAD..master` lists it. master''s tests/library-api.test.ts (WI-0051-10000000_TC-ROOT-EXPORTS-PINNED) compares the complete root export list by deepEqual with PINNED_ROOT_EXPORTS, which lacks createWorkspaceTools, WorkspaceToolsOptions and WorkspaceTools, and WI-0051_REQ_002 requires every root export to be classified in a tier of README "Library API". `git merge-tree --write-tree master HEAD` reports a content conflict in SKILL.md and auto-merges README.md and src/index.ts. So the branch as it stands cannot land: after the rebase the pinned-export test fails, and the README tiers do not list the new names. WI-0051 prevails over WI-0045 here (complete on master, no `amends` link either way); the plan anticipated it in the implementation task step "Ordering".'
-      requestedChange: 'In the worktree: rebase onto master (never merge master into the branch), resolve the SKILL.md conflict keeping both sides'' text, add createWorkspaceTools, WorkspaceToolsOptions and WorkspaceTools to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry: no marker, no test case) and to the experimental tier of README "Library API" (as the plan says), and run every gate after the rebase. tests/library-api.test.ts is not in the task ownedPaths, so request it first with `STATE scope-request`; request with `STATE amend-request` any criterion wording that then no longer fits. The reviewer did not rebase or edit.'
+      severity: informational
+      status: resolved
+      message: 'Resolved. The branch is based on master with WI-0051 (merge base a8eec71), the three new root export names are in PINNED_ROOT_EXPORTS of tests/library-api.test.ts and in the experimental tier of README "Library API", and WI-0051-10000000_TC-ROOT-EXPORTS-PINNED and the other WI-0051 tests pass in the 239-test run. The merge with the current master tip (6a0f818) is conflict-free by `git merge-tree --write-tree`.'
+      requestedChange: None.
       criterionRefs:
       - '#criterion/CRIT-002'
       affectedRefs:
@@ -152,10 +152,10 @@ task:
       evidenceRefs:
       - WI-0045-20000000#result/implementation
     - id: WI-0045-90000000_FIND-002
-      severity: required
-      status: open
-      message: 'High. WI-0045_REQ_004_AC_001 says "a file of exactly `maxReadBytes` bytes or fewer returns its whole text with `truncated: false`". readCapped in src/workspace-tools.ts decodes each byte that is not UTF-8 to U+FFFD (three bytes) and cuts the content back to the cap, so three 0xFF bytes under maxReadBytes 5 return one U+FFFD with `truncated: true`. WI-0045-10000000_TC-READ-NON-UTF8 asserts exactly that behavior, so the test is evidence against the literal criterion, and the implementation result records it as a limitation ("departs from the literal second clause") instead of asking for an amendment. The behavior is a defensible reading of the request sentence "read_file caps returned bytes and reports truncation" (the returned text stays within the cap), but a criterion that the code does not meet is high however reasonable the deviation, and changing the code would break the cap.'
-      requestedChange: 'Do not change the code. Ask for an amendment with `STATE amend-request` (the reviewer decides it in stage amendment-review) that scopes the second clause of WI-0045_REQ_004_AC_001 to files that are valid UTF-8 and states that for bytes that are not valid UTF-8 the returned text stays within the cap and `truncated` may be true; it must keep everything the request sentence asks (the returned bytes are capped, truncation is reported, the default cap). Include WI-0045-10000000_TC-READ-NON-UTF8 as a target if its purpose cites the old wording.'
+      severity: informational
+      status: resolved
+      message: 'Resolved. WI-0045_REQ_004_AC_001 was amended in f3e40b0 (amendmentHistory entry present): the whole-text clause now holds for valid UTF-8, and for a file that is not valid UTF-8 the content never exceeds maxReadBytes bytes and truncated may be true. The cap, the truncation report and the default remain, so nothing the request sentence asks is removed, no work is added, and TC-READ-CAP and TC-READ-NON-UTF8 still prove the criterion.'
+      requestedChange: None.
       criterionRefs:
       - '#criterion/CRIT-001'
       affectedRefs:
@@ -166,7 +166,7 @@ task:
     - id: WI-0045-90000000_FIND-003
       severity: advisory
       status: open
-      message: 'Lesser, not pursued. The task intent, the strategy summary and the planning text say eleven marked tests; the strategy now holds seventeen executable cases (six added during implementation: TC-EDIT-OVERLAP-EMPTY, TC-PARALLEL-CALLS, TC-INVALID-CALL, TC-WRONG-TYPE, TC-ROOT-SYMLINK, TC-READ-NON-UTF8). Each added case is justified in its purpose, traces to an existing criterion, is in the coverage list, has one testImplementations entry and one marker, and tests behavior the module implements, so they are in scope; only the "eleven" in the summary text is stale. Not pursued: wording of a historical summary, no behavior or traceability depends on it.'
+      message: 'Lesser, not pursued. The task intent, the strategy summary and the planning text say eleven marked tests; the strategy holds seventeen executable cases (six added during implementation: TC-EDIT-OVERLAP-EMPTY, TC-PARALLEL-CALLS, TC-INVALID-CALL, TC-WRONG-TYPE, TC-ROOT-SYMLINK, TC-READ-NON-UTF8). Each added case is justified in its purpose, traces to an existing criterion, is in the coverage list, has one testImplementations entry and one marker, and tests behavior the module implements, so they are in scope; only the "eleven" in the summary text is stale. Not pursued: wording of a historical summary, no behavior or traceability depends on it.'
       requestedChange: None.
       criterionRefs:
       - '#criterion/CRIT-002'
@@ -191,32 +191,32 @@ task:
       ref: WI-0045-20000000#result/implementation
       source: repository
       tier: inspection
-      claim: 'git diff master...HEAD at df12a39 adds src/workspace-tools.ts, two export lines in src/index.ts, README.md and SKILL.md sections, tests/workspace-tools.test.ts, the two-string re-pin in tests/claude-provider.test.ts, the live check change and the two task records; nothing under src/cli/, src/cli.ts, src/types.ts, src/complete.ts, src/chat.ts, the providers or schemas/. Every changed path is in ownedPaths.'
+      claim: 'git diff master...HEAD at 3238679 adds src/workspace-tools.ts, two export lines in src/index.ts, README.md and SKILL.md sections, tests/workspace-tools.test.ts, the two-string re-pin in tests/claude-provider.test.ts, three pinned names in tests/library-api.test.ts, the live check change and the task records; nothing under src/cli/, src/cli.ts, src/types.ts, src/complete.ts, src/chat.ts, the providers or schemas/. Every changed path is in ownedPaths.'
     - id: EVID-002
       kind: validation
       ref: WI-0045-20000000#result/verification
       source: host
       tier: cli-audit
-      claim: 'Reproduced through STATE gate-run on the tip: [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test each exit 0; npm test 235 passed, 0 failed. STATE validate --work-item WI-0045 is valid. sdlc work-item trace exits 0 with 0 gaps.'
+      claim: 'Reproduced through STATE gate-run on the tip: [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test each exit 0; npm test 239 passed, 0 failed. STATE validate --work-item WI-0045 is valid. sdlc work-item trace exits 0 with 60 rows and 0 gaps.'
     - id: EVID-003
       kind: command
       ref: WI-0045-20000000#result/implementation
       source: host
       tier: cli-audit
-      claim: 'Mutations of a copy of src/workspace-tools.ts outside the worktree each failed the expected tests (TC-ESCAPE-SYMLINK; TC-EDIT-OVERLAP-EMPTY and TC-READ-CAP). The recorded fail-without-change proof (17 new tests failed on the unchanged source; TC-PARALLEL-CALLS fails without the call queue) is consistent with them.'
+      claim: 'Mutations of a copy of src/workspace-tools.ts outside the worktree failed the expected tests (TC-READ-NON-UTF8 for the removed cut-back, TC-ESCAPE-SYMLINK for the removed inside-the-root check). The recorded fail-without-change proof is consistent with them.'
     - id: EVID-004
       kind: repository-state
       ref: .docs/work-items/WI-0051/work-item.json
       source: repository
       tier: inspection
-      claim: 'WI-0051 is complete on master (merge a8eec71). `git merge-tree --write-tree master HEAD` reports a content conflict in SKILL.md. master''s tests/library-api.test.ts pins the full root export list by deepEqual and does not list the three new names. sdlc work-item amendments --work-item WI-0045 shows the only amends link, WI-0045_REQ_005 on WI-0027_REQ_002_AC_001 (WI-0027 complete), which the live-check change follows.'
+      claim: 'merge base a8eec71 is the WI-0051 merge; master is now 6a0f818 (docs and planning merges only); git merge-tree --write-tree master HEAD prints a tree with no conflict.'
     limitations:
     - All evidence is local and provider-free, on Linux; the live claude suite was not run.
-    - The post-rebase state was not built or tested by the reviewer; FIND-001 rests on reading master's tests/library-api.test.ts (deepEqual of the actual export list with PINNED_ROOT_EXPORTS) and the merge-tree result, not on a run of the merged tree.
     - The sandbox is checked when a call runs; a concurrent change of the workspace by another process and a hard link to an outside file are not guarded against, as the module and the documentation say.
+    - The merge with master tip 6a0f818 was judged by git merge-tree only; it was not built or tested.
     - sdlc work-item merge-check is not registered in this build.
     nonClaims:
     - This review does not approve deployment, remote publication, or production readiness, and did not run the live claude suite.
     executionReceipt:
-      executionId: WI-0045-90000000_EXEC-REVIEW-R1
+      executionId: WI-0045-90000000_EXEC-REVIEW-R2
       status: succeeded
