@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0055",
+  "round": 1,
+  "commit": "9b84432e28a2656028c45a6a8fea6c3f817adc91",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0055_REQ_002 (outcome rule) and WI-0055-10000000_TC-EVENT-SEQUENCE",
+      "problem": "The outcome rule names only `success` as `succeeded` and sends every other status to `failed`. `complete` has a non-error status `tool_calls_pending` (src/complete.ts:366, ResponseStatus in src/types.ts:354): the provider answered and the call produced a result with no error, yet a direct caller who sets `autoInvoke: false` would be told `call-ended` outcome `failed`. That is not truthful, and no criterion or test case pins the value either way.",
+      "fix": "In WI-0055_REQ_002 state the outcome of a call that ends with status `tool_calls_pending` (`succeeded`, since the provider answered and there is no error). Add one assertion for it to the tool-capable run of TC-EVENT-SEQUENCE or an existing case. Add no new case."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0055_REQ_001 / WI-0055_REQ_004 (correction retries)",
+      "problem": "REQ_001 numbers attempts across 'retries after a failure, correction retries and tool rounds', and REQ_004 says the operation ID is the same for 'correction retries included'. No acceptance criterion exercises a correction retry (an answer that fails the output schema and is asked again, src/complete.ts:416). An implementation that skips the attempt events or the operationId for the correction path would pass every case.",
+      "fix": "Extend TC-OPERATION-RETRY (or TC-EVENT-SEQUENCE) with one scripted run whose first answer fails the output schema and whose second is valid, and assert attempts 1 and 2 `answered`, the same operationId on every event and `attempts` 2 in `call-ended`. Add the matching clause to WI-0055_REQ_004_AC_002. Add no new case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0055-10000000_TC-CANCEL-IN-FLIGHT, WI-0055-10000000_TC-AGENT-CANCEL",
+      "problem": "These cases use script functions or tool invokers that wait until a signal aborts. If the implementation does not pass the signal on (the very defect the case guards against), the wait never ends and the test hangs until the runner's timeout instead of failing with an assertion.",
+      "fix": "In the steps say that each such wait is bounded (for example it rejects with a plain Error after 2 seconds) so a missing signal fails the assertion deterministically."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "Implementation step 5 (run-export/v1)",
+      "problem": "WI-0044 has merged since the planning commit; schemas/run-export/v1/run-export.schema.json on master lists `run-record/v1, v2 or v3` in its `description` text and in the `run` description, as well as in its `oneOf` (and the plan says 'WI-0044 (active)'). Step 5 asks only for an added `$ref`, so the descriptions would state the old list. Not a defect of the plan's logic, since step 1 tells the implementer to read the code as landed.",
+      "fix": "In step 5 add that the version list in the `description` of the schema and of its `run` property is updated with the `$ref`."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-4"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-3"],
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "`sdlc work-item validate --work-item WI-0055 --json` did not finish within 120 s in this review; I relied on the planner's recorded run (.claude/.scratch/WI-0055/planner-validate-3.json: valid true, 6 pending references) and checked fixtureRefs, coverage of all 23 acceptance criteria, minimumRequiredTestCaseRefs (22) and the ids by script.",
+    "The behavior of the unmerged WI-0049 (agent records, the run-record version with toolCallDetails, tests/agent-child-runs.test.ts) was not read; the plan names it by content and step 1 tells the implementer to read it as landed.",
+    "Whether the real run store accepts the seeded records the budget cases need was not run; the plan follows tests/budgets.test.ts, which uses the same technique."
+  ]
+}
