@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0049",
+  "round": 1,
+  "commit": "a0faa755acd294349fe017a50fcf13f884354040",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0049_REQ_003_AC_001",
+      "problem": "REQ_003 and REQ_001 state members that no criterion or test case proves: the agent record's `provider`, `model` and `inputDigest` (last, last, first round), `startedAt`, `durationMs`, `schemaValid` null, `tags` {}, the rule that it is appended after the round records, and that `append` rejects a record naming neither run-record version. Only the usage and cost sums, status, stopReason, toolCalls, toolRounds, attempts and errorCodes are asserted. These go beyond the request sentence (summed usage and cost), so this is not required.",
+      "fix": "Optionally add to the TC-AGENT-RECORD-SUMS pass criteria that provider and model equal the last round record's, inputDigest the first round record's, and the agent record is the last line appended; add a record with `schema` neither version to the TC-STORE-V2 rejected append. Skip if the plan stays at its current size."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "WI-0049_REQ_002",
+      "problem": "REQ_002 carries an `amends` entry for WI-0042_REQ_005 (a budget-refused completion inside an agent round becomes the round's v2 child record), but WI-0042 is only planned, WI-0049 does not depend on it, and no acceptance criterion or test case states or proves that behavior. The amendment asserts behavior the plan cannot test.",
+      "fix": "Remove the WI-0042_REQ_005 entry from REQ_002 `amends` and leave the ordering note in the implementation steps (the WI-0042 implementer reconciles under `work-item amendments`), or add a conditional note in Decisions. No test is needed."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0049-20000000 ownedPaths",
+      "problem": "Decisions say src/variant.ts is owned because `canonicalJson` is not exported. On master (WI-0033 merged, commit 2871089) `canonicalJson` is already `export function` in src/variant.ts, and WI-0033, active in the planning checkout, is complete on master. The planning branch is behind master, so this and the 'created by WI-0033' wording are stale. The implementer's first step already says to read the code as it landed.",
+      "fix": "Drop src/variant.ts from the implementation ownedPaths (and the matching Decisions sentence) if canonicalJson is exported at the planning merge base; otherwise leave it."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0049-10000000_TC-DOCUMENTATION",
+      "problem": "REQ_006_AC_001 is checked by inspection only. Its literal parts (README.md and SKILL.md each contain `parentRunId`, `schemas/run-record/v2/run-record.schema.json` and `--parent`) can be asserted by an automated test, as WI-0033 does in run-records.test.ts TC-DOCUMENTATION. An inspection case can pass while a document omits a literal.",
+      "fix": "Keep the inspection case for the prose points, and add the three literal-substring assertions on README.md and SKILL.md to the executable TC-HELP test, or reclassify nothing and accept the inspection."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": ["SR-2"],
+    "4": ["SR-3"],
+    "5": "pass",
+    "6": ["SR-4"],
+    "7": "pass",
+    "8": "pass (TC-ROUND-DURATION-AND-FAILURE measures a 60 ms wait with a 50 ms lower bound only; margin is adequate)",
+    "9": "pass (planning high, implementation high, testing moderate fit the plan)",
+    "10": "pass (dependsOn WI-0047, WI-0033, WI-0034 matches the request front-matter and the code extended; the others are reasoned in Decisions)",
+    "11": "pass (own file tests/agent-child-runs.test.ts; the tests/runs-command.test.ts change is a re-pin of a test that pins `runs show`)"
+  },
+  "unverified": [
+    "WI-0034 code (src/run-filter.ts, src/cli/runs-command.ts, tests/runs-command.test.ts) is not on master, so names, selectRuns behavior and the `runs show` text form could not be checked against code; only its plan was read.",
+    "Whether the capture-store approach (CompletionOptions.runStore capturing the append while reads come from the configured store) works with WI-0042 once it lands was not verified; it is described as an example in the steps.",
+    "Case behavior against the fake claude CLI (a reply without total_cost_usd giving an unknown cost; ATTEMPTS_EXHAUSTED for the failing reply) was inferred from src/complete.ts and the WI-0047 test, not run."
+  ]
+}
