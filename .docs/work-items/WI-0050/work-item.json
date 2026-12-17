@@ -1,0 +1,258 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0050",
+  "status": "planned",
+  "title": "Resumable agent sessions",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let `llm agent` runs (WI-0047) persist and continue through the existing chat-session store. `llm agent -c <prompt> [--print-chat-id]` starts a persisted agent session under a new chat ID with the export-only handoff of `llm -c`, and `llm agent --continue <prompt>` continues the agent session named by `LLM_CHAT_ID`. The persisted history holds the assistant tool calls and their tool results in order; the workspace, the tool selection and the allowlist are stored with the session and reused on continue. An agent session is a document of the new closed schema chat-session/v2; chat sessions stay chat-session/v1, and continuing one kind as the other is rejected in both directions. README.md, SKILL.md and `llm agent -h` describe it.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0050-resumable-agent-sessions",
+      "created": false,
+      "rationale": "Isolates the agent session options, the chat-session/v2 schema and its store support, the cross-kind check, the documentation and the new tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision phase 3: resumable sessions.\n\nLet agent runs persist and continue through the existing chat-session store:\n- `llm agent -c <prompt> [--print-chat-id]` starts a persisted agent session, the same handoff as `llm -c`;\n  `llm agent --continue <prompt>` continues the session named by `LLM_CHAT_ID`.\n- Persisted history includes assistant tool calls and their tool results, in order; workspace, tool selection, and\n  allowlist are stored with the session and reused on continue.\n- Continuing a non-agent chat session as an agent session (or the reverse) is rejected.\n\nDepends on: WI-0047 (persists and continues its runs).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "701d26a3739c7795f80ccdc129e769c79a81a81a3f8acb115b06aca66b8f60ca"
+  },
+  "dependsOn": [
+    "WI-0047"
+  ],
+  "scope": [
+    {
+      "name": "agent-session-start",
+      "description": "The `-c` and `--print-chat-id` options of `llm agent` (src/cli/arguments.ts, src/cli/agent-command.ts, src/agent.ts, src/cli.ts): run the agent, save the run as a new agent session in the chat-session store under a new chat ID, and hand the ID off as `llm -c` does.",
+      "reason": "Request: \"`llm agent -c <prompt> [--print-chat-id]` starts a persisted agent session, the same handoff as `llm -c`\"."
+    },
+    {
+      "name": "agent-session-continue",
+      "description": "The `--continue` option of `llm agent`: load the agent session named by `LLM_CHAT_ID`, run the loop from its persisted history and its stored workspace, tools and allowlist, and save the extended history.",
+      "reason": "Request: \"`llm agent --continue <prompt>` continues the session named by `LLM_CHAT_ID`.\" and \"workspace, tool selection, and allowlist are stored with the session and reused on continue.\""
+    },
+    {
+      "name": "session-store-and-schema",
+      "description": "src/chat-session-store.ts saves and loads agent sessions, documents of the new closed schema schemas/chat-session/v2/chat-session.schema.json, beside chat-session/v1 documents in the same root, including assistant messages with tool calls and the tool messages after them.",
+      "reason": "Request: \"Let agent runs persist and continue through the existing chat-session store\" and \"Persisted history includes assistant tool calls and their tool results, in order\"; common constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\""
+    },
+    {
+      "name": "cross-kind-rejection",
+      "description": "`llm agent --continue` rejects a chat session, and `llm <prompt>` (src/cli/chat-command.ts) rejects an agent session.",
+      "reason": "Request: \"Continuing a non-agent chat session as an agent session (or the reverse) is rejected.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe agent sessions in README.md, SKILL.md and the `llm agent` help.",
+      "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" WI-0047_REQ_005 requires the `llm agent` help to document its options."
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/agent-session.test.ts that drive `main` of src/cli.ts with the fake claude CLI and a temporary session-store root.",
+      "reason": "Common constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\" Repository test policy: every work item adds its own test file."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "completion-contracts-unchanged",
+      "description": "Do not change the completion loop, the request, response and agent-run contracts, the chat session class, the providers, the workspace tools or the fake claude CLI: src/complete.ts, src/normalize.ts, src/chat.ts, src/types.ts, src/claude-provider.ts, src/provider.ts, src/providers.ts, src/workspace-tools.ts, schemas/request/, schemas/response/, schemas/agent-run/ and tests/fixtures/fake-claude.mjs.",
+      "reason": "The request persists and continues agent runs; it changes neither how a run is computed nor what `llm agent` reports (agent-run/v1 is WI-0047's, and a changed shape would be a new version). WI-0031 and WI-0033 change several of these files in parallel.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/normalize.ts",
+        "src/chat.ts",
+        "src/types.ts",
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/providers.ts",
+        "src/workspace-tools.ts",
+        "schemas/request/",
+        "schemas/response/",
+        "schemas/agent-run/",
+        "tests/fixtures/fake-claude.mjs"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "chat-sessions-unchanged",
+      "description": "`llm -c` keeps writing chat-session/v1 documents, and `llm -c` and `llm <prompt>` keep their behavior for chat sessions. chat-session/v1 documents are validated as before: its validation rejects an assistant message with a tool call (it checks each call as a batch), a separate defect this item does not fix. No published schema file is added for chat-session/v1.",
+      "reason": "The request is about agent sessions; changing what chat sessions store or accept is not asked for.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-further-session-features",
+      "description": "No `--chat-id` option for `llm agent`, no command that lists, shows or deletes sessions, no new store type, and no export added to src/index.ts.",
+      "reason": "The request names `llm agent -c <prompt> [--print-chat-id]` and `llm agent --continue <prompt>` only and no library entry point.",
+      "forbiddenFileWrites": [
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-run-recording",
+      "description": "Add no run recording and no child-run records: recording runs is WI-0033 and recording agent rounds is WI-0049. When WI-0033 has landed, a new failure path follows its rule for that command.",
+      "reason": "The request asks only for session persistence.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider; the live suite is not run as evidence. Tests use temporary directories only, as the session-store root, workspace and current directory, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0050_REQ_001",
+        "name": "start-persisted-agent-session",
+        "description": "`llm agent -c <prompt> [--print-chat-id]`, with the other options of `llm agent`, must run the agent as `llm agent <prompt>` does and save the run as a new agent session, under a new chat ID, in the chat-session store that `llm -c` uses, at the end of every run that called the provider, whatever its stop reason. The handoff is that of `llm -c`: with `--print-chat-id`, stdout holds only the line `export LLM_CHAT_ID=\"<chat ID>\"` and what the run would print on stdout goes to stderr; without it the run's output is that of `llm agent <prompt>`. `-c` together with `--continue`, `--print-chat-id` without `-c`, and `-c` without a prompt are usage errors (exit 2) that call no provider and write no session.",
+        "reason": "Request: \"`llm agent -c <prompt> [--print-chat-id]` starts a persisted agent session, the same handoff as `llm -c`\" and \"Let agent runs persist and continue through the existing chat-session store\".",
+        "amends": [
+          {
+            "ref": "WI-0047_REQ_003",
+            "kind": "amends",
+            "reason": "With `llm agent -c <prompt> --print-chat-id`, stdout holds only the `export LLM_CHAT_ID=...` line and the answer or the agent-run/v1 document of a successful run goes to stderr, as `llm -c --print-chat-id` prints its turn on stderr. Every other invocation of `llm agent` keeps the output of WI-0047_REQ_003."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_001_AC_001",
+            "description": "With `--print-chat-id`, a run whose model calls a tool in round 1 and answers in round 2 exits 0, prints on stdout exactly one line `export LLM_CHAT_ID=\"<id>\"` for a chat ID `<id>`, prints the answer on stderr, and leaves the session file `<id>.json` in the store root as the only file there. Without `--print-chat-id`, the same run prints exactly the answer on stdout and leaves one new session file in the store root."
+          },
+          {
+            "id": "WI-0050_REQ_001_AC_002",
+            "description": "A run that stops with `max_rounds`, and a run that stops with `error` after a tool round, is saved too: after its non-zero exit the store root holds its session file, whose history ends with the tool result of its last completed round, and with `--print-chat-id` stdout is still exactly the export line."
+          },
+          {
+            "id": "WI-0050_REQ_001_AC_003",
+            "description": "`llm agent -c --continue <prompt>`, `llm agent --print-chat-id <prompt>`, `llm agent --continue --print-chat-id <prompt>` and `llm agent -c` without a prompt each exit 2 with a JSON error object on stderr, make no provider call and create or change no file in the store root."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_002",
+        "name": "continue-agent-session",
+        "description": "`llm agent --continue <prompt>` must continue the agent session named by `LLM_CHAT_ID`: its run starts from the persisted history followed by the prompt as a new user message, and at the end of the run, whatever its stop reason, the session under the same chat ID holds that history followed by the messages of the run. Without `LLM_CHAT_ID`, or when it names no session in the store, the command exits 1 with a `configuration_error` JSON object on stderr, as `llm <prompt>` does, calls no provider and writes no session.",
+        "reason": "Request: \"`llm agent --continue <prompt>` continues the session named by `LLM_CHAT_ID`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_002_AC_001",
+            "description": "After `llm agent -c P1` whose model called a tool and answered A1, `llm agent --continue P2` with `LLM_CHAT_ID` set to that session sends a first provider call that carries P1, the assistant tool call, its tool result, A1 and P2 in this order, exits 0 with the answer A2 on stdout, and leaves the session file under the same chat ID with the earlier history unchanged followed by the user message with P2 and the assistant message with A2."
+          },
+          {
+            "id": "WI-0050_REQ_002_AC_002",
+            "description": "Without `LLM_CHAT_ID`, and with `LLM_CHAT_ID` naming a chat ID that has no session in the store, `llm agent --continue <prompt>` exits 1 with a `configuration_error` JSON object on stderr, makes no provider call and creates no file in the store root."
+          },
+          {
+            "id": "WI-0050_REQ_002_AC_003",
+            "description": "A session saved after a run that stopped with `max_rounds` continues: the first provider call of `llm agent --continue` carries the tool result of the last round of the earlier run; and a continued run that stops with `max_rounds` is saved too, its session then ending with the tool result of that run's last round."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_003",
+        "name": "persisted-tool-calls-in-order",
+        "description": "The persisted history of an agent session must include, in order, each user message, each assistant message with its tool calls (`id`, `name`, `arguments`), after it one tool message per call with its `toolCallId` and result, and each final answer, and the store must load such a session again.",
+        "reason": "Request: \"Persisted history includes assistant tool calls and their tool results, in order\". The current chat-session/v1 validation rejects any assistant message with a tool call on load (src/chat-session-store.ts `validateMessage` checks each call with `validateToolCalls`, which expects an array), so loading agent sessions needs validation that accepts them.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_003_AC_001",
+            "description": "After `llm agent -c` whose model replies a `list_directory` call with the ID `c1` and the arguments `{ \"path\": \".\" }` in round 1 and an answer in round 2, the history of the session file, after its system messages, is exactly four messages: the user message, an assistant message whose `toolCalls` is exactly that one call, a tool message with `toolCallId` `c1` whose content holds the listing, and an assistant message with the answer and no tool calls; and `load` of the store returns the session for that chat ID."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_004",
+        "name": "stored-settings-reused",
+        "description": "The workspace (as an absolute path), the tool selection and the allowlist of the run that started an agent session must be stored with the session, and `llm agent --continue` must run with them, whatever its current directory. `--workspace`, `--tools`, `--allow-command` and `--system` given with `--continue` are usage errors (exit 2) that call no provider and leave the session unchanged.",
+        "reason": "Request: \"workspace, tool selection, and allowlist are stored with the session and reused on continue.\" Options that would replace them on continue would not reuse them, so they are refused rather than silently ignored or allowed to widen the allowlist; the system prompt is part of the persisted history.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_004_AC_001",
+            "description": "A session started with `--workspace W --tools read,list,run --allow-command <exe>` from a current directory A stores W as an absolute path, the tools `read`, `list` and `run` and the allowlist `[<exe>]`. `llm agent --continue` run from another current directory B without those options offers exactly `read_file`, `list_directory` and `run_command` in every provider call, a `list_directory` call of `.` lists W, a `run_command` call of `<exe>` runs in W, a `run_command` call of an executable not in the allowlist is not run, and the stored workspace, tools and allowlist are unchanged afterwards."
+          },
+          {
+            "id": "WI-0050_REQ_004_AC_002",
+            "description": "`llm agent --continue <prompt>` given `--workspace <dir>`, `--tools <list>`, `--allow-command <exe>` or `--system <file>` exits 2 with a JSON error object on stderr, makes no provider call and leaves the session file byte for byte unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_005",
+        "name": "cross-kind-continuation-rejected",
+        "description": "Continuing a chat session with `llm agent --continue` and continuing an agent session with `llm <prompt>` must be rejected: exit 1, a `configuration_error` JSON object on stderr whose message says which kind of session `LLM_CHAT_ID` names and which command continues it, no provider call, and the session file unchanged.",
+        "reason": "Request: \"Continuing a non-agent chat session as an agent session (or the reverse) is rejected.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_005_AC_001",
+            "description": "With `LLM_CHAT_ID` naming a chat session started by `llm -c`, `llm agent --continue <prompt>` exits 1 with a `configuration_error` JSON object on stderr whose message names `llm <prompt>`; with `LLM_CHAT_ID` naming an agent session started by `llm agent -c`, `llm <prompt>` exits 1 with a `configuration_error` JSON object on stderr whose message names `llm agent --continue`. Neither makes a provider call, and each session file keeps its bytes."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_006",
+        "name": "chat-session-v2-schema",
+        "description": "An agent session must be persisted as a document of the new closed schema schemas/chat-session/v2/chat-session.schema.json (`https://schemas.handschuh.dev/llm/chat-session/v2`) with the required members `schema`, `chatId`, `request` (the request/v1 object the run's provider calls are built from, without `credentials` and `messages`, as chat-session/v1 keeps it), `agent` (a closed object of `workspace`, an absolute path; `tools`, the selected names of `read`, `write`, `list`, `edit` and `run`; and `allowCommands`, an array of strings), `history` (the messages of WI-0050_REQ_003) and `updatedAt`. `llm -c` keeps writing chat-session/v1 documents.",
+        "reason": "Common constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" The session gains the stored settings of \"workspace, tool selection, and allowlist are stored with the session\", so its shape changes; the version tells the two kinds apart for \"Continuing a non-agent chat session as an agent session (or the reverse) is rejected.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_006_AC_001",
+            "description": "Every example of schemas/chat-session/v2/chat-session.schema.json and every agent session file the command writes validate against it with Ajv 2020; the schema rejects a document that lacks one of the six members, has another member, has the `schema` value of chat-session/v1, has an `agent` object with a member missing or another member, or has a `tools` entry outside `read`, `write`, `list`, `edit` and `run`; and the session file `llm -c` writes still has the `schema` `https://schemas.handschuh.dev/llm/chat-session/v1` and no `agent` member."
+          }
+        ]
+      },
+      {
+        "id": "WI-0050_REQ_007",
+        "name": "documentation-help-and-unchanged-behavior",
+        "description": "README.md, SKILL.md and `llm agent -h` must describe agent sessions as implemented, and all other behavior stays unchanged.",
+        "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" WI-0047_REQ_005 requires `llm agent -h` to document the options, which now include `-c`, `--print-chat-id` and `--continue`. requests/README.md describes request directories, which this item does not change. The unchanged-behavior criterion is the one allowed beyond the request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0050_REQ_007_AC_001",
+            "description": "`llm agent -h` exits 0 without a provider call and names `-c`, `--print-chat-id`, `--continue` and `LLM_CHAT_ID`; README.md and SKILL.md each describe `llm agent -c` with the `--print-chat-id` handoff, `llm agent --continue` with `LLM_CHAT_ID`, that the history with tool calls and tool results and the workspace, tools and allowlist are stored and reused, that the other kind of session is rejected, and the chat-session/v2 schema."
+          },
+          {
+            "id": "WI-0050_REQ_007_AC_002",
+            "description": "The diff changes only the implementation task's ownedPaths and .docs/work-items/WI-0050/, no assertion of an existing test changes, and `npm run typecheck`, `npm test` and `npm run build` exit 0 with no `claude` invocation recorded by the test guard."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0050/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds options to `llm agent` and a new session schema; chat sessions, the agent-run/v1 document and every other command are unchanged, and the experimental chat-session store types gain the agent session.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
