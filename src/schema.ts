@@ -65,6 +65,7 @@ export function runRecordProblems(value: unknown): string[] {
 export function requestVariantsProblems(value: unknown): string[] {
   if (requestVariantsValidator(value)) return [];
   return validationErrors(requestVariantsValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
+}
 
 /** The reasons `value` is not a signal/v1 document, or an empty list when it is one. */
 export function signalProblems(value: unknown): string[] {
