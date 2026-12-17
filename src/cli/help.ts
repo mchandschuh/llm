@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { AGENT_USAGE } from './arguments.js';
+import { AGENT_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
@@ -21,6 +21,8 @@ export function printHelp(): number {
   console.log('       llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]');
   console.log('       llm req <request-name> -h|--help  # list the request parameters and how to set them');
   console.log('       llm req -h|--help  # list the available requests');
+  console.log(`       ${RUNS_USAGE}`);
+  console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log('       llm <prompt>  # continue the LLM_CHAT_ID session [--format=full|raw]');
   console.log('       llm --debug <request.json>');
   console.log('       llm --help');
@@ -85,5 +87,34 @@ export function printAgentHelp(): number {
   console.log('  --debug                Write debug events to stderr.');
   console.log('\nA final answer exits 0. Reaching --max-rounds (stopReason max_rounds) or a failure (stopReason error) exits 1');
   console.log('and prints the agent-run/v1 document on stderr in both formats. A usage error exits 2.');
+  return 0;
+}
+
+/** The help of `llm runs -h` and `llm runs --help`; it reads no run store. */
+export function printRunsHelp(): number {
+  console.log(`Usage: ${RUNS_USAGE}`);
+  console.log(`       ${RUNS_SHOW_USAGE}`);
+  console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
+  console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
+  console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
+  console.log('  --request <name>          Runs of the request with that name.');
+  console.log('  --variant <digest-or-name>  Runs whose variant digest or variant name is that value.');
+  console.log('  --model <m>               Runs of that model.');
+  console.log('  --provider <p>            Runs of that provider.');
+  console.log('  --status <s>              Runs with that status, for example success or provider_error.');
+  console.log('  --tag key=value           Runs tagged with that pair; repeat the option to require several pairs (split at the first =).');
+  console.log('  --since <time>            Runs that started at or after that time.');
+  console.log('  --until <time>            Runs that started at or before that time.');
+  console.log('  --limit <n>               At most n runs, the newest ones; a positive integer.');
+  console.log('  --format=table|jsonl      table (default) prints a header and one line per run: run ID, start time, status, request,');
+  console.log('                            provider, model and duration in milliseconds, a missing value as -. jsonl prints each run');
+  console.log('                            record as one JSON object per line.');
+  console.log('\nTimes: an ISO 8601 date or timestamp (UTC when it has no offset), for example 2026-06-01 or 2026-06-01T10:00:00+02:00,');
+  console.log('or a duration back from now: a positive integer and one unit of s, m, h, d or w, for example 24h or 7d.');
+  console.log('\nllm runs show <run-id> prints the record with that run ID as JSON. An ID that no record has exits 1 with a JSON error');
+  console.log('envelope on stderr (input_invalid, REQUEST_INVALID).');
+  console.log('\nExit status: 0 on success; 1 when a store line is not a valid run record (it is reported on stderr and the valid runs are');
+  console.log('still listed), for an unknown run ID, or for a run store that cannot be resolved or read (JSON error envelope on stderr);');
+  console.log('2 for a usage error (JSON error envelope on stderr).');
   return 0;
 }

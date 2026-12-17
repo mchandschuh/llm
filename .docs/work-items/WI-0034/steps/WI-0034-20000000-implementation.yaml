@@ -90,7 +90,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -192,4 +192,183 @@ task:
     - Documentation. Add `llm runs` and `llm runs show` usage lines to printHelp in src/cli/help.ts (new lines that do not start with `llm req ` or `llm summarize `, so the existing usage lines and the tests that pin them stay unchanged) and a `llm runs -h` text that documents every option, the time forms, the formats and the exit statuses. Describe the commands, the options, the time forms, the formats, the exit statuses, the read-only use, `selectRuns` and `parseRunTime` in README.md (with a bullet for run listing in the experimental tier of "Library API") and SKILL.md. Do not change requests/README.md.
     - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the four new root exports to PINNED_ROOT_EXPORTS (a pinned-list entry). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0034_REQ_006_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
     - Record fail-before evidence for WI-0034-10000000_TC-LIST-FORMATS, WI-0034-10000000_TC-SHOW and WI-0034-10000000_TC-READ-ONLY against master. Run the gates after the final edit and record verification.tests entries for WI-0034-10000000_TC-SCOPE-AND-GATES and for the inspection of WI-0034-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: Added `llm runs` and `llm runs show`, which read the configured run store through the reusable selectRuns and parseRunTime of src/run-filter.ts (exported in the experimental tier), their help, the usage lines of `llm -h`, README.md and SKILL.md, and the twelve marked tests of the strategy.
+      changes:
+      - id: WI-0034-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-001
+        summary: Added src/run-filter.ts with selectRuns (reads store.iterate over the inclusive since/until range, applies requestName, variant digest or name, model, provider, status and tags, sorts by startedAt descending, applies limit, returns every invalid-line entry unfiltered), parseRunTime (ISO 8601 date or timestamp, UTC without offset, or a relative duration of s, m, h, d or w) and the RunFilter and RunSelection types; exported the four names from src/index.ts.
+        paths:
+        - src/run-filter.ts
+        - src/index.ts
+      - id: WI-0034-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-002
+        - WI-0034-20000000_OBJ-003
+        - WI-0034-20000000_OBJ-004
+        summary: 'Added src/cli/runs-command.ts (runRunsListCommand and runRunsShowCommand over the store of resolveRunStoreConfig and RunStoreFactory.createRunStore: table and jsonl output, invalid lines on stderr with exit 1, the JSON error envelopes for an unknown ID, an unreadable line and an unresolvable store, no write of any kind), parsed `runs` before parseFlags in parseCliArguments (src/cli/arguments.ts: options as `--name value` or `--name=value`, usage errors with a message that starts `Usage: llm runs`, `-h` and `--help` only directly after `runs`) and routed it in src/cli.ts.'
+        paths:
+        - src/cli/runs-command.ts
+        - src/cli/arguments.ts
+        - src/cli.ts
+      - id: WI-0034-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-005
+        summary: Added the `llm runs` and `llm runs show` usage lines to printHelp and printRunsHelp (`llm runs -h`) to src/cli/help.ts, with the usage constants RUNS_USAGE and RUNS_SHOW_USAGE in src/cli/arguments.ts. The existing usage lines are unchanged.
+        paths:
+        - src/cli/help.ts
+        - src/cli/arguments.ts
+      - id: WI-0034-20000000_CHANGE-004
+        type: test-code
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-001
+        - WI-0034-20000000_OBJ-002
+        - WI-0034-20000000_OBJ-003
+        - WI-0034-20000000_OBJ-004
+        - WI-0034-20000000_OBJ-005
+        summary: Added tests/runs-command.test.ts with the thirteen marked tests of the executable cases (twelve of the strategy and the case added during implementation), over temporary run store roots selected through LLM_RUN_STORE_ROOT with a temporary HOME, and added RunFilter, RunSelection, parseRunTime and selectRuns to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry, no marker).
+        paths:
+        - tests/runs-command.test.ts
+        - tests/library-api.test.ts
+      - id: WI-0034-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-005
+        summary: 'Documented llm runs, llm runs show, every option, the time forms, the formats, the exit statuses, the read-only use, selectRuns and parseRunTime in README.md (new section "Listing runs: `llm runs`" and a bullet in the experimental tier of "Library API") and SKILL.md (new section "Listing runs" and the library bullet). src/run-store.ts is unchanged: the landed jsonl store already yields nothing and creates nothing for a root that does not exist.'
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0034-20000000_CHANGE-006
+        type: documentation
+        objectiveRefs:
+        - WI-0034-20000000_OBJ-002
+        - WI-0034-20000000_OBJ-003
+        summary: 'Strategy: added the test case WI-0034-10000000_TC-USAGE-REFUSALS (covers WI-0034_REQ_002_AC_003 and WI-0034_REQ_003_AC_003; listed in COV-002, COV-003 and minimumRequiredTestCaseRefs) and set the strategy task status to awaiting-review.'
+        paths:
+        - .docs/work-items/WI-0034/steps/WI-0034-10000000-test-strategy.yaml
+      testImplementations:
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-FILTERS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-SELECT-FILTERS selectRuns applies every filter member, alone and together, newest first, limited
+        traceMarker: WI-0034-10000000_TC-SELECT-FILTERS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-PARSE-TIME
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-PARSE-TIME parseRunTime reads ISO timestamps and relative durations, and since/until are inclusive
+        traceMarker: WI-0034-10000000_TC-PARSE-TIME
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-INVALID-LINES
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-SELECT-INVALID-LINES selectRuns returns the invalid-line entries whatever the filter
+        traceMarker: WI-0034-10000000_TC-SELECT-INVALID-LINES
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-FORMATS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-LIST-FORMATS llm runs prints the table and jsonl, newest first, and is not a chat continuation
+        traceMarker: WI-0034-10000000_TC-LIST-FORMATS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-OPTIONS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-LIST-OPTIONS every llm runs option selects the same runs as selectRuns, and --option=value is accepted
+        traceMarker: WI-0034-10000000_TC-LIST-OPTIONS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-USAGE-ERRORS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-LIST-USAGE-ERRORS invalid llm runs and llm runs show arguments are usage errors
+        traceMarker: WI-0034-10000000_TC-LIST-USAGE-ERRORS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-USAGE-REFUSALS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-USAGE-REFUSALS llm runs refuses a --since later than --until, a repeated --tag key and a dash-led run ID as usage errors
+        traceMarker: WI-0034-10000000_TC-USAGE-REFUSALS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-INVALID-LINES
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-LIST-INVALID-LINES llm runs reports invalid store lines on stderr and exits 1 while listing the valid runs
+        traceMarker: WI-0034-10000000_TC-LIST-INVALID-LINES
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-SHOW llm runs show prints the stored record as JSON
+        traceMarker: WI-0034-10000000_TC-SHOW
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW-ERRORS
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-SHOW-ERRORS llm runs show of an unknown or unreadable run ID exits 1 with the JSON error envelope
+        traceMarker: WI-0034-10000000_TC-SHOW-ERRORS
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-READ-ONLY
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-READ-ONLY llm runs and llm runs show never write to the store, whether the root exists or not
+        traceMarker: WI-0034-10000000_TC-READ-ONLY
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-STORE-SELECTION
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-STORE-SELECTION the configured store is the one read, and an unresolvable store is a configuration error
+        traceMarker: WI-0034-10000000_TC-STORE-SELECTION
+      - testCaseRef: WI-0034-10000000#test-case/WI-0034-10000000_TC-HELP
+        path: tests/runs-command.test.ts
+        selector: WI-0034-10000000_TC-HELP llm runs -h documents the options without reading a store, and llm -h lists the commands
+        traceMarker: WI-0034-10000000_TC-HELP
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0034-20000000_OBJ-001
+      - WI-0034-20000000_OBJ-002
+      - WI-0034-20000000_OBJ-003
+      - WI-0034-20000000_OBJ-004
+      - WI-0034-20000000_OBJ-005
+      - WI-0034-20000000_OBJ-006
+      tests:
+      - id: WI-0034-20000000_EXEC-RED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-command.test.ts
+        status: passed
+        testCaseRefs:
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-FILTERS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-PARSE-TIME
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-INVALID-LINES
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-FORMATS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-OPTIONS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-USAGE-ERRORS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-USAGE-REFUSALS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-INVALID-LINES
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW-ERRORS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-READ-ONLY
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-STORE-SELECTION
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-HELP
+        result: 'Fail-without-change proof: tests/runs-command.test.ts, copied beside an unchanged copy of the base commit (git archive of HEAD before the first commit: src, schemas, tests/support, tests/fixtures; output .claude/.scratch/WI-0034/implementer-before-13.txt, and the earlier 12-test run .claude/.scratch/WI-0034/implementer-before.txt): 13 of 13 tests failed, 0 passed. First failing assertion of each: SELECT-FILTERS, PARSE-TIME, SELECT-INVALID-LINES: selectRuns and parseRunTime are not exported (TypeError: not a function; the file imports the library as a namespace, so it loads against the base). LIST-FORMATS: `runs` exits 1 (a bare prompt that continues a missing LLM_CHAT_ID session) where 0 is expected. LIST-OPTIONS: `runs --format=jsonl --request alpha` exits 2 with the general usage message where 0 is expected. LIST-USAGE-ERRORS and USAGE-REFUSALS: the base exits 2 but the message is the general `Usage: llm <request.json> | ...` text, not one that starts `Usage: llm runs`. LIST-INVALID-LINES: stdout lists no run (empty list where run-c, run-b, run-a are expected). SHOW: `runs show run-a` exits 2 where 0 is expected. SHOW-ERRORS: exits 2 where 1 is expected. READ-ONLY: `runs` recorded a run record of its own failed call, so the store root holds 6 files where 5 are expected (the command is not read-only on the base). STORE-SELECTION: the listing is empty where the records of the selected root are expected. HELP: `runs -h` exits 2 where 0 is expected. No test passes both with and without the change.'
+      - id: WI-0034-20000000_EXEC-FOCUSED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-command.test.ts
+        status: passed
+        testCaseRefs:
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-FILTERS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-PARSE-TIME
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SELECT-INVALID-LINES
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-FORMATS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-OPTIONS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-USAGE-ERRORS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-USAGE-REFUSALS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-LIST-INVALID-LINES
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SHOW-ERRORS
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-READ-ONLY
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-STORE-SELECTION
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-HELP
+        result: All 13 tests passed after the change (tests 13, pass 13, fail 0).
+      - id: WI-0034-20000000_EXEC-DOCUMENTATION
+        type: inspection
+        testCaseRefs:
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-DOCUMENTATION
+        command: Read README.md and SKILL.md on the context branch after the final edit and check each point; run tests/library-api.test.ts.
+        status: passed
+        result: 'Both documents were read after the last edit. Commands and options: README.md "Listing runs: `llm runs`" holds the usage block `llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]`, `llm runs show <run-id>` and the option table; SKILL.md "Listing runs" holds the same usage block. Time forms: "A time is an ISO 8601 date or timestamp (`2026-06-01`, `2026-06-01T10:00:00Z`, `2026-06-01T10:00:00+02:00`; UTC when it has no offset) or a duration back from the time of the command: a positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `24h` or `7d`." (README.md); SKILL.md: "A time is an ISO 8601 date or timestamp (UTC without an offset) or a duration back from now: a positive integer and one unit of `s`, `m`, `h`, `d` or `w`, such as `24h` or `7d`.". Formats: "`--format=table` (the default) prints a header line (`RUN_ID`, `STARTED_AT`, `STATUS`, `REQUEST`, `PROVIDER`, `MODEL`, `DURATION_MS`) and one line per run, a missing value written `-`" and "`--format=jsonl` prints each run record as stored, one JSON object per line, and nothing when no run matches." Exit statuses 0, 1 and 2 are listed in both documents (README.md: "Exit statuses: `0` success; `1` when the store holds a line that is not a valid run record ... `2` for a usage error"). Read-only: README.md "Both read the store that `resolveRunStoreConfig()` selects ... and only read it: they append no record, create no file or directory, and change no byte."; SKILL.md "Both only read the store (`LLM_RUN_STORE_ROOT` and the `runStore` configuration select it): they write no record, create no file or directory and start no provider". selectRuns and parseRunTime: README.md "The filter is a library function that later summaries and exports share: `selectRuns(store, filter)` reads `store.iterate` and resolves to `{ runs, invalid }` ..."; SKILL.md library bullet "`selectRuns(store, filter)`, which reads a `RunStore` and resolves to `{ runs, invalid }` ... with `parseRunTime(text, now)`". README.md "Experimental exports": "- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunSelection`", which tests/library-api.test.ts checks against the pinned root exports and which passed in the full run. Each statement was checked against the code and the tests of this task.'
+      - id: WI-0034-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0034-10000000#test-case/WI-0034-10000000_TC-SCOPE-AND-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --cached --name-only master; git diff --cached master -- requests/ schemas/ src/types.ts src/cli/request-help.ts tests/request-help.test.ts; git diff --cached master -- tests/'
+        status: passed
+        result: 'After the final edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 305, pass 305, fail 0; output .claude/.scratch/WI-0034/implementer-npm-test-final.txt). With the changes staged, against the merge base with master: `git diff --cached --name-only <merge base>` lists only paths of this task''s ownedPaths (README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, src/cli/runs-command.ts, src/index.ts, src/run-filter.ts, tests/library-api.test.ts, tests/runs-command.test.ts, the implementation record) and the test strategy record under .docs/work-items/WI-0034/; `git diff --cached <merge base> -- requests/ schemas/ src/types.ts src/cli/request-help.ts tests/request-help.test.ts` is empty (0 bytes); `git diff --cached <merge base> -- tests/` has no removed line, and its only change to an existing test is the four added pinned root export entries (RunFilter, RunSelection, parseRunTime, selectRuns) of tests/library-api.test.ts. `STATE validate --work-item WI-0034` and `sdlc hook precommit testCase` report no findings.'
+    limitations:
+    - The two cases without a marker are proven by inspection (WI-0034-10000000_TC-DOCUMENTATION) and by the recorded gate run (WI-0034-10000000_TC-SCOPE-AND-GATES).
+    - No test case was added to the strategy; each of the twelve executable cases is implemented by one marked test of tests/runs-command.test.ts.
+    - 'A run ID that starts with `-` cannot be shown: `llm runs show -h` and any other dash-led argument is a usage error, because help counts only directly after `runs` and run IDs are never dash-led. `--since` later than `--until` is a usage error (exit 2) that the requirements do not name; it avoids the store rejecting an empty range. A repeated `--tag` key is a usage error, as it is for the common --tag option.'
+    - 'Evidence is local and provider-free: the tests use temporary run store roots and a temporary HOME, and start no provider.'

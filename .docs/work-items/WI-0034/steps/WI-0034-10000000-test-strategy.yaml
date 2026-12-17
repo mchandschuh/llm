@@ -53,7 +53,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -502,6 +502,22 @@ task:
       fixtureRefs:
       - FIX-RUN-STORE
       limitations: []
+    - id: WI-0034-10000000_TC-USAGE-REFUSALS
+      title: llm runs refuses a --since later than --until, a repeated --tag key and a dash-led run ID as usage errors
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: Negative case: covers WI-0034_REQ_002_AC_003 and WI-0034_REQ_003_AC_003. The requirements name the usage errors by kind; these three argument lists are edge cases of them that the implementation must settle (a range the store would reject, two values for one tag key, an option-like run ID) and that no other case runs.'
+      procedure:
+        executionMode: executable
+        target: '`main` called with each argument list, with LLM_RUN_STORE_ROOT naming a root that does not exist'
+        steps:
+        - Run `runs --since 2026-01-01 --until 2025-01-01`, `runs --tag a=1 --tag a=2` and `runs show --bogus`.
+      expectedOutcome: Every run exits 2 with a usage-error envelope on stderr and an empty stdout.
+      passCriteria: 'The case passes only when each run exits 2, stdout is empty, stderr parses to JSON with status input_invalid, error code REQUEST_INVALID and a message that starts with `Usage: llm runs`, and the store root still does not exist. An implementation that lists runs, lets the store reject the range with exit 1, keeps one of two values for a tag key, or looks up `--bogus` as a run ID fails.'
+      evidenceTier: cli-audit
+      fixtureRefs:
+      - FIX-RUN-STORE
+      limitations: []
     - id: WI-0034-10000000_TC-LIST-INVALID-LINES
       title: llm runs reports invalid store lines on stderr and exits 1 while listing the valid runs
       type: unit
@@ -691,6 +707,7 @@ task:
       - WI-0034-10000000_TC-LIST-FORMATS
       - WI-0034-10000000_TC-LIST-OPTIONS
       - WI-0034-10000000_TC-LIST-USAGE-ERRORS
+      - WI-0034-10000000_TC-USAGE-REFUSALS
       - WI-0034-10000000_TC-LIST-INVALID-LINES
       rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
     - id: COV-003
@@ -707,6 +724,7 @@ task:
       - WI-0034-10000000_TC-SHOW
       - WI-0034-10000000_TC-SHOW-ERRORS
       - WI-0034-10000000_TC-LIST-USAGE-ERRORS
+      - WI-0034-10000000_TC-USAGE-REFUSALS
       rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
     - id: COV-004
       requirementRefs:
@@ -753,6 +771,7 @@ task:
     - WI-0034-10000000_TC-LIST-FORMATS
     - WI-0034-10000000_TC-LIST-OPTIONS
     - WI-0034-10000000_TC-LIST-USAGE-ERRORS
+    - WI-0034-10000000_TC-USAGE-REFUSALS
     - WI-0034-10000000_TC-LIST-INVALID-LINES
     - WI-0034-10000000_TC-SHOW
     - WI-0034-10000000_TC-SHOW-ERRORS

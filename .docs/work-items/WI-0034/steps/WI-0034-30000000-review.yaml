@@ -55,7 +55,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -107,4 +107,133 @@ task:
       ref: .docs/work-items/WI-0034/steps/WI-0034-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of 5116fe6. Every requirement and acceptance criterion of WI-0034 is met by the code and no high
+      finding remains. The trace gate passes: 305 of 305 tests passed with 0 skipped (npm test through gate-run), each of
+      the 13 executable cases has one testImplementations entry and one marker on a passing test whose title holds its id,
+      and sdlc work-item trace reports 52 rows, 0 gaps and 0 unresolved references. The configured gates (the
+      node_modules link check, typecheck, build, npm test), state validate and work-item validate pass, each run through
+      gate-run. This sdlc build registers no work-item merge-check command (sdlc 0.16.0 answers "Unknown arguments"), so
+      there is no merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. Two lesser findings are recorded, both not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        selectRuns reads store.iterate with since and until as the store range, applies requestName, variant (digest or
+        name), model, provider, status and every tag pair with AND semantics (a record without the member matches none),
+        sorts by startedAt descending (the later store line first on equal instants), then applies limit, and returns
+        every invalid-line entry the store yielded, unfiltered. parseRunTime accepts the ISO date or timestamp (UTC
+        without offset, offsets shifted, impossible dates and out-of-range fields rejected) and the relative forms s, m,
+        h, d and w with a positive integer, and returns undefined for every other text. The four names are exported
+        from src/index.ts and pinned in tests/library-api.test.ts. Mutations on a temporary copy outside the worktree
+        were caught: reversing the sort failed 6 of 13 marked tests, dropping the invalid-line push failed 2, and
+        matching a variant by digest only failed 2.
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        runs is parsed before parseFlags, so --format takes table or jsonl and --tag is a filter, in both option forms.
+        The table, jsonl, every option, the usage-error envelope (exit 2, nothing on stdout), the invalid-line report on
+        stderr with exit 1, and the two show envelopes (input_invalid REQUEST_INVALID request for an unknown ID,
+        configuration_error SOURCE_RESOLUTION_FAILED source-resolution for an unreadable line) use existing statuses
+        and codes. Both commands only call store.iterate and store.read through resolveRunStoreConfig and
+        RunStoreFactory.createRunStore; TC-READ-ONLY compares the bytes and names under a root before and after, and an
+        absent root stays absent. A smoke run of the built CLI against an absent root under a temporary HOME gave: runs
+        exit 0 with the header alone, jsonl exit 0 with nothing, show abc exit 1 with the envelope, --since 1x exit 2,
+        and the root and HOME were left without new files. Making an invalid line exit 0 failed TC-LIST-INVALID-LINES.
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0034-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        llm runs -h and --help print the options, the time forms, both formats and the exit statuses without reading a
+        store, and llm -h adds the two usage lines and keeps the existing ones. README.md (69 lines) and SKILL.md (40
+        lines) are additions only and describe the commands, options, time forms, formats, exit statuses, the read-only
+        use and selectRuns, with the four names in the experimental tier. Every changed path is the implementation
+        task's ownedPaths or under .docs/work-items/WI-0034/; no forbiddenFileWrites path (schemas/, src/types.ts,
+        requests/, src/cli/request-help.ts, tests/request-help.test.ts and the run record and chat sources) changed. The
+        only change to an existing test is the four entries of PINNED_ROOT_EXPORTS. The one test case added during
+        implementation, TC-USAGE-REFUSALS, is justified (edge cases of the usage errors that no other case runs), in
+        scope, covered and has one marker. The master tip moved since the branch point only in other work items'
+        records, so nothing overlaps.
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0034-30000000_FIND-002'
+    findings:
+    - id: WI-0034-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: >-
+        Lesser. Three usage errors go beyond the sentences of the request and the enumerated errors of WI-0034_REQ_002
+        and WI-0034_REQ_003: --since after --until (the store would reject the range with REQUEST_INVALID and exit 1),
+        a repeated --tag key, and a run ID that starts with a dash (so llm runs show -h is a usage error, not a lookup).
+        They are tested by TC-USAGE-REFUSALS, documented in README.md and in the implementation limitations, and each
+        avoids a worse outcome.
+      requestedChange: 'Not pursued: the behavior is disclosed, tested and documented, and removing it would let a reversed range reach the store as a different error.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0034-20000000#result/implementation
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+    - id: WI-0034-30000000_FIND-002
+      severity: informational
+      status: open
+      message: >-
+        Lesser. The implementation task's limitations say "No test case was added to the strategy", but CHANGE-006 and the
+        strategy record add TC-USAGE-REFUSALS. The record contradicts itself; the strategy itself is correct and traced.
+      requestedChange: 'Not pursued: a wording slip in a record, with no effect on behavior or trace, and editing the implementation record would need its own commit for no value.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0034-20000000#result/implementation
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0034-20000000#result/implementation
+      claim: git diff master...HEAD adds src/run-filter.ts, src/cli/runs-command.ts, the runs parsing, routing and help, four exports, README.md and SKILL.md sections, 13 marked tests and the four pinned exports, and one strategy test case.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0034-20000000#result/implementation
+      claim: npm test through gate-run passed 305 of 305 with 0 failed and 0 skipped, the 13 WI-0034 cases among them (output .claude/.scratch/WI-0034/reviewer-npm-test.txt).
+      tier: integration
+      source: host
+    - id: EVID-003
+      kind: validation
+      ref: WI-0034-20000000#result/verification
+      claim: 'TC-SCOPE-AND-GATES reproduced: the node_modules link check, typecheck, build, npm test, state validate and work-item validate exit 0 through gate-run. work-item trace: 52 rows, 0 gaps, 0 unresolved references (.claude/.scratch/WI-0034/reviewer-trace.txt). TC-DOCUMENTATION reproduced by reading both documents against both criteria.'
+      tier: cli-audit
+      source: host
+    - id: EVID-004
+      kind: command
+      ref: WI-0034-20000000#result/implementation
+      claim: Built-CLI smoke runs under a temporary HOME and an absent store root, and three mutations on a temporary copy, gave the results stated in the criteria.
+      tier: cli-audit
+      source: host
+    limitations:
+    - All evidence is local and provider-free; no live provider run was made.
+    - No merge-check command is registered in this sdlc build.
+    - Custom store types and concurrent writers were not verified, as the review intent excludes them.
+    - WI-0035 (planned) declares an amendment of WI-0034_REQ_002 that makes `summary` after `runs` a subcommand; it does not change what is in force now.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0034-30000000_EXEC-REVIEW
+      status: succeeded

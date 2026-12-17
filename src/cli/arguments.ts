@@ -4,6 +4,7 @@ import type { Thinking } from '../types.js';
 import { resolveRequestDirectories } from '../requests-config.js';
 import { AmbiguousRequestFailure, loadRequestDirectory, locateRequest } from '../request-directory.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
+import { parseRunTime } from '../run-filter.js';
 
 export type ResponseFormat = 'full' | 'raw';
 
@@ -14,13 +15,34 @@ export type AgentToolName = typeof AGENT_TOOL_NAMES[number];
 /** The usage line of `llm agent`, shared by the help and the usage errors. */
 export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
 
+/** The usage line of `llm runs`, shared by the help and the usage errors. */
+export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
+/** The usage line of `llm runs show`. */
+export const RUNS_SHOW_USAGE = 'llm runs show <run-id>';
+
+export type RunsFormat = 'table' | 'jsonl';
+
+/** The options of `llm runs`; `since` and `until` are the time texts as given, already checked against `parseRunTime`. */
+export interface RunsListArguments {
+  readonly requestName?: string;
+  readonly variant?: string;
+  readonly model?: string;
+  readonly provider?: string;
+  readonly status?: string;
+  readonly tags?: Readonly<Record<string, string>>;
+  readonly since?: string;
+  readonly until?: string;
+  readonly limit?: number;
+  readonly format: RunsFormat;
+}
+
 export interface ParsedCliArguments {
   readonly debug: boolean;
   /** The `--tag key=value` pairs; present only when at least one was given. */
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-help';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -39,6 +61,10 @@ export interface ParsedCliArguments {
   readonly agentMaxRounds?: number;
   readonly requestParameters?: string;
   readonly requestAssignments?: readonly RequestParameterAssignment[];
+  /** Set only on `llm runs` results. */
+  readonly runsList?: RunsListArguments;
+  /** Set only on `llm runs show` results. */
+  readonly runId?: string;
   /** Set only when `llm req <request-name>` was given `--dry-run`. */
   readonly dryRun?: true;
   readonly usageError?: string;
@@ -222,6 +248,96 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   };
 }
 
+const RUNS_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
+type RunsOption = typeof RUNS_OPTIONS[number];
+
+function runsUsageError(usage: string, problem: string): ParsedCliArguments {
+  return { ...runsCommon(), command: 'runs', usageError: `Usage: ${usage}: ${problem}`, exitCode: 2 };
+}
+
+function runsCommon(): Common {
+  return { debug: false, format: 'raw', printChatId: false };
+}
+
+/**
+ * `llm runs ...`, parsed before the common flags are, because `--format` takes `table` or `jsonl` here and `--tag`
+ * is a filter. Each option takes its value as the next argument or after `=`; `-h` and `--help` count only directly
+ * after `runs`.
+ */
+function parseRunsArguments(args: readonly string[]): ParsedCliArguments {
+  const second = args[1];
+  if (second === '-h' || second === '--help') return { ...runsCommon(), command: 'runs-help', exitCode: 0 };
+  if (second === 'show') {
+    const rest = args.slice(2);
+    if (rest.length === 0 || rest[0] === '') return runsUsageError(RUNS_SHOW_USAGE, 'a run ID is required.');
+    if (rest.length > 1) return runsUsageError(RUNS_SHOW_USAGE, 'exactly one run ID is allowed.');
+    if (rest[0]!.startsWith('-')) return runsUsageError(RUNS_SHOW_USAGE, `unknown option ${rest[0]!.split('=', 1)[0]}.`);
+    return { ...runsCommon(), command: 'runs-show', runId: rest[0] };
+  }
+  const given = new Map<RunsOption, string>();
+  const tags = new Map<string, string>();
+  for (let index = 1; index < args.length; index += 1) {
+    const token = args[index]!;
+    if (!token.startsWith('--')) return runsUsageError(RUNS_USAGE, `unexpected argument ${JSON.stringify(token)}.`);
+    const separator = token.indexOf('=');
+    const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
+    if (!(RUNS_OPTIONS as readonly string[]).includes(name)) return runsUsageError(RUNS_USAGE, `unknown option ${token.split('=', 1)[0]}.`);
+    const option = name as RunsOption;
+    let value: string | undefined;
+    if (separator !== -1) {
+      value = token.slice(separator + 1);
+    } else {
+      const next = args[index + 1];
+      if (next !== undefined && !next.startsWith('--')) {
+        value = next;
+        index += 1;
+      }
+    }
+    if (value === undefined || value === '') return runsUsageError(RUNS_USAGE, `--${option} requires a value.`);
+    if (option === 'tag') {
+      const equals = value.indexOf('=');
+      if (equals <= 0) return runsUsageError(RUNS_USAGE, '--tag must be key=value with a non-empty key.');
+      const key = value.slice(0, equals);
+      if (tags.has(key)) return runsUsageError(RUNS_USAGE, `--tag key ${JSON.stringify(key)} may be given once.`);
+      tags.set(key, value.slice(equals + 1));
+      continue;
+    }
+    if (given.has(option)) return runsUsageError(RUNS_USAGE, `--${option} may be given once.`);
+    given.set(option, value);
+  }
+  const now = new Date();
+  for (const option of ['since', 'until'] as const) {
+    const text = given.get(option);
+    if (text !== undefined && parseRunTime(text, now) === undefined) return runsUsageError(RUNS_USAGE, `--${option} must be an ISO 8601 date or timestamp, or a duration such as 24h or 7d.`);
+  }
+  const since = given.get('since');
+  const until = given.get('until');
+  if (since !== undefined && until !== undefined && parseRunTime(since, now)!.getTime() > parseRunTime(until, now)!.getTime()) {
+    return runsUsageError(RUNS_USAGE, '--since must not be after --until.');
+  }
+  const limitText = given.get('limit');
+  const limit = limitText === undefined ? undefined : /^[1-9][0-9]*$/u.test(limitText) ? Number(limitText) : Number.NaN;
+  if (limit !== undefined && !Number.isSafeInteger(limit)) return runsUsageError(RUNS_USAGE, '--limit must be a positive integer.');
+  const format = given.get('format') ?? 'table';
+  if (format !== 'table' && format !== 'jsonl') return runsUsageError(RUNS_USAGE, '--format must be table or jsonl.');
+  return {
+    ...runsCommon(),
+    command: 'runs',
+    runsList: {
+      ...(given.has('request') ? { requestName: given.get('request')! } : {}),
+      ...(given.has('variant') ? { variant: given.get('variant')! } : {}),
+      ...(given.has('model') ? { model: given.get('model')! } : {}),
+      ...(given.has('provider') ? { provider: given.get('provider')! } : {}),
+      ...(given.has('status') ? { status: given.get('status')! } : {}),
+      ...(tags.size === 0 ? {} : { tags: Object.fromEntries(tags) }),
+      ...(since === undefined ? {} : { since }),
+      ...(until === undefined ? {} : { until }),
+      ...(limit === undefined ? {} : { limit }),
+      format,
+    },
+  };
+}
+
 function parameterRoots(schema: Record<string, unknown> | undefined): readonly string[] {
   if (!schema || !schema.properties || typeof schema.properties !== 'object' || Array.isArray(schema.properties)) return [];
   return Object.keys(schema.properties as Record<string, unknown>);
@@ -317,6 +433,8 @@ export async function parseCliArgumentsAsync(args: readonly string[]): Promise<P
 }
 
 export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
+  // `runs` selects its command before any other argument is read: its `--format` and `--tag` are not the common flags.
+  if (args[0] === 'runs') return parseRunsArguments(args);
   const parsed = parseFlags(args);
   const cleanArgs = parsed.args;
   const common: Common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, ...(parsed.tags === undefined ? {} : { tags: parsed.tags }) };

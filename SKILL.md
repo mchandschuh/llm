@@ -159,6 +159,41 @@ failed call included, to the run store, and accepts the repeatable
 empty key and a repeated key are usage errors, exit 2, that append no record).
 See "Run records" below.
 
+### Listing runs
+
+```text
+llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
+llm runs show <run-id>
+llm runs -h
+```
+
+`llm runs` lists the runs of the configured run store, newest first, and
+`llm runs show <run-id>` prints one record as JSON. Both only read the store
+(`LLM_RUN_STORE_ROOT` and the `runStore` configuration select it): they write no
+record, create no file or directory and start no provider; a store root that does
+not exist holds no runs. `runs` as the first argument selects this command, so it
+is not a bare prompt that continues the `LLM_CHAT_ID` session. Each option takes its
+value as the next argument or after `=`, and every option but `--tag` may be given
+once. A run is listed when it matches every given option: `--request` (its
+`requestName`), `--variant` (its `variant.digest` or `variant.name`), `--model`,
+`--provider`, `--status`, `--tag key=value` (repeatable, split at the first `=`,
+every pair must match), `--since` and `--until` (its `startedAt`, both ends
+inclusive) and `--limit` (only the `n` newest, a positive integer). A run without
+the member an option names matches no filter on it. A time is an ISO 8601 date or
+timestamp (UTC without an offset) or a duration back from now: a positive integer
+and one unit of `s`, `m`, `h`, `d` or `w`, such as `24h` or `7d`.
+
+`--format=table` (default) prints a header line and one line per run (run ID,
+start time, status, request, provider, model and duration in milliseconds, a
+missing value as `-`); `--format=jsonl` prints each record as stored, one JSON
+object per line. Exit statuses: `0` success; `1` when the store holds an invalid
+line (the valid runs are listed and stderr names the file and line number of each
+invalid line), when `show` finds no record with the ID (JSON error envelope
+`input_invalid`, `REQUEST_INVALID`; an invalid line that holds the ID gives
+`configuration_error`, `SOURCE_RESOLUTION_FAILED`), or when the store cannot be
+resolved (`configuration_error`, `CONFIGURATION_INVALID`); `2` for a usage error
+(JSON error envelope on stderr, nothing on stdout).
+
 ### Dynamic requests
 
 ```text
@@ -689,6 +724,11 @@ The public exports also include:
   not be written;
 - `RunStore`, `RunStoreFactory`, `resolveRunStoreConfig`, `RUN_RECORD_SCHEMA` and
   the `RunRecord` type for the run store (see "Run records");
+- `selectRuns(store, filter)`, which reads a `RunStore` and resolves to `{ runs, invalid }` (the
+  records that match every member of `RunFilter`, newest first, at most `limit`, and every invalid
+  line the store reported), with `parseRunTime(text, now)` for the ISO and relative times of the
+  `since` and `until` members (the filter behind `llm runs`), and the `RunFilter` and
+  `RunSelection` types;
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
