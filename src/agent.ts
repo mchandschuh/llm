@@ -125,7 +125,7 @@ export interface AgentSessionRun {
 }
 
 /** The statuses of a completion that never reached the provider. */
-const BEFORE_PROVIDER: ReadonlySet<string> = new Set(['configuration_error', 'input_invalid']);
+const BEFORE_PROVIDER: ReadonlySet<string> = new Set(['configuration_error', 'input_invalid', 'budget_exceeded']);
 
 /**
  * Runs the bounded loop from a given history and reports the run as an agent-run/v1

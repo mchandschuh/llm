@@ -111,7 +111,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -361,6 +361,18 @@ task:
               "requests/README.md",
               "src/cli/help.ts"
             ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-008",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-004"
+            ],
+            "summary": "Round 2 (review FIND-004): added budget_exceeded to BEFORE_PROVIDER in src/agent.ts, so a budget refusal inside llm agent -c and llm agent --continue is not treated as a run that reached the provider and saves no session (WI-0050_REQ_001). Added the marked tests WI-0042-10000000_TC-VARIANT-REFUSAL (FIND-005, run-record/v2 for a bundle with a variants file) and WI-0042-10000000_TC-AGENT-REFUSAL to tests/budgets.test.ts.",
+            "paths": [
+              "src/agent.ts",
+              "tests/budgets.test.ts"
+            ]
           }
         ],
         "testImplementations": [
@@ -443,6 +455,12 @@ task:
             "traceMarker": "WI-0042-10000000_TC-VARIANT-REFUSAL"
           },
           {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-AGENT-REFUSAL llm agent -c and llm agent --continue refused by a budget start no provider and save no session",
+            "traceMarker": "WI-0042-10000000_TC-AGENT-REFUSAL"
+          },
+          {
             "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-CALL-CAP",
             "path": "tests/budgets.test.ts",
             "selector": "WI-0042-10000000_TC-PER-CALL-CAP maxCallCostUsd reaches the claude CLI as --max-budget-usd, the smallest applicable value, and nothing is passed without it",
@@ -516,6 +534,17 @@ task:
             "result": "All 14 tests passed after the change (tests 14, pass 14, fail 0)."
           },
           {
+            "id": "WI-0042-20000000_EXEC-ROUND2-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budgets.test.ts (with the test of TC-AGENT-REFUSAL added and src/agent.ts unchanged)",
+            "status": "passed",
+            "result": "Fail-without-change proof (output .claude/.scratch/WI-0042/implementer-r3-fail-before.txt): tests 16, pass 15, fail 1. WI-0042-10000000_TC-AGENT-REFUSAL failed at 'a refused run prints no LLM_CHAT_ID' (stdout was export LLM_CHAT_ID=\"chat-...\") because BEFORE_PROVIDER of src/agent.ts lacked budget_exceeded. With `budget_exceeded` added to BEFORE_PROVIDER, tests 16, pass 16, fail 0 (implementer-r3-after.txt). WI-0042-10000000_TC-VARIANT-REFUSAL passes with and without any production change: the code already follows WI-0039_REQ_003 (a refused completeRequest of a bundle with a variants file appends a run-record/v2 record), so that test pins existing behavior and is the proof of the amended WI-0042_REQ_005."
+          },
+          {
             "id": "WI-0042-20000000_EXEC-GATES",
             "type": "cli-audit",
             "testCaseRefs": [
@@ -523,14 +552,14 @@ task:
             ],
             "command": "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; HOME=<budgeted directory> LLM_CONFIG=<budgeted directory> npm test; git diff --name-only master...HEAD",
             "status": "passed",
-            "result": "After the final edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 329, pass 329, fail 0; output .claude/.scratch/WI-0042/implementer-suite-run-3.txt). HOME=<.claude/.scratch/WI-0042/budget-home> LLM_CONFIG=<.claude/.scratch/WI-0042/budget-env> npm test, both config.json files declaring a global budget with period 1d and maxRuns 0, exit 0 (tests 329, pass 329, fail 0; output .claude/.scratch/WI-0042/implementer-suite-budgeted-home.txt); without tests/support/budget-guard.ts the same environment fails 38 of the 61 tests of tests/llm.test.ts, so the guard is what keeps the budgets out. An earlier full run (implementer-suite-run-2.txt) failed WI-0023 TC-PIPELINE-ORDER and WI-0025 TC-STRUCTURED-FAILURE, which count llm-request-parameter-files-* directories of the shared system temporary directory while other test files and other worktrees' suites run; they passed in the two later full runs and are not changed by this work item. git diff --name-only master...HEAD lists only ownedPaths and paths under .docs/work-items/WI-0042/; the diff of schemas/response/v1, schemas/response/v2, schemas/run-record, schemas/request, src/index.ts, src/providers.ts, src/provider.ts, src/openrouter-projection.ts and requests/decisions.md is empty; the existing tests changed only by response/v2 to response/v3 re-pins in tests/response-v2.test.ts, tests/llm.test.ts and tests/run-records.test.ts."
+            "result": "After the final edit (round 2 rework), each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 393, pass 393, fail 0; output .claude/.scratch/WI-0042/implementer-r3-gate-npm_test-2.txt). HOME=<.claude/.scratch/WI-0042/budget-home> LLM_CONFIG=<.claude/.scratch/WI-0042/budget-env> npm test, whose config.json declares a global budget with period 1d and maxRuns 0, exit 0 (tests 393, pass 393, fail 0; implementer-r3-budgeted.txt). A first npm test run (implementer-r3-gate-npm_test_.txt) failed WI-0023 TC-PIPELINE-ORDER and WI-0025 TC-STRUCTURED-FAILURE, the tests that count llm-request-parameter-files-* directories of the shared system temporary directory while other worktrees run suites (review FIND-001, drafted as WI-0051-reviewer-shared-tmpdir-flake); the rerun passed and neither test is changed by this work item. The paths changed by round 2 are src/agent.ts (one literal) and tests/budgets.test.ts, both in ownedPaths, plus the task records."
           }
         ]
       },
       "limitations": [
-        "Round 2 rework, stopped for two requests: FIND-005 is addressed by an amendment request of WI-0042_REQ_005 and WI-0042_REQ_005_AC_001 (conflicts with WI-0039_REQ_003) and by the new test case WI-0042-10000000_TC-VARIANT-REFUSAL, whose marked test is in tests/budgets.test.ts and passes with the unchanged production code (the code already follows WI-0039_REQ_003; the test pins it). FIND-004 needs `budget_exceeded` in BEFORE_PROVIDER of src/agent.ts, outside ownedPaths, so a scope request for src/agent.ts is open. The test case WI-0042-10000000_TC-AGENT-REFUSAL (added to the strategy, covers WI-0042_REQ_004_AC_002) has no marked test on the branch yet: its test is written and kept in .claude/.scratch/WI-0042/implementer-budgets-test-with-agent.ts (tests/budgets.test.ts with the test added before the per-call cap section). Fail-before proof against the current src/agent.ts (implementer-agent-before.txt): the test fails at 'a refused run prints no LLM_CHAT_ID' (stdout was export LLM_CHAT_ID=\"chat-...\"). With the one-line change to src/agent.ts applied temporarily and reverted (implementer-agent-after.txt) it passes. At this commit npm run typecheck, npm run build and npm test (392 tests, 392 passed, 0 failed) exit 0 through gate-run, without the agent test. After the scope request is approved the next instance applies that file's test, makes the one-line change, records the testImplementations entry and the verification, and runs the gates.",
+        "Round 2 rework addresses review FIND-004 and FIND-005. FIND-005: the amendment of WI-0042_REQ_005 and WI-0042_REQ_005_AC_001 (conflicts with WI-0039_REQ_003) was approved and applied; the new test case WI-0042-10000000_TC-VARIANT-REFUSAL pins the run-record/v2 record of a refused completeRequest of a bundle with a variants file, and needed no production change. FIND-004: the scope request for src/agent.ts was approved; `budget_exceeded` was added to BEFORE_PROVIDER, so a refused `llm agent -c` or `llm agent --continue` saves no session (WI-0050_REQ_001 prevails); WI-0042-10000000_TC-AGENT-REFUSAL pins it. Fail-before proofs are in verification.tests WI-0042-20000000_EXEC-ROUND2-RED.",
         "Strategy additions in round 2: WI-0042-10000000_TC-VARIANT-REFUSAL (REQ_005_AC_001, for a bundle with a variants file) and WI-0042-10000000_TC-AGENT-REFUSAL (REQ_004_AC_002, llm agent -c and --continue), both required, added to coverage COV-004 and COV-005 and to minimumRequiredTestCaseRefs; WI-0042-10000000_TC-LIBRARY-REFUSAL and TC-CLI-REFUSAL are unchanged.",
-        "No test case was added to the strategy; the 14 executable cases are each implemented by one marked test of tests/budgets.test.ts, and TC-SCOPE-AND-GATES (operational) is recorded in verification.tests.",
+        "The 16 executable cases (the 14 of the original strategy plus the two added in round 2) are each implemented by one marked test of tests/budgets.test.ts, and TC-SCOPE-AND-GATES (operational) is recorded in verification.tests.",
         "tests/request-directories.test.ts is unchanged: the added requests/README.md passage lies inside the one inserted hunk that starts at baseline line 536, which the confirmed ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT already include, so that test passes without a new range.",
         "src/run-store.ts needed one change beyond the plan: withStoreError reports a store failure once when an identical error (same code, phase and message) is already present, so that a budgeted call whose store cannot be resolved returns exactly one CONFIGURATION_INVALID error as WI-0042_REQ_003 states. The jsonl store already yields no record for a root that does not exist, so it needed no change for zero spend.",
         "src/budgets.ts rejects a budget member other than request, period, maxRuns, maxTokens, maxCostUsd and maxCallCostUsd as CONFIGURATION_INVALID (a misspelled limit would otherwise silently leave a run unbudgeted); WI-0042_REQ_002 lists those members and does not say what an unknown member does.",

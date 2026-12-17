@@ -720,6 +720,51 @@ test('WI-0042-10000000_TC-CLI-REFUSAL llm -p, llm req and llm summarize refused 
   });
 });
 
+/** The files directly under `root`, or none when it does not exist. */
+async function filesUnder(root: string): Promise<string[]> {
+  return (await readdir(root).catch(() => [])).sort();
+}
+
+// SDLC-TEST-CASE: WI-0042-10000000_TC-AGENT-REFUSAL
+test('WI-0042-10000000_TC-AGENT-REFUSAL llm agent -c and llm agent --continue refused by a budget start no provider and save no session', async () => {
+  await withCli({ closed: { period: '1d', maxRuns: 0 } }, async ({ directory, log }) => {
+    const sessions = join(directory, 'chats');
+    const workspace = join(directory, 'workspace');
+    await mkdir(workspace);
+    const replies = join(directory, 'agent-responses.json');
+    await writeFile(replies, JSON.stringify([{ stdout: { subtype: 'success', is_error: false, structured_output: { decision: 'stop', output: 'done' } } }]));
+    await withEnvironment({ LLM_CHAT_SESSION_STORE: 'tempFile', FAKE_CLAUDE_RESPONSES: replies }, async () => {
+      // A refused first run creates no session and prints no handoff.
+      const started = await runCli(['agent', 'hello', '-c', '--print-chat-id', '--workspace', workspace]);
+      assert.equal(started.exitCode, 1, started.stderr);
+      assert.equal(started.stdout, '', 'a refused run prints no LLM_CHAT_ID');
+      assert.ok((JSON.parse(started.stderr) as { errors: { code: string }[] }).errors.some((error) => error.code === 'BUDGET_EXCEEDED'), started.stderr);
+      assert.deepEqual(await invocationArguments(log), [], 'the refused first run starts no claude CLI');
+      assert.deepEqual(await filesUnder(sessions), [], 'a refused run saves no session');
+
+      // A session made without the budget is left byte for byte by a refused continuation.
+      await writeConfig(directory, { requestsDirectory: join(directory, 'requests') });
+      const created = await runCli(['agent', 'hello', '-c', '--print-chat-id', '--workspace', workspace]);
+      assert.equal(created.exitCode, 0, created.stderr);
+      const chatId = /LLM_CHAT_ID="([^"]+)"/u.exec(created.stdout)?.[1];
+      assert.ok(chatId, `the created session prints its chat id: ${created.stdout}`);
+      const files = await filesUnder(sessions);
+      assert.equal(files.length, 1);
+      const before = await readFile(join(sessions, files[0]!));
+      const invocations = (await invocationArguments(log)).length;
+
+      await writeConfig(directory, { requestsDirectory: join(directory, 'requests'), budgets: { closed: { period: '1d', maxRuns: 0 } } });
+      const continued = await withEnvironment({ LLM_CHAT_ID: chatId }, () => runCli(['agent', '--continue', 'again']));
+      assert.equal(continued.exitCode, 1, continued.stderr);
+      assert.ok((JSON.parse(continued.stderr) as { errors: { code: string }[] }).errors.some((error) => error.code === 'BUDGET_EXCEEDED'), continued.stderr);
+      assert.equal(continued.stdout, '', 'a refused continuation prints no handoff');
+      assert.deepEqual(await filesUnder(sessions), files);
+      assert.ok(before.equals(await readFile(join(sessions, files[0]!))), 'a refused continuation leaves the session byte for byte');
+      assert.equal((await invocationArguments(log)).length, invocations, 'the refused runs start no claude CLI');
+    });
+  });
+});
+
 // ---------------------------------------------------------------------------------------------
 // Per-call cost cap
 // ---------------------------------------------------------------------------------------------
