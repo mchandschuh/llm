@@ -1,0 +1,125 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0040
+taskUid: WI-0040-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0040-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review evaluation sets and llm eval
+objective: Independently review the WI-0040 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0033, WI-0036 and WI-0047 it amends.
+references:
+  required:
+    - .docs/work-items/WI-0040/work-item.json
+    - .docs/work-items/WI-0040/steps/WI-0040-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0040/steps/WI-0040-20000000-implementation.yaml
+    - src/request.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0036/work-item.json
+    - .docs/work-items/WI-0038/work-item.json
+    - .docs/work-items/WI-0047/work-item.json
+    - requests/README.md
+dependsOn:
+  - WI-0040-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0040/steps/WI-0040-30000000-review.yaml
+  commitSubject: "WI-0040: review(eval): inspect evaluation sets and llm eval"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0040
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the eval-case schema and loader, the graders, the llm eval runs, evaluation ID and signals, the table and exit statuses, the documentation and usage line, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0040-20000000
+      result:
+        ref: WI-0040-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: |-
+          WI-0040_REQ_001 and WI-0040_REQ_002 hold:
+          - eval-case/v1 is closed and every case file is validated, with its schema grader compiled, before any run;
+          - equals, subset and schema grade parsed JSON as specified, and content that is not JSON grades 0.
+        purpose: Verify the cases and graders.
+        required: true
+        evidenceRefs:
+          - WI-0040-20000000#result/implementation
+      - id: CRIT-002
+        statement: |-
+          WI-0040_REQ_003 and WI-0040_REQ_004 hold:
+          - each chosen case runs against each chosen variant, in order, as one completeRequest call whose record carries the invocation's evaluationId, and each run that returns gets exactly one eval.pass signal with source deterministic;
+          - the table cells follow the run fields, a failing or rejected case run is not a harness error, and every harness error exits 1 with a configuration_error and no table, before any run where the requirement says so;
+          - the library API, CompleteRequestOptions and the root exports are unchanged.
+        purpose: Verify the runs, signals, table and exit statuses.
+        required: true
+        evidenceRefs:
+          - WI-0040-20000000#result/implementation
+      - id: CRIT-003
+        statement: |-
+          WI-0040_REQ_005 and WI-0040_REQ_006 hold:
+          - README.md, SKILL.md and the usage line describe evaluation sets, and requests/ is unchanged;
+          - a bundle with an .eval directory behaves for the request commands as without it, and the schemas named in the non-goals, the providers and src/index.ts are unchanged;
+          - no existing test changes, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+          - tests reach no real provider, network, HOME or user configuration, and the gates pass.
+        purpose: Verify documentation, unchanged behavior, scope and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0040-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0040-20000000#result/implementation
+        purpose: Inspect the schema, the loader and graders, the command, the documentation, the tests and the recorded fail-before runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0040/steps/WI-0040-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null

@@ -1,0 +1,205 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0040
+taskUid: WI-0040-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add evaluation sets and llm eval with deterministic graders
+objective: Add the eval-case/v1 schema and the case loader, the equals, subset and schema graders, the llm eval command that runs each chosen case against each chosen variant as recorded runs sharing one evaluation ID with one eval.pass signal each, the per-variant table and exit statuses, the documentation and usage line, and the tests of the WI-0040 strategy, leaving everything else as it is.
+references:
+  required:
+    - .docs/work-items/WI-0040/work-item.json
+    - .docs/work-items/WI-0040/steps/WI-0040-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0036/work-item.json
+    - .docs/work-items/WI-0038/work-item.json
+    - src/request.ts
+    - src/request-directory.ts
+    - src/types.ts
+    - src/schema.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - src/cli/request-command.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0047/work-item.json
+    - .docs/work-items/WI-0041/work-item-request.md
+    - .docs/work-items/WI-0039/work-item-request.md
+    - src/cli/agent-command.ts
+    - src/cli/output.ts
+    - src/claude-provider.ts
+    - tests/agent-command.test.ts
+    - tests/variant-digest.test.ts
+    - tests/fixtures/fake-claude.mjs
+    - tests/support/claude-guard.ts
+    - requests/README.md
+    - .docs/vision.md
+dependsOn:
+  - WI-0040-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths: &a1
+    - .docs/work-items/WI-0040/steps/WI-0040-20000000-implementation.yaml
+    - schemas/eval-case/v1/eval-case.schema.json
+    - src/eval.ts
+    - src/cli/eval-command.ts
+    - src/request.ts
+    - src/run-record.ts
+    - src/types.ts
+    - src/schema.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - tests/evaluation-sets.test.ts
+    - README.md
+    - SKILL.md
+  commitSubject: "WI-0040: feat(eval): evaluation sets and llm eval with deterministic graders"
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0040
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: |-
+      The change has five parts:
+      - the new schema eval-case/v1 and the case loader;
+      - the three graders;
+      - the `llm eval` command: runs, evaluation ID, `eval.pass` signals, table and exit statuses;
+      - the documentation and the usage line;
+      - the tests.
+      It adds seven marked tests in one new file and changes no existing test.
+    changeTypes:
+      - production-code
+      - test-code
+      - documentation
+    changeIntent: feature
+    inputs:
+      - id: WI-0040-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_001
+        purpose: Evaluation cases live in the request bundle and validate against eval-case/v1.
+        required: true
+      - id: WI-0040-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_002
+        purpose: The three deterministic graders grade the returned content as specified.
+        required: true
+      - id: WI-0040-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_003
+        purpose: "`llm eval` runs each chosen case against each chosen variant as recorded runs that share one evaluation ID, with one `eval.pass` signal on each run that returns."
+        required: true
+      - id: WI-0040-20000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_004
+        purpose: "`llm eval` prints the per-variant table and exits non-zero only on harness and usage errors."
+        required: true
+      - id: WI-0040-20000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_005
+        purpose: README.md, SKILL.md and `llm --help` describe evaluation sets.
+        required: true
+      - id: WI-0040-20000000_INPUT-REQ-006
+        kind: requirement
+        ref: WI-0040#work-item.json#requirement/WI-0040_REQ_006
+        purpose: Everything else behaves as before, and the gates pass.
+        required: true
+    objectives:
+      - id: WI-0040-20000000_OBJ-001
+        statement: Evaluation cases live in the request bundle and validate against eval-case/v1.
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-EVAL-CASE-SCHEMA
+      - id: WI-0040-20000000_OBJ-002
+        statement: The three deterministic graders grade the returned content as specified.
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-GRADERS
+      - id: WI-0040-20000000_OBJ-003
+        statement: "`llm eval` runs each chosen case against each chosen variant as recorded runs that share one evaluation ID, with one `eval.pass` signal on each run that returns."
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+      - id: WI-0040-20000000_OBJ-004
+        statement: "`llm eval` prints the per-variant table and exits non-zero only on harness and usage errors."
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-004
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
+      - id: WI-0040-20000000_OBJ-005
+        statement: README.md, SKILL.md and `llm --help` describe evaluation sets.
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-005
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-DOCUMENTATION
+      - id: WI-0040-20000000_OBJ-006
+        statement: Everything else behaves as before, and the gates pass.
+        inputRefs:
+          - WI-0040-20000000_INPUT-REQ-006
+        testCaseRefs:
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-BUNDLE-UNCHANGED
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-SCOPE-AND-GATES
+    ownedPaths: *a1
+    nonGoals:
+      - Do not add evaluator or other non-deterministic graders, a machine-readable eval report, a library export of the evaluation, `llm runs` filtering by evaluation, parallel case runs or selection policies (WI-0034, WI-0035, WI-0039, WI-0041).
+      - Do not change the run-record, signal, request-variants, variant, request or response schemas, the library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`), src/index.ts or tests/library-api.test.ts.
+      - "Do not change requests/ (requests/README.md, requests/decisions.md, requests/summarize/): the loader keeps ignoring `<request-name>.eval/` as an unknown entry. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12)."
+      - Do not change the providers, provider selection or the OpenRouter projection.
+      - Tests never start the real claude CLI or reach a provider or the network, and never read or write configuration, run records or signals in the user's HOME; do not change tests/support/claude-guard.ts or tests/live/.
+    steps:
+      - "Precondition and ordering. This task starts only once WI-0036 (signals) and WI-0038 (variants) are complete on master; both build on WI-0033 (run records), which lands before them. Rebase the context branch onto master first if master has moved; never merge master into it. Read WI-0033, WI-0036 and WI-0038 as they landed (the RunStore and its `jsonl` store, `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT`, where completeRequest builds its run record, `recordSignal` and `readSignals`, the variants-file loader and `CompleteRequestOptions.variant`) and build on the code, not on their plans. If those landed under other names than WI-0033_REQ_001, WI-0033_REQ_002, WI-0036_REQ_002, WI-0036_REQ_003 and WI-0038_REQ_001 state, request the wording of each criterion and test case of this work item that names them with `STATE amend-request`. Other non-complete work items change files this task owns: WI-0034 (src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md, SKILL.md), WI-0036 and WI-0038 (src/request.ts, src/schema.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md, SKILL.md; WI-0036 also src/run-record.ts, WI-0038 also src/types.ts) and WI-0048 (src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md, SKILL.md). If one has landed first, rebase and keep both changes. If a work item that landed first has moved code this task changes into another file, request the paths where it now lives with `STATE scope-request`, and the wording of each criterion and test case that names the old place with `STATE amend-request`; neither request stops the work or flags the work item."
+      - "Schema (WI-0040_REQ_001). Add schemas/eval-case/v1/eval-case.schema.json (`$schema` 2020-12, `$id` `https://schemas.handschuh.dev/llm/eval-case/v1`, closed at the case and every grader level): `schema` (const of the `$id`), `parameters` (an object) and `grader` required; `grader` one of three closed objects selected by `type` (`equals` with `expected`, `subset` with `expected`, `schema` with `schema`, an object); `examples` with one case of each grader type and `x-negativeExamples` as WI-0040-10000000_TC-EVAL-CASE-SCHEMA needs them."
+      - "Cases and graders (WI-0040_REQ_001, WI-0040_REQ_002, WI-0040_REQ_004). In the new module src/eval.ts, locate the request as completeRequest does (the configured request directories) and read `<request-name>.eval/` only there, never in loadRequestDirectory, so loading, listing and the request commands keep ignoring it. Read every `*.json` file directly in it, validate each against eval-case/v1 and compile each `schema` grader with Ajv 2020 (src/schema.ts) before any run, and fail with an LlmFailure of code `CONFIGURATION_INVALID` that names the file for the first that fails. Grade the returned content as WI-0040_REQ_002 states: JSON.parse it (null or unparsable content grades 0), then `equals` (structural JSON equality, member order ignored, array order kept), `subset` (recursive over objects, `equals` otherwise) or `schema` (Ajv 2020 validation)."
+      - "Runs, evaluation ID and signals (WI-0040_REQ_003). Resolve the chosen variants before any run: the `--variant` names in the given order, or the variants file's `default` passed by name, or no variant for a bundle without a variants file (row label `default`); an undeclared name fails with WI-0038's configuration_error before any run. Resolve the chosen cases (`--case` names, every case otherwise) in ascending case-ID order; an unknown one fails before any run. Generate one evaluation ID per invocation (a random UUID) and run, variant by variant and case by case, one `completeRequest` call with the case's `parameters` and the variant. Carry the evaluation ID to the record of each call, those that reject included, on an internal path of src/request.ts and src/run-record.ts (added by WI-0033; where `buildRunRecord` sets the record members), without a new member of the exported `CompleteRequestOptions` or a change to the `completeRequest` signature, so the library API and requests/README.md stay accurate. After each call that returns, check its `errors` (a store failure stops the evaluation as a harness error), grade it and call `recordSignal({ runId, metric: 'eval.pass', value, source: 'deterministic' })` against the same configured store; a rejected recordSignal stops the evaluation as a harness error. A call that rejects counts as not passed and gets no signal."
+      - "CLI, table and exit (WI-0040_REQ_003, WI-0040_REQ_004, WI-0040_REQ_005). In src/cli/arguments.ts select the `eval` command when `eval` is the first argument, as `agent` is selected; parse one request name and the repeatable `--variant <v>` and `--case <id>` (also as `--option=value`); a missing request name, an empty or missing option value and an unknown option are usage errors (exit 2) through printUsageError. Add a member to the parsed arguments only for this command, so the existing deep-equal assertions of tests/cli.test.ts keep passing. Dispatch it in src/cli.ts to the new src/cli/eval-command.ts, which prints `evaluation <id>`, the header `variant cases passed rate tokens cost latency_ms` and one row per variant with the cells WI-0040_REQ_004 defines (columns aligned with spaces), exits 0 after every case ran, and on a harness error prints `{ status: 'configuration_error', errors: [{ code, phase, message }] }` on stderr, prints no table and exits 1. Add the usage line `llm eval <request> [--variant <v>]... [--case <id>]...` to printHelp of src/cli/help.ts; leave the other usage lines unchanged."
+      - "Documentation (WI-0040_REQ_005). In README.md and SKILL.md add a section on evaluation sets: the `<request-name>.eval/` directory and its schema path schemas/eval-case/v1/eval-case.schema.json, the graders `equals`, `subset` and `schema` with their rules, the `llm eval` usage line exactly as printed by `llm --help`, the default variant and the case selection, the `evaluationId` on the run records, the `eval.pass` signal with source `deterministic` beside the WI-0036 metrics (whose list of llm-defined metrics now includes `eval.pass`), the table columns including `latency_ms`, that a failing case is not a harness error, and which harness errors exit 1. Do not change requests/README.md."
+      - "Tests. Add tests/evaluation-sets.test.ts, following tests/agent-command.test.ts (WI-0047: withFake, withTemp and run through main of src/cli.ts) and withRequests of tests/variant-digest.test.ts (WI-0032), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0040-10000000_TC-EVAL-CASE-SCHEMA, WI-0040-10000000_TC-GRADERS, WI-0040-10000000_TC-RUNS-AND-SIGNALS, WI-0040-10000000_TC-TABLE-AND-FAILED-RUN, WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS, WI-0040-10000000_TC-DOCUMENTATION, WI-0040-10000000_TC-BUNDLE-UNCHANGED. The operational case WI-0040-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses in it; restore every environment variable and console capture and remove every temporary directory, also when a test fails."
+      - "Existing tests. No existing test changes. Run the whole suite before changing any existing assertion; an existing test that must change is not changed silently: request the wording change of WI-0040_REQ_006_AC_002 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
+      - Record fail-before evidence for WI-0040-10000000_TC-RUNS-AND-SIGNALS, WI-0040-10000000_TC-GRADERS and WI-0040-10000000_TC-TABLE-AND-FAILED-RUN against master. Run the gates after the final edit and record verification.tests entries for WI-0040-10000000_TC-SCOPE-AND-GATES.
+  result: null
