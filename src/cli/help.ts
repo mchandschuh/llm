@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { AGENT_USAGE } from './arguments.js';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
 export async function packageVersion(): Promise<string> {
@@ -13,6 +14,7 @@ export function printHelp(): number {
   console.log('       llm -c <prompt> [--format=full|raw] [--chat-id <id>] [--print-chat-id]');
   console.log('       llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]');
   console.log('       llm summarize --content <text> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]');
+  console.log(`       ${AGENT_USAGE}`);
   console.log('       llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]');
   console.log('       llm req <request-name> -h|--help  # list the request parameters and how to set them');
   console.log('       llm req -h|--help  # list the available requests');
@@ -58,5 +60,26 @@ export function printHelp(): number {
   console.log('  "usage": { "inputTokens": 1200, "outputTokens": 310 },');
   console.log('  "cost": { "amount": 0.0123, "currency": "USD", "source": "reported" }');
   console.log('}');
+  return 0;
+}
+
+/** The help of `llm agent -h` and `llm agent --help`; it loads nothing and calls no provider. */
+export function printAgentHelp(): number {
+  console.log(`Usage: ${AGENT_USAGE}`);
+  console.log('\nRun a bounded loop over the tools of a workspace directory. A round is one model reply, obtained by one');
+  console.log('provider call, together with the tool calls the reply returns; the tool results go to the next round.');
+  console.log('The loop stops at the model\'s final answer, after --max-rounds rounds, or at a failure.');
+  console.log('\nOptions:');
+  console.log('  --workspace <dir>      Directory the tools are confined to (default: the current directory).');
+  console.log('  --tools <list>         Comma-separated tools to offer: read (read_file), write (write_file), list (list_directory),');
+  console.log('                         edit (edit_file), run (run_command) (default: read,list).');
+  console.log('  --allow-command <exe>  An executable that run_command may start; repeat the option for each one.');
+  console.log('                         The run tool requires at least one --allow-command.');
+  console.log('  --system <file>        File whose content is the system prompt of every provider call.');
+  console.log('  --max-rounds <n>       Most rounds to run, a positive integer (default: 20).');
+  console.log('  --format=full|raw      raw (default) prints the final answer; full prints the agent-run/v1 document.');
+  console.log('  --debug                Write debug events to stderr.');
+  console.log('\nA final answer exits 0. Reaching --max-rounds (stopReason max_rounds) or a failure (stopReason error) exits 1');
+  console.log('and prints the agent-run/v1 document on stderr in both formats. A usage error exits 2.');
   return 0;
 }

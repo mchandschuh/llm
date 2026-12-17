@@ -571,3 +571,51 @@ With `autoInvoke`, the model receives it as an error tool result. One invoker
 runs its calls one at a time, in the order they are made, so parallel calls on
 the same file do not overwrite each other. A running command therefore delays
 the calls after it on the same invoker until it ends or times out.
+
+## Agent: a bounded tool loop over a workspace
+
+```text
+llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+```
+
+`llm agent` runs a model over the [workspace file tools](#workspace-file-tools)
+in a loop. The prompt is the task. A round is one model reply, obtained by one
+completion call (which retries a failed provider call as every completion does),
+together with the tool calls the reply returns; the tool results go to the next
+round. The model is offered exactly the selected tools and nothing else.
+
+| Option | Meaning |
+| --- | --- |
+| `--workspace <dir>` | The directory the tools are confined to. Default: the current directory. It must be an existing directory. |
+| `--tools <list>` | Comma-separated `read` (`read_file`), `write` (`write_file`), `list` (`list_directory`), `edit` (`edit_file`) and `run` (`run_command`). Default: `read,list`, so a run is read-only unless you select more. |
+| `--allow-command <exe>` | An executable that `run_command` may start; repeat the option for each one. `run` requires at least one, and without `run` the option has no effect. |
+| `--system <file>` | The content of the file is the system prompt of every provider call. Without it a short built-in agent prompt is used. |
+| `--max-rounds <n>` | The most rounds to run, a positive integer. Default: 20. |
+| `--format=full\|raw` | `raw` (default) prints the final answer; `full` prints the agent-run/v1 document. |
+
+A missing prompt, an unknown tool name, a `--max-rounds` that is not a positive
+integer, a `run` without `--allow-command`, a `--workspace` that is not an
+existing directory and a `--system` file that cannot be read are usage errors:
+exit status 2, a JSON error object on stderr, and no provider call.
+
+The loop stops in one of three ways, reported as `stopReason` of the
+agent-run/v1 document:
+
+| `stopReason` | When | Exit status | Output |
+| --- | --- | --- | --- |
+| `final_answer` | The model gave its final answer. | 0 | The answer on stdout with `--format=raw`; the document on stdout with `--format=full`. |
+| `max_rounds` | `--max-rounds` rounds were made without a final answer. The tool calls of the last round are performed first. | 1 | The document on stderr, in both formats. |
+| `error` | A failure ended the run, such as a provider call that failed on every attempt, or a model reply the tools were not offered for. | 1 | The document on stderr, in both formats. |
+
+The agent-run/v1 document (`schemas/agent-run/v1/agent-run.schema.json`, a
+closed schema) has seven members: `schema`, `runId` (a new string for every
+run), `stopReason`, `rounds` (the model replies received), `toolCalls` (the tool
+calls passed to the workspace tools, rejected ones included), `output` (the
+final answer, otherwise null) and `errors` (`{ code, message }` entries of a
+failure, otherwise empty).
+
+A tool call that the tools reject, such as a path outside the workspace or a
+command that is not allowed, does not end the run: the model receives it as an
+error tool result in the next round. An agent run reads and writes no chat
+session and prints no chat ID, so agent sessions are not persisted, and its
+rounds are not recorded. `llm agent -h` prints the options.

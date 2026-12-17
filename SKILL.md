@@ -776,6 +776,51 @@ const session = chatFactory.createSession({
   tool result. One invoker runs its calls one at a time, so a running command
   delays the calls after it until it ends or times out.
 
+### Agent command: `llm agent`
+
+```text
+llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+```
+
+Runs a bounded loop of rounds over the workspace tools above, with the prompt as
+the task. A round is one model reply, obtained by one completion call (which
+retries a failed provider call), together with the tool calls the reply returns;
+their results go to the next round.
+
+- `--workspace <dir>`: the directory the tools are confined to; default the
+  current directory; it must exist.
+- `--tools <list>`: comma-separated `read` (`read_file`), `write` (`write_file`),
+  `list` (`list_directory`), `edit` (`edit_file`), `run` (`run_command`);
+  default `read,list` (read-only). The model is offered exactly the selected
+  tools.
+- `--allow-command <exe>` (repeatable): the executables `run_command` may start.
+  `run` requires at least one `--allow-command`.
+- `--system <file>`: the file's content is the system prompt of every provider
+  call; without it a short built-in prompt is used.
+- `--max-rounds <n>`: a positive integer, default 20.
+- `--format=raw` (default) prints the final answer; `--format=full` prints the
+  agent-run/v1 document.
+- A missing prompt, an unknown tool, an invalid `--max-rounds`, `run` without
+  `--allow-command`, a `--workspace` that is not an existing directory and an
+  unreadable `--system` file exit 2 with a JSON error object on stderr and no
+  provider call.
+
+The run is reported as an agent-run/v1 document
+(`schemas/agent-run/v1/agent-run.schema.json`, closed): `schema`, `runId` (new
+for every run), `stopReason`, `rounds` (model replies received), `toolCalls`
+(calls passed to the workspace tools, rejected ones included), `output` (the
+final answer, otherwise null) and `errors` (`{ code, message }`).
+
+| `stopReason` | Exit | Output |
+| --- | --- | --- |
+| `final_answer` | 0 | The answer on stdout (`raw`), or the document on stdout (`full`). |
+| `max_rounds` (the limit was reached; the last round's tool calls were performed) | 1 | The document on stderr, in both formats. |
+| `error` (a failure ended the run) | 1 | The document on stderr, in both formats. |
+
+A tool call the tools reject (a path outside the workspace, a command that is not
+allowed) does not end the run: the model gets an error tool result. Agent runs
+persist no session and print no chat ID.
+
 ## Agent workflow
 
 1. Read the request and response schemas before composing a request.

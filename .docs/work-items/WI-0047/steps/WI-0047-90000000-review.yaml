@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,87 @@ task:
         ref: .docs/work-items/WI-0047/steps/WI-0047-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: |-
+      Round 1 review of branch tip d6fe81a (merge base 343f282). Accepted: no high finding. The branch was cut before WI-0031 landed on master; `git merge-tree --write-tree master WI-0047-llm-agent-command` prints a tree and no conflict (README.md, SKILL.md and src/cli/help.ts changed on both sides and merged cleanly), so the integrator rebases and re-runs the gates.
+      Gates reproduced through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` each exit 0 (npm test: 260 tests, 260 passed, 0 failed, 0 skipped; output in .claude/.scratch/WI-0047/reviewer-gate-0.txt to reviewer-gate-3.txt). `STATE validate --work-item WI-0047` reports valid. `sdlc work-item trace --work-item WI-0047 --json` exits 0 with valid true, 48 rows, 0 gaps and 0 unresolved references (.claude/.scratch/WI-0047/reviewer-trace.json); each of the 13 executable cases has one testImplementations entry and exactly one marker in tests/agent-command.test.ts, and TC-SCOPE-AND-GATES (operational) has a verification.tests entry that the gates above reproduce. `git diff --name-only master...HEAD` lists only ownedPaths of the implementation task (src/agent.ts, src/cli.ts, src/cli/agent-command.ts, src/cli/arguments.ts, src/cli/help.ts, schemas/agent-run/v1/agent-run.schema.json, tests/agent-command.test.ts, README.md, SKILL.md), the task records and, for the test-strategy record, its status change; no forbiddenFileWrites path is touched and no existing test file changes. `sdlc work-item merge-check` is not registered in this build ("Unknown arguments: work-item, workItem, merge-check"). `sdlc work-item amendments --work-item WI-0047` shows REQ_001 amending WI-0010_REQ_003_AC_002 and WI-0010_REQ_005_AC_002 (WI-0010 complete), which the code follows (`llm agent` alone is an agent usage error, exit 2). master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+      Mutation spot-checks on a copy of the tree outside the worktree (git archive of HEAD under the scratchpad) each failed the expected marked test: skipping the last round's tool calls (TC-MAX-ROUNDS, TC-DEFAULT-MAX-ROUNDS), adding write to the default tools (TC-DEFAULT-WORKSPACE-TOOLS, TC-READ-ONLY-DEFAULT), default rounds 19 (TC-DEFAULT-MAX-ROUNDS), a constant runId (TC-AGENT-RUN-SCHEMA), counting no tool calls (TC-FINAL-ANSWER, TC-MAX-ROUNDS, TC-DEFAULT-MAX-ROUNDS), printing max_rounds on stdout (TC-MAX-ROUNDS, TC-DEFAULT-MAX-ROUNDS), ignoring --system (TC-SYSTEM-PROMPT), removing the run-needs-allow-command check (TC-RUN-ALLOW-COMMAND), accepting an unknown tool name (TC-USAGE-ERRORS), rooting the tools at the current directory instead of --workspace (TC-SELECTED-TOOLS-WORKSPACE, TC-RUN-ALLOW-COMMAND, TC-MAX-ROUNDS) and offering every tool (TC-DEFAULT-WORKSPACE-TOOLS, TC-READ-ONLY-DEFAULT, TC-SELECTED-TOOLS-WORKSPACE). A manual run of the built CLI against the fake claude CLI showed the system prompt as `--system-prompt` on every provider call and the conversation (assistant tool call, tool result) growing in the stdin of round 2.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'src/agent.ts runs at most maxRounds rounds of one `complete` call each with the selected tools and autoInvoke false, performs the returned calls through the workspace invoker (the last round included) and stops at the final answer, at the limit (default 20) or on a failure; src/cli/arguments.ts and src/cli/agent-command.ts default --tools to read,list and --workspace to the current directory, require --allow-command for run, check the workspace and the --system file before any provider call and exit 2 with a JSON error object on stderr; the final answer exits 0 (raw: the answer, full: the document on stdout), max_rounds and error exit 1 with the document on stderr in both formats; the document is validated against the closed agent-run/v1 schema, with a new randomUUID runId per run; `llm agent -h` and `--help` print every option with its default and the run rule, and `llm -h` lists the command. Each is proven by a marked test that fails under mutation.'
+      evidenceRefs:
+      - WI-0047-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'README.md ("Agent: a bounded tool loop over a workspace") and SKILL.md ("Agent command: llm agent") name the usage line, the options and the defaults, that run requires --allow-command, what a round is, the three stop reasons with their exit statuses and outputs, and the agent-run/v1 document with its runId, and say that sessions and rounds are not persisted; they match the code. Every changed path is in ownedPaths and outside forbiddenFileWrites, no existing test changes, the tests use temporary directories, a temporary HOME and the fake claude CLI behind the guard, restore the current directory and the environment, and the gates pass.'
+      evidenceRefs:
+      - WI-0047-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0047-90000000_FIND-001'
+      - '#finding/WI-0047-90000000_FIND-002'
+    findings:
+    - id: WI-0047-90000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. The prompt is passed to `complete` as the string `task`, so a prompt that is the name of a file under the current directory is replaced by that file''s content and an absolute or secrets-file-named prompt is refused, exactly as for `llm -p`. The implementer recorded this in its limitations; README.md and SKILL.md do not mention it. Not pursued: it is the existing behavior of every prompt command, it concerns the current directory and not the workspace, a sentence prompt is unaffected, and changing it would change src/normalize.ts or src/source.ts, which this work item''s non-goal forbids.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0047_REQ_001
+      evidenceRefs:
+      - WI-0047-20000000#result/implementation
+    - id: WI-0047-90000000_FIND-002
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. TC-HELP asserts the option names and the strings `read,list` and `20` in the help, but not the words for the default workspace (the current directory) or the run rule; both are printed by printAgentHelp in src/cli/help.ts and the parser enforces the run rule in TC-RUN-ALLOW-COMMAND. Not pursued: the behavior is correct and proven elsewhere, and a stricter help assertion adds little.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0047_REQ_005_AC_001
+      evidenceRefs:
+      - WI-0047-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0047-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at d6fe81a adds src/agent.ts, src/cli/agent-command.ts, the agent-run/v1 schema, tests/agent-command.test.ts (13 marked tests), the agent parser, dispatch and help changes, README.md and SKILL.md sections, and changes the implementation and test-strategy task records; nothing in the files of the completion-contracts-unchanged non-goal, in src/index.ts or in the session stores.'
+    - id: EVID-002
+      kind: validation
+      ref: WI-0047-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'Reproduced through STATE gate-run on the tip: npm ci check, npm run typecheck, npm run build and npm test each exit 0; npm test 260 passed, 0 failed. STATE validate --work-item WI-0047 is valid. sdlc work-item trace exits 0 with 48 rows and 0 gaps.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0047-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Eleven mutations of a copy of the tree outside the worktree failed the expected marked tests (listed in the summary); one mutation, adding the already allowed executable to the allowlist, was a no-op and passed. The recorded fail-without-change proof (13 of 13 failing on the unchanged tree) is consistent.'
+    - id: EVID-004
+      kind: repository-state
+      ref: .docs/work-items/WI-0031/work-item.json
+      source: repository
+      tier: inspection
+      claim: 'master moved after the branch was cut (WI-0031 and the WI-0033 start commit); git merge-tree --write-tree master WI-0047-llm-agent-command prints a tree with no conflict.'
+    limitations:
+    - All evidence is local and provider-free, on Linux; the fake claude CLI replies scripted envelopes, so no real model behavior and no live provider is proven, and the live claude suite was not run.
+    - The merge with the current master tip (d663601) was judged by git merge-tree only; it was not built or tested, so the integrator's rebase and gates stay required.
+    - The run store (WI-0033) has not landed, so nothing is recorded; recording the agent run through it is not reviewed here.
+    - sdlc work-item merge-check is not registered in this build.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and did not run the live claude suite.
+    executionReceipt:
+      executionId: WI-0047-90000000_EXEC-REVIEW-R1
+      status: succeeded
