@@ -5,19 +5,22 @@ import { constructRequestParameters } from './request-parameters.js';
 import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
 import { substituteRequestVariables } from './request-variables.js';
-import { RunContext } from './complete.js';
+import { failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant, type VariantInputs } from './variant.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema } from './schema.js';
-import { boundedMessage, LlmFailure } from './errors.js';
+import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
+import { appendRunRecord } from './run-store.js';
+import { buildRunRecord, inputDigest, stopReasonOf } from './run-record.js';
 import type {
   CompleteRequestOptions,
   CompleteRequestResult,
   JsonObject,
   LlmRequest,
   LlmProvider,
+  NormalizedRequest,
   ProviderCompletionRequest,
 } from './types.js';
 
@@ -87,12 +90,16 @@ function providerFor(options: CompleteRequestOptions, providerName: string): Llm
   return options.provider ?? createProvider(providerName);
 }
 
-/** Load one request bundle, construct its parameters, and run its validation functions. */
-async function loadRequest(options: CompleteRequestOptions) {
+/**
+ * Load one request bundle, construct its parameters, and run its validation functions. `located` receives the
+ * directory of the bundle as soon as it is loaded, so a call that fails afterwards can still name it.
+ */
+async function loadRequest(options: CompleteRequestOptions, located: (requestDirectory: string) => void = () => undefined) {
   // The one configured directory that holds this request; its schemas resolve only within it.
   const requestsDirectory = options.requestsDirectory
     ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
   const loaded = await loadRequestDirectory(requestsDirectory, options.requestName);
+  located(loaded.requestDirectory);
   const defaults = replaceAsset(loaded.assets.defaults, {}) as JsonObject | undefined;
   const parameters = constructRequestParameters({
     schema: loaded.assets.parametersSchema?.value,
@@ -132,7 +139,13 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
   const resolved = await loadRequest(options);
   const { assets, requestDirectory } = resolved.loaded;
   const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory });
-  const inputs: VariantInputs = {
+  const inputs = variantInputs(assets, normalized);
+  return { schema: VARIANT_SCHEMA, digest: variantDigest(inputs), ...inputs };
+}
+
+/** The variant inputs of a bundle's loaded assets and its normalized request: the one place that defines them. */
+function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedRequest): VariantInputs {
+  return {
     promptTemplate: assets.task.value,
     systemPrompt: assets.systemPrompt?.value ?? null,
     outputSchema: assets.outputSchema?.value ?? null,
@@ -147,19 +160,88 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
       maxToolCalls: normalized.toolOptions?.maxCalls ?? null,
     },
   };
-  return { schema: VARIANT_SCHEMA, digest: variantDigest(inputs), ...inputs };
+}
+
+/** What a `completeRequest` call learns about itself that its run record needs. */
+interface RequestCallState {
+  requestDirectory: string | null;
+  variantDigest?: string;
+  providerCalled: boolean;
 }
 
 /**
  * Resolve one request bundle and make exactly one raw provider delegation.
  * Runtime retries, output correction, and terminal response envelopes remain
  * owned by `complete`; this boundary returns the provider-neutral raw result
- * (including the provider's `report`) with the run fields of the call. A call
- * that fails rejects with its error and returns no run fields.
+ * (including the provider's `report`) with the run fields of the call and
+ * `errors`, which is empty unless the run record could not be written. Every
+ * call, one that rejects included, appends one run record; a call that fails
+ * rejects with its error, which the record does not change.
  */
 export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
   const run = new RunContext();
-  const resolved = await loadRequest(options);
+  const state: RequestCallState = { requestDirectory: null, providerCalled: false };
+  let result: ProviderCompletionResult;
+  try {
+    result = await delegate(options, run, state);
+  } catch (error) {
+    await recordRejected(error, options, run, state);
+    throw error;
+  }
+  const fields = run.fields();
+  const record = buildRunRecord({
+    fields,
+    status: 'success',
+    errors: [],
+    attempts: 1,
+    failedAttempts: 0,
+    toolRounds: 0,
+    toolCalls: result.toolCalls.flat().length,
+    trace: run.trace,
+    schemaValid: null,
+    tags: options.tags,
+    ...recordIdentity(options, state),
+  });
+  const storeError = await appendRunRecord(record, options.runStore);
+  return { ...result, ...fields, errors: storeError === undefined ? [] : [storeError] };
+}
+
+type ProviderCompletionResult = Awaited<ReturnType<LlmProvider['complete']>>;
+
+function recordIdentity(options: CompleteRequestOptions, state: RequestCallState) {
+  return {
+    requestName: options.requestName,
+    requestDirectory: state.requestDirectory,
+    ...(state.variantDigest === undefined ? {} : { variantDigest: state.variantDigest }),
+  };
+}
+
+/** Append the record of a call that rejects. The rejection itself is never changed or hidden by the record. */
+async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<void> {
+  try {
+    const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
+    const calls = state.providerCalled ? 1 : 0;
+    const record = buildRunRecord({
+      fields: run.fields(),
+      status: failureStatus(failure),
+      errors: [{ code: failure.code }],
+      attempts: calls,
+      failedAttempts: calls,
+      toolRounds: 0,
+      toolCalls: 0,
+      trace: run.trace,
+      schemaValid: null,
+      tags: options.tags,
+      ...recordIdentity(options, state),
+    });
+    await appendRunRecord(record, options.runStore);
+  } catch {
+    // A failed record of a failed call is not reported: the call rejects with its own error.
+  }
+}
+
+async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
+  const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; });
   const { loaded, parameters } = resolved;
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
   try {
@@ -168,6 +250,8 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
       files: [...declaredFiles.files, ...(options.files ?? [])],
     });
     run.identify(normalized.provider, normalized.model);
+    run.trace.inputDigest = inputDigest(parameters, normalized.files);
+    state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized));
     const provider = providerFor(options, normalized.provider);
     if (provider.validate) {
       const validation = await provider.validate({ provider: normalized.provider, credentials: normalized.credentials });
@@ -187,9 +271,17 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
       ...(normalized.credentials === undefined ? {} : { credentials: normalized.credentials }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     };
-    const result = await provider.complete(providerRequest);
+    state.providerCalled = true;
+    let result: ProviderCompletionResult;
+    try {
+      result = await provider.complete(providerRequest);
+    } catch (error) {
+      run.record(reportOfError(error));
+      throw error;
+    }
     run.record(result.report);
-    return { ...result, ...run.fields() };
+    run.trace.stopReason = stopReasonOf(result.decision);
+    return result;
   } finally {
     if (declaredFiles.temporaryRoot !== undefined) {
       await rm(declaredFiles.temporaryRoot, { recursive: true, force: true });

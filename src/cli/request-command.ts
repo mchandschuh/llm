@@ -2,6 +2,7 @@ import { completeRequest, resolveRequestVariant } from '../request.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
 import { boundedMessage } from '../errors.js';
 import { ParameterValidationFailure, parameterIssueMessage } from '../request-parameter-validation.js';
+import type { RunStore } from '../run-store.js';
 import { RESPONSE_SCHEMA, type CompleteRequestResult, type LlmResponse, type LlmProvider, type RunFields } from '../types.js';
 import type { RequestSettingsOverrides } from '../types.js';
 import { debugSink, printResponse, type OutputWriter } from './output.js';
@@ -17,12 +18,15 @@ export interface RequestCommandOptions {
   readonly dryRun?: boolean;
   readonly format?: ResponseFormat;
   readonly provider?: LlmProvider;
+  /** Tags for the run record of the call (`--tag key=value`). */
+  readonly tags?: Readonly<Record<string, string>>;
+  readonly runStore?: RunStore;
   readonly settings?: RequestSettingsOverrides;
   readonly write?: OutputWriter;
   readonly writeError?: OutputWriter;
 }
 
-/** The response/v2 envelope of one completeRequest call, with the run fields completeRequest returned. */
+/** The response/v2 envelope of one completeRequest call, with the run fields and the errors completeRequest returned. */
 function responseFromProvider(result: CompleteRequestResult): LlmResponse {
   const { runId, provider, model, startedAt, durationMs, usage, cost }: RunFields = result;
   return {
@@ -34,7 +38,7 @@ function responseFromProvider(result: CompleteRequestResult): LlmResponse {
     toolRounds: 0,
     toolCalls: 0,
     toolResults: [],
-    errors: [],
+    errors: result.errors,
     runId,
     provider,
     model,
@@ -60,7 +64,8 @@ export async function runRequestCommand(options: RequestCommandOptions): Promise
       write(`${JSON.stringify(await resolveRequestVariant(request), null, 2)}\n`);
       return 0;
     }
-    const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider });
+    // completeRequest appends the run record of the call, a rejected one included, so this command never does.
+    const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider, tags: options.tags, runStore: options.runStore });
     return printResponse(responseFromProvider(result), options.format ?? 'raw', result.content ?? '', options.write, writeError);
   } catch (error) {
     writeError(`${JSON.stringify({ status: 'configuration_error', errors: errorEntries(error) })}\n`);

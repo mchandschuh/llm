@@ -1,6 +1,7 @@
 import { resolveRequestDirectories, type RequestsDirectoryResolutionOptions } from '../requests-config.js';
 import { locateRequest } from '../request-directory.js';
 import { boundedMessage } from '../errors.js';
+import { recordInvocationFailure, type RunStore } from '../run-store.js';
 import type { LlmProvider, RequestSettingsOverrides, Thinking } from '../types.js';
 import { runRequestCommand } from './request-command.js';
 import type { ResponseFormat } from './arguments.js';
@@ -17,6 +18,9 @@ export interface SummarizeCommandOptions extends RequestsDirectoryResolutionOpti
   readonly providerName?: string;
   readonly model?: string;
   readonly thinking?: Thinking;
+  /** Tags for the run record of the call (`--tag key=value`). */
+  readonly tags?: Readonly<Record<string, string>>;
+  readonly runStore?: RunStore;
   readonly write?: OutputWriter;
   readonly writeError?: OutputWriter;
 }
@@ -45,22 +49,27 @@ function parameters(options: SummarizeCommandOptions): string {
  */
 export async function runSummarizeCommand(options: SummarizeCommandOptions): Promise<number> {
   const writeError = options.writeError ?? ((text: string) => process.stderr.write(`${text}\n`));
+  let requestsDirectory: string;
   try {
-    const requestsDirectory = options.requestDirectory ?? await locateRequest(await resolveRequestDirectories(options), 'summarize');
-    return await runRequestCommand({
-      requestName: 'summarize',
-      requestsDirectory,
-      parameters: parameters(options),
-      debug: options.debug,
-      format: options.format,
-      provider: options.provider,
-      settings: compatibilitySettings(options),
-      write: options.write,
-      writeError,
-    });
+    requestsDirectory = options.requestDirectory ?? await locateRequest(await resolveRequestDirectories(options), 'summarize');
   } catch (error) {
+    // The request was never run, so this command records the call.
+    await recordInvocationFailure({ status: 'configuration_error', errorCodes: ['CONFIGURATION_INVALID'], tags: options.tags, requestName: 'summarize', runStore: options.runStore });
     const message = boundedMessage(error instanceof Error ? error.message : 'The llm summarize command could not be completed.');
     writeError(`${JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message }] })}\n`);
     return 1;
   }
+  return runRequestCommand({
+    requestName: 'summarize',
+    requestsDirectory,
+    parameters: parameters(options),
+    debug: options.debug,
+    format: options.format,
+    provider: options.provider,
+    tags: options.tags,
+    runStore: options.runStore,
+    settings: compatibilitySettings(options),
+    write: options.write,
+    writeError,
+  });
 }

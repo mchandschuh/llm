@@ -63,7 +63,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -141,4 +141,144 @@ task:
       ref: .docs/work-items/WI-0033/steps/WI-0033-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of 9fbd98e. Every requirement and acceptance criterion of WI-0033 is met by the code and no
+      high finding remains. The trace gate passes: sdlc work-item trace reports 50 rows, 0 gaps and 0 unresolved
+      references; each of the 18 executable cases has one testImplementations entry and one marker on a passing
+      test whose title holds its id, and npm test passed 292 of 292 with 0 skipped. The configured gates (npm ci
+      guard, typecheck, build, npm test), npm test with HOME set to a new empty directory (which left only .npm,
+      no .llm entry) and state validate ran through gate-run and passed. This build registers no work-item
+      merge-check command (sdlc answers "Unknown arguments"), so there is no merge-check result. master has no
+      .docs/repository-guidelines.md, so there is no escalation area and no escalation. Two lesser findings are
+      recorded and neither is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          run-record/v1 is a closed object (additionalProperties false) with the 19 required and the 5 optional
+          members stated and no content member; RUN_RECORD_SCHEMA and RunRecord are exported. RunStoreFactory,
+          resolveRunStoreConfig and the type RunStore follow the chat session store pattern, with the layers
+          (.config, ~/.llm, LLM_CONFIG, then LLM_RUN_STORE and LLM_RUN_STORE_ROOT), the default root
+          ~/.llm/runs and CONFIGURATION_INVALID for a bad type, a relative root and an unregistered type. The
+          jsonl store validates before appending, only appends (one file per UTC day, a new line is started when a
+          file ends mid-line), and read and iterate report each invalid line with file and 1-based line number
+          instead of skipping it. The schema directory is covered by package.json files (schemas/).
+        evidenceRefs:
+          - WI-0033-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          complete records once in the single exit of complete for both paths; a chat turn is recorded by complete,
+          the blocked turn and a turn that fails before complete by the session; completeRequest records its
+          success and every rejection (recordRejected) with requestName, bundle directory, the variant digest
+          computed by the same variantInputs function as the dry run and the input digest; the CLI commands append
+          only for failures before a library call (turnStarted in the chat command prevents a second record), so
+          there is no double recording. attempts, correctionRetries, stopReason, schemaValid and errorCodes follow
+          the stated rules. A failed resolve or append adds one error (CONFIGURATION_INVALID or
+          SOURCE_RESOLUTION_FAILED, at most 10 errors) and keeps the result; rejections are unchanged. --tag is
+          parsed in parseFlags (first = splits, missing =, empty key and repeated key set invalid, exit 2). The
+          input digest hashes {parameters, files:[{name, sha256}]} through the canonical serialization of WI-0032,
+          and the no-content test greps the store files for four markers. Mutation on a temporary copy
+          (toolCalls recorded as 0 and the correction counter removed) failed TC-COMPLETE-RECORD and
+          TC-COMPLETE-FAILURE-RECORDS.
+        evidenceRefs:
+          - WI-0033-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0033-30000000_FIND-001"
+          - "#finding/WI-0033-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: >-
+          Both test scripts of package.json load tests/support/run-store-guard.ts, which sets LLM_RUN_STORE and
+          LLM_RUN_STORE_ROOT to a temporary directory removed at exit; TC-TEST-STORE-ISOLATION pins this, and
+          npm test with an empty HOME exits 0 and leaves no .llm directory (reproduced; ~/.llm still holds only its
+          old config.json). README.md (a Run records section and the experimental export tier), SKILL.md, the
+          llm --help line (it does not start with llm) and the one requests/README.md passage describe the
+          implemented behavior; src/cli/request-help.ts, requests/decisions.md, the response, request and variant
+          schemas and the provider modules are unchanged. Existing tests change only in the pinned root exports of
+          tests/library-api.test.ts and in the fixture setup of WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in
+          tests/request-parameter-files.test.ts (no assertion, marker or title changed), a path an approved scope
+          request (888a8c5) added to ownedPaths because the test read the real ~/.llm/config.json. Every changed
+          path is inside ownedPaths or the strategy task's own record (status defined to awaiting-review, the same
+          step WI-0032 took). Tests use injected providers and stores, the fake claude CLI and temporary roots.
+        evidenceRefs:
+          - WI-0033-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0033-30000000_FIND-001"
+    findings:
+      - id: WI-0033-30000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The llm.response debug event is emitted before the run record is appended, so on a store failure
+          the event lacks the store error that the returned response carries (disclosed in the implementation
+          record's limitations).
+        requestedChange: >-
+          Not pursued: the debug sink is diagnostic, the returned response is complete and validates, and no
+          requirement names the event.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0033-20000000#result/implementation
+        evidenceRefs:
+          - WI-0033-20000000#result/implementation
+      - id: WI-0033-30000000_FIND-002
+        severity: informational
+        status: open
+        message: >-
+          Lesser. llm agent runs through complete and so appends records to the configured store, but the global
+          --tag option is parsed for it and not passed on, so llm agent --tag k=v records no tag. The request and
+          the work item name llm, llm -c, llm req and llm summarize only.
+        requestedChange: >-
+          Not pursued: the work item's non-goal leaves agent child runs to WI-0049, which owns how agent runs are
+          recorded and tagged.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0033-20000000#result/implementation
+        evidenceRefs:
+          - WI-0033-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0033-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds the run-record schema, the run record builder, the run store and its
+          configuration, the recording in complete, chat, completeRequest and the CLI, --tag, the test guard,
+          18 marked tests and the documentation, and changes two existing tests as stated in CRIT-003.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0033-20000000#result/implementation
+        claim: >-
+          npm test passed 292 of 292 (output .claude/.scratch/WI-0033/reviewer-gate-npm_test.txt), and npm test
+          with HOME set to a new empty directory passed 292 of 292 and left only .npm there (output
+          .claude/.scratch/WI-0033/reviewer-gate-empty-home.txt).
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0033-20000000#result/verification
+        claim: >-
+          TC-SCOPE-AND-GATES reproduced: typecheck, build, npm test and the empty-HOME npm test exit 0 through
+          gate-run, state validate reports no finding, and the changed paths are inside ownedPaths.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - Concurrent multi-process appends to one file were not exercised.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0033-30000000_EXEC-REVIEW
+      status: succeeded

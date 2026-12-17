@@ -330,6 +330,98 @@ the printed document and the `VARIANT_SCHEMA` constant:
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
 ```
 
+## Run records
+
+Every completion appends one durable, schema-validated run record to a run
+store, so that runs made before anything measures them are never lost. One
+record is appended per call: `complete`, every chat turn, `completeRequest`
+and each CLI completion command (`llm <request.json>`, `llm -p`, `llm -c`,
+`llm <prompt>`, `llm req` and `llm summarize`). A failed call is recorded too,
+and so is a call that `completeRequest` rejects. Help, `--version`,
+`llm req <name> --dry-run` and a usage error (exit 2) run no call and append
+nothing.
+
+A record conforms to
+[`schemas/run-record/v1/run-record.schema.json`](schemas/run-record/v1/run-record.schema.json)
+and holds:
+
+| Group | Members |
+| --- | --- |
+| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and an optional `name`), `parentRunId` and `evaluationId` |
+| Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
+| Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
+| Usage and cost | `usage` and `cost` as in response/v2, with the `reported` or `unknown` cost source |
+| Outcome | `status` (the response/v2 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
+
+A record holds digests and never content: no parameter value, prompt, message,
+file content, output or credential. The optional members that a later version
+fills (`parentRunId`, `evaluationId`, `variant.name`) are in the schema now so
+that filling them does not change it; llm does not fill them. A `completeRequest`
+record carries the `variant.digest` that `llm req <request-name> --dry-run`
+prints for the same options, and the directory of the request bundle it loaded
+(`null` when none was located).
+
+### The run store
+
+`RunStore` is the interface of a store: `append(record)`, `read(runId)` and
+`iterate(range)`, whose range holds an optional inclusive `from` and `to` that
+bound `startedAt`. `RunStoreFactory.register(type, factory)` adds a store type
+and `RunStoreFactory.createRunStore(config)` creates the store of a
+configuration. `resolveRunStoreConfig()` resolves the configuration like the
+chat-session store does: the `runStore` member (`type` and `rootDirectory`) of
+`config.json` in `<working directory>/.config`, then in `~/.llm`, then in the
+directory `LLM_CONFIG` names, each later layer winning (a relative
+`rootDirectory` resolves against the working directory), then the environment
+variables `LLM_RUN_STORE` (the type) and `LLM_RUN_STORE_ROOT` (an absolute
+directory), which win over every file. Without a setting the store is the
+default `jsonl` store under `~/.llm/runs`. A configured value that is not a
+non-empty string, a relative `LLM_RUN_STORE_ROOT` and an unregistered type fail
+with `CONFIGURATION_INVALID`.
+
+```json
+{ "runStore": { "type": "jsonl", "rootDirectory": "/var/lib/llm/runs" } }
+```
+
+The default `jsonl` store keeps one file per UTC day of `startedAt`,
+`<root>/<YYYY-MM-DD>.jsonl`, with one record per line. It is append-only: a
+record is validated against run-record/v1 and appended, and no byte already
+written is rewritten and no record is edited or deleted. The root is created on
+the first append. Records are validated again when they are read: `iterate`
+yields every valid record of its range and, for each line that is not a valid
+run record, an entry that names the file and the 1-based line number
+(`{ invalid: { file, line, reason } }`) instead of skipping it, and `read`
+rejects with an error naming the file and the line when the line that holds the
+run ID is invalid.
+
+A call appends to `CompletionOptions.runStore` (or `runStore` of a chat session
+or of `completeRequest`'s options) when given, otherwise to the configured
+store. A store that cannot be resolved or written never loses the result: the
+call returns it unchanged and reports the failure as one added entry of the
+response's `errors` (and of `completeRequest`'s result, which has an `errors`
+member that is empty unless the record could not be written): `CONFIGURATION_INVALID`
+for a store that cannot be resolved, `SOURCE_RESOLUTION_FAILED` for a failed
+append, each with a message that names the run store. `llm req` and
+`llm summarize` print these errors in their `--format=full` envelope and keep
+their exit status. A call that rejects keeps its rejection, so a failed append
+of its record is not reported.
+
+### Tags
+
+Callers attach tags to their runs: `CompletionOptions.tags` (`tags` of
+`CompleteRequestOptions` and of the chat session options) is a map of string
+keys to string values, and the CLI takes a repeatable `--tag key=value` on every
+completion command. The value is split at its first `=`. A value without `=`,
+an empty key and a key given twice are usage errors (exit 2) that append no
+record.
+
+```text
+llm -p 'Say hello.' --tag team=core --tag run=7
+```
+
+`npm test` points the store at a temporary root through
+`tests/support/run-store-guard.ts`, which sets `LLM_RUN_STORE` and
+`LLM_RUN_STORE_ROOT`, so no test writes into `~/.llm/runs`.
+
 ## Library API
 
 The package root (`import ... from 'llm'`, built as `dist/index.js` and
@@ -390,6 +482,10 @@ carry.
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
 - Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
+- Run records and run stores: `RUN_RECORD_SCHEMA`, `RunRecord`, `RunStore`,
+  `RunStoreFactory`, `RunStoreFactoryFunction`, `RunStoreConfig`,
+  `RunStoreTimeRange`, `RunStoreEntry`, `InvalidRunRecordLine`,
+  `resolveRunStoreConfig`, `RunStoreConfigResolutionOptions`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

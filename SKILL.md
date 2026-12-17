@@ -152,6 +152,13 @@ exits. There is intentionally no REPL, interactive chat loop, long-lived
 process, TTY/readline requirement, stdin-driven message loop, slash-command
 exit interface, or promptless chat start.
 
+Every completion command (`llm <request.json>`, `llm -p`, `llm <prompt>`,
+`llm -c`, `llm req` and `llm summarize`) appends one run record per call, a
+failed call included, to the run store, and accepts the repeatable
+`--tag key=value` (the value is split at its first `=`; a value without `=`, an
+empty key and a repeated key are usage errors, exit 2, that append no record).
+See "Run records" below.
+
 ### Dynamic requests
 
 ```text
@@ -264,6 +271,39 @@ The minimal request is:
 The complete request contract is
 `./schemas/request/v1/request.schema.json`. Requests are closed objects: unknown
 properties are rejected.
+
+## Run records
+
+Every `complete` call, chat turn, `completeRequest` call and CLI completion
+command appends one run record to the run store, whatever its outcome (a call
+that `completeRequest` rejects included). `--help`, `--version`,
+`llm req <name> --dry-run` and usage errors append nothing. A record conforms to
+`schemas/run-record/v1/run-record.schema.json` and holds the identity of the run
+(`runId`, `tags`, and the optional `requestName`, `requestDirectory`, `variant`,
+`parentRunId`, `evaluationId`), `inputDigest` (a SHA-256 over the parameters and
+the name and content digest of each file; `null` when the inputs were not
+resolved), the execution (`provider`, `model`, `attempts`, `failedAttempts`,
+`correctionRetries`, `toolRounds`, `toolCalls`, `stopReason`, `startedAt`,
+`durationMs`), `usage` and `cost` as in response/v2, and the outcome (`status`,
+`schemaValid`, `errorCodes`). It stores digests, never parameter values,
+prompts, messages, file content, output or credentials.
+
+The store is a `RunStore` (`append`, `read(runId)`, `iterate(range)`), created by
+`RunStoreFactory` from the configuration that `resolveRunStoreConfig()` returns:
+the `runStore` member (`type`, `rootDirectory`) of `config.json` in
+`<working directory>/.config`, `~/.llm` and the `LLM_CONFIG` directory, then the
+variables `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` (an absolute directory),
+which win. The default `jsonl` store appends JSON lines to one file per UTC day
+under `~/.llm/runs`; records are never edited, are validated when read, and an
+invalid line is reported with its file and line number, not skipped.
+
+A store that cannot be resolved or written does not lose the result: the call
+returns it and adds one error to `errors` (`CONFIGURATION_INVALID` for an
+unresolvable store, `SOURCE_RESOLUTION_FAILED` for a failed append), which
+`completeRequest` returns in its `errors` member (empty when the record was
+written). Attach tags with `CompletionOptions.tags` (and `tags` in the options
+of `completeRequest` and chat sessions) or `--tag key=value`. Pass `runStore` to
+append to a store you inject.
 
 ## Request fields
 
@@ -644,7 +684,11 @@ The public exports also include:
   for running a named request bundle with one provider delegation; it returns
   the raw provider result together with the run fields of the call (`runId`,
   `provider`, `model`, `startedAt`, `durationMs`, `usage`, and `cost`), and a
-  call that fails rejects as before without them;
+  call that fails rejects as before without them. Every call also appends a
+  run record, and the result's `errors` member is empty unless that record could
+  not be written;
+- `RunStore`, `RunStoreFactory`, `resolveRunStoreConfig`, `RUN_RECORD_SCHEMA` and
+  the `RunRecord` type for the run store (see "Run records");
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
