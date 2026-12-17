@@ -1,0 +1,34 @@
+{
+  "workItemId": "WI-0041",
+  "round": 1,
+  "commit": "a31cdcc72ea568e2870f1d8aa5d3d3918bbfe2fe",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 6,
+      "subject": "WI-0041_REQ_003_AC_002 / WI-0041-10000000_TC-EVALUATOR-NO-SCORE",
+      "problem": "The case and its criterion require the fake claude CLI to be invoked exactly seven times (four case runs and three judge runs), and judge records whose status is other than success only for the failed judge call. That is wrong for the code on master. src/normalize.ts defaults maxFailedAttempts to 3 and maxIterations to 3. In src/complete.ts a provider failure (non-zero exit) is retried until maxFailedAttempts, so the failed third judge call and the failed fourth case run each invoke the fake three times. A judge answer that does not validate against the judge's declared output schema (`{\"score\":\"high\"}` or non-JSON, where the schema requires a numeric `score`) is retried with a correction prompt until maxIterations and ends as status output_invalid with null content. So the first two judge records are also non-success, and the branch 'returns content that is not a JSON object with a numeric score' cannot occur through completeRequest for a judge whose schema passed the REQ_002 check. Neither FIX-EVALUATOR-BUNDLES nor the criterion fixes the retry settings, so the specified invocation counts and the 'failed one included' wording cannot hold as written. The same retry arithmetic applies to the fourth case run.",
+      "fix": "Amend WI-0041_REQ_003_AC_002 and the passCriteria of TC-EVALUATOR-NO-SCORE (and add one sentence to FIX-EVALUATOR-BUNDLES): the `report` and `judge` bundles of this case set `maxFailedAttempts` 1 and `maxIterations` 1 in their defaults.json, so each call makes one provider invocation; say that the three judge records are non-success records (output_invalid, output_invalid, and a provider failure status), not only the failed one, and that all three carry `parentRunId`. Keep the seven-invocation count under those settings. Do not add cases."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-1"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "src/eval.ts, src/cli/eval-command.ts and the WI-0040, WI-0036 and WI-0038 code do not exist on master (WI-0040 is planned, WI-0036 and WI-0038 are active); names and behavior taken from their work-item requirements could not be checked against code.",
+    "Whether the claude provider passes the output schema to the CLI and how it reports a non-zero exit was not read; SR-1 rests on src/complete.ts and src/normalize.ts, which apply the retry loop whatever the provider does.",
+    "dependsOn lists WI-0036, WI-0038 and WI-0033 beside the request's WI-0040; the Decisions section gives a reason for each (direct use, and they are upstream of WI-0040), so no finding was raised."
+  ]
+}

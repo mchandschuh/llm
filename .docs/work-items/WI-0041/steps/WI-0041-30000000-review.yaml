@@ -1,0 +1,128 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0041
+taskUid: WI-0041-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0041-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review evaluator requests in llm eval
+objective: Independently review the WI-0041 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0040, WI-0036 and WI-0033 it amends.
+references:
+  required:
+  - .docs/work-items/WI-0041/work-item.json
+  - .docs/work-items/WI-0041/steps/WI-0041-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0041/steps/WI-0041-20000000-implementation.yaml
+  - src/request.ts
+  - src/run-record.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0040/work-item.json
+  - .docs/work-items/WI-0036/work-item.json
+  - .docs/work-items/WI-0033/work-item.json
+  - requests/README.md
+dependsOn:
+- WI-0041-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0041/steps/WI-0041-30000000-review.yaml
+  commitSubject: 'WI-0041: review(eval): inspect evaluator requests'
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0041
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the eval-case/v2 schema and case-file validation, the evaluator configuration check, the evaluator runs, parentRunId and eval.score signals, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0041-20000000
+      result:
+        ref: WI-0041-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0041_REQ_001 and WI-0041_REQ_002 hold:
+
+        - eval-case/v2 is closed, keeps the three v1 graders and adds the evaluator grader and its mapping; eval-case/v1 is unchanged;
+
+        - each case file is validated against the version it names, and every evaluator is located in the configured request directories and its output schema checked, before any provider call or run record.'
+      purpose: Verify the schema, the case loading and the configuration check.
+      required: true
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0041_REQ_003 holds:
+
+        - each evaluator-graded case run that returns content is followed by exactly one evaluator completeRequest call whose record, a rejected one included, carries parentRunId and no evaluationId;
+
+        - a numeric score is recorded as eval.score on the evaluated run with source evaluator, sourceId the evaluator run and no note; the case gets no eval.pass and counts as not passed, and the table counts case runs only;
+
+        - a failing evaluator or one without a numeric score is not a harness error; the library API, CompleteRequestOptions and the root exports are unchanged.'
+      purpose: Verify the evaluator runs and signals.
+      required: true
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0041_REQ_004, WI-0041_REQ_005 and WI-0041_REQ_006 hold:
+
+        - no evaluator request ships and requests/ is unchanged;
+
+        - README.md and SKILL.md describe the evaluator grader as implemented;
+
+        - no existing test changes, the schemas, providers and src/index.ts named in the non-goals are unchanged, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+
+        - tests reach no real provider, network, HOME or user configuration, and the gates pass.'
+      purpose: Verify shipping, documentation, unchanged behavior, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0041-20000000#result/implementation
+      purpose: Inspect the schema, the loader and configuration check, the evaluator runs and signals, the documentation, the tests and the recorded fail-before runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider or LLM judge.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0041/steps/WI-0041-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

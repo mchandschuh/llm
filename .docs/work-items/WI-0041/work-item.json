@@ -1,0 +1,271 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0041",
+  "status": "planned",
+  "title": "Evaluator requests: LLM-judge graders for evaluation sets",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let an evaluation case be graded by an LLM judge that is itself a request. A case file may name the new schema eval-case/v2 (schemas/eval-case/v2), which adds to the three deterministic graders of eval-case/v1 (WI-0040) an evaluator grader: the name of a request from the configured request directories and a mapping of its parameters from the case's parameters and the evaluated output. Before any run, `llm eval` checks that each evaluator's output schema declares a required numeric `score` and at most a string `rationale`, and reports any other shape as a configuration_error. After each evaluator-graded case run, it runs the evaluator as an ordinary recorded `completeRequest` call whose run record carries `parentRunId`, the evaluated run, and records the returned score as the signal `eval.score` on the evaluated run with source `evaluator` and `sourceId` the evaluator run ID. llm ships no evaluator request; README.md and SKILL.md describe the grader; tests use the fake claude CLI.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0041-evaluator-requests",
+      "created": false,
+      "rationale": "Isolates the eval-case/v2 schema, the evaluator grader, its configuration check, runs and signals, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision: \"An evaluator can itself be a request (an LLM judge), whose own runs are recorded and measured.\"\n\n- An eval case may name an evaluator request (from the configured request directories) as its grader, with a\n  parameter mapping from the case and the evaluated output. The evaluator's output schema must yield a numeric\n  score (and optional rationale); a mismatch is a configuration_error before any run.\n- The evaluator run is an ordinary recorded run whose `parentRunId` is the evaluated run; its score is recorded as a\n  signal on the evaluated run with source `evaluator` and `sourceId` the evaluator run ID.\n- No evaluator prompts ship with llm beyond a test fixture.\n\nDepends on: WI-0040 (extends its graders).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "e3bfb71484bebd05b4c8cff63fbd0333902fb4061267b62e62b096c3bdf1ca46"
+  },
+  "dependsOn": [
+    "WI-0040",
+    "WI-0036",
+    "WI-0038",
+    "WI-0033"
+  ],
+  "scope": [
+    {
+      "name": "eval-case-v2-schema",
+      "description": "The new schema schemas/eval-case/v2/eval-case.schema.json with the evaluator grader and its parameter mapping, and the validation of each case file against the eval-case version it names (src/eval.ts, created by WI-0040).",
+      "reason": "Request: \"An eval case may name an evaluator request (from the configured request directories) as its grader, with a parameter mapping from the case and the evaluated output.\""
+    },
+    {
+      "name": "evaluator-configuration-check",
+      "description": "Locating each evaluator request in the configured request directories and checking its output schema for a numeric `score` and an optional string `rationale` before any run (src/eval.ts, created by WI-0040).",
+      "reason": "Request: \"The evaluator's output schema must yield a numeric score (and optional rationale); a mismatch is a configuration_error before any run.\""
+    },
+    {
+      "name": "evaluator-runs-and-signals",
+      "description": "The evaluator `completeRequest` call after each evaluator-graded case run, the `parentRunId` of its run record on an internal path (src/request.ts, src/run-record.ts), and the `eval.score` signal recorded through recordSignal (WI-0036), and the table of WI-0040 counting an evaluator-graded case as not passed (src/eval.ts and src/cli/eval-command.ts, created by WI-0040).",
+      "reason": "Request: \"The evaluator run is an ordinary recorded run whose `parentRunId` is the evaluated run; its score is recorded as a signal on the evaluated run with source `evaluator` and `sourceId` the evaluator run ID.\""
+    },
+    {
+      "name": "documentation",
+      "description": "README.md and SKILL.md.",
+      "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked tests in the new file tests/evaluator-requests.test.ts, whose evaluator request bundles are its test fixtures, run through the fake claude CLI, and one recorded operational run of the gates.",
+      "reason": "Request: \"No evaluator prompts ship with llm beyond a test fixture.\" Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs\". The repository adds one test file per work item."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-evaluation-items",
+      "description": "Do not add a pass threshold or a pass/fail grade for evaluator scores, a change of the `llm eval` table or options, storage of the evaluator's rationale, more than one grader per case, evaluator graders outside `llm eval`, a library export of the evaluation, or any shipped evaluator request.",
+      "reason": "The request asks for an evaluator grader whose score is recorded as a signal; it asks for no threshold, table change or rationale storage, and constraint: \"Run records store digests, not content, unless a data policy says otherwise.\" Request: \"No evaluator prompts ship with llm beyond a test fixture.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not change eval-case/v1, the run-record, signal, request-variants, variant, request or response schemas, the library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`), the root exports or the tests that pin them, or WI-0040's tests; eval-case/v2 is a new file and `parentRunId` reaches the run record on an internal path.",
+      "reason": "Constraint: \"a changed shape is a new schema version\". run-record/v1 already defines the optional `parentRunId` (WI-0033_REQ_001) and signal/v1 the source `evaluator` and `sourceId` (WI-0036_REQ_001). The request asks for a grader, not new library API, and the root export list is pinned by tests/library-api.test.ts (WI-0051).",
+      "forbiddenFileWrites": [
+        "schemas/eval-case/v1/",
+        "schemas/run-record/",
+        "schemas/signal/",
+        "schemas/request-variants/",
+        "schemas/variant/",
+        "schemas/request/",
+        "schemas/response/",
+        "src/index.ts",
+        "tests/library-api.test.ts",
+        "tests/evaluation-sets.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md, requests/decisions.md and the bundled request assets do not change: an evaluator request is an ordinary request bundle, the request loader and `llm req` are unchanged, and llm ships no evaluator request. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12).",
+      "reason": "Request: \"No evaluator prompts ship with llm beyond a test fixture.\" requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; README.md and SKILL.md document the evaluator grader.",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Constraint: \"No new providers.\"",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write configuration, run records or signals in the user's HOME; they use tests/fixtures/fake-claude.mjs under the guard of tests/support/claude-guard.ts, WI-0033's run-store guard, and temporary directories.",
+      "reason": "Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master; storage is local by default and nothing is sent anywhere except to the chosen provider.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0041_REQ_001",
+        "name": "evaluator-grader-schema",
+        "description": "A case file may name the new schema schemas/eval-case/v2/eval-case.schema.json (`$id` `https://schemas.handschuh.dev/llm/eval-case/v2`): every member and grader of eval-case/v1 (WI-0040_REQ_001) with the same rules, `schema` being the v2 identifier, plus a fourth closed grader kind `{ \"type\": \"evaluator\", \"request\": <the name of a request, a non-empty string>, \"parameters\": <mapping> }`. The mapping is an object whose member names are parameter names of the evaluator request and whose values are each one closed object: `{ \"from\": \"case\", \"parameter\": <name> }`, the value of that member of the case's `parameters`, or `{ \"from\": \"output\" }`, the content the evaluated case run returned, as a string. `llm eval` validates each case file against the eval-case version its `schema` member names, v1 or v2, so a v1 case file is loaded and graded as before, and a case file that does not validate against the version it names is the harness error of WI-0040_REQ_004. eval-case/v1 does not change.",
+        "reason": "Request: \"An eval case may name an evaluator request (from the configured request directories) as its grader, with a parameter mapping from the case and the evaluated output.\" Constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\"",
+        "amends": [
+          {
+            "ref": "WI-0040_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0040_REQ_001 has every case file validate against eval-case/v1, whose grader is one of three deterministic kinds. A case file may now also name eval-case/v2, which adds the evaluator grader, and each case file is validated against the version it names; eval-case/v1 and v1 case files are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_001_AC_001",
+            "description": "schemas/eval-case/v2/eval-case.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/eval-case/v2`, and its `examples`, among them one case of each of the four grader types and an evaluator grader that maps one parameter from the case and one from the output, validate; its `x-negativeExamples`, among them an evaluator grader without `request`, one without `parameters`, a mapping value whose `from` is neither `case` nor `output`, a `case` mapping value without `parameter`, an evaluator grader with a member the schema does not define, and a case whose `schema` is the eval-case/v1 identifier, each fail."
+          },
+          {
+            "id": "WI-0041_REQ_001_AC_002",
+            "description": "One `.eval/` directory holding an eval-case/v1 case file with an `equals` grader and an eval-case/v2 case file with an evaluator grader is evaluated by one `llm eval` invocation that runs both cases and exits 0. An eval-case/v1 case file with an evaluator grader, and an eval-case/v2 case file whose evaluator grader has no `request`, each make `llm eval` exit 1 with a configuration_error whose message names the file, before any provider call or run record."
+          }
+        ]
+      },
+      {
+        "id": "WI-0041_REQ_002",
+        "name": "evaluator-configuration-check",
+        "description": "Before any provider call or run record, `llm eval` must check the evaluator of every case of the request whose grader is an evaluator grader. The evaluator request must be held by a configured request directory, any of them, located as completeRequest locates a request. Its output schema, the output schema file it runs with (`<request-name>.outputSchema.json`, or the one its default variant names when it has a variants file, WI-0038), as loaded before parameter substitution, must yield a numeric score: a JSON Schema object whose `type` is `object`, whose `required` lists `score`, and whose `properties.score` has the `type` `number` or `integer`; when it declares `properties.rationale`, that member's `type` is `string`. An evaluator request that no configured request directory holds, one without an output schema, and an output schema of any other shape are each a harness error of WI-0040_REQ_004: `llm eval` exits 1, prints one JSON error object `{ status: \"configuration_error\", errors: [{ code, phase, message }] }` on stderr whose message names the case file and the evaluator request, prints nothing on stdout, and makes no provider call and adds no run record or signal.",
+        "reason": "Request: \"The evaluator's output schema must yield a numeric score (and optional rationale); a mismatch is a configuration_error before any run.\" and \"(from the configured request directories)\".",
+        "amends": [
+          {
+            "ref": "WI-0040_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0040_REQ_004 lists the harness errors of `llm eval`. The list gains, each found before any provider call or run record: an evaluator request that no configured request directory holds, and an evaluator request whose output schema does not yield a numeric `score` with an optional string `rationale`. The table, the exit statuses and the other harness errors are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_002_AC_001",
+            "description": "For a case whose evaluator grader names, in turn: a request that no configured request directory holds; a request without an output schema; a request whose output schema does not list `score` in `required`; one whose `properties.score` has `type` `string`; and one whose `properties.rationale` has `type` `number`, `llm eval` exits 1, prints nothing on stdout and one JSON object on stderr with `status` `configuration_error` whose message names the case file and the evaluator request, invokes the fake claude CLI zero times and leaves every file under the run-store root unchanged. An evaluator request whose output schema declares `score` with `type` `integer` and declares no `rationale`, held by another configured request directory than the evaluated request, passes the check and is run."
+          }
+        ]
+      },
+      {
+        "id": "WI-0041_REQ_003",
+        "name": "evaluator-run-and-score-signal",
+        "description": "After each case run whose case has an evaluator grader and that returns with content that is not null, `llm eval` must run the evaluator request once, before the next case run: one ordinary `completeRequest` call of the evaluator request, without a variant choice (so with its default variant) and with the parameters the mapping builds, recorded in the configured run store as every completeRequest call is (WI-0033, WI-0036). Its run record, also when the call rejects, carries `parentRunId`, the `runId` of the evaluated case run, and no `evaluationId`. When the evaluator call returns content that parses as a JSON object whose `score` is a number, `llm eval` records one signal on the evaluated run's ID through `recordSignal` (WI-0036) in the same store: metric `eval.score`, the score as its value, source `evaluator`, `sourceId` the `runId` of the evaluator run, and no `note`, so the rationale is not stored. A case with an evaluator grader gets no `eval.pass` signal and counts as not passed in the table of WI-0040_REQ_004, whose cells count the case runs only, so the evaluator runs add nothing to them. A case run that rejects or returns null content gets no evaluator run. An evaluator call that rejects, or that returns content that is not a JSON object with a numeric `score`, records no `eval.score` signal and is not a harness error: the evaluation goes on with the next case. The library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`) and the root exports are unchanged.",
+        "reason": "Request: \"The evaluator run is an ordinary recorded run whose `parentRunId` is the evaluated run; its score is recorded as a signal on the evaluated run with source `evaluator` and `sourceId` the evaluator run ID.\" Vision (cited by the request): \"An evaluator can itself be a request (an LLM judge), whose own runs are recorded and measured.\"",
+        "amends": [
+          {
+            "ref": "WI-0040_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0040_REQ_002 defines the grade of a case run as 1 when its grader passes and 0 otherwise, for its three deterministic graders. An evaluator grader has no pass: its case is graded by the evaluator's score, recorded as `eval.score`, and counts as not passed. The three deterministic graders are unchanged."
+          },
+          {
+            "ref": "WI-0040_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0040_REQ_003 records one `eval.pass` signal on each case run that returns. A case run whose case has an evaluator grader gets no `eval.pass` signal; it is followed by one evaluator `completeRequest` call, whose record carries `parentRunId` and no `evaluationId`, and gets the `eval.score` signal of the evaluator's score. Case runs, their order, their `evaluationId` and the other cases' `eval.pass` signals are unchanged."
+          },
+          {
+            "ref": "WI-0036_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0036_REQ_005 ends \"llm defines no other metric name\". llm now also defines `eval.score` (source `evaluator`, with `sourceId`), which `llm eval` records on an evaluated case run when its evaluator returns a numeric score; the two deterministic signals of WI-0036_REQ_005 and when they are recorded are unchanged, and they are recorded on evaluator runs as on every completeRequest call."
+          },
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_005 lists the members of a completeRequest record, which carries no `parentRunId`. The records of the evaluator calls of `llm eval` carry `parentRunId`, the run ID of the evaluated case run; every other completeRequest record is recorded without it."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_003_AC_001",
+            "description": "For a request `report` with an eval-case/v2 case `a` whose evaluator grader names `judge` and maps one judge parameter from a member of the case's `parameters` and one from the output, and an eval-case/v1 case `b` with an `equals` grader, where `judge` is held by another configured request directory than `report` and the fake claude CLI returns content for case `a`, `{\"score\": 0.75, \"rationale\": \"...\"}` for the judge, and content for case `b` that the `equals` grader passes, each with token usage and a reported cost: `llm eval report` exits 0; the fake claude CLI is invoked exactly three times, for case `a`, the judge and case `b` in that order, and the judge invocation's prompt contains the mapped case value and case `a`'s returned content; the store gains exactly three run records: the two case records with the invocation's `evaluationId`, and the judge record with `requestName` `judge`, `parentRunId` the `runId` of case `a`'s record and no `evaluationId`; `readSignals` of case `a`'s run ID holds exactly one `eval.score` signal, with value 0.75, source `evaluator`, `sourceId` the judge record's `runId` and no `note`, and no `eval.pass` signal; `readSignals` of case `b`'s run ID holds one `eval.pass` signal with value 1; `readSignals` of the judge's run ID holds no `eval.score` or `eval.pass` signal; and the table row of the variant shows 2 cases, 1 passed, rate 0.50, and the tokens and cost of the two case runs only."
+          },
+          {
+            "id": "WI-0041_REQ_003_AC_002",
+            "description": "For a request with four eval-case/v2 cases graded by one evaluator, where the fake claude CLI makes, in turn, the judge return the structured output `{\"score\": \"high\"}` for the first case and a JSON string as its structured output for the second, makes the judge invocation exit non-zero for the third, and makes the fourth case run itself fail: `llm eval` exits 0 and prints the table, with 4 cases and 0 passed; the fake claude CLI is invoked seven times (four case runs and three judge runs, none for the fourth case); the store holds three judge records, each with `parentRunId` the `runId` of its evaluated case run: the first two with status `success`, whose content is not a JSON object with a numeric `score`, and the third, whose call rejected, with status `provider_error`; and no run of the evaluation has an `eval.score` or `eval.pass` signal."
+          }
+        ]
+      },
+      {
+        "id": "WI-0041_REQ_004",
+        "name": "no-shipped-evaluator",
+        "description": "llm must ship no evaluator request: requests/ and the bundled request assets do not change, and the only evaluator request bundles the change adds are test fixtures of tests/evaluator-requests.test.ts.",
+        "reason": "Request: \"No evaluator prompts ship with llm beyond a test fixture.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_004_AC_001",
+            "description": "On the context branch, `git diff master...HEAD -- requests/` is empty, and every file the diff adds outside .docs/work-items/WI-0041/ is one of the implementation task's ownedPaths, none of which is a request bundle outside tests/."
+          }
+        ]
+      },
+      {
+        "id": "WI-0041_REQ_005",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: the evaluator grader and its schema schemas/eval-case/v2/eval-case.schema.json; the parameter mapping (`from` `case` with `parameter`, `from` `output`); that the evaluator request is located in the configured request directories and that its output schema must declare a required numeric `score` and may declare a string `rationale`, checked as a configuration_error before any run; that the evaluator run is an ordinary recorded run whose record carries `parentRunId`; the `eval.score` signal with source `evaluator` and `sourceId` the evaluator run ID, and that the rationale is not stored; that a case with an evaluator grader counts as not passed in the table; and that llm ships no evaluator request.",
+        "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" requests/README.md is not changed (non-goal request-contract-records).",
+        "amends": [
+          {
+            "ref": "WI-0036_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0036_REQ_006 has README.md and SKILL.md say that llm defines only `llm.schema_valid` and `llm.parameters_valid`. They now also name `eval.score`, which `llm eval` records with source `evaluator`; the rest of what WI-0036_REQ_006 documents is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each contain `schemas/eval-case/v2/eval-case.schema.json`, `evaluator`, `\"from\": \"case\"`, `\"from\": \"output\"`, `score`, `rationale`, `configuration_error`, `parentRunId`, `eval.score` and `sourceId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0041_REQ_006",
+        "name": "existing-behavior-and-gates",
+        "description": "Apart from the evaluator grader, its configuration check, its runs and their `eval.score` signals, `llm eval` and every other command keep their results, output, records and exit statuses: a request whose case files are all eval-case/v1 is evaluated as WI-0040 states; eval-case/v1, the run-record, signal, request-variants, variant, request and response schemas, the provider modules and the root exports are unchanged; and the existing test suite passes with no existing assertion changed.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged; the request adds a grader kind to an existing command.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0041_REQ_006_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit, tests/evaluation-sets.test.ts of WI-0040 included; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0041/; schemas/eval-case/v1/, schemas/run-record/, schemas/signal/, schemas/request-variants/, schemas/variant/, schemas/request/, schemas/response/, src/index.ts, tests/library-api.test.ts and the provider modules are unchanged; and no existing test file changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0041/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the schema eval-case/v2 with an evaluator grader, the metric `eval.score` and the use of the existing optional `parentRunId` of run-record/v1. eval-case/v1 case files, existing commands, schemas and library API are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
