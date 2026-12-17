@@ -851,6 +851,18 @@ The public exports also include:
 - `LlmFailure`;
 - the request, response, provider, output, and configuration TypeScript types.
 
+The separate `llm/testing` package subpath (experimental, not exported by the
+root) exports `createScriptedProvider(script)`, a fake `LlmProvider` for
+consumer tests. `script` is an array of scripted responses, answered in order, or
+a function of the `ProviderCompletionRequest`; a response has the optional
+members `content`, `toolCalls`, `decision`, `usage`, `cost` and `model`, and the
+provider records every request it received in its readonly `requests` array. A
+call after the last response of an array rejects with an `LlmFailure`
+(`PROVIDER_REQUEST_FAILED`). Passed as the `provider` option of `complete` or
+`completeRequest`, it yields ordinary responses with run IDs and recorded runs
+(pass your own `runStore` in a test). See `README.md` "Scripted provider for
+tests: `llm/testing`" and `samples/scripted-provider.mjs`.
+
 ### Chat sessions
 
 `chatFactory.createSession` accepts a request, injected provider/tool boundary,

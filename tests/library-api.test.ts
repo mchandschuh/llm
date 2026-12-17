@@ -291,7 +291,7 @@ test('WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT keeps the internal symbols in th
   assert.deepEqual(offending, []);
 
   const manifest = JSON.parse(await readFile(join(repositoryRoot, 'package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(manifest.exports), ['.']);
+  assert.deepEqual(Object.keys(manifest.exports), ['.', './testing']);
 });
 
 // SDLC-TEST-CASE: WI-0051-10000000_TC-LIBRARY-API-DOCS

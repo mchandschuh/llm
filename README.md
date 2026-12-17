@@ -738,12 +738,71 @@ The summary is a library function: `summarizeRuns(records, by)` returns the docu
 for a list of run records, with `percentile(values, p)` (nearest rank, `null` for an
 empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
 
+## Scripted provider for tests: `llm/testing`
+
+`llm/testing` is a second package subpath (built as `dist/testing.js`) that exports
+one value, `createScriptedProvider`, so that a consumer can test its own code with
+`complete` or `completeRequest` and no real provider. The scripted provider is
+a fake: it calls no provider, starts no CLI and uses no network, and it adds no
+usage, cost or model of its own. It is experimental (see "Library API").
+
+```js
+import { complete } from 'llm';
+import { createScriptedProvider } from 'llm/testing';
+
+// A RunStore of your own (see "The run store"), so the test writes no record under the home directory.
+const runStore = { async append() {}, async read() { return undefined; }, async *iterate() {} };
+
+const provider = createScriptedProvider([
+  { content: 'first answer', usage: { inputTokens: 12, outputTokens: 3 }, cost: { amount: 0.5, currency: 'USD' }, model: 'scripted/model' },
+  { content: 'second answer' },
+]);
+
+const response = await complete({
+  schema: 'https://schemas.handschuh.dev/llm/request/v1',
+  task: 'Say hello.',
+}, { provider, runStore });
+
+console.log(response.runId, response.output?.value, response.cost, provider.requests.length);
+```
+
+`createScriptedProvider(script)` returns an `LlmProvider`. Pass it as the
+`provider` option of `complete` or `completeRequest`; the call returns an
+ordinary response with a `runId`, the scripted model, usage and cost, and appends
+one run record (see "Run records"). Pass your own `runStore` in a test, as
+above, so that no record is written under the home directory.
+
+- **Script forms.** `script` is an array of scripted responses, answered in order
+  (the n-th call returns the n-th response), or a function of the request: it
+  receives the `ProviderCompletionRequest` of each call and returns the response
+  for that call (it may return a promise).
+- **Scripted response.** All members are optional. `content` (default `null`),
+  `toolCalls` (default `[]`), `decision` (default `stop`; `continue` makes `complete`
+  run a tool round when the request enables tools and gives an invoker), `usage`,
+  `cost` and `model`. The provider returns `content`, `toolCalls` and `decision`
+  and a `report` (the provider report of "Run records") that holds exactly the
+  `usage`, `cost` and `model` given; a response that gives none of the three has
+  no `report`.
+- **Recorded requests.** The provider's readonly `requests` array holds every
+  `ProviderCompletionRequest` it received, in order, appended before the script
+  is consulted, so a call that the script could not answer is recorded too.
+- **Exhausted script.** A call after the last response of an array script rejects
+  with an `LlmFailure` with code `PROVIDER_REQUEST_FAILED` and phase `provider`,
+  whose message names the position of the request; `complete` counts it as a
+  failed attempt (`attempts_exhausted` once `maxFailedAttempts` is reached).
+
+The module also exports the types `ScriptedResponse`, `ScriptFunction`,
+`ProviderScript` and `ScriptedProvider`. The runnable sample
+[`samples/scripted-provider.mjs`](samples/scripted-provider.mjs) is run by
+`tests/samples.test.ts`.
+
 ## Library API
 
 The package root (`import ... from 'llm'`, built as `dist/index.js` and
 `dist/index.d.ts`) is the library API. Every name it exports, values and types,
 is in exactly one of two tiers, stable or experimental. A third tier, internal,
-covers symbols that the root does not export.
+covers symbols that the root does not export. The separate `llm/testing`
+subpath has a section of its own (see "Testing exports").
 
 - **Stable (semver-governed):** a stable export is removed or changed
   incompatibly only in a major release.
@@ -815,10 +874,19 @@ carry.
   `ParameterValidationFileSystem`, `ParameterValidationResult`,
   `ParameterValidationResultError`
 
+### Testing exports
+
+The `llm/testing` subpath (`import ... from 'llm/testing'`, built as
+`dist/testing.js` and `dist/testing.d.ts`) is separate from the package root. It
+is not part of the stable or experimental root lists above, and every name it
+exports is **experimental**: `createScriptedProvider`, and the types
+`ScriptedResponse`, `ScriptFunction`, `ProviderScript` and `ScriptedProvider`.
+The root does not export any of them. See "Scripted provider for tests".
+
 ### Internal symbols
 
-The root does not export these, and the package declares no other subpath. Their
-source modules still export them for this repository's own code and tests.
+Neither the root nor the `llm/testing` subpath exports these. Their source
+modules still export them for this repository's own code and tests.
 
 - `normalizeRequest`, `composePrompt`, `composeRequestPrompt`,
   `composeCorrectionPrompt`, `OpenRouterHttpProjection`
