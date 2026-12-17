@@ -1,0 +1,110 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0034
+taskUid: WI-0034-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0034-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review llm runs and llm runs show
+objective: Independently review the WI-0034 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0034/work-item.json
+  - .docs/work-items/WI-0034/steps/WI-0034-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0034/steps/WI-0034-20000000-implementation.yaml
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - src/index.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0033/work-item.json
+  - requests/README.md
+  - package.json
+dependsOn:
+- WI-0034-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0034/steps/WI-0034-30000000-review.yaml
+  commitSubject: 'WI-0034: review(runs): inspect llm runs and llm runs show'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0034
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the filter library and the time forms, the list and show commands, the read-only use of the configured store, the error envelopes, the help, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0034-20000000
+      result:
+        ref: WI-0034-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0034_REQ_001 holds: selectRuns applies every filter member with AND semantics, orders newest first before limit, returns the store''s invalid-line entries unfiltered, parseRunTime accepts exactly the stated forms, and the four names are exported.'
+      purpose: Verify the library and the time forms.
+      required: true
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0034_REQ_002 to WI-0034_REQ_004 hold: `runs` is selected before the common flag validation, the table and jsonl, every option and every usage error behave as stated, the invalid lines are reported, show prints the stored record and the two envelopes use existing statuses and codes, and both commands write nothing to the configured store, an absent root included.'
+      purpose: Verify the commands and the read-only guarantee.
+      required: true
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0034_REQ_005 and WI-0034_REQ_006 hold: the help, the usage lines, README.md (with the Library API tier) and SKILL.md describe the behavior, the existing usage lines and requests/ are unchanged, the only change to an existing test is the pinned export list, the diff stays in ownedPaths and outside every forbiddenFileWrites, and the gates pass.'
+      purpose: Verify documentation, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0034-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0034-20000000#result/implementation
+      purpose: Inspect the source, tests, documents and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify custom store types or concurrent writers.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0034/steps/WI-0034-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
