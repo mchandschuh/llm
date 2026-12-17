@@ -18,6 +18,8 @@ export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read
 
 /** The usage line of `llm variant promote`, shared by the help and the usage errors. */
 export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <variant>';
+/** The usage line of `llm eval`, shared by the help and the usage errors. */
+export const EVAL_USAGE = 'llm eval <request> [--variant <v>]... [--case <id>]...';
 
 /** The usage line of `llm runs`, shared by the help and the usage errors. */
 export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
@@ -77,7 +79,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-help' | 'feedback' | 'variant';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-help' | 'feedback' | 'variant' | 'eval';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -106,6 +108,9 @@ export interface ParsedCliArguments {
   readonly agentContinue?: true;
   readonly requestParameters?: string;
   readonly requestAssignments?: readonly RequestParameterAssignment[];
+  /** Set only on `llm eval` results: the `--variant` and `--case` values in the order given. */
+  readonly evalVariants?: readonly string[];
+  readonly evalCases?: readonly string[];
   /** Set only on `llm runs` results. */
   readonly runsList?: RunsListArguments;
   /** Set only on `llm runs summary` results. */
@@ -380,6 +385,35 @@ function parseVariantArguments(args: readonly string[], common: Common): ParsedC
     return { ...common, command: 'variant', usageError: `Usage: ${VARIANT_PROMOTE_USAGE}`, exitCode: 2 };
   }
   return { ...common, command: 'variant', requestName, promoteVariant: variant };
+}
+
+const EVAL_OPTIONS = ['variant', 'case'] as const;
+
+function evalUsageError(problem: string): ParsedCliArguments {
+  return { ...runsCommon(), command: 'eval', usageError: `Usage: ${EVAL_USAGE}: ${problem}`, exitCode: 2 };
+}
+
+/** `llm eval <request> [--variant <v>]... [--case <id>]...`: one request name and the repeatable options, each with a value. */
+function parseEvalArguments(args: readonly string[]): ParsedCliArguments {
+  let requestName: string | undefined;
+  const variants: string[] = [];
+  const cases: string[] = [];
+  for (let index = 1; index < args.length; index += 1) {
+    const token = args[index]!;
+    if (!token.startsWith('-')) {
+      if (requestName !== undefined) return evalUsageError('exactly one request name is allowed.');
+      requestName = token;
+      continue;
+    }
+    const separator = token.indexOf('=');
+    const name = separator === -1 ? token.replace(/^-+/u, '') : token.slice(2, separator);
+    if (!token.startsWith('--') || !(EVAL_OPTIONS as readonly string[]).includes(name)) return evalUsageError(`unknown option ${token.split('=', 1)[0]}.`);
+    const value = separator === -1 ? args[++index] : token.slice(separator + 1);
+    if (value === undefined || value === '' || value.startsWith('--')) return evalUsageError(`--${name} requires a value.`);
+    (name === 'variant' ? variants : cases).push(value);
+  }
+  if (requestName === undefined) return evalUsageError('a request name is required.');
+  return { ...runsCommon(), command: 'eval', requestName, evalVariants: variants, evalCases: cases };
 }
 
 const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
@@ -666,6 +700,8 @@ export async function parseCliArgumentsAsync(args: readonly string[]): Promise<P
 export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   // `runs` selects its command before any other argument is read: its `--format` and `--tag` are not the common flags.
   if (args[0] === 'runs') return parseRunsArguments(args);
+  // `eval` selects its command the same way: its options are its own, and `--tag`, `--format` and `--debug` are unknown to it.
+  if (args[0] === 'eval') return parseEvalArguments(args);
   const parsed = parseFlags(args);
   const cleanArgs = parsed.args;
   const common: Common = { debug: parsed.debug, format: parsed.format, printChatId: parsed.printChatId, ...(parsed.tags === undefined ? {} : { tags: parsed.tags }) };

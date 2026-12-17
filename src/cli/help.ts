@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { AGENT_SESSION_USAGE, AGENT_USAGE, FEEDBACK_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
@@ -25,6 +25,7 @@ export function printHelp(): number {
   console.log('       llm req <request-name> -h|--help  # list the request parameters and how to set them');
   console.log('       llm req -h|--help  # list the available requests');
   console.log(`       ${VARIANT_PROMOTE_USAGE}  # make a variant the default and reset a split policy to fixed`);
+  console.log(`       ${EVAL_USAGE}`);
   console.log(`       ${RUNS_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}  # remove run records and signals older than a duration`);

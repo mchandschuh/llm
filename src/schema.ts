@@ -15,6 +15,7 @@ const signalSchemaPath = fileURLToPath(new URL('../schemas/signal/v1/signal.sche
 const runRecordV2SchemaPath = fileURLToPath(new URL('../schemas/run-record/v2/run-record.schema.json', import.meta.url));
 const runRecordV3SchemaPath = fileURLToPath(new URL('../schemas/run-record/v3/run-record.schema.json', import.meta.url));
 const requestVariantsV2SchemaPath = fileURLToPath(new URL('../schemas/request-variants/v2/request-variants.schema.json', import.meta.url));
+const evalCaseSchemaPath = fileURLToPath(new URL('../schemas/eval-case/v1/eval-case.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
 
@@ -30,6 +31,9 @@ const runRecordSchema = JSON.parse(await readFile(runRecordSchemaPath, 'utf8')) 
 const runRecordValidator = createSchemaValidator().compile(runRecordSchema);
 const signalSchema = JSON.parse(await readFile(signalSchemaPath, 'utf8')) as Record<string, unknown>;
 const signalValidator = createSchemaValidator().compile(signalSchema);
+
+const evalCaseSchema = JSON.parse(await readFile(evalCaseSchemaPath, 'utf8')) as Record<string, unknown>;
+const evalCaseValidator = createSchemaValidator().compile(evalCaseSchema);
 
 const requestVariantsSchema = JSON.parse(await readFile(requestVariantsSchemaPath, 'utf8')) as Record<string, unknown>;
 const requestVariantsValidator = createSchemaValidator().compile(requestVariantsSchema);
@@ -97,6 +101,12 @@ export function requestVariantsProblems(value: unknown): string[] {
   const validator = requestVariantsVersion(value) === 'v2' ? requestVariantsV2Validator : requestVariantsValidator;
   if (validator(value)) return [];
   return validationErrors(validator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
+}
+
+/** The reasons `value` is not an eval-case/v1 document, or an empty list when it is one. */
+export function evalCaseProblems(value: unknown): string[] {
+  if (evalCaseValidator(value)) return [];
+  return validationErrors(evalCaseValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
 }
 
 /** The reasons `value` is not a signal/v1 document, or an empty list when it is one. */
