@@ -78,7 +78,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -255,6 +255,15 @@ task:
         paths:
         - tests/workspace-tools.test.ts
         - tests/claude-provider.test.ts
+      - id: WI-0045-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs:
+        - WI-0045-20000000_OBJ-004
+        summary: 'Rework round 2, after the approved scope request: added WorkspaceTools, WorkspaceToolsOptions and
+          createWorkspaceTools to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry: no marker, no
+          test case, no title change), as WI-0045_REQ_006_AC_002 allows once WI-0051 has landed.'
+        paths:
+        - tests/library-api.test.ts
       testImplementations:
       - testCaseRef: WI-0045-10000000#test-case/WI-0045-10000000_TC-DEFINITIONS
         path: tests/workspace-tools.test.ts
@@ -410,25 +419,25 @@ task:
         command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0045/implementer-claude-guard.log
           npm test; node --check tests/live/claude-live.mjs; git diff --name-only master...HEAD; git diff master...HEAD
           -- tests/ src/cli.ts src/cli/; sdlc work-item validate --work-item WI-0045 --json'
-        result: 'Every command exited 0. npm test: 235 tests, 235 passed, 0 failed, 0 skipped. The guard log was never
-          created, so no claude invocation was recorded; a probe through STATE gate-run showed that FAKE_CLAUDE_GUARD_LOG
-          reaches the gate process. git diff --name-only lists README.md, SKILL.md, src/index.ts, src/workspace-tools.ts,
-          tests/claude-provider.test.ts, tests/live/claude-live.mjs, tests/workspace-tools.test.ts and the two task
-          records under .docs/work-items/WI-0045/steps/; nothing under src/cli/ and not src/cli.ts. Under tests/,
-          the only changed existing assertion is the re-pinned line of tests/claude-provider.test.ts. WI-0051 had
-          not landed on master, so there is no tests/library-api.test.ts to extend.'
+        result: 'Rework round 2, run after the final edit through STATE gate-run (output in .claude/.scratch/WI-0045/implementer-r2-gate-1.txt
+          to implementer-r2-gate-4.txt): [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test
+          each exited 0. npm test: 239 tests, 239 passed, 0 failed, 0 skipped (WI-0051''s TC-ROOT-EXPORTS-PINNED,
+          TC-PIN-DETECTS-DRIFT and TC-LIBRARY-API-DOCS pass with the three names added). node --check
+          tests/live/claude-live.mjs exited 0. git diff --name-only master...HEAD plus the working-tree change lists
+          README.md, SKILL.md, src/index.ts, src/workspace-tools.ts, tests/claude-provider.test.ts,
+          tests/library-api.test.ts, tests/live/claude-live.mjs, tests/workspace-tools.test.ts and the records under
+          .docs/work-items/WI-0045/; nothing under src/cli/ and not src/cli.ts. Under tests/, the changed existing
+          assertions are the re-pinned line of tests/claude-provider.test.ts and the three pinned-list entries of
+          tests/library-api.test.ts. STATE validate and sdlc hook precommit testCase are run before the commit and
+          reported in the commit message. The guard log of FAKE_CLAUDE_GUARD_LOG was not set in this run.'
     limitations:
     - The live check was not run (it starts the real claude CLI); its use of the module is proven from its source
       and node --check only. It now offers the model all four tools while its unchanged system prompt names read_file
       and write_file only.
-    - Rework round 2 is incomplete until two requests are decided. FIND-001 needs the three new names in
-      PINNED_ROOT_EXPORTS of tests/library-api.test.ts, outside ownedPaths (scope request); with only the README tier
-      added, WI-0051-10000000_TC-ROOT-EXPORTS-PINNED, TC-PIN-DETECTS-DRIFT and TC-LIBRARY-API-DOCS fail on the
-      rebased branch. FIND-002 needs an amendment of WI-0045_REQ_004_AC_001 to scope its second clause to valid UTF-8.
     - A file that is not valid UTF-8 can be returned cut with truncated true although it is not longer than maxReadBytes
-      (three 0xFF bytes under a cap of 5 decode to nine bytes of U+FFFD). This keeps content within the cap (WI-0045_REQ_004,
-      Buffer.byteLength in TC-READ-CAP) and departs from the literal second clause of WI-0045_REQ_004_AC_001, which
-      says a file at or under the cap returns its whole text with truncated false; that clause holds for UTF-8 files.
+      (three 0xFF bytes under a cap of 5 decode to nine bytes of U+FFFD). The approved amendment of WI-0045_REQ_004_AC_001
+      scopes the whole-text clause to valid UTF-8 and states this behavior, so the code and TC-READ-NON-UTF8 meet the
+      criterion as it now reads.
     - The sandbox checks paths when a call runs. Another process changing the workspace during a call, and a hard
       link in the workspace to a file outside it, are not guarded against.
     - '".." is applied to the path text before symlinks are looked up, so dir-link/../name means name in the root.'
@@ -436,8 +445,6 @@ task:
       leave a partial file.
     - 'The invoker ignores the abort signal of the invocation context: a call that is queued behind another still
       runs after a cancellation, as it would have in the completion loop, which starts a batch all at once.'
-    - If WI-0051 lands first, createWorkspaceTools and its two types must be added to the pinned export list of tests/library-api.test.ts
-      and a tier of the README "Library API" section.
     - The task intent and the strategy summary say eleven marked tests; six cases were added during implementation,
       making seventeen.
     - Evidence is local and provider-free, on Linux.
