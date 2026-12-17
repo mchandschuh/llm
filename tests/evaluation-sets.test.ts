@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import { main } from '../src/cli.js';
+import { runRecordVersion } from '../src/schema.js';
 import { gradeContent } from '../src/eval.js';
 import { RunStoreFactory, type RunStore } from '../src/run-store.js';
 import type { RunRecord } from '../src/run-record.js';
@@ -324,7 +325,10 @@ test('WI-0040-10000000_TC-GRADERS equals, subset and schema grade the returned c
 
 // SDLC-TEST-CASE: WI-0040-10000000_TC-RUNS-AND-SIGNALS
 test('WI-0040-10000000_TC-RUNS-AND-SIGNALS llm eval runs each chosen case against each chosen variant in order, as recorded runs that share one evaluation ID, each with one eval.pass signal', async () => {
-  const run1 = await compiledSchema('schemas/run-record/v1/run-record.schema.json');
+  const runRecordSchemas = {
+    v1: await compiledSchema('schemas/run-record/v1/run-record.schema.json'),
+    v2: await compiledSchema('schemas/run-record/v2/run-record.schema.json'),
+  };
   const signalSchema = await compiledSchema('schemas/signal/v1/signal.schema.json');
   await withEvaluation({ report: REPORT }, [OK], async ({ store, invocations }) => {
     const seeded = await run([...SEED]);
@@ -345,7 +349,9 @@ test('WI-0040-10000000_TC-RUNS-AND-SIGNALS llm eval runs each chosen case agains
       const record = first[index]!;
       assert.equal(record.requestName, 'report');
       assert.equal(record.variant?.name, variant);
-      assert.equal(run1.validate(record), true, JSON.stringify(run1.validate.errors));
+      // A record is validated against the run-record version its own schema names: a run against a named variant is v2.
+      const recordSchema = runRecordSchemas[runRecordVersion(record)];
+      assert.equal(recordSchema.validate(record), true, JSON.stringify(recordSchema.validate.errors));
       const passes = (await signals(store, record.runId)).filter((signal) => signal.metric === 'eval.pass');
       assert.equal(passes.length, 1);
       assert.equal(signalSchema.validate(passes[0]), true, JSON.stringify(signalSchema.validate.errors));
