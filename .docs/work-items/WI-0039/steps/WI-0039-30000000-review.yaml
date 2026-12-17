@@ -59,7 +59,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -125,4 +125,84 @@ task:
         ref: .docs/work-items/WI-0039/steps/WI-0039-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 1 review of branch tip 1721520 (merge base master 157b1e7; git merge-tree of master and the branch reports no conflict). Accepted: every requirement and acceptance criterion of WI-0039 is met by the code and no high finding was found. The configured gates, run through gate-run, exit 0: npm run typecheck, npm run build and npm test (348 tests, 348 passed, 0 failed; the twelve WI-0039-10000000 tests ran and passed; outputs in .claude/.scratch/WI-0039/reviewer-gate-*.txt). state validate and sdlc work-item validate report the work item valid, and sdlc work-item trace reports 31 rows, 0 gaps, 0 unresolved references. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. sdlc work-item amendments shows that the amends links of WI-0039 name requirements of WI-0033, WI-0038 and WI-0047 (complete) and that WI-0043 (planned, not complete) amends WI-0039_REQ_003 and WI-0039_REQ_006 without changing what is in force.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'request-variants/v2 is closed, requires policy (a oneOf of closed fixed and split branches) and keeps the v1 members; schema.ts picks the validator by the schema a document names, so a v1 file loads through the unchanged v1 path and selects as fixed (selectVariant treats an absent policy as fixed). readVariantsFile rejects a split that weights an undeclared variant or has only weights of 0 with CONFIGURATION_INVALID before any provider call (tests assert zero provider calls and zero fake-claude invocations). selectVariant in src/variant-selection.ts is pure: an explicit choice returns first, fixed returns the default, split maps SHA-256 of the seed text to a point in the total of the positive weights and walks them in declaration order, so weight 0 and unnamed variants are never returned. chooseRequestVariant is the one place that draws randomInt(2^32), and completeRequest, resolveRequestVariant (the dry-run) and llm req all go through loadRequest and chooseRequestVariant, each choosing once per call.'
+      evidenceRefs:
+      - WI-0039-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'withVariantChoice makes the record a run-record/v2 document only when digest, name and selection are all present, so a bundle without a variants file and a call that fails before a variant is chosen stay run-record/v1; the failure path (recordRejected) uses the same function. runRecordProblems and requestVariantsProblems validate against the version the document names, so the jsonl store appends, reads and iterates both versions and rejects a v2 selection outside the enum and a v1 record with selection; the invalid-line message keeps the v1 text for v1. llm variant promote locates the bundle as llm req does, reads and validates the file, checks the variant is declared, resolves both digests through resolveVariantDigest (no parameter construction, same variant inputs as the dry-run, compared in the test for a bundle with a required parameter) and only then writes the file member by member, replacing default and a v2 policy with fixed and leaving a v1 file without policy; every failure is a configuration_error with exit 1, nothing on stdout, and arguments.ts makes a wrong argument count exit 2. The command imports no run store module and the test compares a byte snapshot of the run store root.'
+      evidenceRefs:
+      - WI-0039-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0039-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'README.md (Selection policies subsection and the run record table), SKILL.md (usage line and paragraphs) and requests/README.md (the variants-file table row and the variants section only; requests/decisions.md is not in the diff) describe the policy, weights, explicit wins, variant.selection, run-record/v2, llm variant promote and variant-promotion/v1; the help prints the usage line. The diff changes only ownedPaths of the implementation task and .docs/work-items/WI-0039/ (checked by script: no path outside), and none of schemas/request-variants/v1, schemas/run-record/v1, schemas/variant, schemas/request, schemas/response, src/index.ts, tests/library-api.test.ts, src/complete.ts, the provider modules, summarize-command.ts, request-help.ts, tests/request-help.test.ts or src/variant.ts appears in the diff. The only change to an existing test is the named re-pin in tests/request-variants.test.ts (run-record/v2 schema for the report bundle and the selection member in the expected variant objects) with its marker and title unchanged; tests/request-directories.test.ts is unchanged and passes. The tests use temporary directories, a temporary HOME, the fake claude CLI under the guards, injected providers and recording stores. The operational case TC-SCOPE-AND-GATES has no marker and its gates were reproduced through gate-run.'
+      evidenceRefs:
+      - WI-0039-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0039-30000000_FIND-002'
+    findings:
+    - id: WI-0039-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. llm variant promote rewrites the variants file with a plain writeFile of the re-serialized JSON, not through a temporary file and a rename, so a crash during the write could leave a truncated file. The requirements ask for no atomic write, the file is a small hand-edited asset under version control, and the implementation result records the re-serialization as a limitation.'
+      requestedChange: 'Not pursued: low value for a local asset the user keeps in version control, and adding behavior beyond the request.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0039-20000000#result/implementation
+      evidenceRefs:
+      - WI-0039-20000000#result/implementation
+    - id: WI-0039-30000000_FIND-002
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments), so no merge-check result is recorded.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0039-20000000#result/implementation
+      evidenceRefs:
+      - WI-0039-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0039-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at 1721520 adds the three schemas, src/variant-selection.ts, src/cli/variant-command.ts and tests/variant-policies.test.ts, changes src/request-variants.ts, src/request.ts, src/run-record.ts, src/run-store.ts, src/schema.ts, src/cli.ts, src/cli/arguments.ts and src/cli/help.ts, re-pins one test of tests/request-variants.test.ts, edits README.md, SKILL.md and requests/README.md, and updates the task records and statuses.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0039-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Reviewer run through gate-run (output in .claude/.scratch/WI-0039/reviewer-gate-npm_test.txt): 348 tests, 348 passed, 0 failed; the twelve WI-0039-10000000 tests pass. typecheck and build exit 0. sdlc work-item trace: 31 rows, 0 gaps; every criterion is joined to a test case with one implementation entry and one marker, and the operational case TC-SCOPE-AND-GATES has a passed execution.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0039-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Mutation checks on temporary copies of HEAD outside the worktree: removing the explicit-choice line of selectVariant failed 4 of 12 WI-0039 tests (SELECTION-FUNCTION, POLICY-SELECTION, RECORD-SELECTION, PROMOTE); keeping the split policy unchanged in the promotion failed TC-PROMOTE; the unmutated tree passes. The implementer recorded 9 of 12 tests failing against unchanged master source, and the 3 schema tests failing without the new schema files.'
+    limitations:
+    - All evidence is local and provider-free; no real provider, claude CLI or network was used.
+    - The two mutation checks do not cover every test; the others were judged by reading their assertions against the code. The distribution bounds of the selection test were checked by reading, and the implementer recorded 8993 of 10000 for weights 90 and 10.
+    - No merge-check command is registered in this sdlc build.
+    - The branch is behind master (merge base 157b1e7, master be4d0d1) and the review is of the branch as it is; merge-tree shows no conflict, and gates must run again after a rebase.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider.
+    executionReceipt:
+      executionId: WI-0039-30000000_EXEC-REVIEW-1
+      status: succeeded
