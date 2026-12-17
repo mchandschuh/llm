@@ -55,7 +55,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -125,4 +125,103 @@ task:
       ref: .docs/work-items/WI-0041/steps/WI-0041-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: changes_requested
+    summary: 'Round 1 review of branch tip fd365ec (merge base fffe253 = master; two commits). One required finding: WI-0041_REQ_003 says the evaluator call is made "without a variant choice (so with its default variant)", but src/eval.ts passes the evaluator''s default variant by name, so the evaluator run record carries variant.selection "explicit" and the call is a variant choice. The code is the right behavior (a call without a name is subject to the WI-0039 policy, so under a split policy it would run a variant whose output schema checkEvaluators never checked, which would break WI-0041_REQ_002) and the requirement wording cannot be met literally without breaking REQ_002; the implementer recorded the departure but did not file STATE amend-request. No code change is needed: the fix is an amendment of the REQ_003 wording. Everything else holds: eval-case/v2 is closed and eval-case/v1 is unchanged; each case file is validated against the version it names; the evaluator check runs before the first provider call; each evaluator-graded case run that returns content gets one recorded evaluator run with parentRunId and no evaluationId, whose numeric score becomes eval.score (source evaluator, sourceId the evaluator run, no note); no eval.pass for such a case; the table counts case runs only; no evaluator request ships; README.md and SKILL.md describe the grader; no existing test file changed; the diff stays in the implementation ownedPaths and .docs/work-items/WI-0041/ and outside every forbiddenFileWrites. Gates through gate-run: [ -L node_modules ] || npm ci, npm run typecheck, npm run build exit 0; npm test 405 tests, 405 pass, 0 fail; STATE validate exit 0; sdlc work-item trace 17 rows, 0 gaps, 0 unresolved references.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'schemas/eval-case/v2/eval-case.schema.json ($id https://schemas.handschuh.dev/llm/eval-case/v2) differs from v1 only in the identifiers, the descriptions and the fourth closed grader (evaluator: request a non-empty string, parameters an object of closed mapping values from case with a non-empty parameter, or from output); it has 4 examples (one of each grader type, one evaluator mapping from case and from output) and 12 x-negativeExamples. eval-case/v1 is unchanged (empty protected-paths diff). loadEvalCases validates a file whose schema is the v2 identifier against v2 and every other file against v1 through the unchanged evalCaseProblems, so v1 messages are unchanged and a v1 file with an evaluator grader is a configuration_error naming the file. checkEvaluators runs after case loading and before the first completeRequest call; it locates the request in the configured directories (any of them), loads the output schema of the default variant (or the bundle), and requires type object, score in required, properties.score number or integer, and a string rationale when declared; each failure is a harness error naming the case file and the evaluator request. TC-EVALUATOR-CONFIG-ERRORS asserts exit 1, empty stdout, one configuration_error, zero fake-CLI invocations and an unchanged run-store snapshot for seven bad bundles, and that an integer-score evaluator in the other directory is run.'
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: unsatisfied
+      summary: 'The behavior holds: runEvaluator makes one completeEvaluatorRequest call after an evaluator-graded case run whose content is not null, before the next case run; the record carries parentRunId (also when the call rejects: judge status provider_error in TC-EVALUATOR-NO-SCORE) and no evaluationId; a finite numeric score is recorded through recordSignal as eval.score, source evaluator, sourceId the judge runId, no note; no eval.pass for the case, gradeContent returns 0 for the evaluator grader, and the table is computed from the case runs (tokens 45 and cost 0.75 are the two case runs only in TC-EVALUATOR-RUN-AND-SCORE); a rejected call and non-numeric content record nothing and the evaluation goes on; CompleteRequestOptions, completeRequest and src/index.ts are unchanged (completeEvaluatorRequest is internal). It is unsatisfied only against the literal wording of REQ_003, ''without a variant choice (so with its default variant)'': the evaluator is called with its default variant passed by name (src/eval.ts, variant: target.variant), so the judge record has variant.selection explicit (observed on a temporary export: {"name":"base","selection":"explicit"}). See FIND-001.'
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0041-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: git diff master...HEAD -- requests/ is empty and the protected-paths diff of TC-SCOPE-AND-GATES is empty (reviewer-scope-requests.txt, reviewer-scope-protected.txt, 0 bytes each); the only test file in the diff is the added tests/evaluator-requests.test.ts (reviewer-scope-tests.txt), so no existing test changed; changed paths are README.md, SKILL.md, schemas/eval-case/v2/eval-case.schema.json, src/eval.ts, src/request.ts, src/run-record.ts, the test file and records under .docs/work-items/WI-0041/ (reviewer-scope-names.txt), all inside the implementation ownedPaths (src/cli/eval-command.ts, also owned, is unchanged). README.md and SKILL.md contain every phrase of WI-0041_REQ_005_AC_001 and describe the grader as implemented. The tests run through main with the fake claude CLI, a temporary HOME, LLM_CONFIG and run-store root, and the repository's claude and run-store guards; they start no provider and read no user configuration. The gates pass.
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0041-30000000_FIND-002'
+    findings:
+    - id: WI-0041-30000000_FIND-001
+      severity: required
+      status: open
+      message: 'High. WI-0041_REQ_003 requires the evaluator call to be made "without a variant choice (so with its default variant)". src/eval.ts checkEvaluators reads the default variant name and runEvaluator passes it by name (variant: target.variant), which is a variant choice: the evaluator''s run record has variant.selection "explicit" (temporary export of HEAD running the TC-EVALUATOR-DEFAULT-VARIANT scenario printed {"digest":"6b95...","name":"base","selection":"explicit"}). The behavior is right: WI-0039_REQ_002 subjects a call without a name to the variants file policy, so under a split policy the literal wording would run a variant whose output schema was never checked, contradicting WI-0041_REQ_002; the wording cannot be met literally and also give the default variant. The implementer''s second commit says so ("amending the wording of WI-0041_REQ_003 is the remedy if the text must match") and the result lists it as a limitation, but no STATE amend-request was filed, so a requirement in force still states something the code does not do. TC-EVALUATOR-DEFAULT-VARIANT asserts variant.name only, not the selection.'
+      requestedChange: 'No code change. File STATE amend-request --work-item WI-0041 --target WI-0041_REQ_003 with a --text that keeps everything the request sentence asks and replaces "without a variant choice (so with its default variant)" by wording that matches the code: the call is made with the evaluator request''s default variant, passed by name when it has a variants file, so that a variants-file policy never selects another variant than the one whose output schema was checked (as WI-0040_REQ_003 got its default variant through WI-0040 FIND-004). Do not use --conflicts-with: the conflict is with WI-0039_REQ_002 as implemented, which WI-0041 does not amend; name WI-0039_REQ_002 in the reason. After the amendment is approved, the work item returns to review.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0041-20000000#result/implementation
+      - WI-0041#work-item.json#requirement/WI-0041_REQ_003
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    - id: WI-0041-30000000_FIND-002
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. README.md on this branch says llm fills parentRunId "only for the evaluator runs of llm eval ... and no other record carries either", and WI-0041_REQ_003 amends WI-0033_REQ_005 to say every other completeRequest record is written without it. WI-0049 (agent-child-runs, active, not complete) also sets parentRunId on the run-record/v2 round records of llm agent (WI-0049_REQ_001, whose own amends is of WI-0033_REQ_003). Neither work item is complete, so the one that lands second resolves it (SKILL.md section 6, Precedence): if WI-0041 lands first, WI-0049 amends its documentation and the WI-0033_REQ_005 wording to agree.'
+      requestedChange: 'Not pursued: no conflict exists on master yet; the precedence rule gives the work item that lands second the amendment, and a draft now would name a requirement that may change.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - README.md
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    - id: WI-0041-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'The implementer added the strategy case WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT, covered by COV-002 and COV-003 and marked once at tests/evaluator-requests.test.ts:477: it is justified (the negative case for the FIND-004 problem of WI-0040), in scope (WI-0041_REQ_002_AC_001 and WI-0041_REQ_003_AC_001) and covered. The strategy record also changed status from defined to awaiting-review, which is the process. This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments), so no merge-check result is recorded. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0041-20000000#result/implementation
+      evidenceRefs:
+      - WI-0041-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0041-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD (tip fd365ec, merge base fffe253): 9 files, 1341 insertions and 35 deletions; adds schemas/eval-case/v2/eval-case.schema.json and tests/evaluator-requests.test.ts; changes README.md, SKILL.md, src/eval.ts, src/request.ts, src/run-record.ts and the strategy and implementation records. The protected-paths, requests/ and tests/ scope commands of TC-SCOPE-AND-GATES were rerun (.claude/.scratch/WI-0041/reviewer-scope-requests.txt, reviewer-scope-protected.txt: 0 bytes; reviewer-scope-tests.txt; reviewer-scope-names.txt).'
+    - id: EVID-002
+      kind: test
+      ref: WI-0041-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Through STATE gate-run on fd365ec: [ -L node_modules ] || npm ci, npm run typecheck and npm run build exit 0; npm test exit 0 with 405 tests, 405 pass, 0 fail, the six WI-0041-10000000 tests among them (.claude/.scratch/WI-0041/reviewer-suite.txt); STATE validate exit 0 (reviewer-validate.txt, valid true); sdlc work-item trace: 17 rows, 0 gaps, 0 unresolved references, every executable case with one implementation entry and one marker, and TC-SCOPE-AND-GATES operational with a passed EXEC-GATES.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0041-20000000#result/implementation
+      source: agent
+      tier: cli-audit
+      claim: 'Mutation check on a temporary export of HEAD (.claude/.scratch/WI-0041/reviewer-mut, removed afterwards): returning true from the rationale check of yieldsScore and setting sourceId to the evaluated run ID made TC-EVALUATOR-RUN-AND-SCORE (sourceId assertion) and TC-EVALUATOR-CONFIG-ERRORS (bad-numrationale) fail while the other four tests passed (4 pass, 2 fail); the unmutated export passes 6 of 6. The implementer''s recorded fail-before runs (all 6 tests fail on an export of master; the by-name default line removed fails only TC-EVALUATOR-DEFAULT-VARIANT) are consistent with the code.'
+    - id: EVID-004
+      kind: command
+      ref: WI-0041-20000000#result/implementation
+      source: agent
+      tier: cli-audit
+      claim: 'Reproduction of FIND-001: the TC-EVALUATOR-DEFAULT-VARIANT scenario on a temporary export of HEAD with a console.log of judge.variant added to the test printed {"digest":"6b95e33748db7a1985b8a98959768b27b0f2338c8cfe96f29a2121c07dae0291","name":"base","selection":"explicit"}. sdlc work-item amendments for WI-0041, WI-0040, WI-0036, WI-0033 and WI-0038 show the amends of WI-0041 as declared; WI-0033 also lists WI-0049_REQ_001 amending WI-0033_REQ_003 (FIND-002).'
+    limitations:
+    - All evidence is local and provider-free; the fake claude CLI stands in for the provider and for the judge, so no real LLM judge was run.
+    - The mutation check covers two mutations; the other assertions were judged by reading them against the code.
+    - This sdlc build registers no work-item merge-check command, so no merge-check result is recorded.
+    - The amendments of WI-0049 were read from the amendments output of WI-0033 and from WI-0049 work-item.json on its branch; whether WI-0049 changes run-record.ts or the README sentence about parentRunId was not checked in its code.
+    - The review was made on branch tip fd365ec with master at fffe253; master may move before the work item is reviewed again.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider or LLM judge.
+    executionReceipt:
+      executionId: WI-0041-30000000_EXEC-REVIEW-1
+      status: succeeded
