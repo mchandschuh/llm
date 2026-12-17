@@ -1,0 +1,257 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0040",
+  "status": "planned",
+  "title": "Evaluation sets: llm eval with deterministic graders",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Let a request ship fixed evaluation cases and run them. A request bundle may hold `<request-name>.eval/<case-id>.json` files, each validated by the new schema eval-case/v1 (schemas/eval-case/v1): the request parameters of the case and one deterministic grader, exact JSON equality (`equals`), JSON subset match (`subset`) or a JSON Schema the output must satisfy (`schema`). `llm eval <request> [--variant <v>]... [--case <id>]...` runs each chosen case against each chosen variant (default: the variant the variants file names as default) as ordinary recorded `completeRequest` runs whose run records carry one new `evaluationId` per invocation, records on each run that returns one signal `eval.pass` (0 or 1, source `deterministic`), prints a per-variant table (cases, passed, rate, tokens, cost, latency) and exits non-zero only on harness errors, not on failing cases. README.md, SKILL.md and `llm --help` describe it; tests use the fake claude CLI.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0040-evaluation-sets",
+      "created": false,
+      "rationale": "Isolates the eval-case schema, the case loader and graders, the `llm eval` command, the evaluation ID on run records, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision concept \"Evaluation set\": a request ships fixed cases; offline comparison and live monitoring use the same data.\n\n- A request bundle may include cases (e.g. `<name>.eval/<case>.json`, schema in schemas/eval-case/v1): parameters\n  plus a grader. Deterministic graders only in this item: exact JSON equality, JSON subset match, and a JSON Schema\n  the output must satisfy.\n- `llm eval <request> [--variant <v>]... [--case <id>]...` runs each case against each chosen variant (default: the\n  default variant) as ordinary recorded runs tagged with an evaluation ID, and records a signal per grader\n  (`eval.pass` 0/1, source `deterministic`).\n- Prints a per-variant table (pass count, rate, tokens, cost, latency) and exits non-zero only on harness errors,\n  not on failing cases. Tests use the fake claude CLI.\n\nDepends on: WI-0036 (grades are signals); WI-0038 (cases run against named variants).\nUnblocks: WI-0041.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "22fcd7d8e2ce8c44bcf840260e93265367aa4c1c36f260d2a7de34de86d3de34"
+  },
+  "dependsOn": [
+    "WI-0036",
+    "WI-0038"
+  ],
+  "scope": [
+    {
+      "name": "eval-case-schema",
+      "description": "The new schema schemas/eval-case/v1/eval-case.schema.json and the loading and validation of the case files under `<request-name>.eval/`.",
+      "reason": "Request: \"A request bundle may include cases (e.g. `<name>.eval/<case>.json`, schema in schemas/eval-case/v1): parameters plus a grader.\""
+    },
+    {
+      "name": "deterministic-graders",
+      "description": "The three graders `equals`, `subset` and `schema` and the grade of a case run.",
+      "reason": "Request: \"Deterministic graders only in this item: exact JSON equality, JSON subset match, and a JSON Schema the output must satisfy.\""
+    },
+    {
+      "name": "eval-command",
+      "description": "Parsing, dispatching and running `llm eval` (src/cli/arguments.ts, src/cli.ts, the new src/eval.ts and src/cli/eval-command.ts), the evaluation ID on the run records of the case runs (src/request.ts and src/run-record.ts on an internal path), and the `eval.pass` signals recorded through recordSignal (WI-0036).",
+      "reason": "Request: \"`llm eval <request> [--variant <v>]... [--case <id>]...` runs each case against each chosen variant ... as ordinary recorded runs tagged with an evaluation ID, and records a signal per grader\"."
+    },
+    {
+      "name": "eval-output-and-exit",
+      "description": "The per-variant table on stdout and the exit statuses of `llm eval`.",
+      "reason": "Request: \"Prints a per-variant table (pass count, rate, tokens, cost, latency) and exits non-zero only on harness errors, not on failing cases.\""
+    },
+    {
+      "name": "documentation",
+      "description": "README.md, SKILL.md and the `llm eval` usage line of `llm --help` (src/cli/help.ts).",
+      "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked tests in the new file tests/evaluation-sets.test.ts, run through the fake claude CLI, and one recorded operational run of the gates.",
+      "reason": "Request: \"Tests use the fake claude CLI.\" The repository adds one test file per work item."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-evaluation-items",
+      "description": "Do not add evaluator requests or any other non-deterministic grader, a JSON or other machine-readable eval report, a library export of the evaluation, `llm runs` filtering by evaluation, parallel case runs, or variant selection policies.",
+      "reason": "Request: \"Deterministic graders only in this item\" and \"Unblocks: WI-0041\"; WI-0041 adds LLM-judge graders, WI-0034 and WI-0035 list and summarize runs, WI-0039 adds selection policies. A machine-readable report would be a new emitted shape the request does not ask for.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not change the run-record, signal, request-variants, variant, request or response schemas, the library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`) or the root exports; eval-case/v1 is a new file and the evaluation ID reaches the run record on an internal path.",
+      "reason": "Constraint: \"a changed shape is a new schema version\". run-record/v1 already defines the optional `evaluationId` (WI-0033_REQ_001) and signal/v1 the source `deterministic` (WI-0036_REQ_001). The request asks for a command, not new library API, and the root export list is pinned by tests/library-api.test.ts (WI-0051).",
+      "forbiddenFileWrites": [
+        "schemas/run-record/",
+        "schemas/signal/",
+        "schemas/request-variants/",
+        "schemas/variant/",
+        "schemas/request/",
+        "schemas/response/",
+        "src/index.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md, requests/decisions.md and the bundled request assets do not change: the request loader, `llm req` and `completeRequest` options and results are unchanged, and the `<request-name>.eval/` directory is read only by `llm eval`, so the loader keeps ignoring it as an unknown entry, as requests/README.md \"Request bundle layout\" already states (\"Unknown files are not implicitly loaded as request configuration\"). Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12).",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; README.md and SKILL.md document evaluation sets.",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Constraint: \"No new providers.\"",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write configuration, run records or signals in the user's HOME; they use tests/fixtures/fake-claude.mjs under the guard of tests/support/claude-guard.ts, WI-0033's run-store guard, and temporary directories.",
+      "reason": "Request: \"Tests use the fake claude CLI.\" Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master; storage is local by default and nothing is sent anywhere except to the chosen provider.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0040_REQ_001",
+        "name": "eval-cases",
+        "description": "A request bundle may contain the directory `<request-name>.eval/` in its bundle directory. Each file `<case-id>.json` directly in it is one evaluation case whose ID is the file name without `.json`, and it must validate against the new schema schemas/eval-case/v1/eval-case.schema.json (`$id` `https://schemas.handschuh.dev/llm/eval-case/v1`): a closed object with the required members `schema` (that identifier), `parameters` (a JSON object, the request parameters of the case) and `grader`, which is one closed object of three kinds: `{ \"type\": \"equals\", \"expected\": <any JSON value> }`, `{ \"type\": \"subset\", \"expected\": <any JSON value> }` or `{ \"type\": \"schema\", \"schema\": <JSON Schema object> }`.",
+        "reason": "Request: \"A request bundle may include cases (e.g. `<name>.eval/<case>.json`, schema in schemas/eval-case/v1): parameters plus a grader. Deterministic graders only in this item: exact JSON equality, JSON subset match, and a JSON Schema the output must satisfy.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_001_AC_001",
+            "description": "schemas/eval-case/v1/eval-case.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/eval-case/v1`, and its `examples`, among them one case of each grader type, validate; its `x-negativeExamples`, among them a case without `grader`, a grader of an unknown `type`, a case with a member the schema does not define, a case whose `parameters` is not an object, and a `schema` grader without `schema`, each fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0040_REQ_002",
+        "name": "deterministic-graders",
+        "description": "`llm eval` must grade the content that each case run returns: it parses the content as JSON, and content that is null or not JSON fails every grader. `equals` passes when the parsed output equals `expected` as JSON values: objects with the same member names, in any order, and equal members; arrays with equal elements in the same order; equal strings, numbers, booleans or null. `subset` passes when `expected` is an object and the output is an object that holds every member of `expected` with a value that passes `subset` against that member; when `expected` is not an object it passes as `equals` does. `schema` passes when the parsed output validates against the grader's `schema` with Ajv 2020. The grade of a case run is 1 when its grader passes and 0 otherwise.",
+        "reason": "Request: \"Deterministic graders only in this item: exact JSON equality, JSON subset match, and a JSON Schema the output must satisfy.\" and \"records a signal per grader (`eval.pass` 0/1 ...)\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_002_AC_001",
+            "description": "With the fake claude CLI returning, for each case, the content named here, `llm eval` records `eval.pass` 1 for: an `equals` case whose output has the expected members in another order; a `subset` case whose output has an extra top-level member and an extra member in a nested object; a `schema` case whose output satisfies the schema. It records `eval.pass` 0 for: an `equals` case whose output has one extra member; an `equals` case whose array elements are in another order; a `subset` case whose output lacks one expected member; a `subset` case whose output differs in one nested value; a `schema` case whose output violates the schema; and, for each of the three graders, content that is not JSON."
+          }
+        ]
+      },
+      {
+        "id": "WI-0040_REQ_003",
+        "name": "eval-runs-and-signals",
+        "description": "`llm eval <request> [--variant <v>]... [--case <id>]...` must run every chosen case against every chosen variant. The variants are those `--variant` names, in the order given, or, without `--variant`, the variant that the request's variants file (WI-0038) names as `default`, or the bundle as it is when it has no variants file. The cases are those `--case` names, or every case of the request, in ascending case-ID order. Each case run is one ordinary `completeRequest` call with the case's `parameters` and that variant, made one after another, variant by variant, and it is recorded as every completeRequest call is (WI-0033, WI-0036, WI-0038) in the configured run store. The run records of all case runs of one invocation carry the same `evaluationId`, a new ID for every invocation, and no other run record carries it. After each case run that returns, `llm eval` records one signal on that run's ID with metric `eval.pass`, the grade as its value and source `deterministic`, through `recordSignal` (WI-0036) in the same store. A case run that rejects counts as not passed and gets no `eval.pass` signal, because a completeRequest call that rejects returns no run ID. `eval` as the first argument always selects this command. The library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`) and the root exports are unchanged.",
+        "reason": "Request: \"`llm eval <request> [--variant <v>]... [--case <id>]...` runs each case against each chosen variant (default: the default variant) as ordinary recorded runs tagged with an evaluation ID, and records a signal per grader (`eval.pass` 0/1, source `deterministic`).\" run-record/v1 defines `evaluationId` for this (WI-0033_REQ_001).",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "The run records that the completeRequest calls of an `llm eval` invocation append also carry `evaluationId`, the ID of that invocation; every other completeRequest record is recorded as WI-0033_REQ_005 states, without `evaluationId`."
+          },
+          {
+            "ref": "WI-0036_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0036_REQ_005 ends \"llm defines no other metric name\". llm now also defines `eval.pass` (0 or 1, source `deterministic`), which `llm eval` records on each case run that returns; the two signals of WI-0036_REQ_005 and when they are recorded are unchanged."
+          },
+          {
+            "ref": "WI-0047_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0047_REQ_001 amends WI-0010_REQ_003_AC_002 and WI-0010_REQ_005_AC_002 so that continuation with every bare prompt other than `agent` is unchanged. The first argument `eval` now also names a command, as `summarize`, `req` and `agent` do, so `llm eval` without a request name is an eval usage error (exit 2) instead of a bare-prompt continuation with the prompt \"eval\" or the bare-continuation error; every other bare prompt is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_003_AC_001",
+            "description": "For a bundle with a variants file that declares `base` (the default) and `alt`, cases `a` and `b`, and an earlier `llm req` run in the same temporary run store: `llm eval <request> --variant alt --variant base` invokes the fake claude CLI exactly four times, for (alt, a), (alt, b), (base, a), (base, b) in that order, and adds exactly four run records, each with that `requestName`, the `variant.name` of its variant and one `evaluationId` shared by the four and absent from the earlier record; `readSignals` of each of the four run IDs holds exactly one `eval.pass` signal, with source `deterministic` and the grade of its case run as value. `llm eval <request>` without `--variant` runs only `base`, `llm eval <request> --case b` runs only case `b`, and each invocation's `evaluationId` differs from every other invocation's."
+          },
+          {
+            "id": "WI-0040_REQ_003_AC_002",
+            "description": "When the fake claude CLI fails one case run (a non-zero exit, so completeRequest rejects), `llm eval` still runs the remaining cases, exits 0, and records one `eval.pass` signal for each case run that returned and no `eval.pass` signal for the failed one, and the run record that the failed call appends carries the invocation's `evaluationId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0040_REQ_004",
+        "name": "eval-table-and-exit",
+        "description": "After the runs, `llm eval` must print on stdout the line `evaluation <evaluation-id>` and a table with the header `variant cases passed rate tokens cost latency_ms` and one row per chosen variant, in the order run, whose whitespace-separated cells are: the variant name (`default` for a bundle without a variants file); the number of its case runs; the number that passed; passed divided by cases, with two decimals; the sum of `usage.inputTokens` and `usage.outputTokens` over its case runs that returned (a missing count adds 0); the sum of the `cost.amount` of its returned case runs whose cost source is `reported`, printed as a plain decimal number without a currency (as `String(number)` prints it in JavaScript), or `unknown` when none is; and the mean `durationMs` of its returned case runs rounded to the nearest integer, or `-` when none returned. It exits 0 when every chosen case ran, whatever the grades. A harness error exits 1 and prints one JSON error object `{ status: \"configuration_error\", errors: [{ code, phase, message }] }` on stderr and no table. Harness errors are: a request that no configured request directory holds or that has no case; a case file that is not valid JSON, does not validate against eval-case/v1, or whose `schema` grader Ajv 2020 cannot compile (the message names the file); a `--case` that names no case of the request (the message names it); a `--variant` the request does not declare (the configuration_error of WI-0038); each found before any provider call or run record; and a run record or `eval.pass` signal that cannot be written (completeRequest returns a store error, or recordSignal rejects), which stops the evaluation at that case. A missing request name, a `--variant` or `--case` without a value, and an unknown option are usage errors (exit 2) that run nothing.",
+        "reason": "Request: \"Prints a per-variant table (pass count, rate, tokens, cost, latency) and exits non-zero only on harness errors, not on failing cases.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_004_AC_001",
+            "description": "For the evaluation of WI-0040_REQ_003_AC_002 with the fake claude CLI reporting token usage and `total_cost_usd` for the runs of one variant and no cost for the other, stdout is the line `evaluation <id>`, where `<id>` is the `evaluationId` of the run records, the header line, and one row per variant in the order run, whose cells equal: the variant name; its case count; its passed count; passed divided by cases with two decimals; the sum of input and output tokens of its returned runs; the sum of their reported costs as a plain decimal number without a currency, or `unknown` for the variant without a reported cost; and the rounded mean `durationMs` of the run records of its returned runs."
+          },
+          {
+            "id": "WI-0040_REQ_004_AC_002",
+            "description": "Each of these exits 1 with nothing on stdout and, on stderr, one JSON object with `status` `configuration_error`: a request name no configured directory holds; a request without an `.eval` directory; a case file that is not JSON (the message names the file); a case file with an undefined member; a `schema` grader whose schema does not compile; `--case missing` (the message names `missing`); and `--variant missing`. None of them invokes the fake claude CLI or adds a run record or signal. With a run-store root that cannot be written, `llm eval` exits 1 with a JSON error on stderr and prints no table. `llm eval` without a request name, `--variant` and `--case` without a value, and an unknown option each exit 2 and invoke the fake claude CLI zero times."
+          }
+        ]
+      },
+      {
+        "id": "WI-0040_REQ_005",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: evaluation cases under `<request-name>.eval/` and their schema schemas/eval-case/v1/eval-case.schema.json; the graders `equals`, `subset` and `schema`; `llm eval` with its usage line, the default variant and case selection, the evaluation ID in the run records (`evaluationId`), the `eval.pass` signal with source `deterministic`, the table columns and the exit statuses. `llm --help` prints the usage line `llm eval <request> [--variant <v>]... [--case <id>]...`.",
+        "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" requests/README.md is not changed (non-goal request-contract-records).",
+        "amends": [
+          {
+            "ref": "WI-0036_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0036_REQ_006 has README.md and SKILL.md say that llm defines only `llm.schema_valid` and `llm.parameters_valid`. They now also name `eval.pass`, which `llm eval` records; the rest of what WI-0036_REQ_006 documents is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each contain `.eval/`, `schemas/eval-case/v1/eval-case.schema.json`, `equals`, `subset`, the line `llm eval <request> [--variant <v>]... [--case <id>]...`, `evaluationId`, `eval.pass`, `deterministic`, `latency_ms` and `harness error`; and the output of `llm --help` contains that `llm eval` usage line."
+          }
+        ]
+      },
+      {
+        "id": "WI-0040_REQ_006",
+        "name": "existing-behavior-and-gates",
+        "description": "Apart from the `llm eval` command, the `evaluationId` of its run records and its `eval.pass` signals, loading, listing, dry-running and completing requests, `complete`, `llm feedback` and the rest of the CLI keep their results, output, records and exit statuses; a bundle with a `<request-name>.eval/` directory behaves for them exactly as without it; the schemas other than the new eval-case/v1, requests/ and the root exports are unchanged; and the existing test suite passes with no existing assertion changed.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged; the request adds a command and an optional bundle directory.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0040_REQ_006_AC_001",
+            "description": "For a bundle with a `<request-name>.eval/` directory holding a valid and an invalid case file, `llm req -h` lists the request, `llm req <name> --dry-run` prints the same document as for the same bundle without the directory, and `llm req <name>` with the fake claude CLI exits 0 and invokes it once, as without the directory."
+          },
+          {
+            "id": "WI-0040_REQ_006_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0040/; schemas/run-record/, schemas/signal/, schemas/request-variants/, schemas/variant/, schemas/request/, schemas/response/, requests/, src/index.ts and the provider modules are unchanged; and no assertion of an existing test changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0040/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an optional request-bundle directory with a new schema, a new `llm eval` command, the metric `eval.pass` and the use of the existing optional `evaluationId` of run-record/v1. Existing commands, schemas and library API are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
