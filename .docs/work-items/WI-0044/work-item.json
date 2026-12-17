@@ -1,0 +1,247 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0044",
+  "status": "planned",
+  "title": "Export runs and signals for external optimizers",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let an external optimizer read what llm recorded. A new closed schema, run-export/v1 (schemas/run-export/v1), defines one export line: an envelope of kind `run` holding a run-record/v1 record or of kind `signal` holding a signal/v1 signal. `llm runs export [the filters of llm runs] [--output <file>]` selects runs with the `selectRuns` filter of `llm runs` and writes, as JSON lines on stdout or into the `--output` file, each selected run followed by its signals, in a stable order (newest first, ties by run ID), reading the store only. README.md documents the format and how an optimizer outside llm proposes a variant by writing the request's variants file as configuration; SKILL.md and the help describe the command.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0044-runs-export",
+      "created": false,
+      "rationale": "Isolates the run-export schema, the llm runs export command, its help, documentation and tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Export\": runs and signals as JSON lines with a published schema, so an external optimizer can read them.\nOptimizers live outside llm.\n\n- `llm runs export [same filters as llm runs] [--output <file>]` writes JSON lines, each a schema-versioned\n  envelope of either a run record or a signal (schemas/run-export/v1 referencing run-record and signal schemas).\n- Export is stable-ordered and read-only. README documents the format and how an optimizer proposes a variant\n  (by writing a variants file, as configuration).\n\nDepends on: WI-0036 (exports signals beside runs); WI-0034 (reuses its filter function and the `llm runs` command).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "e794c77895bb2bee56996fd93d5d1fab7f610a58405cea19feeac1c17d7899b2"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0034",
+    "WI-0036",
+    "WI-0038"
+  ],
+  "scope": [
+    {
+      "name": "run-export-schema",
+      "description": "Add schemas/run-export/v1/run-export.schema.json, the envelope of one export line referencing run-record/v1 and signal/v1.",
+      "reason": "Request: \"each a schema-versioned envelope of either a run record or a signal (schemas/run-export/v1 referencing run-record and signal schemas).\""
+    },
+    {
+      "name": "export-command",
+      "description": "Add `llm runs export` with the filter options of `llm runs` and `--output <file>`, its argument parsing, command module and routing, in a stable order and reading the store only.",
+      "reason": "Request: \"`llm runs export [same filters as llm runs] [--output <file>]` writes JSON lines\" and \"Export is stable-ordered and read-only.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Document the command and the format in README.md (with how an optimizer proposes a variant through the variants file), SKILL.md and the help of `llm -h` and `llm runs -h`.",
+      "reason": "Request: \"README documents the format and how an optimizer proposes a variant (by writing a variants file, as configuration).\" and the constraint that README.md and SKILL.md describe behavior as implemented."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-optimizer",
+      "description": "Do not add an optimizer, an import or write-back command, a command that writes or changes variants files, or any consumer domain logic: llm exports; an optimizer outside llm proposes variants by writing the variants file itself.",
+      "reason": "Request: \"Optimizers live outside llm.\" and \"No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\"",
+      "forbiddenFileWrites": [
+        "src/request-variants.ts",
+        "src/request.ts",
+        "src/request-directory.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "contracts-unchanged",
+      "description": "Do not change run-record/v1, signal/v1, request-variants/v1, variant/v1 or variant/v2, the request or response schemas, recording, the run store or selectRuns, and add no root library export: the only new shape is run-export/v1.",
+      "reason": "Constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" The request asks for a CLI export, not a library function; WI-0033, WI-0034, WI-0036 and WI-0038 own the shapes the export carries.",
+      "forbiddenFileWrites": [
+        "schemas/run-record/",
+        "schemas/signal/",
+        "schemas/request-variants/",
+        "schemas/variant/",
+        "schemas/request/",
+        "schemas/response/",
+        "src/run-store.ts",
+        "src/run-store-config.ts",
+        "src/run-record.ts",
+        "src/run-filter.ts",
+        "src/signal.ts",
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/index.ts",
+        "src/types.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "read-only",
+      "description": "Do not write, edit, delete or prune run records or signals, create the run store root, or send anything anywhere: `llm runs export` reads the local store and writes only stdout or the `--output` file.",
+      "reason": "Request: \"Export is stable-ordered and read-only.\" and \"Storage is local by default; nothing is sent anywhere except to the chosen provider.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "Do not change requests/README.md, requests/decisions.md or the bundled request assets, and do not change the `llm req` usage lines, src/cli/request-help.ts or tests/request-help.test.ts.",
+      "reason": "The export changes no request-bundle behavior, and requests/README.md needs explicit human operator confirmation before it is modified (requests/decisions.md D12).",
+      "forbiddenFileWrites": [
+        "requests/",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "tests-offline",
+      "description": "Tests never start the real claude CLI or reach a provider or the network, and never read or write run records, signals or configuration in the user's HOME; they use temporary run store roots.",
+      "reason": "Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0044_REQ_001",
+        "name": "run-export-schema",
+        "description": "schemas/run-export/v1/run-export.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-export/v1` of one export line: a JSON object with `schema` (that identifier) and `kind`, which is `run` or `signal`. An envelope of kind `run` has the member `run`, one run record, by `$ref` to `https://schemas.handschuh.dev/llm/run-record/v1` (WI-0033), and no `signal`; an envelope of kind `signal` has the member `signal`, one signal, by `$ref` to `https://schemas.handschuh.dev/llm/signal/v1` (WI-0036), and no `run`; no other member is allowed. Its `examples` hold one envelope of each kind, and its `x-negativeExamples` hold envelopes the schema rejects, as variant/v1 and agent-run/v1 do.",
+        "reason": "Request: \"each a schema-versioned envelope of either a run record or a signal (schemas/run-export/v1 referencing run-record and signal schemas).\" and \"runs and signals as JSON lines with a published schema\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_001_AC_001",
+            "description": "With schemas/run-record/v1/run-record.schema.json and schemas/signal/v1/signal.schema.json added to Ajv 2020 with ajv-formats, schemas/run-export/v1/run-export.schema.json compiles, its `$id` is `https://schemas.handschuh.dev/llm/run-export/v1`, every entry of its `examples` validates (one of kind `run`, one of kind `signal`), every entry of its `x-negativeExamples` fails, and an envelope of kind `run` holding a valid run record and one of kind `signal` holding a valid signal validate."
+          },
+          {
+            "id": "WI-0044_REQ_001_AC_002",
+            "description": "run-export/v1 rejects an envelope without `schema`, without `kind`, with another `schema` identifier, with `kind` `trace`, of kind `run` without `run` or with a `signal` member besides `run`, of kind `signal` whose `signal` is a run record, with a member the schema does not define, of kind `run` whose run record lacks `usage`, and of kind `signal` whose signal has the string value `\"1\"`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0044_REQ_002",
+        "name": "export-command",
+        "description": "`llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]` must export the runs that `llm runs` lists for the same filter options, selected from the configured run store through `selectRuns` (WI-0034), with every filter option taken, parsed and refused as `llm runs` takes, parses and refuses it. It writes JSON lines, one run-export/v1 envelope per line: for each selected run an envelope of kind `run` whose `run` is the record as stored, followed directly by one envelope of kind `signal` for each signal the store's `readSignals` (WI-0036) resolves for that run ID, `signal` being the signal as stored, in the order `readSignals` resolves them. A store that does not implement `readSignals` contributes run envelopes only. Without `--output` the lines go to stdout; `--output <file>` (also `--output=<file>`) writes them to that file instead, replacing any content it had, and writes nothing to stdout. When no run matches, the output is empty. The exit status is 0. `export` as the argument directly after `runs` selects this command.",
+        "reason": "Request: \"`llm runs export [same filters as llm runs] [--output <file>]` writes JSON lines, each a schema-versioned envelope of either a run record or a signal\" and \"Depends on: WI-0036 (exports signals beside runs); WI-0034 (reuses its filter function and the `llm runs` command).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_002_AC_001",
+            "description": "With three runs of distinct start times in a temporary store, two signals recorded for the newest and one for the oldest, `llm runs export` exits 0 with nothing on stderr and prints six lines, each a JSON object that validates against run-export/v1: for each run, newest first, the envelope of kind `run` whose `run` deep-equals the stored record, directly followed by envelopes of kind `signal` that deep-equal, in order, the signals `readSignals` resolves for that run. With a store type registered through `RunStoreFactory.register` that implements only `append`, `read` and `iterate` and holds the same runs, selected with `LLM_RUN_STORE`, it prints the three run envelopes alone and exits 0."
+          },
+          {
+            "id": "WI-0044_REQ_002_AC_002",
+            "description": "Over records of distinct start times with signals for several runs, for each of `--request`, `--variant` (a digest and a name), `--model`, `--provider`, `--status`, `--tag` given twice, `--since` and `--until` (an ISO timestamp and `24h`), `--limit 2`, and `--model` together with `--status`, one of them in its `--option=value` form, the `run` members of the exported run envelopes equal, in order, the records that `llm runs --format=jsonl` prints with the same options, and the export holds signal envelopes only for those runs."
+          },
+          {
+            "id": "WI-0044_REQ_002_AC_003",
+            "description": "`llm runs export --output <file>` and `llm runs export --output=<file>` exit 0 with nothing on stdout and leave in the file exactly the bytes that `llm runs export` prints on stdout for the same store, replacing a file that held other content; with a filter that matches no run, `llm runs export` prints nothing and `--output <file>` leaves an empty file, both with exit status 0."
+          }
+        ]
+      },
+      {
+        "id": "WI-0044_REQ_003",
+        "name": "stable-order",
+        "description": "The export must be stable-ordered: run envelopes in descending `startedAt`, runs with an equal `startedAt` in ascending `runId` order (comparing UTF-16 code units), whatever order the store yields them in; `--limit <n>` exports the first n runs of that order; each run envelope is directly followed by its own signal envelopes in recorded order. Two exports of an unchanged store with the same options produce byte-identical output.",
+        "reason": "Request: \"Export is stable-ordered\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_003_AC_001",
+            "description": "Over a store holding three records with one equal `startedAt`, appended in descending `runId` order, and a fourth record with a later `startedAt`, each with one signal, `llm runs export` exports the fourth run first and then the three in ascending `runId` order, each run envelope directly followed by its signal envelope; `llm runs export --limit 2` exports the fourth run and the lowest `runId` of the three; and two invocations of `llm runs export` print byte-identical output."
+          }
+        ]
+      },
+      {
+        "id": "WI-0044_REQ_004",
+        "name": "read-only-and-failures",
+        "description": "`llm runs export` must only read the run store, which it resolves as `llm runs` resolves it: it appends no record or signal, creates no file or directory under the store root (a root that does not exist stays absent and exports nothing), and changes no byte of a store file; the only file it writes is the `--output` file. A usage error, that is an argument `llm runs` refuses as a usage error, `--format`, `--output` without a value or given twice, or a further argument, prints the JSON usage-error envelope on stderr, prints nothing on stdout, creates no `--output` file and exits 2. A store that cannot be resolved prints the envelope `llm runs` prints for it (status `configuration_error`, code `CONFIGURATION_INVALID`, phase `configuration`), creates no `--output` file and exits 1. An `--output` file that cannot be written prints the JSON error envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, phase `source-resolution` and a message that names the file, prints nothing on stdout and exits 1. Each invalid run-record line the store reports, and each run whose signals `readSignals` cannot read, is written to stderr in a line that names the file and the line number the store reports; every other run and signal is still exported, the run whose signals cannot be read without signal envelopes, and the exit status is 1.",
+        "reason": "Request: \"Export is stable-ordered and read-only.\" The failure cases are the ones the command implies: refused arguments, an unresolvable store, an unwritable `--output` file and unreadable store lines, which WI-0033 and WI-0036 report and `llm runs` (WI-0034_REQ_002, WI-0034_REQ_004) already reports this way.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_004_AC_001",
+            "description": "After `llm runs export` with every filter option, `llm runs export --output <file>` and `llm runs export` without options, against a store root that holds records and signals, every file under the root has the same names and the same bytes as before; against a store root that does not exist, `llm runs export` exits 0 with nothing on stdout and the root still does not exist."
+          },
+          {
+            "id": "WI-0044_REQ_004_AC_002",
+            "description": "`llm runs export --format=jsonl`, `--bogus`, `--limit 0`, `--since yesterday`, `--tag novalue`, `--output` without a value, `--output a.jsonl --output b.jsonl` and `llm runs export extra`, each given an `--output` path where it has none, exit 2 with a JSON usage-error envelope on stderr (status `input_invalid`, code `REQUEST_INVALID`), nothing on stdout and no file at any `--output` path given."
+          },
+          {
+            "id": "WI-0044_REQ_004_AC_003",
+            "description": "With a relative `LLM_RUN_STORE_ROOT`, `llm runs export --output <file>` exits 1 with the envelope `configuration_error`, `CONFIGURATION_INVALID`, `configuration` on stderr, nothing on stdout and no file at the path; `llm runs export --output <path of an existing directory>` exits 1 with nothing on stdout and the envelope `configuration_error`, `SOURCE_RESOLUTION_FAILED`, `source-resolution` whose message contains the path; and with one invalid run-record line and one invalid signal line holding the run ID of a valid run, beside valid records and signals, `llm runs export` writes to stderr lines that name each of the two files with its line number, exports every valid run and every signal of the other runs, exports the run of the invalid signal line without signal envelopes, and exits 1."
+          }
+        ]
+      },
+      {
+        "id": "WI-0044_REQ_005",
+        "name": "documentation",
+        "description": "README.md must document the export: `llm runs export` with its options and exit statuses, the format (JSON lines of run-export/v1 envelopes, schemas/run-export/v1/run-export.schema.json, the kinds `run` and `signal` holding run-record/v1 records and signal/v1 signals), the order, and that it only reads the store; and how an external optimizer proposes a variant: llm contains no optimizer, and an optimizer that reads the export proposes a variant by writing it into the request bundle's `<request-name>.variants.json` (schemas/request-variants/v1/request-variants.schema.json, WI-0038) as configuration, which `llm req <request-name> --variant <variant>` runs and whose `variant.name` and `variant.digest` the run records of later exports carry. SKILL.md describes `llm runs export`, its options and its format. `llm -h` prints a usage line that starts with `llm runs export`, and `llm runs -h` names `llm runs export` and `--output`.",
+        "reason": "Request: \"README documents the format and how an optimizer proposes a variant (by writing a variants file, as configuration).\" and the constraint \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The help lines follow WI-0034_REQ_005, where `llm -h` lists every runs command and `llm runs -h` documents them.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each contain `llm runs export`, `--output` and `schemas/run-export/v1/run-export.schema.json`, and describe the two envelope kinds, the order and the read-only use; README.md also contains `variants.json`, `schemas/request-variants/v1/request-variants.schema.json` and `--variant` in a passage that says an optimizer outside llm proposes a variant by writing the variants file as configuration, and every statement of both passages matches the implemented behavior."
+          },
+          {
+            "id": "WI-0044_REQ_005_AC_002",
+            "description": "`llm -h` prints a usage line that starts with `llm runs export` and keeps every existing usage line; `llm runs -h` and `llm runs --help` exit 0 with stdout that contains `llm runs export` and `--output` and nothing on stderr."
+          }
+        ]
+      },
+      {
+        "id": "WI-0044_REQ_006",
+        "name": "existing-behavior",
+        "description": "Apart from `export` directly after `runs`, which now selects `llm runs export` instead of being refused as a further argument, `llm runs`, `llm runs show`, the other commands, the library, the run store and the existing documentation passages keep their behavior; the existing test suite passes without a changed assertion.",
+        "reason": "Proportion rule: existing behavior is otherwise unchanged. The `export` subcommand amends WI-0034_REQ_002, which makes every further argument after `runs` a usage error.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0044_REQ_006_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0044/; schemas/run-record/, schemas/signal/, schemas/request-variants/, schemas/variant/, requests/, src/index.ts, src/types.ts, src/run-filter.ts and src/run-store.ts are unchanged; and the test diff removes no test or marker and changes no assertion of an existing test."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_002",
+            "kind": "amends",
+            "reason": "`export` as the argument directly after `runs` selects the `llm runs export` subcommand, as `show` selects `llm runs show`, instead of being refused as a further argument; every other further argument after `runs` stays a usage error."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0044/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the `llm runs export` command and the run-export/v1 schema. No existing command, option, schema or export changes incompatibly; `export` after `runs` was a usage error before.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
