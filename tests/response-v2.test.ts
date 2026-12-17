@@ -350,6 +350,23 @@ test('WI-0031-10000000_TC-COST-UNKNOWN cost is unknown when any provider call re
     assert.deepEqual(response.usage, usage, `${label} usage`);
     assert.deepEqual(response.cost, UNKNOWN_COST, `${label} cost`);
   }
+  // A report a provider returns is held to the same validity rule as one an error carries: an invalid member is left out and never fails the call.
+  const invalidReports: Array<readonly [string, Record<string, unknown>, Record<string, number>]> = [
+    ['negative count', { usage: { inputTokens: -1, outputTokens: 2 } }, { outputTokens: 2 }],
+    ['non-integer count', { usage: { inputTokens: 1.5, cacheReadTokens: 3 } }, { cacheReadTokens: 3 }],
+    ['non-numeric cost', { usage: { inputTokens: 4 }, cost: { amount: 'x', currency: 'USD' } }, { inputTokens: 4 }],
+    ['negative cost', { cost: { amount: -0.5, currency: 'USD' } }, {}],
+    ['empty model', { model: '', usage: { outputTokens: 7 } }, { outputTokens: 7 }],
+  ];
+  for (const [label, report, usage] of invalidReports) {
+    const response = await run([{ result: reply('{"ok":true}', report) }]);
+    assert.equal(response.status, 'success', label);
+    assert.deepEqual(response.errors, [], label);
+    assertV2(response, label);
+    assert.deepEqual(response.usage, usage, `${label} usage`);
+    assert.deepEqual(response.cost, UNKNOWN_COST, `${label} cost`);
+    assert.equal(response.model, 'sonnet', `${label} model`);
+  }
   const noCall = new ScriptedProvider([{ result: reply('unused') }]);
   const invalid = await complete({ ...ordinaryRequest(), unexpected: true }, { provider: noCall }) as unknown as Record<string, any>;
   assert.equal(invalid.status, 'input_invalid');

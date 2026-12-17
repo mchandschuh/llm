@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
 import { createProvider } from './providers.js';
 import { assertMatchesSchema, parseSchema, validateResponse } from './schema.js';
-import { boundedMessage, errorFromFailure, LlmFailure, reportOfError } from './errors.js';
+import { boundedMessage, errorFromFailure, LlmFailure, reportOfError, sanitizeReport } from './errors.js';
 import { normalizeRequest } from './normalize.js';
 import type { CompletionOptions, LlmAssistantMessage, LlmError, LlmOutput, LlmRequest, LlmResponse, LlmProvider, LlmToolMessage, LlmChatMessage, NormalizedRequest, ProviderCompletionRequest, ProviderCompletionResponse, ProviderReport, RunCost, RunFields, TokenUsage, ToolCall, ToolCalls, ToolResult } from './types.js';
 import { RESPONSE_SCHEMA } from './types.js';
@@ -36,8 +36,13 @@ export class RunContext {
     this.requestModel = model;
   }
 
-  /** Account for one provider call, whether it returned or threw: `report` is what it reported, if anything. */
-  record(report: ProviderReport | undefined): void {
+  /**
+   * Account for one provider call, whether it returned or threw: `reported` is what it reported, if anything.
+   * Every member goes through the validity rule of the provider report first (a non-negative integer count, a
+   * non-negative finite cost with a currency, a non-empty model), so an invalid member is left out and never fails the call.
+   */
+  record(reported: ProviderReport | undefined): void {
+    const report = sanitizeReport(reported);
     this.calls += 1;
     for (const key of USAGE_KEYS) {
       const value = report?.usage?.[key];
