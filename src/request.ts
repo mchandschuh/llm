@@ -241,6 +241,8 @@ interface RequestCallState {
   constructedParameters?: JsonObject;
   /** The evaluation the call belongs to; set only for the case runs of `llm eval`, never by a library caller. */
   evaluationId?: string;
+  /** The evaluated run; set only for the evaluator runs of `llm eval`, never by a library caller. */
+  parentRunId?: string;
 }
 
 /** The deterministic signals of a call, in recording order: `llm.parameters_valid` when it reached the parameters, then `llm.schema_valid`. */
@@ -271,12 +273,28 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
  * library API and `CompleteRequestOptions` are unchanged.
  */
 export async function completeEvaluationRequest(options: CompleteRequestOptions, evaluationId: string): Promise<CompleteRequestResult> {
-  return completeRequestOf(options, evaluationId);
+  return completeRequestOf(options, { evaluationId });
 }
 
-async function completeRequestOf(options: CompleteRequestOptions, evaluationId?: string): Promise<CompleteRequestResult> {
+/**
+ * One `completeRequest` call of an evaluator of `llm eval`: the same call, whose run record, a rejected call's included, carries
+ * `parentRunId`, the run ID of the case run it evaluates, and no `evaluationId`. An internal path of `llm eval`, not exported
+ * from the package root, so the library API and `CompleteRequestOptions` are unchanged.
+ */
+export async function completeEvaluatorRequest(options: CompleteRequestOptions, parentRunId: string): Promise<CompleteRequestResult> {
+  return completeRequestOf(options, { parentRunId });
+}
+
+async function completeRequestOf(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string } = {}): Promise<CompleteRequestResult> {
   const run = new RunContext();
-  const state: RequestCallState = { requestDirectory: null, providerCalled: false, parameters: 'none', schemaValid: null, ...(evaluationId === undefined ? {} : { evaluationId }) };
+  const state: RequestCallState = {
+    requestDirectory: null,
+    providerCalled: false,
+    parameters: 'none',
+    schemaValid: null,
+    ...(identity.evaluationId === undefined ? {} : { evaluationId: identity.evaluationId }),
+    ...(identity.parentRunId === undefined ? {} : { parentRunId: identity.parentRunId }),
+  };
   let result: ProviderCompletionResult;
   try {
     result = await delegate(options, run, state);
@@ -310,6 +328,7 @@ function recordIdentity(options: CompleteRequestOptions, state: RequestCallState
     requestDirectory: state.requestDirectory,
     ...(state.variantDigest === undefined ? {} : { variantDigest: state.variantDigest }),
     ...(state.evaluationId === undefined ? {} : { evaluationId: state.evaluationId }),
+    ...(state.parentRunId === undefined ? {} : { parentRunId: state.parentRunId }),
   };
 }
 

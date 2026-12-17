@@ -558,7 +558,7 @@ order appended), and the `jsonl` store keeps them in `<root>/signals/<YYYY-MM-DD
 apart from the run records, which a signal never changes. A store without these
 methods receives no signals.
 
-`llm` defines three metric names and records them itself, with the source
+`llm` defines four metric names and records them itself, three with the source
 `deterministic`. Two follow the run record: `llm.parameters_valid` (1 or 0) for
 every `completeRequest` call, `llm req` included, that reached the construction
 of its parameters, and `llm.schema_valid` (1 or 0) for every run whose record's
@@ -566,7 +566,9 @@ of its parameters, and `llm.schema_valid` (1 or 0) for every run whose record's
 schema now sets `schemaValid` by checking the returned content against the
 substituted schema. A failed signal append is reported like a failed record
 append: one added `SOURCE_RESOLUTION_FAILED` error, the result kept. The third,
-`eval.pass`, is recorded by `llm eval` on its case runs (see "Evaluation sets").
+`eval.pass`, is recorded by `llm eval` on its case runs (see "Evaluation sets"). The
+fourth, `eval.score`, is recorded by `llm eval` with the source `evaluator` and
+`sourceId` the evaluator run ID (see "The evaluator grader").
 
 ## Evaluation sets
 
@@ -591,7 +593,7 @@ order, else the `default` variant of the variants file, else the bundle as it is
 row `default`; the `--case` names, else every case in ascending case-ID order), one
 `completeRequest` call after another, recorded in the configured run store. The run
 records of one invocation, a failed run's included, carry one new `evaluationId`; a
-case run that returns gets one signal `eval.pass` (the grade, 0 or 1) with the source
+case run that returns and has a deterministic grader gets one signal `eval.pass` (the grade, 0 or 1) with the source
 `deterministic`, and one that rejects counts as not passed and gets none. It prints
 `evaluation <evaluation-id>` and a table with the columns
 `variant cases passed rate tokens cost latency_ms`, one row per variant in the order
@@ -600,10 +602,54 @@ input plus output tokens, the sum of the reported costs as a plain number or
 `unknown`, and the mean `durationMs` of the runs that returned, rounded, or `-`. It
 exits 0 whenever every chosen case ran, failing cases included. A harness error (no
 such request, a request without cases, an invalid case file or a `schema` grader that
-does not compile, an unknown `--case` or `--variant`, found before any provider call,
+does not compile, an evaluator request that is not found or has no numeric `score` in its
+output schema, an unknown `--case` or `--variant`, found before any provider call,
 and a run record or signal that cannot be written) exits 1 with one JSON object
 (`status` `configuration_error`) on stderr and no table; a missing request name, an
 option without a value and an unknown option exit 2 and run nothing.
+
+### The evaluator grader
+
+A case file may name `schemas/eval-case/v2/eval-case.schema.json`
+(`https://schemas.handschuh.dev/llm/eval-case/v2`): every member and grader of
+eval-case/v1, plus a fourth grader, `evaluator`, an LLM judge that is itself a request.
+Each case file is validated against the version its `schema` names; v1 case files work
+as before and cannot hold an evaluator grader.
+
+```json
+{
+  "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+  "parameters": { "topic": "release notes" },
+  "grader": {
+    "type": "evaluator",
+    "request": "judge",
+    "parameters": {
+      "subject": { "from": "case", "parameter": "topic" },
+      "answer": { "from": "output" }
+    }
+  }
+}
+```
+
+`request` names a request of any configured request directory. `parameters` maps the
+parameter names of the evaluator to `{ "from": "case", "parameter": "<name>" }` (that
+member of the case's `parameters`) or `{ "from": "output" }` (the content the case run
+returned, as a string). The output schema of the evaluator (its
+`<request-name>.outputSchema.json`, or the one of its default variant) must be an object
+schema with `score` in `required` and `properties.score` of type `number` or `integer`,
+and `properties.rationale`, if declared, of type `string`; anything else, an evaluator
+that no configured directory holds, and an evaluator without an output schema are a
+`configuration_error` before any provider call or run record.
+
+After each such case run that returns content, `llm eval` runs the evaluator once as an
+ordinary recorded `completeRequest` call (default variant) whose run record carries
+`parentRunId`, the run ID of the evaluated run, and no `evaluationId`. A numeric `score`
+in the returned JSON object is recorded as the signal `eval.score` on the evaluated run
+with the source `evaluator` and `sourceId` the evaluator run ID; the rationale is not
+stored. A rejected evaluator call or any other output records no signal and the
+evaluation goes on; a failed case run gets no evaluator run. A case with an evaluator
+grader gets no `eval.pass` signal and counts as not passed in the table, which counts
+the case runs only. llm ships no evaluator request.
 
 ## Budgets
 

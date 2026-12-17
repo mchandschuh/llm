@@ -56,7 +56,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -166,7 +166,7 @@ task:
       required: true
     - id: REQ-003
       kind: requirement
-      statement: 'After each case run whose case has an evaluator grader and that returns with content that is not null, `llm eval` must run the evaluator request once, before the next case run: one ordinary `completeRequest` call of the evaluator request, without a variant choice (so with its default variant) and with the parameters the mapping builds, recorded in the configured run store as every completeRequest call is (WI-0033, WI-0036). Its run record, also when the call rejects, carries `parentRunId`, the `runId` of the evaluated case run, and no `evaluationId`. When the evaluator call returns content that parses as a JSON object whose `score` is a number, `llm eval` records one signal on the evaluated run''s ID through `recordSignal` (WI-0036) in the same store: metric `eval.score`, the score as its value, source `evaluator`, `sourceId` the `runId` of the evaluator run, and no `note`, so the rationale is not stored. A case with an evaluator grader gets no `eval.pass` signal and counts as not passed in the table of WI-0040_REQ_004, whose cells count the case runs only, so the evaluator runs add nothing to them. A case run that rejects or returns null content gets no evaluator run. An evaluator call that rejects, or that returns content that is not a JSON object with a numeric `score`, records no `eval.score` signal and is not a harness error: the evaluation goes on with the next case. The library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`) and the root exports are unchanged.'
+      statement: 'After each case run whose case has an evaluator grader and that returns with content that is not null, `llm eval` must run the evaluator request once, before the next case run: one ordinary `completeRequest` call of the evaluator request, with the default variant of the evaluator request, which `llm eval` passes by name when the request has a variants file, so that the variants file policy (WI-0039_REQ_002) never selects another variant than the one whose output schema WI-0041_REQ_002 checked (the run record of such a call carries variant selection `explicit`) and with the parameters the mapping builds, recorded in the configured run store as every completeRequest call is (WI-0033, WI-0036). Its run record, also when the call rejects, carries `parentRunId`, the `runId` of the evaluated case run, and no `evaluationId`. When the evaluator call returns content that parses as a JSON object whose `score` is a number, `llm eval` records one signal on the evaluated run''s ID through `recordSignal` (WI-0036) in the same store: metric `eval.score`, the score as its value, source `evaluator`, `sourceId` the `runId` of the evaluator run, and no `note`, so the rationale is not stored. A case with an evaluator grader gets no `eval.pass` signal and counts as not passed in the table of WI-0040_REQ_004, whose cells count the case runs only, so the evaluator runs add nothing to them. A case run that rejects or returns null content gets no evaluator run. An evaluator call that rejects, or that returns content that is not a JSON object with a numeric `score`, records no `eval.score` signal and is not a harness error: the evaluation goes on with the next case. The library API (`completeRequest`, `CompleteRequestOptions`, `recordSignal`) and the root exports are unchanged.'
       inputRefs:
       - WI-0041-10000000_INPUT-REQ-003
       required: true
@@ -375,6 +375,25 @@ task:
       - FIX-FAKE-CLAUDE
       limitations:
       - Depends on WI-0040 (eval cases, graders, `llm eval`, src/eval.ts), WI-0036 (signals, readSignals, recordSignal), WI-0038 (variants) and WI-0033 (run store, run records) as they land; the names of their commands, options, variables and record members are those their requirements state.
+    - id: WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+      title: an evaluator with a variants file is checked and run with its default variant, whatever the policy selects
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: positive and boundary case for WI-0041_REQ_002_AC_001 and WI-0041_REQ_003_AC_001. The check reads the output schema of the evaluator''s default variant and the run uses the default variant, so a variants file whose policy would select another variant (a split) must not run an evaluator that was not checked; llm eval passes the default by name, as it does for the evaluated request since WI-0040 FIND-004.'
+      procedure:
+        executionMode: executable
+        target: '`llm eval` through main of src/cli.ts with the fake claude CLI and a temporary run-store root (src/eval.ts; tests/evaluator-requests.test.ts, new)'
+        steps:
+        - 'Run `llm eval` for a request whose case has an evaluator grader naming a `judge` that has a variants file (request-variants/v2) with default `base`, a `split` policy that gives `alt` all the weight, a bundle output schema that does not yield a score, a `base` variant whose `outputSchemaFile` does, and an `alt` variant with its own prompt file.'
+        - Read the exit status, the fake CLI invocation log and the run records.
+      expectedOutcome: The evaluator passes the check by the output schema of its default variant and is run with that variant.
+      passCriteria: 'The exit status is 0. The fake CLI log holds two invocations, the case run and the judge, and the judge invocation''s prompt is the prompt of `base`, not that of `alt`. The judge record has `parentRunId` equal to the case run''s `runId` and `variant.name` `base`.'
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-EVALUATOR-BUNDLES
+      - FIX-FAKE-CLAUDE
+      - FIX-STORE-READER
+      limitations: []
     - id: WI-0041-10000000_TC-DOCUMENTATION
       title: README.md and SKILL.md describe the evaluator grader
       type: unit
@@ -478,7 +497,8 @@ task:
       - WI-0041-10000000_OBJ-002
       testCaseRefs:
       - WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
-      rationale: 'Each acceptance criterion of WI-0041_REQ_002 is proven by: AC_001 by EVALUATOR-CONFIG-ERRORS.'
+      - WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+      rationale: 'Each acceptance criterion of WI-0041_REQ_002 is proven by: AC_001 by EVALUATOR-CONFIG-ERRORS and, for an evaluator with a variants file, EVALUATOR-DEFAULT-VARIANT.'
     - id: COV-003
       requirementRefs:
       - REQ-003
@@ -491,7 +511,8 @@ task:
       testCaseRefs:
       - WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
       - WI-0041-10000000_TC-EVALUATOR-NO-SCORE
-      rationale: 'Each acceptance criterion of WI-0041_REQ_003 is proven by: AC_001 by EVALUATOR-RUN-AND-SCORE; AC_002 by EVALUATOR-NO-SCORE.'
+      - WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+      rationale: 'Each acceptance criterion of WI-0041_REQ_003 is proven by: AC_001 by EVALUATOR-RUN-AND-SCORE and, for the default variant of the evaluator, EVALUATOR-DEFAULT-VARIANT; AC_002 by EVALUATOR-NO-SCORE.'
     - id: COV-004
       requirementRefs:
       - REQ-004
@@ -530,6 +551,7 @@ task:
     - WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
     - WI-0041-10000000_TC-EVALUATOR-NO-SCORE
     - WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
+    - WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
     - WI-0041-10000000_TC-DOCUMENTATION
     - WI-0041-10000000_TC-SCOPE-AND-GATES
     recommendedTestCaseRefs: []
