@@ -1,0 +1,110 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0052
+taskUid: WI-0052-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0052-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the scripted provider and the llm/testing subpath
+objective: Independently review the WI-0052 implementation before merge, against its requirements, non-goals and test strategy, and against the WI-0051 requirement it amends.
+references:
+  required:
+    - .docs/work-items/WI-0052/work-item.json
+    - .docs/work-items/WI-0052/steps/WI-0052-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0052/steps/WI-0052-20000000-implementation.yaml
+    - package.json
+    - tests/library-api.test.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0051/work-item.json
+    - .docs/vision.md
+dependsOn:
+  - WI-0052-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0052/steps/WI-0052-30000000-review.yaml
+  commitSubject: "WI-0052: review(testing): inspect the scripted provider subpath"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0052
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the testing subpath mapping, the scripted provider, the runs it produces with complete and completeRequest, the documentation and sample, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0052-20000000
+      result:
+        ref: WI-0052-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: 'WI-0052_REQ_001 holds: package.json exports gains only the "./testing" member with the built types and module, src/testing.ts exports the one value createScriptedProvider, and src/index.ts and the root export list are unchanged.'
+        purpose: Verify the subpath.
+        required: true
+        evidenceRefs:
+          - WI-0052-20000000#result/implementation
+      - id: CRIT-002
+        statement: 'WI-0052_REQ_002 and WI-0052_REQ_003 hold: the provider maps the scripted members and defaults as stated, adds no usage, cost, model or price of its own, records every request it received, rejects an exhausted list with the stated failure, and complete and completeRequest give ordinary results with run IDs, summed usage and cost and one run record per call, failed calls included.'
+        purpose: Verify the provider and the runs it produces.
+        required: true
+        evidenceRefs:
+          - WI-0052-20000000#result/implementation
+      - id: CRIT-003
+        statement: 'WI-0052_REQ_004 and WI-0052_REQ_005 hold: README.md, its Library API section and SKILL.md describe the subpath as implemented, the sample is provider-free and run by the unchanged samples test, the only change to an existing test is the exports key re-pin of tests/library-api.test.ts without a new marker, the diff stays in ownedPaths and outside every forbiddenFileWrites, and the gates pass.'
+        purpose: Verify the documentation, sample, scope and gates.
+        required: true
+        evidenceRefs:
+          - WI-0052-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0052-20000000#result/implementation
+        purpose: Inspect the module, the manifest, the sample, the documentation, the tests and the recorded fail-before run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, installation outside sibling checkouts, production readiness or any real provider behavior.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0052/steps/WI-0052-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
