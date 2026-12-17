@@ -1,0 +1,128 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0039
+taskUid: WI-0039-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0039-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review variant selection policies and promotion
+objective: Independently review the WI-0039 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0033, WI-0038 and WI-0047 it amends.
+references:
+  required:
+    - .docs/work-items/WI-0039/work-item.json
+    - .docs/work-items/WI-0039/steps/WI-0039-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0039/steps/WI-0039-20000000-implementation.yaml
+    - src/request.ts
+    - src/schema.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - README.md
+    - SKILL.md
+    - requests/README.md
+  informational:
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0038/work-item.json
+    - .docs/work-items/WI-0047/work-item.json
+    - requests/decisions.md
+dependsOn:
+  - WI-0039-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0039/steps/WI-0039-30000000-review.yaml
+  commitSubject: "WI-0039: review(req): inspect variant selection policies and promotion"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0039
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the request-variants/v2 policy, the selection function and its use, the run-record/v2 selection and the jsonl store, llm variant promote and its output, the documentation and usage line, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0039-20000000
+      result:
+        ref: WI-0039-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: |-
+          WI-0039_REQ_001 and WI-0039_REQ_002 hold:
+          - request-variants/v2 is closed and requires `policy`, v1 files still load and select as fixed, and a split that cannot select fails before any provider call;
+          - the selection function is pure and seeded, follows the weights, never returns a weight-0 or unweighted variant by policy, and an explicit choice always wins;
+          - the run and the dry-run use the same selection.
+        purpose: Verify the policy and the selection.
+        required: true
+        evidenceRefs:
+          - WI-0039-20000000#result/implementation
+      - id: CRIT-002
+        statement: |-
+          WI-0039_REQ_003 and WI-0039_REQ_004 hold:
+          - records of bundles with a variants file are run-record/v2 with the right `variant.selection`, every other record stays run-record/v1, and the jsonl store appends, reads and iterates both versions with the WI-0033 rules;
+          - `llm variant promote` validates everything before it writes, sets `default`, resets a split to fixed, keeps a v1 file v1, prints variant-promotion/v1 with the variant digests, and never touches the run store.
+        purpose: Verify the recorded selection and promotion.
+        required: true
+        evidenceRefs:
+          - WI-0039-20000000#result/implementation
+      - id: CRIT-003
+        statement: |-
+          WI-0039_REQ_005 and WI-0039_REQ_006 hold:
+          - README.md, SKILL.md, the usage line and the named requests/README.md passages describe the behavior, and requests/decisions.md is unchanged;
+          - request-variants/v1, run-record/v1, the variant schemas, variantDigest, RUN_RECORD_SCHEMA, the root exports, complete, the providers, llm summarize and the llm req usage lines are unchanged;
+          - the only changes to existing tests are the named re-pins, without a new marker, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+          - tests reach no real provider, network, HOME or user configuration, and the gates pass.
+        purpose: Verify documentation, unchanged behavior, scope and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0039-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0039-20000000#result/implementation
+        purpose: Inspect the schemas, the selection, the record and store change, the promote command, the documentation, the tests and the recorded fail-before runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider.
+      - id: NON-002
+        statement: Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires README.md, SKILL.md and requests/README.md to describe behavior as implemented and to be updated in the same item when user-visible behavior changes, which confirms exactly the variant passages named in WI-0039_REQ_005 and nothing beyond them, as for WI-0031, WI-0032, WI-0033 and WI-0038.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0039/steps/WI-0039-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
