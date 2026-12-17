@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0044",
+  "round": 1,
+  "commit": "e671b676ba1e9d770e3962e10c9c8b6fb4c1c3f8",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0044-10000000_TC-EXPORT-FILTERS",
+      "problem": "The option sets `--since 24h` and `--until 24h` are relative to the clock of the run, and the case requires each option set to select a non-empty proper subset. A test that seeds absolute start times, or records close to the 24 hour boundary, passes or fails with the date and time it runs at. The plan does not say how the seeded start times relate to the clock.",
+      "fix": "Add one step to the case: derive every seeded `startedAt` from one captured `now` with margins of hours (for example now minus 1h and now minus 72h around the 24h cut), so the relative filters select a stable subset; the ISO `--since`/`--until` sets can keep fixed timestamps."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0044-10000000_TC-DOCUMENTATION",
+      "problem": "The mechanical part of WI-0044_REQ_005_AC_001 (README.md and SKILL.md each contain `llm runs export`, `--output` and the schema path; README.md contains `variants.json`, the request-variants schema path and `--variant`) is proven only by an inspection recorded in the implementation result, so a later edit can drop one of those strings without any test failing. The repository already pins such strings by test (tests/run-records.test.ts documentation check, tests/response-v2.test.ts SKILL.md check).",
+      "fix": "Optional: keep the inspection for 'every statement matches the implemented behavior', and add the containment assertions for the listed strings to the marked TC-HELP test or to one more test in tests/runs-export.test.ts that carries the TC-DOCUMENTATION marker only if the case is changed to executable; otherwise leave as is."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0044-10000000_TC-FAILURES",
+      "problem": "The third part appends an invalid line to 'a signal file the store wrote', but the name and layout of the signal files are defined only by WI-0036, which has not landed, so the case cannot say how the test finds that file.",
+      "fix": "State in the case's steps that the test discovers the signal file by listing the store root before and after one `appendSignal` call (the new file is the signal file), instead of assuming a name."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass (the code of WI-0034, WI-0036 and WI-0038 is not on the branch yet; their plans were read instead, see unverified)",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-1"],
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "selectRuns, readSignals, the `llm runs` parser and src/cli/runs-command.ts do not exist yet (WI-0034 and WI-0036 are active); the plan's use of them was checked against those work items' requirements, not against code.",
+    "Whether WI-0034's own tests use `export` as an example of a refused further argument: its strategy uses `runs extra`, so none was found.",
+    "README.md and SKILL.md content of the final implementation."
+  ]
+}
