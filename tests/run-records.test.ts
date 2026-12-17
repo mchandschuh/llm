@@ -192,7 +192,9 @@ async function bundleFixture(root: string, outputSchema = true): Promise<{ reado
 async function filesUnder(root: string): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
   const names = await readdir(root).catch(() => [] as string[]);
-  for (const name of names) files.set(name, await readFile(join(root, name)));
+  for (const name of names) {
+    if ((await stat(join(root, name))).isFile()) files.set(name, await readFile(join(root, name)));
+  }
   return files;
 }
 
@@ -597,7 +599,7 @@ test('WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD completeRequest appends one re
       assert.equal(record.toolRounds, 0);
       assert.equal(record.toolCalls, 0);
       assert.equal(record.stopReason, 'stop');
-      assert.equal(record.schemaValid, null);
+      assert.equal(record.schemaValid, false);
       assert.deepEqual(record.errorCodes, []);
       assert.equal(record.requestName, 'report');
       assert.equal(record.requestDirectory, await realpath(bundle));

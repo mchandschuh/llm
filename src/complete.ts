@@ -10,6 +10,7 @@ import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 import { appendRunRecord, withStoreError } from './run-store.js';
 import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf } from './run-record.js';
+import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
 
 const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
 
@@ -491,10 +492,12 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
 }
 
 /**
- * Append the run record of a finished call to the run store and return the response. A store that cannot be
- * resolved or written never loses the result: the failure is added to the response's `errors` (at most 10).
+ * Append the run record of a finished call to the run store, then its `llm.schema_valid` signal when an output
+ * was checked, and return the response. A store that cannot be resolved or written never loses the result: the
+ * failure, the first of the record and its signal, is added to the response's `errors` (at most 10).
  */
 export async function recordRun(response: LlmResponse, run: RunContext, options: Pick<CompletionOptions, 'runStore' | 'tags'>): Promise<LlmResponse> {
+  const schemaValid = run.trace.outputChecked ? response.status === 'success' : null;
   const record = buildRunRecord({
     fields: response,
     status: response.status,
@@ -504,10 +507,11 @@ export async function recordRun(response: LlmResponse, run: RunContext, options:
     toolRounds: response.toolRounds,
     toolCalls: response.toolCalls,
     trace: run.trace,
-    schemaValid: run.trace.outputChecked ? response.status === 'success' : null,
+    schemaValid,
     tags: options.tags,
   });
-  const storeError = await appendRunRecord(record, options.runStore);
+  const signals = schemaValid === null ? [] : [deterministicSignal(record.runId, SCHEMA_VALID_METRIC, schemaValid ? 1 : 0)];
+  const storeError = await appendRunRecord(record, options.runStore, signals);
   if (storeError === undefined) return response;
   const result: LlmResponse = { ...response, errors: withStoreError(response.errors, storeError) };
   validateResponse(result);

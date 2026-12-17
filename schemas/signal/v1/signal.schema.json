@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/signal/v1",
+  "title": "LLM Quality Signal v1",
+  "description": "One quality signal attached to one run: a free-form dotted metric, a number, who or what produced it, and when. Quality is often known only after the run, by someone else; a signal is recorded with the run ID that llm returned. Signals are appended to a run store as records of their own and never edited, and they never change the run record they point to. llm defines only its own deterministic metrics `llm.schema_valid` and `llm.parameters_valid`; every other metric name is the recorder's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "runId",
+    "metric",
+    "value",
+    "source",
+    "recordedAt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/signal/v1",
+      "description": "Version identity of this document."
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The run ID of the run record the signal is about, as returned in the `runId` of a response/v2 envelope.",
+      "examples": [
+        "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+      ]
+    },
+    "metric": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$",
+      "description": "A free-form dotted identifier: segments of letters, digits, `_` and `-`, each starting with a letter, separated by single dots. The schema names no metric.",
+      "examples": [
+        "accepted",
+        "review.high_findings",
+        "llm.schema_valid"
+      ]
+    },
+    "value": {
+      "type": "number",
+      "description": "The measurement: any JSON number. A boolean metric uses 0 and 1.",
+      "examples": [
+        0,
+        1,
+        0.5,
+        -2.5
+      ]
+    },
+    "source": {
+      "enum": [
+        "deterministic",
+        "evaluator",
+        "consumer",
+        "person"
+      ],
+      "description": "What produced the signal: llm's own deterministic checks, an evaluator, the consumer application, or a person."
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. Which evaluator, consumer or person produced the signal.",
+      "examples": [
+        "alice"
+      ]
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the signal was recorded (RFC 3339), not when the run happened.",
+      "examples": [
+        "2026-12-17T10:05:00.000Z"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. A free-text remark about the signal.",
+      "examples": [
+        "looks good"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "metric": "review.accepted",
+      "value": 1,
+      "source": "person",
+      "sourceId": "alice",
+      "recordedAt": "2026-12-17T10:05:00.000Z",
+      "note": "looks good"
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/signal/v1",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "metric": "llm.schema_valid",
+      "value": 1,
+      "source": "deterministic",
+      "recordedAt": "2026-12-17T10:00:01.840Z"
+    }
+  ]
+}

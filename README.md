@@ -446,7 +446,7 @@ directory of the request bundle it loaded (`null` when none was located).
 
 `RunStore` is the interface of a store: `append(record)`, `read(runId)` and
 `iterate(range)`, whose range holds an optional inclusive `from` and `to` that
-bound `startedAt`. `RunStoreFactory.register(type, factory)` adds a store type
+bound `startedAt`. Its optional methods `appendSignal(signal)` and `readSignals(runId)` store quality signals (see "Quality signals"). `RunStoreFactory.register(type, factory)` adds a store type
 and `RunStoreFactory.createRunStore(config)` creates the store of a
 configuration. `resolveRunStoreConfig()` resolves the configuration like the
 chat-session store does: the `runStore` member (`type` and `rootDirectory`) of
@@ -479,7 +479,7 @@ or of `completeRequest`'s options) when given, otherwise to the configured
 store. A store that cannot be resolved or written never loses the result: the
 call returns it unchanged and reports the failure as one added entry of the
 response's `errors` (and of `completeRequest`'s result, which has an `errors`
-member that is empty unless the record could not be written): `CONFIGURATION_INVALID`
+member that is empty unless the record or a signal could not be appended): `CONFIGURATION_INVALID`
 for a store that cannot be resolved, `SOURCE_RESOLUTION_FAILED` for a failed
 append, each with a message that names the run store. `llm req` and
 `llm summarize` print these errors in their `--format=full` envelope and keep
@@ -571,6 +571,102 @@ invalid-line entry the store reported, whatever the filter. The members of
 `limit`. `parseRunTime(text, now)` returns the Date of a time text as above, or
 `undefined`.
 
+## Quality signals
+
+Quality is often known only after the run, and by someone else. A quality
+signal is one number about one run, attached by the run ID that `llm` returned
+(`runId` of the response/v2 envelope, the `runId` of the run record). A signal
+conforms to
+[`schemas/signal/v1/signal.schema.json`](schemas/signal/v1/signal.schema.json)
+and holds `schema`, `runId`, `metric`, `value`, `source`, `recordedAt` and the
+optional `sourceId` and `note`:
+
+- `metric` is a free-form dotted identifier of segments that start with a
+  letter (`accepted`, `review.high_findings`); the schema names no metric.
+- `value` is any JSON number; a yes/no metric uses 0 and 1.
+- `source` is `deterministic` (recorded by `llm` itself), `evaluator`,
+  `consumer` or `person`.
+
+Signals are appended to the run store as records of their own and are never
+edited, and a signal never changes the run record it points to.
+
+```text
+llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]
+```
+
+`llm feedback` records a signal for a run in the configured run store (see "The
+run store"). Each option also takes the form `--option=value`; `--value` is a
+JSON number literal (`1`, `0.5`, `-2.5`, `1e3`); `--source` is `consumer` unless
+given. On success it prints the stored signal as one JSON object on stdout and
+exits 0. A run ID that the store does not hold is refused: it prints the JSON
+error object (`status` `input_invalid` and one error with the code
+`REQUEST_INVALID` and a message that names the run ID) on stderr and exits 1, and
+nothing is written; so does a store that cannot be resolved or written
+(`configuration_error`, with `CONFIGURATION_INVALID` or `SOURCE_RESOLUTION_FAILED`).
+A missing run ID, a missing or repeated `--metric` or `--value`, a `--value` that
+is not a number, a `--source` other than `consumer` and `person`, an empty
+option value and an unknown option are usage errors (exit 2) that write
+nothing. `llm feedback` as the first argument always selects this command, and
+it appends no run record of its own.
+
+The library function does the same, with the same refusals as `LlmFailure`
+rejections:
+
+```ts
+import { recordSignal } from 'llm';
+
+const signal = await recordSignal({ runId, metric: 'review.accepted', value: 1, source: 'person', sourceId: 'alice' });
+```
+
+`recordSignal(input, options)` takes `runId`, `metric`, `value` and the optional
+`source` (default `consumer`), `sourceId` and `note`, and `options.runStore` (a
+store to use instead of the configured one). It sets `schema` and `recordedAt`,
+resolves the stored signal, and appends nothing unless the signal validates and
+the store holds the run: `REQUEST_INVALID` (phase `request`) for an invalid
+signal or an unknown run ID, `CONFIGURATION_INVALID` for a store that cannot be
+resolved or implements no `appendSignal`, and `SOURCE_RESOLUTION_FAILED` when
+the store's `read` or `appendSignal` fails.
+
+### Signals in the run store
+
+`RunStore` has two optional methods for signals, `appendSignal(signal)` and
+`readSignals(runId)`; a store that implements neither keeps working and receives
+no signals. `appendSignal` validates the signal against signal/v1 (an invalid one
+is rejected without writing) and appends it; `readSignals` resolves the signals of
+that run in the order they were appended, an empty list for a run without any.
+
+The default `jsonl` store keeps signals in files of their own,
+`<root>/signals/<YYYY-MM-DD>.jsonl` (the UTC day of the append), one signal per
+line, append-only like the run records. Reading run records (`read` and
+`iterate`) never reads them, so no run-record file changes and no signal line is
+reported as an invalid run-record line. `readSignals` validates the lines it
+reads and rejects with an error that names the file and the 1-based line number
+when a line that holds the run ID is not a valid signal.
+
+### Deterministic signals
+
+`llm` itself records two signals, with the source `deterministic`, in the store
+the run record went to, right after the run record and only when that record was
+appended. They are the only metric names `llm` defines.
+
+| Metric | Recorded for | Value |
+| --- | --- | --- |
+| `llm.parameters_valid` | every `completeRequest` call (so `llm req` and `llm summarize`) that reached the construction of its parameters | 1 when the parameters were constructed and passed the parameter schema and the request's validation functions; 0 when constructing or validating them failed (the call still rejects as before) |
+| `llm.schema_valid` | every run whose record has a `schemaValid` that is not `null`: a `complete` call or chat turn with an output schema, and a `completeRequest` call whose bundle has an output schema | 1 when `schemaValid` is true, 0 when it is false |
+
+When a `completeRequest` call returns and its bundle has an output schema, the
+record's `schemaValid` is true when the returned content parses as JSON and
+satisfies that output schema after parameter substitution, and false otherwise;
+the call's result is unchanged by the check. Without an output schema, and for a
+call that rejects, `schemaValid` stays `null`. `llm.parameters_valid` is recorded
+before `llm.schema_valid`.
+
+A failed signal append is reported like a failed record append: a call that
+returns keeps its result and adds one error to `errors`
+(`SOURCE_RESOLUTION_FAILED`, with a message that names the run store); no further
+signal of the call is appended, and a call never reports more than one store
+failure. A call that rejects keeps its rejection.
+
 ## Library API
 
 The package root (`import ... from 'llm'`, built as `dist/index.js` and
@@ -636,6 +732,8 @@ carry.
   `RunStoreTimeRange`, `RunStoreEntry`, `InvalidRunRecordLine`,
   `resolveRunStoreConfig`, `RunStoreConfigResolutionOptions`
 - Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunSelection`
+- Quality signals: `SIGNAL_SCHEMA`, `Signal`, `SignalSource`, `recordSignal`,
+  `RecordSignalInput`, `RecordSignalOptions`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

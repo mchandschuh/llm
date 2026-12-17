@@ -11,6 +11,7 @@ const requestSchemaPath = fileURLToPath(new URL('../schemas/request/v1/request.s
 const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
 const runRecordSchemaPath = fileURLToPath(new URL('../schemas/run-record/v1/run-record.schema.json', import.meta.url));
 const requestVariantsSchemaPath = fileURLToPath(new URL('../schemas/request-variants/v1/request-variants.schema.json', import.meta.url));
+const signalSchemaPath = fileURLToPath(new URL('../schemas/signal/v1/signal.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
 
@@ -24,6 +25,8 @@ const requestValidator = createSchemaValidator().compile(requestSchema);
 const responseValidator = createSchemaValidator().compile(responseSchema);
 const runRecordSchema = JSON.parse(await readFile(runRecordSchemaPath, 'utf8')) as Record<string, unknown>;
 const runRecordValidator = createSchemaValidator().compile(runRecordSchema);
+const signalSchema = JSON.parse(await readFile(signalSchemaPath, 'utf8')) as Record<string, unknown>;
+const signalValidator = createSchemaValidator().compile(signalSchema);
 
 const requestVariantsSchema = JSON.parse(await readFile(requestVariantsSchemaPath, 'utf8')) as Record<string, unknown>;
 const requestVariantsValidator = createSchemaValidator().compile(requestVariantsSchema);
@@ -62,6 +65,14 @@ export function runRecordProblems(value: unknown): string[] {
 export function requestVariantsProblems(value: unknown): string[] {
   if (requestVariantsValidator(value)) return [];
   return validationErrors(requestVariantsValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
+
+/** The reasons `value` is not a signal/v1 document, or an empty list when it is one. */
+export function signalProblems(value: unknown): string[] {
+  const problems = signalValidator(value) ? [] : validationErrors(signalValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
+  // JSON has no NaN or Infinity: such a value would be stored as null, which a later read rejects.
+  const member = value !== null && typeof value === 'object' ? (value as { value?: unknown }).value : undefined;
+  if (typeof member === 'number' && !Number.isFinite(member)) problems.push('/value must be a finite number');
+  return problems;
 }
 
 export interface LoadedSchema {
@@ -101,6 +112,16 @@ export function assertMatchesSchema(value: unknown, loaded: LoadedSchema, code: 
       .map((error) => `${error.instancePath || '/'} ${error.message}`)
       .join('; ');
     throw new LlmFailure(code, phase, boundedMessage(`Value does not satisfy the configured schema: ${errors}`));
+  }
+}
+
+/** Whether `content` parses as JSON and satisfies `loaded`; never throws. */
+export function contentSatisfiesSchema(content: string | null, loaded: LoadedSchema): boolean {
+  if (content === null) return false;
+  try {
+    return loaded.validator(JSON.parse(content)) === true;
+  } catch {
+    return false;
   }
 }
 

@@ -19,6 +19,8 @@ export { selectRuns, parseRunTime } from './run-filter.js';
 export type { RunFilter, RunSelection } from './run-filter.js';
 export { resolveRunStoreConfig } from './run-store-config.js';
 export type { RunStoreConfigResolutionOptions } from './run-store-config.js';
+export { recordSignal, SIGNAL_SCHEMA } from './signal.js';
+export type { RecordSignalInput, RecordSignalOptions, Signal, SignalSource } from './signal.js';
 export { LlmFailure } from './errors.js';
 export { ParameterValidationFailure } from './request-parameter-validation.js';
 export { stderrDebugSink } from './debug.js';
