@@ -16,6 +16,7 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RUN_EXPORT_ID = 'https://schemas.handschuh.dev/llm/run-export/v1';
 const RUN_RECORD_ID = 'https://schemas.handschuh.dev/llm/run-record/v1';
 const RUN_RECORD_V2_ID = 'https://schemas.handschuh.dev/llm/run-record/v2';
+const RUN_RECORD_V3_ID = 'https://schemas.handschuh.dev/llm/run-record/v3';
 const SIGNAL_ID = 'https://schemas.handschuh.dev/llm/signal/v1';
 const DIGEST_1 = '1'.repeat(64);
 const DIGEST_2 = '2'.repeat(64);
@@ -141,7 +142,7 @@ interface SchemaKit {
 async function compiledSchema(): Promise<SchemaKit> {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
-  for (const path of ['schemas/run-record/v1/run-record.schema.json', 'schemas/run-record/v2/run-record.schema.json', 'schemas/signal/v1/signal.schema.json']) {
+  for (const path of ['schemas/run-record/v1/run-record.schema.json', 'schemas/run-record/v2/run-record.schema.json', 'schemas/run-record/v3/run-record.schema.json', 'schemas/signal/v1/signal.schema.json']) {
     ajv.addSchema(JSON.parse(await readFile(join(repositoryRoot, path), 'utf8')) as Record_);
   }
   const schema = JSON.parse(await readFile(join(repositoryRoot, 'schemas/run-export/v1/run-export.schema.json'), 'utf8')) as Record_;
@@ -202,6 +203,10 @@ test('WI-0044-10000000_TC-SCHEMA run-export/v1 compiles, its examples validate, 
   // A record that notes how a variant was chosen is a run-record/v2 document, and is exported as stored.
   const variantRun = record('run-2', '2026-06-10T10:00:00.000Z', { schema: RUN_RECORD_V2_ID, variant: { digest: DIGEST_1, name: 'concise', selection: 'explicit' } });
   assert.equal(validate({ schema: RUN_EXPORT_ID, kind: 'run', run: variantRun }), true, JSON.stringify(validate.errors));
+
+  // A record of a request whose data policy stores content is a run-record/v3 document, and is exported as stored.
+  const contentRun = record('run-3', '2026-06-10T10:00:00.000Z', { schema: RUN_RECORD_V3_ID, content: { parameters: { topic: 'alpha' }, output: 'done' } });
+  assert.equal(validate({ schema: RUN_EXPORT_ID, kind: 'run', run: contentRun }), true, JSON.stringify(validate.errors));
 
   const { usage: _usage, ...withoutUsage } = run_;
   const rejected: readonly (readonly [string, unknown])[] = [
@@ -284,6 +289,21 @@ test('WI-0044-10000000_TC-EXPORT-VARIANT-RUN a run-record/v2 record of a run wit
     const all = await run(['runs', 'export']);
     await assertValidLines(all.stdout);
     assert.deepEqual(ids(parsed(all.stdout)), ['run-v2', 'run-v2/review.accepted', 'run-v1']);
+  });
+});
+
+// SDLC-TEST-CASE: WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
+test('WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN a run-record/v3 record that holds stored content is exported as stored and validates against run-export/v1', async () => {
+  await withRoot(async (root) => {
+    const v3 = record('run-v3', '2026-06-12T10:00:00.000Z', { schema: RUN_RECORD_V3_ID, requestName: 'alpha', content: { parameters: { topic: 'alpha' }, output: 'done' } });
+    const v1 = record('run-v1', '2026-06-11T10:00:00.000Z', { requestName: 'alpha' });
+    await seed(root, [v1, v3], [signal('run-v3', 'review.accepted', 1)]);
+    const exported = await run(['runs', 'export']);
+    assert.deepEqual([exported.exitCode, exported.stderr], [0, '']);
+    await assertValidLines(exported.stdout);
+    const envelopes = parsed(exported.stdout);
+    assert.deepEqual(ids(envelopes), ['run-v3', 'run-v3/review.accepted', 'run-v1']);
+    assert.deepEqual(envelopes[0]!.run, v3);
   });
 });
 

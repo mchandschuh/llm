@@ -1003,7 +1003,7 @@ llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [-
 
 `export` directly after `runs` selects this command. The filter options take their
 values and forms as they do for `llm runs` (see above) and are refused as it refuses
-them; `--format` is not an option of this command. `--output <file>` (or
+them; `--format` and `--metric` are not options of this command (as for `llm runs summary`, `--metric` is refused as an unknown option). `--output <file>` (or
 `--output=<file>`, given once) writes the lines to that file instead of stdout,
 replacing its content, and then nothing is written to stdout; the file is written only
 once the arguments are valid and the store is resolved, so a usage or configuration
@@ -1013,8 +1013,9 @@ Each line is one envelope of the closed schema run-export/v1
 ([`schemas/run-export/v1/run-export.schema.json`](schemas/run-export/v1/run-export.schema.json),
 `https://schemas.handschuh.dev/llm/run-export/v1`): a JSON object with `schema`
 (that identifier) and `kind`, which is `run` or `signal`. An envelope of kind `run`
-holds the run record exactly as the store holds it in `run` (a run-record/v1 or
-run-record/v2 document, `schemas/run-record/`), and no `signal`; an envelope of kind
+holds the run record exactly as the store holds it in `run` (a run-record/v1,
+run-record/v2 or run-record/v3 document, `schemas/run-record/`; a v3 record carries the
+`content` its request's data policy stored, exported as stored), and no `signal`; an envelope of kind
 `signal` holds the signal exactly as the store holds it in `signal`
 (`schemas/signal/v1/signal.schema.json`), and no `run`.
 

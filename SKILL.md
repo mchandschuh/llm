@@ -303,14 +303,14 @@ llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [-
 by its signals, as JSON lines, to stdout or to the `--output` file (`--output=<file>`
 too; replaces the file's content, then nothing goes to stdout). `export` directly after
 `runs` selects it; the filter options and `--limit` take the values and forms they take
-for `llm runs`, and `--format` is not an option. It only reads the configured run store
+for `llm runs`, and `--format` and `--metric` are not options. It only reads the configured run store
 (it writes no record or signal, creates no file or directory under the store root and
 starts no provider; a root that does not exist exports nothing and stays absent); the
 only file it writes is the `--output` file.
 
 Each line is a run-export/v1 envelope (`schemas/run-export/v1/run-export.schema.json`):
 `schema`, `kind` (`run` or `signal`) and, for kind `run`, `run` (the run record as
-stored, run-record/v1 or v2) or, for kind `signal`, `signal` (the signal as stored,
+stored, run-record/v1, v2 or v3, the last with the `content` its data policy stored) or, for kind `signal`, `signal` (the signal as stored,
 signal/v1), never both. The order is stable: runs by descending `startedAt`, equal
 `startedAt` by ascending run ID, `--limit` keeping the first `n` runs of that order;
 each run envelope is directly followed by the envelopes of its signals in the order

@@ -192,8 +192,8 @@ task:
         orders them by descending startedAt and ascending runId, applies --limit, and writes for each run one run-export/v1
         envelope of kind `run` followed by one envelope of kind `signal` per signal the store''s readSignals returns, as JSON
         lines on stdout or into the --output file, reading the store only. schemas/run-export/v1 defines the closed envelope,
-        referencing run-record/v1 or run-record/v2 (a run with a chosen variant is recorded as run-record/v2, WI-0039_REQ_003)
-        and signal/v1. The help, README.md and SKILL.md describe the command, the format, the order, the read-only use and how
+        referencing run-record/v1, run-record/v2 (a run with a chosen variant, WI-0039_REQ_003) or run-record/v3 (a run
+        whose request data policy stores content, WI-0043_REQ_001) and signal/v1. The help, README.md and SKILL.md describe the command, the format, the order, the read-only use and how
         an optimizer outside llm proposes a variant through the variants file.'
       changes:
       - id: WI-0044-20000000_CHANGE-001
@@ -201,9 +201,9 @@ task:
         objectiveRefs:
         - WI-0044-20000000_OBJ-001
         summary: 'Added schemas/run-export/v1/run-export.schema.json (`$id` https://schemas.handschuh.dev/llm/run-export/v1):
-          a closed object of `schema` and `kind` (`run` or `signal`) with `run` (oneOf `$ref` run-record/v1 and run-record/v2)
-          and `signal` (`$ref` signal/v1), exactly the member of its kind; three examples (run-record/v1 run, run-record/v2
-          run, signal) and twelve x-negativeExamples. The run-record, signal and variant schemas are untouched. The wording
+          a closed object of `schema` and `kind` (`run` or `signal`) with `run` (oneOf `$ref` run-record/v1, run-record/v2 and run-record/v3)
+          and `signal` (`$ref` signal/v1), exactly the member of its kind; four examples (run-record/v1 run, run-record/v2
+          run, run-record/v3 run, signal) and twelve x-negativeExamples. The run-record, signal and variant schemas are untouched. The wording
           of WI-0044_REQ_001 names run-record/v1 alone, which cannot hold a run made with a variant, so an amendment request
           (with --conflicts-with WI-0039_REQ_003) accompanies this commit.'
         paths:
@@ -260,7 +260,7 @@ task:
         - WI-0044-20000000_OBJ-003
         - WI-0044-20000000_OBJ-004
         - WI-0044-20000000_OBJ-005
-        summary: 'Added tests/runs-export.test.ts with ten marked tests: the nine of the strategy and WI-0044-10000000_TC-EXPORT-VARIANT-RUN.
+        summary: 'Added tests/runs-export.test.ts with eleven marked tests: the nine of the strategy, WI-0044-10000000_TC-EXPORT-VARIANT-RUN and WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN.
           No existing test is changed.'
         paths:
         - tests/runs-export.test.ts
@@ -280,6 +280,11 @@ task:
         selector: WI-0044-10000000_TC-EXPORT-VARIANT-RUN a run-record/v2 record of a run with a chosen variant is exported as
           stored and validates against run-export/v1
         traceMarker: WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+      - testCaseRef: WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
+        path: tests/runs-export.test.ts
+        selector: WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN a run-record/v3 record that holds stored content is exported as
+          stored and validates against run-export/v1
+        traceMarker: WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
       - testCaseRef: WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-FILTERS
         path: tests/runs-export.test.ts
         selector: WI-0044-10000000_TC-EXPORT-FILTERS llm runs export selects the runs llm runs lists for the same filter options,
@@ -330,6 +335,7 @@ task:
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-SCHEMA
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-CONTENT
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-FILTERS
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-OUTPUT-FILE
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-STABLE-ORDER
@@ -356,6 +362,7 @@ task:
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-SCHEMA
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-CONTENT
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-FILTERS
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-OUTPUT-FILE
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-STABLE-ORDER
@@ -365,5 +372,29 @@ task:
         - WI-0044-10000000#test-case/WI-0044-10000000_TC-HELP
         command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-export.test.ts
         status: passed
-        result: All 10 tests passed after the change (tests 10, pass 10, fail 0).
-    limitations: []
+        result: All 11 tests passed after the change (tests 11, pass 11, fail 0).
+      - id: WI-0044-20000000_EXEC-V3-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-SCHEMA
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
+        command: 'npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/runs-export.test.ts (with schemas/run-export/v1/run-export.schema.json as committed before the run-record/v3 change, then restored)'
+        status: passed
+        result: 'Fail-without-change proof for the run-record/v3 change (output .claude/.scratch/WI-0044/implementer-fail-before-v3.txt): 11 tests, 9 passed and 2 failed, TC-SCHEMA (the v3 envelope is rejected) and TC-EXPORT-DATA-POLICY-RUN (the exported v3 line fails run-export/v1); the other nine pass either way because they seed run-record/v1 and v2 records only.'
+      - id: WI-0044-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-SCOPE-AND-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only master...HEAD; git diff master -- tests/'
+        status: passed
+        result: 'After the final edit and the rebase onto master fffe253 (WI-0043, WI-0048 and others landed; the rebase stopped on conflicts in README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts and src/cli/help.ts, each resolved by keeping both sides), each gate through STATE gate-run: npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 438, pass 438, fail 0; outputs .claude/.scratch/WI-0044/implementer-gate-*.txt). The diff against master changes no existing test file: the only test file in it is the new tests/runs-export.test.ts. The first run after the rebase failed the existing WI-0043-10000000_TC-HELP, which pins the intro sentence of `llm runs -h`; the sentence was restored byte for byte and the export statement placed in the export paragraph instead.'
+      - id: WI-0044-20000000_INSPECT-DOCUMENTATION
+        type: inspection
+        testCaseRefs:
+        - WI-0044-10000000#test-case/WI-0044-10000000_TC-DOCUMENTATION
+        command: 'Read the export sections of README.md and SKILL.md and grep both files for `llm runs export`, `--output` and `schemas/run-export/v1/run-export.schema.json`, and README.md for `variants.json`, `schemas/request-variants/v1/request-variants.schema.json` and `--variant`'
+        status: passed
+        result: 'Each file holds the three strings, README.md holds the three variants strings, and both describe the two kinds, the order, the read-only use, run-record/v1, v2 and v3 in `run`, and that `--format` and `--metric` are not options (checked: `llm runs export --metric review.score` exits 2 with a usage error).'
+    limitations:
+    - '`llm runs export` does not accept `--metric`, which WI-0037 added to `llm runs` only: the plan lists the filter options without it, and `llm runs summary` refuses it too (RUNS_FILTER_OPTIONS without metric). Sharing RUNS_OPTIONS instead would add it, but then the usage line and criteria of WI-0044_REQ_002 would change.'
+    - 'run-export/v1 names run-record/v1, v2 and v3 while WI-0044_REQ_001, WI-0044_REQ_001_AC_001, WI-0044_REQ_005 and TC-SCHEMA name v1 and v2 only; an amendment request for v3 (conflicts with WI-0043_REQ_001) accompanies this commit.'

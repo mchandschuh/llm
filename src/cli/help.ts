@@ -154,9 +154,8 @@ export function printRunsHelp(): number {
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}`);
   console.log(`       ${RUNS_EXPORT_USAGE}`);
-  console.log('\nList the runs of the configured run store, newest first, print one run record, or export runs and their signals. These');
-  console.log('commands only read the store: they never write to it (llm runs export writes only its --output file), and a store root');
-  console.log('that does not exist holds no runs. Without a filter every run is listed.');
+  console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
+  console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
   console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
   console.log('  --request <name>          Runs of the request with that name.');
   console.log('  --variant <digest-or-name>  Runs whose variant digest or variant name is that value.');
@@ -179,10 +178,11 @@ export function printRunsHelp(): number {
   console.log('\nllm runs show <run-id> prints the record with that run ID as one line of JSON and then each signal recorded for it, one');
   console.log('JSON line each, in recorded order. An ID that no record has exits 1 with a JSON error envelope on stderr (input_invalid,');
   console.log('REQUEST_INVALID).');
-  console.log('\nllm runs export takes the filter options above (not --metric or --format) and --output <file>. It writes, for each run it');
-  console.log('selects, the envelope of the run record and then the envelope of each of its signals, one run-export/v1 JSON object per');
-  console.log('line (kind run or kind signal), the runs newest first and runs of one start time by run ID, to stdout or, with --output,');
-  console.log('to that file, replacing its content. It writes nothing when no run matches. --limit keeps the first n runs of that order.');
+  console.log('\nllm runs export also only reads the store and writes only its --output file. It takes the filter options above (not');
+  console.log('--metric or --format) and --output <file>. It writes, for each run it selects, the envelope of the run record and then the');
+  console.log('envelope of each of its signals, one run-export/v1 JSON object per line (kind run or kind signal), the runs newest first and');
+  console.log('runs of one start time by run ID, to stdout or, with --output, to that file, replacing its content. It writes nothing when');
+  console.log('no run matches. --limit keeps the first n runs of that order.');
   console.log(`The schema is ${runExportSchemaPath}. A usage error exits 2; a run store that cannot be resolved, an --output file that`);
   console.log('cannot be written, an invalid store line or unreadable signals (reported on stderr, the rest is still exported) exit 1.');
   console.log('\nExit status: 0 on success; 1 when a store line is not a valid run record (it is reported on stderr and the valid runs are');
