@@ -1,0 +1,116 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0044
+taskUid: WI-0044-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0044-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review llm runs export
+objective: Independently review the WI-0044 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0044/work-item.json
+  - .docs/work-items/WI-0044/steps/WI-0044-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0044/steps/WI-0044-20000000-implementation.yaml
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0034/work-item.json
+  - .docs/work-items/WI-0036/work-item.json
+  - .docs/work-items/WI-0038/work-item.json
+  - package.json
+dependsOn:
+- WI-0044-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0044/steps/WI-0044-30000000-review.yaml
+  commitSubject: 'WI-0044: review(runs): inspect llm runs export'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0044
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the run-export schema, the export content, filters, output file and order, the read-only use, the usage errors and failure reports, the help, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0044-20000000
+      result:
+        ref: WI-0044-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0044_REQ_001 holds: run-export/v1 is closed, references run-record/v1 and signal/v1 by `$id` so an invalid record or signal inside an envelope fails, and has examples of both kinds and negative examples.'
+      purpose: Verify the schema.
+      required: true
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0044_REQ_002 and WI-0044_REQ_003 hold: the export selects what `llm runs` selects for the same options through the shared parser and selectRuns, writes each run followed by its own signals in recorded order, to stdout or the replaced `--output` file, newest first with ties by run ID before `--limit`, byte-identical on repetition.'
+      purpose: Verify the command and the order.
+      required: true
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0044_REQ_004 holds: nothing under the store root changes and a missing root stays absent; usage errors exit 2 before any output file exists; the store, output-file and unreadable-line failures are reported with the stated envelopes and exit statuses.'
+      purpose: Verify read-only use and failures.
+      required: true
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0044_REQ_005 and WI-0044_REQ_006 hold: the help, README.md (format and the optimizer variant passage) and SKILL.md describe the behavior as implemented, existing usage lines, requests/ and the named contracts are unchanged, no existing assertion changes, the diff stays in ownedPaths and outside every forbiddenFileWrites, and the gates pass.'
+      purpose: Verify documentation, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0044-20000000#result/implementation
+      purpose: Inspect the source, schema, tests, documents and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not verify an external optimizer, custom store types beyond the test's, or concurrent writers.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0044/steps/WI-0044-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
