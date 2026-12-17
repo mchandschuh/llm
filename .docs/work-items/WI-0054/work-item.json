@@ -1,0 +1,212 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0054",
+  "status": "planned",
+  "title": "Provide versioned request and response fixtures and a compatibility table for consumers",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "sdlc-claude-entry (owner's roadmap of 2026-12-17)",
+  "fromRepository": "vector",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let a consumer test its adapter against every response version without a provider, and tell it which package versions use which schema versions. The `llm/testing` subpath gains versioned fixtures (`FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture`, `responseFixture`) for structured success, invalid output, cancellation, tool use and missing usage or cost, in response v1 (the closed six-member shape at commit 15f0aad that Vector pins, which can show three of the five scenarios), v2 (tag 0.5.0) and v3 (current), each validated against its own schema and, for v3, equal to what the package produces. README.md gets a table of the schema versions that each release tag, the pinned commit and the unreleased source produce and accept, and a sample, samples/response-fixtures-adapter.mjs, shows an adapter test against both versions. No request or response format changes.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0054-consumer-fixtures",
+      "created": false,
+      "rationale": "Isolates the fixture module, the sample, the README table and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nRoadmap item L01 of Vector's intake roadmap. Needed there by V06, and by G01 in langgraph-exec.\n\n## Observed need\n\nVector pins llm at `15f0aad`, with response v1. The current package exports request v1 and response v2. Vector's adapter accepts only a closed response shape, so a simple update could treat valid answers as malformed. langgraph-exec imports `REQUEST_SCHEMA_V2` and `RESPONSE_SCHEMA_V2`, which `src/index.ts` does not export (checked 2026-12-17).\n\n## Required behavior\n\n- Versioned fixtures for: structured success, invalid output, cancellation, answers with tool use, and missing usage or cost. Cover the v1 that Vector pins and the current v2.\n- A table of which package versions produce and accept which schema versions.\n- Consumers can use the fixtures through the public testing export, without a provider, credentials or a sibling checkout.\n- Show an adapter test against both versions.\n\nExtends WI-0052 (complete) and WI-0053 (active). If it fits WI-0053, say so instead of duplicating it.\n\nDepends on: nothing open.\n\n## Scope limits\n\nNo change to the request or response formats.\n",
+    "sha256": "49b7e19fe7d61d8881cee9fa556497a96f8f014a4c728e071ce4d7a142601652"
+  },
+  "dependsOn": [
+    "WI-0031",
+    "WI-0042",
+    "WI-0052"
+  ],
+  "scope": [
+    {
+      "name": "fixtures",
+      "description": "Add the fixture module src/response-fixtures.ts, exported from src/testing.ts, with one request/v1 document per scenario and response documents in v1 (the shape at 15f0aad: three scenarios), v2 and v3 (five scenarios each).",
+      "reason": "Request: \"Versioned fixtures for: structured success, invalid output, cancellation, answers with tool use, and missing usage or cost.\" and \"through the public testing export\"."
+    },
+    {
+      "name": "compatibility-table",
+      "description": "Add to README.md the section \"Consumer fixtures and schema compatibility\" with the table of the schema versions that each release tag and the unreleased source produce and accept.",
+      "reason": "Request: \"A table of which package versions produce and accept which schema versions.\""
+    },
+    {
+      "name": "adapter-sample",
+      "description": "Add samples/response-fixtures-adapter.mjs, an adapter test over the fixtures of both versions, linked from the README section and run by the existing samples test.",
+      "reason": "Request: \"Show an adapter test against both versions.\""
+    },
+    {
+      "name": "tests-and-docs",
+      "description": "Add tests/response-fixtures.test.ts and a byte copy of the response/v1 schema file at 15f0aad as tests/fixtures/response-v1-15f0aad.schema.json, re-pin the export list in tests/scripted-provider.test.ts, and document the exports in README.md (Library API \"Testing exports\" and the scripted provider section) and SKILL.md.",
+      "reason": "The testing module no longer exports one value (WI-0052_REQ_001_AC_001); the documentation describes behavior as implemented."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-format-change",
+      "description": "Do not change the request or response formats, any schema file, the package manifest or the behavior of `complete`, `completeRequest` or the CLI; do not add a schema version or a root export. The names `REQUEST_SCHEMA_V2` and `RESPONSE_SCHEMA_V2` that langgraph-exec imports are not added: no request/v2 exists, and the root already exports `REQUEST_SCHEMA` and `RESPONSE_SCHEMA`.",
+      "reason": "Request scope limit: \"No change to the request or response formats.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "package.json",
+        "package-lock.json",
+        "src/index.ts",
+        "src/types.ts",
+        "src/complete.ts",
+        "src/request.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "wi-0053-and-existing-samples",
+      "description": "Do not change the files of WI-0053, which has landed (samples/consumer-measurement.mjs, samples/consumer-requests/), tests/samples.test.ts, tests/library-api.test.ts, any other existing sample or any other existing test than the one re-pin of tests/scripted-provider.test.ts.",
+      "reason": "Request: \"Extends WI-0052 (complete) and WI-0053 (active). If it fits WI-0053, say so instead of duplicating it.\" WI-0053 has since been merged; it shows the run, feedback and summary flow and does not fit; this item adds its own sample and test file.",
+      "forbiddenFileWrites": [
+        "samples/consumer-measurement.mjs",
+        "samples/consumer-requests/",
+        "tests/samples.test.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-provider-no-consumer-logic",
+      "description": "Use no real provider, no real claude CLI, no network and no run store under the home directory in the fixtures, the sample or the tests, and put no Vector, langgraph-exec or other consumer logic in llm.",
+      "reason": "Common constraint of the vision series: \"npm test never starts the real claude CLI or calls a provider\"; no consumer domain logic in llm.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Planning and implementation are local.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0054_REQ_001",
+        "name": "fixtures-on-testing-export",
+        "description": "The `llm/testing` subpath exports versioned fixtures for five scenarios, `structured-success`, `invalid-output`, `cancellation`, `tool-use` and `missing-usage-cost`, so that a consumer can use them without a provider, credentials or a sibling checkout. `FIXTURE_SCENARIOS` lists the scenario names in that order and `FIXTURE_RESPONSE_VERSIONS` lists `v1`, `v2` and `v3`; `requestFixture(scenario)` returns the request/v1 document that the scenario answers, and `responseFixture(scenario, version)` returns the response document of that version for the scenario. Response `v1` is the shape of schemas/response/v1/response.schema.json at commit `15f0aad`, which Vector pins: a closed object of the six members `schema`, `status`, `output`, `failedAttempts`, `iterations` and `errors`, with the statuses `success`, `input_invalid`, `configuration_error`, `provider_error`, `output_invalid` and `attempts_exhausted`. It has no `cancelled` status and no tool, usage, cost or run member, so its fixtures cover `structured-success`, `invalid-output` and `missing-usage-cost` only; `v2` and `v3` cover all five. The file schemas/response/v1 of the repository changed in place after 15f0aad and also requires `toolRounds`, `toolCalls` and `toolResults`; the v1 fixtures do not follow that nine-member shape. The fixtures are plain data, and an unknown scenario or version, or a scenario that v1 cannot show, throws an Error that names it. src/testing.ts still exports `createScriptedProvider`; the package root gains no export; the fixtures change no request or response format.",
+        "reason": "Request: \"Versioned fixtures for: structured success, invalid output, cancellation, answers with tool use, and missing usage or cost. Cover the v1 that Vector pins and the current v2.\" and \"Consumers can use the fixtures through the public testing export, without a provider, credentials or a sibling checkout.\" The v1 that Vector pins is the response/v1 of commit 15f0aad (\"Vector pins llm at `15f0aad`, with response v1\"). The request names response v2 as current; the package emits response/v3 since WI-0042 and tag 0.5.0 emitted v2, so v2 and v3 are both covered (see the decisions of the planning commit).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0054_REQ_001_AC_001",
+            "description": "The runtime export names of the testing module (src/testing.ts, and `llm/testing` after `npm run build`) are exactly `createScriptedProvider`, `FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture` and `responseFixture`; `FIXTURE_SCENARIOS` equals `structured-success`, `invalid-output`, `cancellation`, `tool-use`, `missing-usage-cost` in that order and `FIXTURE_RESPONSE_VERSIONS` equals `v1`, `v2`, `v3`; the package root (src/index.ts) exports none of the five names, and package.json is unchanged."
+          },
+          {
+            "id": "WI-0054_REQ_001_AC_002",
+            "description": "For every scenario, `requestFixture` is a request/v1 document that validates against schemas/request/v1 and holds a string `systemPrompt`, a `provider` and a `model`. For every scenario and version for which `responseFixture` returns a document (three in v1, five in v2, five in v3), `schema` is the identifier of that response version, the document validates against the schema of that version, and it fails validation against the schemas of the other two versions. The schema of v1 is the file kept as tests/fixtures/response-v1-15f0aad.schema.json, a byte copy of schemas/response/v1/response.schema.json at commit 15f0aad; those of v2 and v3 are schemas/response/v2 and v3. A v1 fixture to which `toolRounds`, `toolCalls` and `toolResults` are added fails the copy of the 15f0aad schema."
+          },
+          {
+            "id": "WI-0054_REQ_001_AC_003",
+            "description": "The responses of each scenario show what its name says, in the versions that have it (v1: `structured-success`, `invalid-output`, `missing-usage-cost`; v2 and v3: all five): `structured-success` has status `success`, a structured output and no errors; `invalid-output` has a status of `output_invalid` or `attempts_exhausted`, a null output and at least one error; `cancellation` has status `cancelled`, a null output and the error code `CANCELLED`; `tool-use` has status `success`, at least one tool round, one tool call and one tool result; `missing-usage-cost` has status `success` and, in v2 and v3, a `usage` that is `{}` and a `cost` of `{ amount: null, currency: null, source: \"unknown\" }`, and in v1, which has no `usage` or `cost` member, neither member."
+          },
+          {
+            "id": "WI-0054_REQ_001_AC_004",
+            "description": "Each v3 fixture equals, apart from `runId`, `startedAt` and `durationMs`, the response that `complete` returns for that scenario's request fixture with a scripted provider; each v2 fixture equals the v3 fixture of the same scenario except for `schema`; each v1 fixture equals the v3 fixture of the same scenario without the members `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`, `toolRounds`, `toolCalls` and `toolResults` and with the v1 identifier as `schema`."
+          },
+          {
+            "id": "WI-0054_REQ_001_AC_005",
+            "description": "An unknown scenario or an unknown version throws an Error whose message names the value, and returns nothing; so does `responseFixture` for `cancellation` or `tool-use` in `v1`, where the Error names the scenario and the version."
+          },
+          {
+            "id": "WI-0054_REQ_001_AC_006",
+            "description": "README.md documents the exports, the five scenarios and the three versions in its section \"Consumer fixtures and schema compatibility\", states that v1 is the six-member shape at 15f0aad with the three scenarios it can show, and that the request fixtures follow the current request/v1 only (the `tool-use` fixture uses `toolOptions` and the output schema of a fixture is an object, which request/v1 at 15f0aad does not have); it lists the new names in the \"Testing exports\" part of the \"Library API\" section as experimental, outside the stable and experimental root lists; the sentence of \"Scripted provider for tests: `llm/testing`\" that says the subpath exports one value is replaced; SKILL.md names the fixtures."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0052_REQ_001",
+            "kind": "amends",
+            "reason": "The testing module no longer exports `createScriptedProvider` and no other value: it also exports the fixture names `FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture` and `responseFixture`. The subpath mapping and the unchanged root entry of WI-0052_REQ_001 stay."
+          },
+          {
+            "ref": "WI-0052_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "The runtime exports of src/testing.ts are no longer exactly `createScriptedProvider`; they are the five names of WI-0054_REQ_001_AC_001. The key list of package.json `exports` and the import by package name stay as that criterion states."
+          }
+        ]
+      },
+      {
+        "id": "WI-0054_REQ_002",
+        "name": "compatibility-table",
+        "description": "README.md has a section headed \"Consumer fixtures and schema compatibility\" with a table of which package versions produce and accept which schema versions. A row is the commit `15f0aad` that Vector pins (it precedes the first tag), a release tag (`0.3.0`, `0.3.1`, `0.4.0`, `0.5.0`) or the unreleased source of the primary branch; its cells give the commit, the `package.json` version at that commit, the request schema version the package produces and the one it accepts (the request schema file that src/schema.ts compiles at that commit), and the response schema version it produces and those it accepts, which is none when the package reads no response back. The section says that the tag or commit, not the `package.json` version, identifies a package version, and that `request/v1` and `response/v1` each kept their identifier while their schema file changed in place between `15f0aad` and `0.3.0` (`response/v1`: `toolRounds`, `toolCalls` and `toolResults` required, a wider status enum and new error codes and phases; `request/v1`: the members `messages` and `toolOptions` added, `task` also an object, and `taskSchema` and `outputSchema` an object instead of a string) and `request/v1` again between tags 0.3.1 and 0.4.0.",
+        "reason": "Request: \"A table of which package versions produce and accept which schema versions.\" and the observed need \"Vector pins llm at `15f0aad`, with response v1.\" The in-place changes of request/v1 and response/v1, the differing package.json versions, and the commit Vector pins, are facts of the repository history that a consumer needs to read the table correctly.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0054_REQ_002_AC_001",
+            "description": "The section exists and its table has one row for each of `15f0aad`, `0.3.0`, `0.3.1`, `0.4.0`, `0.5.0` and the unreleased source; the unreleased row names as the produced request and response versions those of `REQUEST_SCHEMA` and `RESPONSE_SCHEMA` in src/types.ts; every directory under schemas/request/ and schemas/response/ is named in the table as `request/<version>` or `response/<version>`."
+          },
+          {
+            "id": "WI-0054_REQ_002_AC_002",
+            "description": "Each row other than the unreleased one agrees with the source of its commit or tag: the schema versions named by `REQUEST_SCHEMA` and `RESPONSE_SCHEMA` in `git show <ref>:src/types.ts`, the `package.json` version at that ref, the request schema file that `src/schema.ts` compiles at that ref, and `none` for the accepted response versions only where a search of the source at that ref finds no reader of a response; the note names what changed in place in response/v1 and request/v1 between `15f0aad` and `0.3.0` (response/v1: `toolRounds`, `toolCalls` and `toolResults` required, a wider status enum, new error codes and phases; request/v1: `messages` and `toolOptions` added, `task` also an object, `taskSchema` and `outputSchema` an object instead of a string) and in request/v1 between tags 0.3.1 and 0.4.0 (`systemPrompt` no longer required and nullable; the defaults for an omitted provider and model)."
+          }
+        ]
+      },
+      {
+        "id": "WI-0054_REQ_003",
+        "name": "adapter-test-against-both-versions",
+        "description": "A runnable sample, samples/response-fixtures-adapter.mjs, shows an adapter test against both versions: it imports only the built `llm/testing` module, defines an adapter that accepts only the closed six-member response/v1 shape of 15f0aad and an adapter that reads every response version by its `schema`, runs both over all the fixtures of v1 and of v2 and v3, and prints the one result line that the samples test checks. The README section of the table links it.",
+        "reason": "Request: \"Show an adapter test against both versions.\" The observed need is an adapter that accepts only a closed response shape and treats valid answers of a later version as malformed.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0054_REQ_003_AC_001",
+            "description": "After `npm run build`, `node samples/response-fixtures-adapter.mjs` exits 0 with nothing on stderr and prints exactly one stdout line whose `sample` is `response-fixtures-adapter`, `ok` is true, `feature` is a string and `assertions` an object; the sample imports only `../dist/testing.js`, names no real provider (`ClaudeProvider`, `OpenRouterProvider`, `createProvider`), and its `assertions` show that the v1-only adapter accepts the three v1 fixtures and none of the ten v2 and v3 fixtures and rejects a v1 fixture to which a member such as `toolRounds` is added, and that the version-aware adapter accepts all thirteen fixtures and returns the same `status` for a scenario in every version that has it."
+          },
+          {
+            "id": "WI-0054_REQ_003_AC_002",
+            "description": "README.md links samples/response-fixtures-adapter.mjs from the section \"Consumer fixtures and schema compatibility\", in a passage that says it is the adapter test against both versions."
+          }
+        ]
+      },
+      {
+        "id": "WI-0054_REQ_004",
+        "name": "formats-and-behavior-unchanged",
+        "description": "No request or response format changes and nothing else changes in behavior: no file under schemas/ changes, package.json, src/index.ts, src/types.ts, src/complete.ts and src/request.ts are unchanged, and the existing tests keep their assertions apart from the re-pin of the runtime export list of the testing module in tests/scripted-provider.test.ts.",
+        "reason": "Request scope limit: \"No change to the request or response formats.\" and the existing behavior of WI-0052 stays apart from the amended export list.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0054_REQ_004_AC_001",
+            "description": "`git diff master...HEAD` of the implementation shows no change under schemas/ and none to package.json, package-lock.json, src/index.ts, src/types.ts, src/complete.ts or src/request.ts; the only existing test file that changes is tests/scripted-provider.test.ts, and only the expected runtime export names of the testing module; `npm run typecheck`, `npm run build`, `npm test` and `git diff --check` pass."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0054/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds four values and four types to the experimental llm/testing subpath, a sample and documentation; no schema, request or response format, root export or existing behavior changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

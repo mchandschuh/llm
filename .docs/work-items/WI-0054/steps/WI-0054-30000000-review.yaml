@@ -1,0 +1,110 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0054
+taskUid: WI-0054-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0054-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the consumer fixtures, the compatibility table and the adapter sample
+objective: Independently review the WI-0054 implementation before merge, against its requirements, non-goals and test strategy, and against the WI-0052 requirement it amends.
+references:
+  required:
+    - .docs/work-items/WI-0054/work-item.json
+    - .docs/work-items/WI-0054/steps/WI-0054-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0054/steps/WI-0054-20000000-implementation.yaml
+    - src/testing.ts
+    - tests/scripted-provider.test.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0052/work-item.json
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0042/work-item.json
+    - .docs/vision.md
+dependsOn:
+  - WI-0054-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0054/steps/WI-0054-30000000-review.yaml
+  commitSubject: 'WI-0054: review(testing): inspect the consumer fixtures and compatibility table'
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0054
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the fixtures and their export, the compatibility table against the tags, the adapter sample, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0054-20000000
+      result:
+        ref: WI-0054-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: 'WI-0054_REQ_001 holds: llm/testing exports the five names, every fixture validates against its own version only, the v3 fixtures equal the real output, the fixtures are independent plain copies, the root exports nothing new, and the re-pin of the export list in tests/scripted-provider.test.ts follows the declared amendment of WI-0052_REQ_001 and WI-0052_REQ_001_AC_001.'
+        purpose: Verify the fixtures and their export.
+        required: true
+        evidenceRefs:
+          - WI-0054-20000000#result/implementation
+      - id: CRIT-002
+        statement: 'WI-0054_REQ_002 and WI-0054_REQ_003 hold: every row of the table other than the unreleased one agrees with the source of its commit or tag as the recorded inspection shows, the note on the in-place changes of request/v1 and response/v1 is accurate, and the sample runs the v1-only (six-member shape) and the version-aware adapter over both versions without a provider and is linked from the README.'
+        purpose: Verify the table and the sample.
+        required: true
+        evidenceRefs:
+          - WI-0054-20000000#result/implementation
+      - id: CRIT-003
+        statement: 'WI-0054_REQ_004 holds: nothing under schemas/ and none of the files the non-goals forbid changed, the diff stays in ownedPaths, the only existing test changed is the export-list re-pin without a new marker, and the gates pass.'
+        purpose: Verify scope and gates.
+        required: true
+        evidenceRefs:
+          - WI-0054-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0054-20000000#result/implementation
+        purpose: Inspect the fixture module, the sample, the README table and documentation, the tests, the recorded tag inspection and the recorded fail-before run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, consumption by Vector or langgraph-exec, production readiness or any real provider behavior.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0054/steps/WI-0054-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
