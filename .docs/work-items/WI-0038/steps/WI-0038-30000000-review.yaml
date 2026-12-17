@@ -60,7 +60,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -126,4 +126,141 @@ task:
         ref: .docs/work-items/WI-0038/steps/WI-0038-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of 1459900. Every requirement and acceptance criterion of WI-0038 is met by the code and no
+      high finding remains. The trace gate passes: sdlc work-item trace reports 23 rows, 0 gaps and 0 unresolved
+      references; each of the 10 executable cases has one testImplementations entry and one marker on a passing
+      test whose title holds its id, and npm test passed 315 of 315 with 0 skipped (output
+      .claude/.scratch/WI-0038/reviewer-npm-test.txt). The configured gates (npm ci guard, typecheck, build,
+      npm test) and state validate ran through gate-run or the state script and passed. This sdlc build registers
+      no work-item merge-check command (sdlc answers "Unknown arguments"), so there is no merge-check result.
+      master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. Two lesser
+      findings are recorded and neither is pursued. sdlc work-item amendments lists WI-0039 (planned) amending
+      WI-0038 requirements; it changes nothing in force, so WI-0038 is reviewed against its own wording.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          request-variants/v1 is closed at the file, variant and limits levels, with file members that cannot hold a
+          path separator, `.` or `..`, tool definitions copied from tool-definition/v1 and the limit bounds of
+          request/v1. src/request-variants.ts reads and validates the file when the request is resolved (not in
+          loadRequestDirectory, so the request listing, the per-request help and the exit-2 mapping of
+          parseRequestArguments are untouched), checks `default`, rejects an undeclared name or any name for a bundle
+          without the file with a CONFIGURATION_INVALID message that names the unknown name and every declared
+          variant (or says none is declared), and loads the variant's files with the readers of the assets they
+          replace (a task.json bundle parses promptFile as an object). Object.hasOwn keeps names such as
+          `constructor` from resolving. request.ts applies the variant between defaults.json and the caller's
+          settings and passes the variant's tools and tool-round limits as toolOptions (no autoInvoke), which
+          delegate now hands to the provider. Mutations on a temporary copy outside the worktree failed the marked
+          tests they should: swapping the settings precedence and dropping toolOptions from the provider request
+          each failed TC-VARIANT-OVERRIDES.
+        evidenceRefs:
+          - WI-0038-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          resolveRequestVariant returns a variant/v2 document (schema, name, digest = variantDigest of the eight
+          resolved inputs, the name not hashed) only when the bundle has a variants file, and the variant/v1
+          document otherwise; the base variant's digest equals that of the same bundle without the file (tested).
+          completeRequest computes the recorded digest with the same variantInputs function as the dry run and
+          adds `name` through withVariantName for success and rejected calls once the variant is chosen; a bundle
+          without the file records `variant` with no name. A mutation that removed the name failed
+          TC-RUN-RECORD-VARIANT-NAME. src/run-record.ts and schemas/run-record/ are unchanged because run-record/v1
+          already defines variant.name.
+        evidenceRefs:
+          - WI-0038-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0038-30000000_FIND-001"
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: >-
+          README.md (a Request variants section, the dry-run and tools rows, the run-record rows), SKILL.md and the
+          usage lines describe the implemented behavior; requests/README.md changes only in the layout tree, the
+          asset table, the CLI form, the CompleteRequestOptions block and one `## Request variants` section, and
+          requests/decisions.md, requests/summarize/, schemas/variant/v1, schemas/request, schemas/response,
+          schemas/run-record, src/index.ts, src/complete.ts, the providers, src/cli/summarize-command.ts,
+          tests/library-api.test.ts and tests/request-help.test.ts are unchanged (checked with git diff
+          --name-only). The only change to an existing test is the confirmed-range re-pin of
+          WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT (three ranges added, no marker or title change). Every
+          changed path is inside ownedPaths, apart from the strategy task's own status step (defined to
+          awaiting-review) that WI-0033 took too. The new tests use injected providers, the fake claude CLI under
+          the guard, a temporary HOME and a temporary run store root; the suite left ~/.llm untouched.
+        evidenceRefs:
+          - WI-0038-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0038-30000000_FIND-002"
+    findings:
+      - id: WI-0038-30000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The settings merge `{ ...variant.settings, ...settings }` lets a library caller's explicit
+          `undefined` member (for example `settings: { model: undefined }`) override the variant's value, as it
+          already overrides a defaults.json value; the CLI passes no settings.
+        requestedChange: >-
+          Not pursued: it is the existing behavior of requestSettings for defaults.json, no requirement names it,
+          and a caller that spells out undefined gets the same result as before.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0038-20000000#result/implementation
+        evidenceRefs:
+          - WI-0038-20000000#result/implementation
+      - id: WI-0038-30000000_FIND-002
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The loader also rejects a variant that declares two tools with the same name, a check no
+          requirement states; tool-definition/v1 users meet the same rule in the normalizer.
+        requestedChange: >-
+          Not pursued: it fails early with a configuration_error before any provider call and stays inside the
+          variants-file scope; removing it would add no value.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - WI-0038-20000000#result/implementation
+        evidenceRefs:
+          - WI-0038-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0038-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds the two schemas, src/request-variants.ts, the variant application in
+          src/request.ts, the --variant option, the usage lines, the documentation and ten marked tests, and
+          changes one existing test as stated in CRIT-003.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0038-20000000#result/implementation
+        claim: >-
+          npm test passed 315 of 315 through gate-run (output .claude/.scratch/WI-0038/reviewer-npm-test.txt), and
+          sdlc work-item trace reports 23 rows, 0 gaps.
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0038-20000000#result/verification
+        claim: >-
+          TC-SCOPE-AND-GATES reproduced: the npm ci guard, typecheck, build and npm test exit 0 through gate-run,
+          state validate reports no finding, and the changed paths are inside ownedPaths.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - master has moved since the branch was cut (d1ecd39); the review is of the branch as it stands and the integrator rebases it.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0038-30000000_EXEC-REVIEW
+      status: succeeded
