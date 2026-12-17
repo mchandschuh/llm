@@ -1,0 +1,51 @@
+{
+  "workItemId": "WI-0033",
+  "round": 1,
+  "commit": "1cca87029dee748ed89456fa24a7a505c88a22cc",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0033-10000000_TC-STORE-FAILURE-REPORTED",
+      "problem": "WI-0033_REQ_006 says a failed append is reported as one added entry in the errors of `complete` and of every chat turn, and keeps the response valid against response/v2. AC_001 and the case exercise `complete`, `completeRequest` and `llm req`, but no chat turn with a failing store. A chat session that swallowed the failure, or one that dropped the turn's result when the append failed, would pass every case. The request sentence (\"A store write failure is reported in the response errors and does not lose the completion result\") covers chat turns, since the request lists chat turns among the recorded calls.",
+      "fix": "In TC-STORE-FAILURE-REPORTED add one step: a chat session created with a `runStore` whose `append` rejects sends one message; its response keeps status `success` and its output and has exactly one `SOURCE_RESOLUTION_FAILED` error. Leave the other steps as they are."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0033-10000000_TC-STORE-CONFIGURATION, WI-0033-10000000_TC-TEST-STORE-ISOLATION",
+      "problem": "Both cases call `complete` or `resolveRunStoreConfig()` without options. That reads `<process cwd>/.config/config.json` and the real `<HOME>/.llm/config.json` (the layers of src/chat-session-config.ts, which resolveRunStoreConfig mirrors). TC-TEST-STORE-ISOLATION states that the test does not change HOME. The environment variables win for type and root, so the asserted values hold, but a user's malformed or unreadable `~/.llm/config.json` makes these cases fail on that machine. The case therefore depends on the user's HOME configuration.",
+      "fix": "In both cases point `process.env.HOME` (and the working directory where the case allows) at a temporary directory for the duration of the call and restore it afterwards, as the other configuration tests do. For TC-TEST-STORE-ISOLATION keep reading the guard's `LLM_RUN_STORE_ROOT` from the original environment and compare it against the saved original HOME."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "Decisions section of the planning commit (ordering notes)",
+      "problem": "The planning commit describes WI-0045 as active and WI-0046 as planned and tells the implementer to expect overlaps in src/index.ts, README.md and SKILL.md. On master both are now `complete` (WI-0045 and WI-0046 merged) and WI-0047 is active and also changes shared files. The plan's wording is out of date, though its instruction to rebase and keep both changes still applies.",
+      "fix": "No plan change is needed. The implementer should read the landed WI-0045 and WI-0046 code and README/SKILL text, and WI-0047 if it lands first, before editing the shared files, as the steps already direct."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-2"],
+    "9": "pass",
+    "10": ["SR-3"],
+    "11": "pass"
+  },
+  "unverified": [
+    "Code and fields that WI-0031 (status active on master) will add (runId, usage, cost, response/v2, the completeRequest result type) are not in this worktree, so cited names such as the completeRequest result type and the response/v2 shapes were checked only against the plan text, not against code.",
+    "Whether the nineteen-member required list and the eight rejected variants match the final run-record/v1 schema was checked by counting in the plan, not against a schema file, which does not exist yet.",
+    "Whether `npm test` passes with HOME set to an empty directory (REQ_010_AC_002) was not run; it is an operational case for the implementation stage.",
+    "The test-suite and gates were not run; planning changes only .docs/work-items/WI-0033/. `sdlc work-item validate` returned valid with 5 pending references; `sdlc work-item trace` shows only the expected pre-implementation gaps."
+  ]
+}
