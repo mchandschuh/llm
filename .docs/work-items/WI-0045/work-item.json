@@ -1,7 +1,7 @@
 {
   "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
   "workItemId": "WI-0045",
-  "status": "active",
+  "status": "complete",
   "title": "Workspace-sandboxed file tools: read, write, list, edit",
   "type": "feature",
   "priority": "high",
@@ -169,7 +169,13 @@
         "acceptanceCriteria": [
           {
             "id": "WI-0045_REQ_004_AC_001",
-            "description": "A file longer than `maxReadBytes` bytes returns `truncated: true` and `content` equal to the text of its first `maxReadBytes` bytes or fewer, never more; a file of exactly `maxReadBytes` bytes or fewer returns its whole text with `truncated: false`. Without the option the cap is 65536 bytes."
+            "description": "A file longer than `maxReadBytes` bytes returns `truncated: true` and `content` equal to the text of its first `maxReadBytes` bytes or fewer, never more; a file of valid UTF-8 text of exactly `maxReadBytes` bytes or fewer returns its whole text with `truncated: false`; for a file that is not valid UTF-8 the returned `content` never exceeds `maxReadBytes` bytes and `truncated` may be `true` although the file is not longer than `maxReadBytes` bytes. Without the option the cap is 65536 bytes.",
+            "amendmentHistory": [
+              {
+                "previousDescription": "A file longer than `maxReadBytes` bytes returns `truncated: true` and `content` equal to the text of its first `maxReadBytes` bytes or fewer, never more; a file of exactly `maxReadBytes` bytes or fewer returns its whole text with `truncated: false`. Without the option the cap is 65536 bytes.",
+                "reason": "Review finding WI-0045-90000000_FIND-002: each byte that is not valid UTF-8 decodes to U+FFFD, three bytes long, so a file of at most maxReadBytes bytes can decode to text over the cap; the code then cuts the content back and reports truncated true, which keeps the cap (the request: read_file caps returned bytes and reports truncation) but not the literal clause that a file of at most maxReadBytes bytes returns its whole text with truncated false. The wording scopes that clause to valid UTF-8 and states the non-UTF-8 behavior; it keeps the cap, the truncation report and the default, and TC-READ-NON-UTF8's purpose does not cite the old wording."
+              }
+            ]
           }
         ]
       },

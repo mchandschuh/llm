@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -17,7 +17,7 @@ delete process.env.FAKE_CLAUDE_RESPONSES;
 delete process.env.FAKE_CLAUDE_LOG;
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { chatFactory, complete } = await import(join(repository, 'dist', 'index.js'));
+const { chatFactory, complete, createWorkspaceTools } = await import(join(repository, 'dist', 'index.js'));
 const execFileAsync = promisify(execFile);
 const REQUEST_SCHEMA = 'https://schemas.handschuh.dev/llm/request/v1';
 const results = [];
@@ -76,13 +76,7 @@ await check('cli-summarize', async () => {
 await check('chat-read-write-file-tools', async () => {
   const sandbox = await mkdtemp(join(tmpdir(), 'llm-live-claude-files-'));
   const calls = [];
-  const inside = (path) => {
-    const target = resolve(sandbox, String(path));
-    const rel = relative(sandbox, target);
-    if (rel === '' || rel.startsWith('..')) throw new Error(`path is outside the sandbox: ${path}`);
-    return target;
-  };
-  const objectSchema = (properties, required) => JSON.stringify({ type: 'object', additionalProperties: false, required, properties });
+  const workspace = createWorkspaceTools({ root: sandbox });
   try {
     await writeFile(join(sandbox, 'notes.txt'), 'alpha\nbravo\ncharlie\n');
     const session = chatFactory.createSession({
@@ -91,24 +85,17 @@ await check('chat-read-write-file-tools', async () => {
         task: 'Help the user with files in the working directory using the provided tools.',
         systemPrompt: 'You can read and write files only through the read_file and write_file tools. Paths are relative to the working directory. Keep answers short.',
         toolOptions: {
-          tools: [
-            { name: 'read_file', description: 'Read a UTF-8 text file. Returns { content }.', inputSchema: objectSchema({ path: { type: 'string' } }, ['path']) },
-            { name: 'write_file', description: 'Write a UTF-8 text file, replacing its contents. Returns { bytes }.', inputSchema: objectSchema({ path: { type: 'string' }, content: { type: 'string' } }, ['path', 'content']) },
-          ],
+          tools: workspace.tools,
           autoInvoke: true,
           maxRounds: 4,
           maxCalls: 8,
         },
       },
+      // Records each call for the pass conditions; the module's invoker performs it.
       toolInvoker: {
-        async invoke(call) {
+        invoke(call, context) {
           calls.push({ name: call.name, arguments: call.arguments });
-          if (call.name === 'read_file') return { content: await readFile(inside(call.arguments.path), 'utf8') };
-          if (call.name === 'write_file') {
-            await writeFile(inside(call.arguments.path), String(call.arguments.content));
-            return { bytes: Buffer.byteLength(String(call.arguments.content)) };
-          }
-          throw new Error(`unknown tool ${call.name}`);
+          return workspace.invoker.invoke(call, context);
         },
       },
     });

@@ -52,7 +52,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -540,6 +540,106 @@ task:
       fixtureRefs:
       - FIX-QUALITY-GATES
       limitations: []
+    - id: WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+      title: 'edit_file rejects overlapping matches and an empty oldText'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: negative case for WI-0045_REQ_003_AC_002. Occurrences that overlap are several matches, and an empty oldText matches everywhere; a count that skips past the first match or accepts the empty string would change the file.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'Invoke `edit_file` with `oldText` `aa` on a file holding `aaa`, and with an empty `oldText` on that file and on an empty file.'
+      expectedOutcome: 'Every call rejects, and the files are unchanged.'
+      passCriteria: 'All three `invoke` promises reject, and the workspace is equal before and after.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations: []
+    - id: WI-0045-10000000_TC-PARALLEL-CALLS
+      title: 'parallel calls on one file run one after another, so no edit is lost'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: positive case for WI-0045_REQ_003_AC_001. The completion loop invokes the calls of one batch in parallel; two edits that each read the file before the other wrote it would lose one.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'Start, without awaiting between them, two `edit_file` calls on different words of one file, an `edit_file` with an `oldText` that does not occur, and a `read_file` of the file.'
+      expectedOutcome: 'Both edits are in the file, the failing call rejects without stopping the later ones, and the read sees both edits.'
+      passCriteria: 'The file holds both replacements, the failing call rejects, and `read_file` resolves to the file after both edits.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations: []
+    - id: WI-0045-10000000_TC-INVALID-CALL
+      title: 'an unknown tool, bad arguments and bad options are rejected and change nothing'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: negative case for WI-0045_REQ_001. The invoker is library code that a caller can use without the completion loop and its argument validation.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'Invoke an unknown tool name, each kind of missing or non-string argument, and a path holding a NUL character.'
+        - 'Call `createWorkspaceTools` with `maxReadBytes` 0, -1, 1.5, NaN and Infinity, and with a root that is empty, missing or a file.'
+      expectedOutcome: 'Every call rejects or throws, and nothing is written.'
+      passCriteria: 'Every invoke rejects with a message naming the tool and argument, the workspace is equal before and after, and every invalid option throws.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations: []
+    - id: WI-0045-10000000_TC-WRONG-TYPE
+      title: 'a directory, a FIFO or a missing parent is a tool error that names the requested path only'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: negative case for WI-0045_REQ_001_AC_003 and the tool errors of WI-0045_REQ_001. A FIFO would block a read or write for ever, and file system errors name resolved absolute paths.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'Read, write and edit a directory and a FIFO, list a file, and write below a file and below a missing directory.'
+      expectedOutcome: 'Every call rejects without blocking, and nothing is created or changed.'
+      passCriteria: 'Every `invoke` rejects within the test timeout, each message names the tool and the requested path and not the root location, and the workspace is equal before and after.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations:
+      - 'Needs `mkfifo`; the test runs on Linux.'
+    - id: WI-0045-10000000_TC-ROOT-SYMLINK
+      title: 'a root given through a symlink and links that stay inside work, and escapes still reject'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: positive case for WI-0045_REQ_002_AC_001 (an absolute path inside the root, in either spelling of a root that is a symlink), with negative escapes against that root.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'Create the tools with a symlink to the workspace as root. Read and write by relative path, by absolute path through the symlink and through the real directory, through an in-root symlink, and a file whose name starts with `..`.'
+        - 'Read paths that leave the root.'
+      expectedOutcome: 'The inside paths work, the in-root link is followed and kept, and the escaping paths reject.'
+      passCriteria: 'Every inside call resolves with the expected content, the link is still a link, `list_directory` reports it as `other`, and every escaping read rejects.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations:
+      - 'Needs a platform where an unprivileged process can create symlinks; the test runs on Linux.'
+    - id: WI-0045-10000000_TC-READ-NON-UTF8
+      title: 'bytes that are not UTF-8 never make read_file return more than maxReadBytes bytes'
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: boundary case for WI-0045_REQ_004_AC_001. Each invalid byte decodes to U+FFFD, three bytes long, so a file within the cap can decode to text over it.'
+      procedure:
+        executionMode: executable
+        target: 'the invoker of createWorkspaceTools (tests/workspace-tools.test.ts)'
+        steps:
+        - 'With `maxReadBytes` 5, read a file of three 0xFF bytes, and two files of valid UTF-8 that hold a real U+FFFD and are exactly 5 bytes long.'
+      expectedOutcome: 'The invalid file is cut and flagged; the valid ones are returned whole.'
+      passCriteria: 'The invalid file resolves to one U+FFFD with `truncated: true`, and the valid files to their whole text with `truncated: false`.'
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-WORKSPACE
+      limitations: []
     fixtures:
     - id: FIX-WORKSPACE
       name: temporary-workspace
@@ -589,6 +689,8 @@ task:
       - WI-0045-10000000_TC-READ-WRITE-LIST
       - WI-0045-10000000_TC-CHAT-ROUND-TRIP
       - WI-0045-10000000_TC-MISSING-TARGET
+      - WI-0045-10000000_TC-INVALID-CALL
+      - WI-0045-10000000_TC-WRONG-TYPE
       rationale: The definitions, each tool's success result directly and through a chat session, and the missing-target rejection.
     - id: COV-002
       requirementRefs:
@@ -603,6 +705,7 @@ task:
       - WI-0045-10000000_TC-ESCAPE-PATHS
       - WI-0045-10000000_TC-ESCAPE-SYMLINK
       - WI-0045-10000000_TC-CHAT-ROUND-TRIP
+      - WI-0045-10000000_TC-ROOT-SYMLINK
       rationale: Each escape form is tried against each of the four tools, and the outside directory is compared before and after.
     - id: COV-003
       requirementRefs:
@@ -619,6 +722,9 @@ task:
       - WI-0045-10000000_TC-EDIT-ONE
       - WI-0045-10000000_TC-EDIT-ZERO-SEVERAL
       - WI-0045-10000000_TC-READ-CAP
+      - WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+      - WI-0045-10000000_TC-PARALLEL-CALLS
+      - WI-0045-10000000_TC-READ-NON-UTF8
       rationale: One, zero and two matches; the cap at, over, and by default.
     - id: COV-004
       requirementRefs:
@@ -651,6 +757,12 @@ task:
     - WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE
     - WI-0045-10000000_TC-DOCUMENTATION
     - WI-0045-10000000_TC-SCOPE-AND-GATES
+    - WI-0045-10000000_TC-EDIT-OVERLAP-EMPTY
+    - WI-0045-10000000_TC-PARALLEL-CALLS
+    - WI-0045-10000000_TC-INVALID-CALL
+    - WI-0045-10000000_TC-WRONG-TYPE
+    - WI-0045-10000000_TC-ROOT-SYMLINK
+    - WI-0045-10000000_TC-READ-NON-UTF8
     recommendedTestCaseRefs: []
     evidenceLimitations:
     - The strategy defines procedures and expected outcomes. It does not claim that any test has executed or passed.
