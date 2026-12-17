@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/agent-run/v1",
+  "title": "LLM Agent Run v1",
+  "description": "The report of one `llm agent` run: a bounded loop of rounds over the workspace tools. A round is one model reply, obtained by one completion call (which retries a failed provider call), together with the tool calls the reply returns. `--format=full` prints the document on stdout when the run ends with a final answer; every other outcome prints it on stderr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "runId",
+    "stopReason",
+    "rounds",
+    "toolCalls",
+    "output",
+    "errors"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/agent-run/v1",
+      "description": "Version identity of this document."
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of this run, new for every run of the command."
+    },
+    "stopReason": {
+      "enum": [
+        "final_answer",
+        "max_rounds",
+        "error"
+      ],
+      "description": "Why the loop stopped: `final_answer` when the model gave its final answer, `max_rounds` when the round limit was reached without one, `error` when a failure ended the run."
+    },
+    "rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The number of model replies received, tool-calling replies and a final answer alike. A completion call that failed adds none."
+    },
+    "toolCalls": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The number of tool calls passed to the workspace tools, calls they rejected included."
+    },
+    "output": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The final answer text; null for every other stop reason."
+    },
+    "errors": {
+      "type": "array",
+      "description": "The failures that ended the run; empty unless `stopReason` is `error`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable machine-readable error code."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bounded human-readable failure message."
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+      "runId": "5f0b1c1e-3a52-4d0e-9c7b-2f6f3f0a9d11",
+      "stopReason": "final_answer",
+      "rounds": 2,
+      "toolCalls": 1,
+      "output": "The workspace holds one file, notes.txt.",
+      "errors": []
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+      "runId": "0d6f6a0c-8b0e-4a53-8f1c-7a1f9e3b2c44",
+      "stopReason": "max_rounds",
+      "rounds": 20,
+      "toolCalls": 20,
+      "output": null,
+      "errors": []
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+      "runId": "c1a7e2f0-6d34-49b8-b0a5-91e4d7c3f568",
+      "stopReason": "error",
+      "rounds": 1,
+      "toolCalls": 1,
+      "output": null,
+      "errors": [
+        {
+          "code": "ATTEMPTS_EXHAUSTED",
+          "message": "The provider failure-attempt limit was exhausted."
+        }
+      ]
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-run-id",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+        "stopReason": "final_answer",
+        "rounds": 1,
+        "toolCalls": 0,
+        "output": "done",
+        "errors": []
+      },
+      "reason": "runId is required."
+    },
+    {
+      "name": "extra-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+        "runId": "5f0b1c1e-3a52-4d0e-9c7b-2f6f3f0a9d11",
+        "stopReason": "final_answer",
+        "rounds": 1,
+        "toolCalls": 0,
+        "output": "done",
+        "errors": [],
+        "chatId": "chat-1"
+      },
+      "reason": "No member beyond the seven is allowed."
+    },
+    {
+      "name": "unknown-stop-reason",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+        "runId": "5f0b1c1e-3a52-4d0e-9c7b-2f6f3f0a9d11",
+        "stopReason": "success",
+        "rounds": 1,
+        "toolCalls": 0,
+        "output": "done",
+        "errors": []
+      },
+      "reason": "stopReason is final_answer, max_rounds or error."
+    },
+    {
+      "name": "empty-run-id",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+        "runId": "",
+        "stopReason": "final_answer",
+        "rounds": 1,
+        "toolCalls": 0,
+        "output": "done",
+        "errors": []
+      },
+      "reason": "runId is a non-empty string."
+    },
+    {
+      "name": "negative-rounds",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-run/v1",
+        "runId": "5f0b1c1e-3a52-4d0e-9c7b-2f6f3f0a9d11",
+        "stopReason": "error",
+        "rounds": -1,
+        "toolCalls": 0,
+        "output": null,
+        "errors": []
+      },
+      "reason": "rounds is a non-negative integer."
+    }
+  ]
+}

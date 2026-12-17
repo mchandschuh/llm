@@ -7,11 +7,18 @@ import type { RequestParameterAssignment } from '../request-parameters.js';
 
 export type ResponseFormat = 'full' | 'raw';
 
+/** The tool names of `llm agent --tools`, each selecting one workspace tool. */
+export const AGENT_TOOL_NAMES = ['read', 'write', 'list', 'edit', 'run'] as const;
+export type AgentToolName = typeof AGENT_TOOL_NAMES[number];
+
+/** The usage line of `llm agent`, shared by the help and the usage errors. */
+export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
+
 export interface ParsedCliArguments {
   readonly debug: boolean;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -21,6 +28,13 @@ export interface ParsedCliArguments {
   readonly summarizeModel?: string;
   readonly summarizeThinking?: Thinking;
   readonly requestName?: string;
+  /** Set only on `llm agent` results: the workspace directory as given, defaulting to the current directory when absent. */
+  readonly agentWorkspace?: string;
+  readonly agentTools?: readonly AgentToolName[];
+  readonly agentAllowCommands?: readonly string[];
+  readonly agentSystem?: string;
+  /** Absent means the default of 20 rounds. */
+  readonly agentMaxRounds?: number;
   readonly requestParameters?: string;
   readonly requestAssignments?: readonly RequestParameterAssignment[];
   /** Set only when `llm req <request-name>` was given `--dry-run`. */
@@ -126,6 +140,71 @@ function parseSummarizeArguments(args: readonly string[], common: { readonly deb
     ...(provider !== undefined ? { summarizeProvider: provider } : {}),
     ...(model !== undefined ? { summarizeModel: model } : {}),
     ...(thinking !== undefined ? { summarizeThinking: thinking } : {}),
+  };
+}
+
+const AGENT_OPTIONS = ['workspace', 'tools', 'allow-command', 'system', 'max-rounds'] as const;
+type AgentOption = typeof AGENT_OPTIONS[number];
+
+function agentUsageError(common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }, problem: string): ParsedCliArguments {
+  return { ...common, command: 'agent', usageError: `Usage: ${AGENT_USAGE}: ${problem}`, exitCode: 2 };
+}
+
+function parseAgentArguments(args: readonly string[], common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }): ParsedCliArguments {
+  let prompt: string | undefined;
+  let workspace: string | undefined;
+  let tools: readonly AgentToolName[] | undefined;
+  const allowCommands: string[] = [];
+  let system: string | undefined;
+  let maxRounds: number | undefined;
+  for (let index = 1; index < args.length; index += 1) {
+    const token = args[index]!;
+    if (isHelpToken(token)) return { ...common, command: 'agent-help', exitCode: 0 };
+    if (!token.startsWith('--')) {
+      if (prompt !== undefined) return agentUsageError(common, 'exactly one prompt is allowed.');
+      prompt = token;
+      continue;
+    }
+    const separator = token.indexOf('=');
+    const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
+    if (!(AGENT_OPTIONS as readonly string[]).includes(name)) return agentUsageError(common, `unknown option ${token.split('=', 1)[0]}.`);
+    const option = name as AgentOption;
+    const value = separator === -1 ? args[++index] : token.slice(separator + 1);
+    if (value === undefined || value === '') return agentUsageError(common, `--${option} requires a value.`);
+    if (option === 'allow-command') {
+      allowCommands.push(value);
+    } else if (option === 'workspace') {
+      if (workspace !== undefined) return agentUsageError(common, '--workspace may be given once.');
+      workspace = value;
+    } else if (option === 'system') {
+      if (system !== undefined) return agentUsageError(common, '--system may be given once.');
+      system = value;
+    } else if (option === 'tools') {
+      if (tools !== undefined) return agentUsageError(common, '--tools may be given once.');
+      const names = value.split(',');
+      const unknown = names.find((entry) => !(AGENT_TOOL_NAMES as readonly string[]).includes(entry));
+      if (unknown !== undefined) return agentUsageError(common, `unknown tool ${JSON.stringify(unknown)} in --tools; use ${AGENT_TOOL_NAMES.join(', ')}.`);
+      tools = [...new Set(names as AgentToolName[])];
+    } else {
+      if (maxRounds !== undefined) return agentUsageError(common, '--max-rounds may be given once.');
+      const parsed = /^[1-9][0-9]*$/u.test(value) ? Number(value) : Number.NaN;
+      if (!Number.isSafeInteger(parsed)) return agentUsageError(common, '--max-rounds must be a positive integer.');
+      maxRounds = parsed;
+    }
+  }
+  if (common.printChatId) return agentUsageError(common, '--print-chat-id does not apply to an agent run.');
+  if (prompt === undefined) return agentUsageError(common, 'a prompt is required.');
+  const selected: readonly AgentToolName[] = tools ?? ['read', 'list'];
+  if (selected.includes('run') && allowCommands.length === 0) return agentUsageError(common, 'the run tool requires at least one --allow-command.');
+  return {
+    ...common,
+    command: 'agent',
+    prompt,
+    agentTools: selected,
+    agentAllowCommands: allowCommands,
+    ...(workspace === undefined ? {} : { agentWorkspace: workspace }),
+    ...(system === undefined ? {} : { agentSystem: system }),
+    ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }),
   };
 }
 
@@ -248,6 +327,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   }
 
   if (cleanArgs[0] === 'summarize') return parseSummarizeArguments(cleanArgs, common);
+
+  if (cleanArgs[0] === 'agent') return parseAgentArguments(cleanArgs, common);
 
   if (cleanArgs[0] === 'req') return { ...common, command: 'req', exitCode: 2 };
 

@@ -87,7 +87,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -199,4 +199,177 @@ task:
       - "Documentation (WI-0047_REQ_006). Describe `llm agent` in README.md and SKILL.md beside the workspace tools text of WI-0045 and WI-0046: the usage line, each option and default, that `run` requires `--allow-command`, what a round is, that the loop stops at the final answer, after `--max-rounds` (`max_rounds`, exit 1) or on a failure (`error`, exit 1), the output of both formats, and the agent-run/v1 document with its `runId`. Say that agent sessions are not persisted."
       - "Tests. Add tests/agent-command.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS, WI-0047-10000000_TC-READ-ONLY-DEFAULT, WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE, WI-0047-10000000_TC-SYSTEM-PROMPT, WI-0047-10000000_TC-USAGE-ERRORS, WI-0047-10000000_TC-RUN-ALLOW-COMMAND, WI-0047-10000000_TC-FINAL-ANSWER, WI-0047-10000000_TC-MAX-ROUNDS, WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS, WI-0047-10000000_TC-PROVIDER-FAILURE, WI-0047-10000000_TC-AGENT-RUN-SCHEMA, WI-0047-10000000_TC-HELP, WI-0047-10000000_TC-DOCUMENTATION. The operational case WI-0047-10000000_TC-SCOPE-AND-GATES gets no marker. Drive `main` of src/cli.ts in-process and capture stdout and stderr as tests/variant-digest.test.ts does; configure the fake claude CLI per test with a local helper modeled on `withFake` of tests/claude-provider.test.ts (do not change that file); restore the current directory and the environment after each test. Change no existing test file."
       - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0047-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "`llm agent <prompt>` runs a bounded loop of rounds over the workspace tools: each round is one completion call that offers the selected tools without performing them, followed by the tool calls its reply returns, performed by the workspace invoker. The loop stops at the final answer (exit 0), after --max-rounds rounds (default 20, exit 1) or at a failure (exit 1), and the run is reported as a closed agent-run/v1 document with a new runId. `llm agent -h` documents the options, `llm -h` lists the command, and README.md and SKILL.md describe it."
+      changes:
+      - id: WI-0047-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-003
+        - WI-0047-20000000_OBJ-004
+        summary: "New src/agent.ts: runAgent runs at most maxRounds rounds, each one `complete` call with toolOptions { tools, autoInvoke: false } (the request's own round limits are not used, so 20 rounds are possible), the prompt as the string task, systemPrompt null and the system message (the --system content, otherwise a short built-in agent prompt) first in conversationHistory, followed by the user message, the assistant messages taken from messageSink and one tool message per performed call, built as complete.ts builds them (the result as JSON, or the bounded error of a rejected invoke). A tool_calls_pending reply is performed (every call passed to the invoker counts in toolCalls, rejected ones included, and the calls of the last allowed round are performed before the run stops with max_rounds); a success reply with text is the final answer; any other status ends the run with stopReason error and its errors as { code, message }. rounds counts the replies received; runId is crypto.randomUUID(); the document is validated against schemas/agent-run/v1/agent-run.schema.json (loaded relative to the module, so it works from src and dist) before it is returned."
+        paths:
+        - src/agent.ts
+      - id: WI-0047-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-004
+        summary: "New schemas/agent-run/v1/agent-run.schema.json (draft 2020-12, $id https://schemas.handschuh.dev/llm/agent-run/v1): closed object with the seven required members schema, runId (non-empty), stopReason (final_answer, max_rounds, error), rounds and toolCalls (non-negative integers), output (string or null) and errors (closed { code, message } of non-empty strings), a description of each member, three examples (one per stop reason) and five x-negativeExamples."
+        paths:
+        - schemas/agent-run/v1/agent-run.schema.json
+      - id: WI-0047-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-001
+        - WI-0047-20000000_OBJ-002
+        - WI-0047-20000000_OBJ-003
+        summary: "src/cli/arguments.ts recognizes `agent` as the first argument after the common flags and parses one prompt and --workspace, --tools, repeatable --allow-command, --system and --max-rounds (also as --name=value), with -h and --help giving the command 'agent-help'; agent fields are returned only on agent results, so the parser shape tests keep passing. A missing prompt, an unknown option, an unknown or empty tool name, a repeated single-value option, a --max-rounds that is not a positive integer, --print-chat-id and `run` without --allow-command are usage errors with an agent-specific message. New src/cli/agent-command.ts resolves the workspace (default the current directory) and checks it and the --system file before any provider call (exit 2), creates the workspace tools with the allowlist, offers only the selected definitions (read, write, list, edit, run select read_file, write_file, list_directory, edit_file, run_command), runs the loop and prints the answer (raw) or the document (full) on stdout for a final answer, otherwise the document on stderr with exit 1. src/cli.ts dispatches the two commands; src/cli/output.ts is unchanged."
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/agent-command.ts
+        - src/cli.ts
+      - id: WI-0047-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-005
+        summary: "src/cli/help.ts adds the `llm agent <prompt> ...` usage line to printHelp beside the other llm lines (every existing line kept) and printAgentHelp, which prints the usage line, one line per option with the defaults (--workspace the current directory, --tools read,list, --max-rounds 20), that run requires --allow-command, the stop reasons with their exit statuses, and returns 0."
+        paths:
+        - src/cli/help.ts
+      - id: WI-0047-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-006
+        summary: "README.md gets the section \"Agent: a bounded tool loop over a workspace\" and SKILL.md the subsection \"Agent command: llm agent\", each with the usage line, every option and default, that run requires --allow-command, what a round is, the three stop reasons with exit statuses and outputs, the agent-run/v1 document with its runId, and that agent sessions are not persisted and rounds are not recorded."
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0047-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs:
+        - WI-0047-20000000_OBJ-001
+        - WI-0047-20000000_OBJ-002
+        - WI-0047-20000000_OBJ-003
+        - WI-0047-20000000_OBJ-004
+        - WI-0047-20000000_OBJ-005
+        - WI-0047-20000000_OBJ-006
+        summary: "New tests/agent-command.test.ts with one marked test per executable case (13), driving main of src/cli.ts in-process with the fake claude CLI replying scripted tool calls, in temporary directories, with HOME, LLM_CHAT_ID and LLM_CONFIG isolated and the current directory restored after each run. No existing test file changes."
+        paths:
+        - tests/agent-command.test.ts
+      testImplementations:
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS without --workspace and --tools the model is offered read_file and list_directory rooted at the current directory"
+        traceMarker: WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-READ-ONLY-DEFAULT
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-READ-ONLY-DEFAULT without --tools a write_file or edit_file call is not performed and the run ends with stopReason error"
+        traceMarker: WI-0047-10000000_TC-READ-ONLY-DEFAULT
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE --workspace and --tools read,write,list,edit offer exactly those tools and perform them in the workspace, not the current directory"
+        traceMarker: WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-SYSTEM-PROMPT
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-SYSTEM-PROMPT the content of the --system file is the system prompt of every provider call"
+        traceMarker: WI-0047-10000000_TC-SYSTEM-PROMPT
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-USAGE-ERRORS
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-USAGE-ERRORS a missing prompt and invalid --tools, --max-rounds, --workspace and --system values exit 2 without a provider call"
+        traceMarker: WI-0047-10000000_TC-USAGE-ERRORS
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-RUN-ALLOW-COMMAND
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-RUN-ALLOW-COMMAND run requires --allow-command, and only the given executable runs in the workspace"
+        traceMarker: WI-0047-10000000_TC-RUN-ALLOW-COMMAND
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-FINAL-ANSWER
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-FINAL-ANSWER a final answer ends the run with exit 0: raw prints the answer, full prints the agent-run document"
+        traceMarker: WI-0047-10000000_TC-FINAL-ANSWER
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-MAX-ROUNDS
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-MAX-ROUNDS --max-rounds 2 stops after exactly two provider calls, performs the last round's tool calls, and reports max_rounds with a non-zero exit"
+        traceMarker: WI-0047-10000000_TC-MAX-ROUNDS
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS without --max-rounds the loop makes exactly 20 provider calls before reporting max_rounds"
+        traceMarker: WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-PROVIDER-FAILURE
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-PROVIDER-FAILURE a failing provider call ends the run with stopReason error and a non-zero exit"
+        traceMarker: WI-0047-10000000_TC-PROVIDER-FAILURE
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-AGENT-RUN-SCHEMA
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-AGENT-RUN-SCHEMA agent-run/v1 is closed, its examples validate, and two runs print different runIds"
+        traceMarker: WI-0047-10000000_TC-AGENT-RUN-SCHEMA
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-HELP
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-HELP llm agent -h and --help document the options without a provider call, and llm -h lists the command"
+        traceMarker: WI-0047-10000000_TC-HELP
+      - testCaseRef: WI-0047-10000000#test-case/WI-0047-10000000_TC-DOCUMENTATION
+        path: tests/agent-command.test.ts
+        selector: "WI-0047-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe llm agent, its options, defaults, stop reasons and document"
+        traceMarker: WI-0047-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0047-20000000_OBJ-001
+      - WI-0047-20000000_OBJ-002
+      - WI-0047-20000000_OBJ-003
+      - WI-0047-20000000_OBJ-004
+      - WI-0047-20000000_OBJ-005
+      - WI-0047-20000000_OBJ-006
+      tests:
+      - id: WI-0047-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-READ-ONLY-DEFAULT
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-SYSTEM-PROMPT
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-USAGE-ERRORS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-RUN-ALLOW-COMMAND
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-FINAL-ANSWER
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-MAX-ROUNDS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-PROVIDER-FAILURE
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-AGENT-RUN-SCHEMA
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-HELP
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DOCUMENTATION
+        command: "npx tsx --import ./tests/support/claude-guard.ts --test tests/agent-command.test.ts, run in a copy of the tree at the branch point (git archive HEAD before the production change, with only tests/agent-command.test.ts added and HOME set to a new temporary directory); output in .claude/.scratch/WI-0047/implementer-tests-without-change.txt"
+        status: passed
+        result: "Fail-without-change proof on the unchanged tree: 13 tests, 0 passed, 13 failed, each test failing at its first assertion that depends on the change. The command tests fail because `llm agent ...` is a chat continuation or a config usage error there (TC-USAGE-ERRORS: bare `llm agent` exits 1, not 2); every test that validates a printed document fails because schemas/agent-run/v1/agent-run.schema.json does not exist; TC-HELP fails on its first `agent -h` assertion; TC-DOCUMENTATION fails with 'README.md names llm agent'. Some sub-cases pass on the unchanged tree for another reason, shown by running them through main in a copy of the branch-point tree (output in .claude/.scratch/WI-0047/implementer-base-argv-output.txt): in TC-USAGE-ERRORS the cases `--tools read,delete`, `--max-rounds` 0, -1, 1.5 and x, a missing and a non-directory `--workspace` and a missing `--system` file already exit 2 with a JSON object and call no provider, because the extra arguments hit the generic config usage error, so only bare `llm agent` is red there; and in TC-RUN-ALLOW-COMMAND the refusal of `--tools read,run` without `--allow-command` passes the same way, so that test is red only through its second run. These sub-cases still guard the new parser: an implementation that accepted such a value would call the fake, which the no-invocation and exit-2 assertions reject."
+      - id: WI-0047-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-WORKSPACE-TOOLS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-READ-ONLY-DEFAULT
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-SELECTED-TOOLS-WORKSPACE
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-SYSTEM-PROMPT
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-USAGE-ERRORS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-RUN-ALLOW-COMMAND
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-FINAL-ANSWER
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-MAX-ROUNDS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DEFAULT-MAX-ROUNDS
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-PROVIDER-FAILURE
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-AGENT-RUN-SCHEMA
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-HELP
+          - WI-0047-10000000#test-case/WI-0047-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/agent-command.test.ts
+        status: passed
+        result: 13 tests, 13 passed, 0 failed, about 3 s.
+      - id: WI-0047-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0047-10000000#test-case/WI-0047-10000000_TC-SCOPE-AND-GATES
+        status: passed
+        target: The WI-0047 context branch after the final edit of source, tests, schema and documents, each gate through STATE gate-run
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0047/implementer-guard.log npm test; git diff --name-only master...HEAD; git diff master...HEAD -- tests/; sdlc work-item validate --work-item WI-0047 --json"
+        result: "Run after the final edit of source, tests, schema and documents through STATE gate-run (output in .claude/.scratch/WI-0047/implementer-gate-0.txt to implementer-gate-3.txt): [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test each exited 0. npm test: 260 tests, 260 passed, 0 failed, 0 skipped (260 minus the 13 new tests is 247; the count before this work item was not measured). FAKE_CLAUDE_GUARD_LOG was set for npm test and the log file does not exist, which means the guard recorded no claude invocation. The diff, checked after the commit with git diff --name-only master...HEAD, lists only README.md, SKILL.md, src/agent.ts, src/cli.ts, src/cli/agent-command.ts, src/cli/arguments.ts, src/cli/help.ts, schemas/agent-run/v1/agent-run.schema.json, tests/agent-command.test.ts and the records under .docs/work-items/WI-0047/; git diff master...HEAD -- tests/ shows only the new file, so no assertion of an existing test changed. STATE validate, sdlc work-item validate and sdlc hook precommit testCase are run before the commit and reported in the commit message."
+    limitations:
+    - "Run store (WI-0033): WI-0033 has no work-item.json on master (request only), so nothing is recorded and no store or recording of its own was added, as the task says. No child-run records and no session persistence."
+    - "The prompt is passed to `complete` as the string task, as `llm -p` passes it, so it goes through resolveSource of src/source.ts: a prompt that names a file relative to the current directory is replaced by that file's content, and an absolute, `..` or secrets-file-named prompt is refused as a source failure that ends the run with stopReason error. The same holds for `llm -p`; the system prompt does not take that path, because it travels only as the system message of the history."
+    - "A round can take more than one provider invocation: `complete` retries a failed provider call up to maxFailedAttempts (3), so the fake sees three invocations for a failing round (TC-PROVIDER-FAILURE and TC-READ-ONLY-DEFAULT do not count them). A reply that calls a tool that was not offered is rejected by the claude provider as a failed attempt, so without --tools a write_file reply ends the run with stopReason error and rounds 0, and nothing is performed."
+    - "--allow-command without the run tool has no effect and is not an error; the request names only the reverse (run requires an allowlist). Repeated --tools names are collapsed."
+    - "A tool call of the model that the tools reject (a path outside the workspace, a command that is not allowed) is an error tool result for the next round and counts in toolCalls; it never ends the run by itself."
+    - "The reply of a final round that is a final answer is a final_answer even when it is round --max-rounds; max_rounds means n tool-calling replies were received and performed. Evidence is local and provider-free: the fake claude CLI replies scripted envelopes, so no real model behavior is proven. Process behavior of run_command is checked on Linux only."
