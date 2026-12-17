@@ -1,0 +1,101 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0053
+taskUid: WI-0053-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0053-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the consumer measurement sample
+objective: Independently review the WI-0053 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0053/work-item.json
+    - .docs/work-items/WI-0053/steps/WI-0053-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0053/steps/WI-0053-20000000-implementation.yaml
+    - README.md
+    - tests/samples.test.ts
+  informational:
+    - .docs/work-items/WI-0037/work-item.json
+    - .docs/work-items/WI-0052/work-item.json
+    - .docs/vision.md
+dependsOn:
+  - WI-0053-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0053/steps/WI-0053-30000000-review.yaml
+  commitSubject: "WI-0053: review(samples): inspect the consumer measurement sample"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0053
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the sample, its request directory, the README link, the test, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0053-20000000
+      result:
+        ref: WI-0053-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0053_REQ_001 holds: the sample runs a request of its own directory through completeRequest with tags and the scripted provider under two variants, records a signal for each returned run ID with recordSignal, prints the per-variant summary with the metric, uses only a temporary run store and no real provider, and prints one result line."
+        purpose: Verify the sample.
+        required: true
+        evidenceRefs:
+          - WI-0053-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0053_REQ_002 and WI-0053_REQ_003 hold: README.md links the sample as the reference consumer flow, the unchanged samples test runs it, the diff stays in ownedPaths and outside every forbiddenFileWrites, no existing test changed, and the gates pass."
+        purpose: Verify the documentation, scope and gates.
+        required: true
+        evidenceRefs:
+          - WI-0053-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0053-20000000#result/implementation
+        purpose: Inspect the sample, the request directory, the README passage, the test and the recorded fail-before run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, consumption from another repository, production readiness or any real provider behavior.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0053/steps/WI-0053-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
