@@ -1,0 +1,51 @@
+{
+  "workItemId": "WI-0031",
+  "round": 1,
+  "commit": "69d35d5db3e9d8aa76f635fd122c65e70b18b073",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0031_REQ_004 (WI-0031_REQ_004_AC_001, WI-0031_REQ_004_AC_003; TC-CLAUDE-ENVELOPE-REPORT, TC-OPENROUTER-REPORT)",
+      "problem": "The request sums usage over every provider call of the run, attempts included. WI-0031_REQ_004 attaches a report to a failure only for a claude error envelope, and never for openrouter. Both providers also reject replies they have already parsed, which may carry usage: ClaudeProvider.complete is shape.read(parseEnvelope(result)) (src/claude-provider.ts:487), and shape.read throws on a success envelope with no structured_output, no text result or an invalid tool envelope (lines 218-308); OpenRouterProvider rejects a parsed 200 body at src/provider.ts:97 and 123-126, for example a tool-path finish_reason other than tool_calls or stop. complete.ts counts such a throw as a failed attempt and retries (lines 226-237, 362-372). An implementation that follows the plan drops that attempt's reported tokens from usage, and every acceptance criterion and test case still passes: WI-0031_REQ_003_AC_001 injects a provider whose error already carries a report.",
+      "fix": "In WI-0031_REQ_004 (work-item.json and strategy REQ-004), replace the error-envelope-only clause: every failure a provider throws after it has parsed a reply (claude: an error envelope, or a success envelope it cannot read; openrouter: a 200 body it rejects) keeps its code and message and carries that reply's report. Add one assertion to each existing case and its acceptance criterion: in TC-CLAUDE-ENVELOPE-REPORT and AC_001, a success envelope with usage, total_cost_usd and modelUsage but no structured_output, for a request with an outputSchema, rejects with today's failure carrying that report; in TC-OPENROUTER-REPORT and AC_003, a tool-path body with a usage block and finish_reason 'length' rejects with today's failure carrying that report. Say the same in the implementation step 'Provider report' and in CRIT-002. No new test case is needed."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0031_REQ_007_AC_001",
+      "problem": "SKILL.md lines 588-590 say completeRequest 'returns the raw provider result'. After this change that is incomplete, but neither AC_001 nor TC-DOCUMENTATION checks the passage: the required names can all be satisfied by the response contract section, so the sentence can stay as it is while the case passes. requests/README.md's matching sentence is checked.",
+      "fix": "In AC_001 and TC-DOCUMENTATION, require that the completeRequest entry under SKILL.md's 'Node.js library usage' public exports names runId (read with whitespace normalized, since the entry wraps over lines)."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0031_REQ_006 (and review criterion CRIT-003)",
+      "problem": "REQ_006 says --format=raw output must stay byte for byte what it is today. In raw mode a non-success result prints the whole response as JSON (src/cli/output.ts:15 and 27), so for a failed llm -p, -c or request-file run that output gains the v2 identifier and the run fields, as the request's 'on every response including failures' requires. The statement is wrong for that path and could lead an implementer or reviewer to strip the fields there. No test case is affected.",
+      "fix": "In WI-0031_REQ_006, strategy REQ-006 and CRIT-003, say that successful raw output is byte for byte unchanged and that a non-success response printed in raw mode is the response/v2 envelope with the run fields, like any response."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-3"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The claude CLI envelope names usage.input_tokens, output_tokens, cache_read_input_tokens and cache_creation_input_tokens (the planner also marks them unverified); no real claude call was made.",
+    "The OpenRouter names usage.prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens and usage.cost, and whether usage.cost needs a request option. The OpenRouter request body may not change (src/openrouter-projection.ts is a forbidden write).",
+    "How often a real claude or OpenRouter reply that the provider rejects carries usage (SR-1): the code paths are read from source, no live reply was observed.",
+    "That no automated test implements the WI-0008_REQ_005_AC_001 legacy-marker scan: checked by grep of tests/ for 'legacy' only."
+  ]
+}

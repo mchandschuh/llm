@@ -1,0 +1,311 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0031",
+  "status": "planned",
+  "title": "response/v2: run ID, model, timing, token usage, and cost on every response",
+  "type": "feature",
+  "priority": "urgent",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Give every completion response a run identity and the measured facts of the run. A new closed schema, response/v2 (schemas/response/v2), keeps every response/v1 field and adds the required `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost`. `complete` (ordinary and tool-capable paths) and every chat turn return it on every outcome, failures included, and `completeRequest` returns the same run fields beside its raw provider result. `usage` sums the input, output, cache-read and cache-write tokens of every provider call of the run, and `cost` is recorded only as the provider reports it (`reported` or `unknown`, no price table). `ProviderCompletionResponse` gains an optional `report` of usage, cost and model, which the claude provider reads from the CLI envelope and the openrouter provider from its `usage` block. The CLI's `--format=full` output shows the new fields, the `--format=raw` output of a successful run is unchanged, response/v1 stays in the tree unchanged for history, and README.md, SKILL.md, the completeRequest passage of requests/README.md and `llm --help` describe the new contract.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0031-response-v2-run-metadata",
+      "created": false,
+      "rationale": "Isolates the response/v2 schema, the run fields of complete, completeRequest and chat, the provider reports, the CLI output and documentation, and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision gap: `LlmResponse` (src/types.ts) has status, output, attempt and tool counts, and errors, but no run\nidentity, usage, cost, model, or duration. The claude provider reads only `result` and `structured_output` from\nthe CLI's JSON envelope and drops the rest. Every later measurement item needs these facts.\n\nIntroduce response/v2 (schemas/response/v2) once, with all of these fields, so later items do not bump it again:\n- `runId`: a unique ID generated per `complete`/`completeRequest` call (and per chat turn), returned on every\n  response including failures.\n- `provider` and `model` actually used; `startedAt` (ISO time) and `durationMs` of the whole call.\n- `usage`: input, output, cache-read and cache-write tokens summed over every provider call of the run\n  (attempts, correction retries, tool rounds), each optional when the provider does not report it.\n- `cost`: `{ amount, currency, source }` where `source` is `reported` or `unknown`. Only provider-reported cost is\n  recorded; there is no price table (a minimal choice the vision's open question may revisit).\n- `ProviderCompletionResponse` gains an optional usage/cost/model report; the claude provider reads it from the\n  CLI envelope (`usage`, `total_cost_usd`, model fields), openrouter from its `usage` block. The fake claude CLI\n  emits these fields so tests cover them.\n- The CLI's full output shows the new fields; `--format=raw` is unchanged. response/v1 stays valid for history.\n\nDepends on: none.\nUnblocks: WI-0033 (run store records these fields), WI-0052 (scripted provider reports usage), and transitively\nthe whole measurement, quality, and evolution series.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "c87ff6bda7ac53c0d6aa1c55a560936057c49a71ad1b207a781c08598e8e37fe"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "response-v2-contract",
+      "description": "Add schemas/response/v2/response.schema.json and point RESPONSE_SCHEMA, the LlmResponse type, validateResponse (src/schema.ts) and the CLI response schema path (src/cli/paths.ts) at it. schemas/response/v1/response.schema.json stays unchanged.",
+      "reason": "Request: \"Introduce response/v2 (schemas/response/v2) once, with all of these fields\" and \"response/v1 stays valid for history.\""
+    },
+    {
+      "name": "run-fields",
+      "description": "In src/complete.ts (ordinary and tool-capable paths), src/chat.ts (every turn, the blocked turn included) and src/request.ts (completeRequest), generate one run ID per call and record provider, model, start time, duration, summed usage and reported cost.",
+      "reason": "Request: the `runId`, `provider`/`model`/`startedAt`/`durationMs`, `usage` and `cost` bullets."
+    },
+    {
+      "name": "provider-reports",
+      "description": "Add the optional `report` (usage, cost, model) to ProviderCompletionResponse (src/types.ts), let a failed provider call carry the same report on the error it throws (src/errors.ts), and fill it in src/claude-provider.ts from the claude CLI envelope and in src/provider.ts from the openrouter response.",
+      "reason": "Request: \"`ProviderCompletionResponse` gains an optional usage/cost/model report; the claude provider reads it from the CLI envelope (`usage`, `total_cost_usd`, model fields), openrouter from its `usage` block.\" and usage summed over \"attempts\"."
+    },
+    {
+      "name": "cli-output",
+      "description": "Make `llm req` (and `llm summarize`, which runs through it) build its response/v2 envelope from completeRequest's run fields in src/cli/request-command.ts; the help text of src/cli/help.ts names response/v2.",
+      "reason": "Request: \"The CLI's full output shows the new fields; `--format=raw` is unchanged.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe response/v2 and its fields in README.md and SKILL.md, and the reporting fields in the header comment of tests/fixtures/fake-claude.mjs. In requests/README.md only the completeRequest signature and the sentence that says what it returns change; its `--format=full` sentence (\"prints the versioned response envelope\") stays true.",
+      "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/response-v2.test.ts; re-pins in tests/llm.test.ts and the changed completeRequest assertion in tests/request.test.ts.",
+      "reason": "Repository test policy: every work item adds its own test file; the request requires that the fake claude CLI emits the new fields so tests cover them."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-run-store-or-recording",
+      "description": "Do not record or persist runs, add a run store, tags, budgets or run listing. A failed `completeRequest` call keeps rejecting with the error it rejects with today, without run fields, and the CLI's JSON error objects on stderr keep their shape; neither is a response.",
+      "reason": "Request: \"Unblocks: WI-0033 (run store records these fields)\"; WI-0033 owns recording, failed calls included.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-price-table",
+      "description": "Do not estimate cost from tokens or keep prices per model: a cost the provider does not report is `unknown`.",
+      "reason": "Request: \"Only provider-reported cost is recorded; there is no price table\".",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-providers-or-request-change",
+      "description": "Do not add providers, change the request/v1 contract, provider selection, the OpenRouter request body, retry and correction limits, tool-loop rules, output validation or the `--format=raw` output of a successful run.",
+      "reason": "Request constraint: \"No new providers.\" and \"`--format=raw` is unchanged.\"",
+      "forbiddenFileWrites": [
+        "schemas/request/",
+        "src/providers.ts",
+        "src/provider-defaults.ts",
+        "src/normalize.ts",
+        "src/openrouter-projection.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "root-exports-unchanged",
+      "description": "Do not add, rename or remove exports of the package root (src/index.ts). The new shapes are reached through the exported LlmResponse, ProviderCompletionResponse and completeRequest types.",
+      "reason": "The request asks for fields, not new exports; WI-0051 (complete) pins the root export list in tests/library-api.test.ts and lists it by tier in README.md \"Library API\", so leaving it unchanged keeps that pin and those lists true.",
+      "forbiddenFileWrites": [
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only in the `completeRequest` signature and the sentence that says what it returns, which become false otherwise; requests/decisions.md and the bundled request assets do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request, committed to master by the repository owner, requires requests/README.md to describe behavior as implemented in the same item, which confirms exactly the update of its completeRequest passage and nothing beyond it, as for WI-0032.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; the request asks for an update \"when user-visible behavior changes\", and completeRequest's return value is user-visible behavior that passage states.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "response-v1-history",
+      "description": "Do not edit or delete schemas/response/v1/response.schema.json.",
+      "reason": "Request: \"response/v1 stays valid for history.\"",
+      "forbiddenFileWrites": [
+        "schemas/response/v1/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network; they use tests/fixtures/fake-claude.mjs, the guard in tests/support/claude-guard.ts, injected providers and a stubbed fetch, and temporary directories instead of the user's HOME or configuration.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider\".",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0031_REQ_001",
+        "name": "response-v2-contract",
+        "description": "schemas/response/v2/response.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/response/v2`: every property and constraint of response/v1, with `schema` the v2 identifier, plus the required `runId` (a non-empty string), `provider` and `model` (each a non-empty string, or null), `startedAt` (an RFC 3339 date-time), `durationMs` (a non-negative integer), `usage` (a closed object with the optional non-negative integers `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens`) and `cost` (a closed object `{ amount, currency, source }`: `source` `reported` with a non-negative number `amount` and a non-empty string `currency`, or `source` `unknown` with `amount` and `currency` null). RESPONSE_SCHEMA, the LlmResponse type and validateResponse name response/v2. schemas/response/v1/response.schema.json stays unchanged and keeps validating response/v1 documents.",
+        "reason": "Request: \"Introduce response/v2 (schemas/response/v2) once, with all of these fields, so later items do not bump it again\", the field bullets, \"`cost`: `{ amount, currency, source }` where `source` is `reported` or `unknown`\", and \"response/v1 stays valid for history.\"",
+        "amends": [
+          {
+            "ref": "WI-0008_REQ_004",
+            "kind": "amends",
+            "reason": "The one response contract that `complete` and the CLI emit becomes response/v2, which keeps every response/v1 field and state and adds the run fields. schemas/response/v1 stays in the tree unchanged for history and is no longer emitted."
+          },
+          {
+            "ref": "WI-0008_REQ_005",
+            "kind": "amends",
+            "reason": "The identifier `llm/response/v2` and the path schemas/response/v2/, removed by WI-0008 as legacy names of the pre-consolidation tool contract, name the current response contract again (the run-metadata contract of WI-0031), and schemas/response/v1/ is kept as history. Neither is a legacy marker for the scan of WI-0008_REQ_005_AC_001."
+          },
+          {
+            "ref": "WI-0001_REQ_001",
+            "kind": "amends",
+            "reason": "Responses now carry the identifier llm/response/v2 instead of llm/response/v1. request/v1, the providers (the new report is optional) and the response statuses stay compatible, and response/v1 stays valid for history."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_001_AC_001",
+            "description": "Each example of schemas/response/v2/response.schema.json, a response with all seven run fields and a `reported` cost, and one with `usage` `{}` and an `unknown` cost validate against response/v2 with Ajv 2020 and ajv-formats; RESPONSE_SCHEMA equals `https://schemas.handschuh.dev/llm/response/v2`. Each example of schemas/response/v1/response.schema.json still validates against response/v1, and the context branch leaves that file unchanged."
+          },
+          {
+            "id": "WI-0031_REQ_001_AC_002",
+            "description": "response/v2 rejects a response that lacks any one of `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost`; one whose `schema` is the response/v1 identifier; a `cost.source` other than `reported` and `unknown`; a `reported` cost whose `amount` is null; an `unknown` cost with a non-null `amount`; and a `usage` with a negative count or a member outside the four."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_002",
+        "name": "run-identity-and-timing",
+        "description": "`complete` must return a valid response/v2 for every outcome of both its ordinary and its tool-capable path, failures included. Each call generates a new unique `runId`. `provider` is the provider name of the normalized request, and `model` is the model reported by the latest provider call of the run that reported one, otherwise the normalized request's model; both are null only when the request could not be normalized. `startedAt` is the time `complete` was called and `durationMs` the whole time until the response was built.",
+        "reason": "Request: \"`runId`: a unique ID generated per `complete`/`completeRequest` call (and per chat turn), returned on every response including failures.\" and \"`provider` and `model` actually used; `startedAt` (ISO time) and `durationMs` of the whole call.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_002_AC_001",
+            "description": "Through an injected provider that reports a model different from the requested one and waits a fixed delay before replying, an ordinary and a tool-capable `complete` each return a response that validates against response/v2 with a non-empty `runId`, the two `runId`s differ, `provider` is the request's provider, `model` is the reported model, `startedAt` lies between times taken just before and just after the call, and `durationMs` is at least the provider's delay less 10 ms and at most the elapsed time measured around the call plus 1 ms. With a provider that reports no model, `model` is the request's model."
+          },
+          {
+            "id": "WI-0031_REQ_002_AC_002",
+            "description": "Each failure outcome returns a response that validates against response/v2 with its own `runId`, `startedAt` and `durationMs`: `input_invalid` for a request that fails the request schema (`provider` and `model` null), `configuration_error` for a provider whose validation fails, `attempts_exhausted` for a provider that always throws, `output_invalid` for output that never satisfies the output schema, and `cancelled` for a tool-capable request whose signal is aborted before the call; the last four carry the request's provider and model."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_003",
+        "name": "usage-and-cost",
+        "description": "`usage` must sum each of the input, output, cache-read and cache-write token counts over every provider call of the run (failed attempts, correction retries and tool rounds), taking the report of each returned provider response and the report a failed provider call carries on the error it throws; a member is present only when at least one call reported it. `cost` must be `reported`, with the sum of the reported amounts and their one currency, only when the run made at least one provider call and every provider call of the run, failed ones included, reported a cost in that currency; otherwise it is `unknown` with `amount` and `currency` null. No cost is estimated from tokens, and a missing cost adds no error.",
+        "reason": "Request: \"`usage`: input, output, cache-read and cache-write tokens summed over every provider call of the run (attempts, correction retries, tool rounds), each optional when the provider does not report it.\" and \"Only provider-reported cost is recorded; there is no price table\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_003_AC_001",
+            "description": "An ordinary `complete` whose provider first fails with an error carrying a report, then returns output that fails the output schema, then returns valid output, every call reporting usage and a cost in one currency, returns `usage` with each reported count summed over the three calls and no member that no call reported, and `cost` `reported` with the summed amount and that currency. A tool-capable `complete` with one tool round, both provider calls reporting usage and cost, returns the sums over both calls."
+          },
+          {
+            "id": "WI-0031_REQ_003_AC_002",
+            "description": "`cost` is `unknown` with `amount` and `currency` null, and no error is added, when a failed provider call carries no report while the returned call reports a cost (`usage` still holds the returned call's counts), when one of two returned provider responses reports no cost, when two calls report different currencies, and when the provider reports token counts but no cost; a run whose provider reports nothing, and an `input_invalid` run that made no provider call, return `usage` `{}` and an `unknown` cost."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_004",
+        "name": "provider-reports",
+        "description": "`ProviderCompletionResponse` must gain an optional `report` with the optional members `usage` (the four optional token counts `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`), `cost` (`{ amount, currency }`) and `model` (a string), and an error thrown by a provider call carries a report when it has a `report` property of that shape, whatever its class (LlmFailure accepts one). The claude provider fills the report from the CLI's JSON result envelope: the token counts from its `usage` object (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`), `cost` from `total_cost_usd` with currency `USD`, and `model` from `modelUsage` when it names exactly one model. The openrouter provider fills it, on both its text and its tool path, from the response's `usage` block (`prompt_tokens`, `completion_tokens`, `prompt_tokens_details.cached_tokens`, and `cost` with currency `USD`) and the response's `model`. Every failure a provider throws after it has parsed a reply keeps the code and message it has today and carries that reply's report: for the claude provider an error envelope and a success envelope it cannot read (for example no `structured_output`, no text `result`, or an invalid tool envelope); for the openrouter provider a parsed response body it rejects on either path (for example no usable content, or an unsupported finish reason). A failure before a reply is parsed (a request that is not sent, a non-OK HTTP status, a body or envelope that is not valid JSON) carries no report. A member is present only when the reply carries a valid value for it (a non-negative integer count, a non-negative finite cost, a non-empty model), the report is absent when no member is, and an invalid or missing value never fails the call. Tests configure the fake claude CLI to emit envelopes with these fields.",
+        "reason": "Request: \"`ProviderCompletionResponse` gains an optional usage/cost/model report; the claude provider reads it from the CLI envelope (`usage`, `total_cost_usd`, model fields), openrouter from its `usage` block. The fake claude CLI emits these fields so tests cover them.\" The carried report on a thrown error serves \"summed over every provider call of the run (attempts, ...)\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_004_AC_001",
+            "description": "With the fake claude CLI replying a success envelope whose `usage` holds four distinct `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` counts, whose `total_cost_usd` is a number and whose `modelUsage` names one model, `ClaudeProvider.complete` returns the content it returns today and a `report` with those counts under `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens`, `cost` `{ amount: <total_cost_usd>, currency: \"USD\" }` and that model; `complete` through the claude provider returns them in its response/v2 `usage`, `cost` and `model`. An error envelope (`is_error: true`) with the same fields, and a success envelope with the same fields but no `structured_output` for a request with an `outputSchema`, each make `ClaudeProvider.complete` reject with the failure it rejects with today (same code and message), whose `report` holds those values."
+          },
+          {
+            "id": "WI-0031_REQ_004_AC_002",
+            "description": "With the fake claude CLI replying an envelope without `usage`, `total_cost_usd` and `modelUsage`, `ClaudeProvider.complete` returns exactly `{ content, toolCalls, decision }` as today; with a non-numeric `total_cost_usd`, a negative `input_tokens`, a valid `output_tokens` and a `modelUsage` naming two models, it resolves with the same content and a `report` that holds only `usage.outputTokens`."
+          },
+          {
+            "id": "WI-0031_REQ_004_AC_003",
+            "description": "With a stubbed fetch, `OpenRouterProvider.complete` on its text path and on its tool path returns a `report` with the `usage` block's `prompt_tokens`, `completion_tokens` and `prompt_tokens_details.cached_tokens` as `inputTokens`, `outputTokens` and `cacheReadTokens`, its `cost` as `{ amount, currency: \"USD\" }` and the response's `model`; a response without a `usage` block or `model` returns the result it returns today, without a `report`. A response with the same `usage` block and `model` that the provider rejects, on the text path one whose message `content` is null and on the tool path one whose `finish_reason` is `length`, makes the call reject with the failure it rejects with today (same code and message), whose `report` holds those values."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_005",
+        "name": "complete-request-and-chat",
+        "description": "`completeRequest` must return, beside the `content`, `toolCalls` and `decision` of its one provider call, the run fields `runId` (new per call), `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost` by the rules of WI-0031_REQ_002 and WI-0031_REQ_003; a call that fails still rejects with the error it rejects with today. Every chat turn (`sendUserMessage`, `complete`, an interrupting message and a blocked turn) returns a valid response/v2 whose `runId` differs from every other turn's. A blocked turn makes no provider call, so its `provider` and `model` are null, its `usage` is `{}` and its `cost` is `unknown`.",
+        "reason": "Request: \"a unique ID generated per `complete`/`completeRequest` call (and per chat turn), returned on every response including failures.\"",
+        "amends": [
+          {
+            "ref": "WI-0018_REQ_001",
+            "kind": "amends",
+            "reason": "`completeRequest` still returns the members of `ProviderCompletionResponse` and also returns the run fields of WI-0031 (`runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`), so a caller and the run store of WI-0033 get the run identity of the call. Rejected calls are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_005_AC_001",
+            "description": "Two `completeRequest` calls through an injected provider that reports usage, cost and model return the provider's `content`, `toolCalls` and `decision`, two different non-empty `runId`s, the normalized request's provider, the reported model, a date-time `startedAt`, an integer `durationMs`, and `usage` and `cost` as the provider reported them; a call with an invalid parameter rejects with the error code and message it rejects with today and makes no provider call."
+          },
+          {
+            "id": "WI-0031_REQ_005_AC_002",
+            "description": "A chat session's sequential turns, a blocked turn sent while a turn is active, and that active turn each return a response that validates against response/v2 with a non-empty `runId`, all their `runId`s differ, and the blocked turn's `provider` and `model` are null."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_006",
+        "name": "cli-output",
+        "description": "The `--format=full` output of `llm -p`, `llm -c` and `llm req` (and `llm summarize`, which runs through it) must be the response/v2 envelope with the run fields of the call; for `llm req` they are the ones `completeRequest` returned. `--format=raw` output of a successful run must stay byte for byte what it is today (the model text only); a non-success response, which raw mode prints whole as JSON, is the response/v2 envelope with the run fields like any response; and the JSON error objects the CLI writes on stderr for failures that are not responses keep their shape.",
+        "reason": "Request: \"The CLI's full output shows the new fields; `--format=raw` is unchanged.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_006_AC_001",
+            "description": "With the fake claude CLI replying an envelope that reports `usage`, `total_cost_usd` and `modelUsage`, `llm -p <prompt> --format=full`, `llm -c <prompt> --format=full` (with a temporary chat session root) and `llm req <name> --format=full` each print on stdout a JSON document that validates against response/v2 and whose `usage`, `cost` and `model` are the envelope's, and exit 0."
+          },
+          {
+            "id": "WI-0031_REQ_006_AC_002",
+            "description": "For the same runs with `--format=raw`, stdout is exactly the model text and stderr is empty; `llm req` whose parameter validation fails writes on stderr the JSON error object it writes today, with none of the run fields, and exits with the non-zero status it exits with today."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_007",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe response/v2 as implemented: its seven new fields, that usage is summed over every provider call of the run, that cost is only provider-reported (`reported` or `unknown`, no price table), which claude envelope and openrouter fields feed the report, that `completeRequest` returns the run fields, and that response/v1 stays for history. `llm --help` names schemas/response/v2. requests/README.md states that `completeRequest` returns the provider result with the run fields.",
+        "reason": "Request constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\"",
+        "amends": [
+          {
+            "ref": "WI-0032_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_006 amended WI-0029_REQ_004_AC_003, which limits the changes to requests/README.md, to admit the --dry-run passages. requests/README.md now also changes in its completeRequest signature and the sentence that says what it returns, because completeRequest returns the run fields; every other passage and requests/decisions.md stay unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_007_AC_001",
+            "description": "SKILL.md's response contract names `schemas/response/v2/response.schema.json` and each of `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`, `reported`, `unknown`, `total_cost_usd` and `price table`, and its response example carries `\"schema\": \"https://schemas.handschuh.dev/llm/response/v2\"` and no `\"schema\": \"https://schemas.handschuh.dev/llm/response/v1\"` line; the `completeRequest` entry of the public exports list in SKILL.md's \"Node.js library usage\" section, read with whitespace normalized, names `runId`; README.md names response/v2 and `runId` where it describes `--format=full`; the output of `llm --help` contains `schemas/response/v2/response.schema.json` and no `response/v1`; the `completeRequest` signature of requests/README.md no longer declares `Promise<ProviderCompletionResponse>` as its return type, and its passage on what completeRequest returns names `runId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0031_REQ_008",
+        "name": "existing-behavior",
+        "description": "Apart from the new fields and the schema identifier, every response keeps its status, output, counters, tool results and errors, providers keep their results for replies without the new fields, and the existing test suite passes with only the test changes this plan names.",
+        "reason": "At most one criterion that existing behavior is otherwise unchanged (planning rule), within the request's \"so later items do not bump it again\" and \"`--format=raw` is unchanged\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0031_REQ_008_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0031/; and no assertion of an existing test changes except the response schema identifiers and the help path in tests/llm.test.ts, the completeRequest result assertion in tests/request.test.ts, the completeRequest declaration in tests/request-integration.test.ts and the confirmed requests/README.md line ranges in tests/request-directories.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0031/steps/",
+  "versionSuggestion": {
+    "impact": "major",
+    "rationale": "Every response now carries the identifier response/v2 instead of response/v1, so a caller that validates responses against the closed response/v1 schema rejects them, and the LlmResponse type gains required fields. RESPONSE_SCHEMA, LlmResponse, ProviderCompletionResponse and completeRequest are stable exports (README.md \"Library API\", WI-0051), which change incompatibly only in a major release. The change is additive in content but breaks the emitted response contract identifier.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

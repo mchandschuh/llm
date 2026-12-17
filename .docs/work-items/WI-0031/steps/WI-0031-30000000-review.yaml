@@ -1,0 +1,134 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0031
+taskUid: WI-0031-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0031-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review response/v2 run metadata
+objective: Independently review the WI-0031 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0001, WI-0008, WI-0018 and WI-0032 it amends.
+references:
+  required:
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0031/steps/WI-0031-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0031/steps/WI-0031-20000000-implementation.yaml
+    - src/types.ts
+    - src/complete.ts
+    - src/chat.ts
+    - src/request.ts
+    - src/errors.ts
+    - src/claude-provider.ts
+    - src/provider.ts
+    - src/cli/request-command.ts
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0001/work-item.json
+    - .docs/work-items/WI-0008/work-item.json
+    - .docs/work-items/WI-0018/work-item.json
+    - .docs/work-items/WI-0032/work-item.json
+    - README.md
+    - requests/README.md
+    - requests/decisions.md
+dependsOn:
+  - WI-0031-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0031/steps/WI-0031-30000000-review.yaml
+  commitSubject: "WI-0031: review(response): inspect response/v2 run metadata"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0031
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the response/v2 schema, the run fields of complete, chat and completeRequest, the usage and cost rules, the provider reports, the CLI output, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0031-20000000
+      result:
+        ref: WI-0031-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: |-
+          WI-0031_REQ_001 and WI-0031_REQ_002 hold:
+          - response/v2 is closed, keeps every response/v1 property and adds the seven run fields with the stated shapes, and response/v1 is unchanged;
+          - RESPONSE_SCHEMA, validateResponse and the CLI path name v2;
+          - every response of both complete paths is built from one run context, with a new run ID per call, and provider and model null only before normalization.
+        purpose: Verify the contract and the run identity.
+        required: true
+        evidenceRefs:
+          - WI-0031-20000000#result/implementation
+      - id: CRIT-002
+        statement: |-
+          WI-0031_REQ_003 and WI-0031_REQ_004 hold:
+          - usage sums every provider call that reported, the report carried by a failed attempt, correction retries and tool rounds included, with no member nobody reported;
+          - cost is `reported` only when every provider call of the run reported a cost in one currency, otherwise `unknown` with nulls, and nothing is estimated;
+          - the claude and openrouter providers add only valid report members, on every response shape and both openrouter paths, every failure a provider throws after parsing a reply (a claude error envelope or a success envelope it cannot read, an openrouter response body it rejects on either path) keeps its code and message and carries that reply's report, a failure before a reply is parsed carries none, a reply without them gives today's result, and the result records where the field names were confirmed.
+        purpose: Verify the aggregation and the provider reports.
+        required: true
+        evidenceRefs:
+          - WI-0031-20000000#result/implementation
+      - id: CRIT-003
+        statement: |-
+          WI-0031_REQ_005 to WI-0031_REQ_008 hold:
+          - completeRequest returns the run fields and keeps its rejections, and every chat turn, the blocked one included, has its own run ID;
+          - --format=full shows the fields in every mode, the --format=raw output of a successful run and the stderr error objects are unchanged, and a non-success response printed in raw mode is the response/v2 envelope with the run fields;
+          - README.md, SKILL.md, the completeRequest passage of requests/README.md and the help describe the new behavior, the rest of requests/README.md, requests/decisions.md and src/index.ts are unchanged;
+          - the changes to existing tests are only those named, carry no new marker, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+          - tests reach no real provider, network, HOME or user configuration, and the gates pass.
+        purpose: Verify completeRequest, chat, the CLI, the documentation, scope and isolation.
+        required: true
+        evidenceRefs:
+          - WI-0031-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0031-20000000#result/implementation
+        purpose: Inspect the schema, the runtime changes, the provider readers, the CLI, the documentation, the tests and the recorded fail-before runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not verify the field names of the real claude CLI or openrouter by a live call.
+      - id: NON-002
+        statement: Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires requests/README.md to describe behavior as implemented, which confirms exactly the update of its completeRequest signature and return sentence and nothing beyond it, as for WI-0032.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0031/steps/WI-0031-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
