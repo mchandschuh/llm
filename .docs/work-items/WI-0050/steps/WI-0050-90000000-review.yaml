@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,115 @@ task:
         ref: .docs/work-items/WI-0050/steps/WI-0050-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of 800c9cb. Every requirement and acceptance criterion of WI-0050 is met by the code and no
+      high finding remains. The trace gate passes: sdlc work-item trace reports 29 rows, 0 gaps and 0 unresolved
+      references; each of the 10 executable cases has one testImplementations entry and one marker on a passing
+      test whose title holds its id, and TC-SCOPE-AND-GATES is operational and was reproduced. The gates in force
+      (npm ci guard, typecheck, build, npm test: 284 of 284, 0 skipped), state validate and sdlc work-item
+      validate ran through gate-run and passed. This build registers no work-item merge-check command, so there is
+      no merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. One lesser finding is recorded and not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          runAgentSession pushes the assistant message (with its tool calls) and then one tool message per call
+          into the history in every round, and the final answer, so the last round is kept for final_answer,
+          max_rounds and error stops; reachedProvider is false only for configuration_error and input_invalid
+          completions, so every run that called the provider is saved. `-c` creates a chat ID with newChatId, saves a
+          chat-session/v2 document after the run and, with --print-chat-id, prints only the export line on stdout
+          after the save and sends the run output to stderr. `--continue` loads the session of LLM_CHAT_ID (unset,
+          unknown, and chat-session/v1 are configuration_error, exit 1, before any provider call), builds the tools
+          from the stored workspace, tool names and allowlist, appends the prompt as a user message and saves the
+          extended history under the same chat ID. The parser makes -c with --continue, --print-chat-id without -c,
+          -c without a prompt, and --workspace, --tools, --allow-command and --system with --continue usage errors
+          (exit 2) before any command code runs. llm <prompt> refuses an agent session with a message that names
+          `llm agent --continue`. chat-session/v2 is a closed schema; the store validates it with Ajv 2020 on save
+          and on load (compiled lazily), and llm -c keeps writing chat-session/v1. The amendment of WI-0047_REQ_003
+          is applied only to `-c --print-chat-id`; every other output is unchanged. Mutation on a temporary copy
+          (the tool messages not appended to the history, and the agent-session refusal removed from chat-command)
+          failed 5 of the 10 marked tests (HISTORY-TOOL-CALLS, CONTINUE-HISTORY, RESUME-AFTER-MAX-ROUNDS,
+          STORED-SETTINGS, KIND-MISMATCH).
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0050-90000000_FIND-001"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          `llm agent -h` names -c, --print-chat-id, --continue and LLM_CHAT_ID, and README.md and SKILL.md describe the
+          handoff, the continuation, the stored and reused settings, the refused options, the rejection of the other
+          kind of session and chat-session/v2; TC-HELP-AND-DOCUMENTATION asserts it. Every changed path is inside the
+          implementation task's ownedPaths, the strategy record (status awaiting-review) or the implementation
+          record; none of the non-goal forbiddenFileWrites (src/complete.ts, src/normalize.ts, src/chat.ts,
+          src/types.ts, the providers, workspace-tools, schemas/request, response and agent-run, the fake claude
+          CLI, src/index.ts) is touched. The only test change is the new tests/agent-session.test.ts, so no
+          assertion of an existing test changes. The tests drive main in process with the fake claude CLI, a
+          temporary store root and HOME, and restore the current directory and environment; the guard recorded no
+          claude invocation.
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+        findingRefs: []
+    findings:
+      - id: WI-0050-90000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser. On `llm agent --continue` the first prompt P1 is passed to complete as the string task of the
+          stored request, so a first prompt that names a file resolves relative to the current directory of the
+          continuing process, not of the start (disclosed in the implementation record's limitations). A session
+          file is also trusted as stored: a hand-edited allowCommands widens the continuation, which is the local
+          trust model of the session store.
+        requestedChange: >-
+          Not pursued: fixing the first would need src/complete.ts or src/source.ts, which the non-goal
+          completion-contracts-unchanged forbids and which WI-0047 already records, and the request names no
+          requirement for it; the second is the same trust boundary as every other file in the user's own store.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0050-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds runAgentSession, the chat-session/v2 schema and the store support for it, the
+          -c, --print-chat-id and --continue options, the cross-kind refusal in llm <prompt>, the help text, the
+          documentation and 10 marked tests, and changes no existing test.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0050-20000000#result/implementation
+        claim: >-
+          npm test passed 284 of 284 through gate-run, with typecheck and build (output
+          .claude/.scratch/WI-0050/reviewer-gates.txt).
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0050-20000000#result/verification
+        claim: >-
+          TC-SCOPE-AND-GATES reproduced: the gates exit 0 through gate-run, state validate and sdlc work-item
+          validate report no finding, and the changed paths are inside ownedPaths.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live claude or provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - Only the tempFile store was exercised, on Linux.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0050-90000000_EXEC-REVIEW
+      status: succeeded
