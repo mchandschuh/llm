@@ -110,7 +110,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: implemented
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -210,6 +210,7 @@ task:
         testCaseRefs:
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL
+          - WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL
       - id: WI-0042-20000000_OBJ-005
         statement: Every refused run is recorded with status budget_exceeded and never counts toward spend.
         inputRefs:
@@ -217,6 +218,7 @@ task:
         testCaseRefs:
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL
+          - WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL
       - id: WI-0042-20000000_OBJ-006
         statement: maxCallCostUsd reaches the claude CLI as --max-budget-usd.
         inputRefs:
@@ -434,6 +436,12 @@ task:
             "traceMarker": "WI-0042-10000000_TC-CLI-REFUSAL"
           },
           {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-VARIANT-REFUSAL a refused completeRequest of a bundle with a variants file is recorded as one run-record/v2 record with the chosen variant and does not count toward spend",
+            "traceMarker": "WI-0042-10000000_TC-VARIANT-REFUSAL"
+          },
+          {
             "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-CALL-CAP",
             "path": "tests/budgets.test.ts",
             "selector": "WI-0042-10000000_TC-PER-CALL-CAP maxCallCostUsd reaches the claude CLI as --max-budget-usd, the smallest applicable value, and nothing is passed without it",
@@ -519,6 +527,8 @@ task:
         ]
       },
       "limitations": [
+        "Round 2 rework, stopped for two requests: FIND-005 is addressed by an amendment request of WI-0042_REQ_005 and WI-0042_REQ_005_AC_001 (conflicts with WI-0039_REQ_003) and by the new test case WI-0042-10000000_TC-VARIANT-REFUSAL, whose marked test is in tests/budgets.test.ts and passes with the unchanged production code (the code already follows WI-0039_REQ_003; the test pins it). FIND-004 needs `budget_exceeded` in BEFORE_PROVIDER of src/agent.ts, outside ownedPaths, so a scope request for src/agent.ts is open. The test case WI-0042-10000000_TC-AGENT-REFUSAL (added to the strategy, covers WI-0042_REQ_004_AC_002) has no marked test on the branch yet: its test is written and kept in .claude/.scratch/WI-0042/implementer-budgets-test-with-agent.ts (tests/budgets.test.ts with the test added before the per-call cap section). Fail-before proof against the current src/agent.ts (implementer-agent-before.txt): the test fails at 'a refused run prints no LLM_CHAT_ID' (stdout was export LLM_CHAT_ID=\"chat-...\"). With the one-line change to src/agent.ts applied temporarily and reverted (implementer-agent-after.txt) it passes. At this commit npm run typecheck, npm run build and npm test (392 tests, 392 passed, 0 failed) exit 0 through gate-run, without the agent test. After the scope request is approved the next instance applies that file's test, makes the one-line change, records the testImplementations entry and the verification, and runs the gates.",
+        "Strategy additions in round 2: WI-0042-10000000_TC-VARIANT-REFUSAL (REQ_005_AC_001, for a bundle with a variants file) and WI-0042-10000000_TC-AGENT-REFUSAL (REQ_004_AC_002, llm agent -c and --continue), both required, added to coverage COV-004 and COV-005 and to minimumRequiredTestCaseRefs; WI-0042-10000000_TC-LIBRARY-REFUSAL and TC-CLI-REFUSAL are unchanged.",
         "No test case was added to the strategy; the 14 executable cases are each implemented by one marked test of tests/budgets.test.ts, and TC-SCOPE-AND-GATES (operational) is recorded in verification.tests.",
         "tests/request-directories.test.ts is unchanged: the added requests/README.md passage lies inside the one inserted hunk that starts at baseline line 536, which the confirmed ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT already include, so that test passes without a new range.",
         "src/run-store.ts needed one change beyond the plan: withStoreError reports a store failure once when an identical error (same code, phase and message) is already present, so that a budgeted call whose store cannot be resolved returns exactly one CONFIGURATION_INVALID error as WI-0042_REQ_003 states. The jsonl store already yields no record for a root that does not exist, so it needed no change for zero spend.",

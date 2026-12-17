@@ -36,6 +36,7 @@ async function compiled(path: string): Promise<{ readonly schema: Record<string,
 const v2 = await compiled('schemas/response/v2/response.schema.json');
 const v3 = await compiled('schemas/response/v3/response.schema.json').catch(() => undefined);
 const runRecordSchema = await compiled('schemas/run-record/v1/run-record.schema.json');
+const runRecordV2 = await compiled('schemas/run-record/v2/run-record.schema.json');
 
 function validatesV3(value: unknown): boolean {
   return v3 !== undefined && v3.validate(value) === true;
@@ -554,6 +555,43 @@ test('WI-0042-10000000_TC-LIBRARY-REFUSAL a refused complete, tool-capable compl
     assert.deepEqual(stored.cost, UNKNOWN_COST);
     assert.equal(stored.requestName, 'alpha');
     assert.match(stored.variant?.digest ?? '', /^[0-9a-f]{64}$/u);
+  });
+});
+
+// SDLC-TEST-CASE: WI-0042-10000000_TC-VARIANT-REFUSAL
+test('WI-0042-10000000_TC-VARIANT-REFUSAL a refused completeRequest of a bundle with a variants file is recorded as one run-record/v2 record with the chosen variant and does not count toward spend', async () => {
+  await withBudgets(HOURLY, async (directory) => {
+    const requests = await requestBundles(directory);
+    await writeFile(join(requests, 'alpha', 'alpha.variants.json'), JSON.stringify({
+      schema: 'https://schemas.handschuh.dev/llm/request-variants/v1',
+      default: 'base',
+      variants: { base: {} },
+    }));
+    const provider = new CountingProvider();
+    const store = new SeededStore([record(5), record(10), record(15)]);
+    const failure = await rejection(() => requestCall(requests, 'alpha', provider, store));
+    assert.equal(provider.calls, 0, 'completeRequest must not validate or call the provider');
+    assert.equal(failure.code, 'BUDGET_EXCEEDED');
+    assertMessage({ code: failure.code, phase: failure.phase, message: failure.message }, 'completeRequest with a variants file');
+    assert.equal(store.appended.length, 1, 'the refusal is recorded once');
+    const stored = store.appended[0]!;
+    assert.equal(runRecordV2.validate(stored), true, `the record must validate against run-record/v2: ${JSON.stringify(runRecordV2.validate.errors)}`);
+    assert.equal(stored.schema, 'https://schemas.handschuh.dev/llm/run-record/v2');
+    assert.equal(stored.status, 'budget_exceeded');
+    assert.deepEqual(stored.errorCodes, ['BUDGET_EXCEEDED']);
+    assert.equal(stored.attempts, 0);
+    assert.deepEqual(stored.usage, {});
+    assert.deepEqual(stored.cost, UNKNOWN_COST);
+    assert.equal(stored.requestName, 'alpha');
+    assert.match(stored.variant?.digest ?? '', /^[0-9a-f]{64}$/u);
+    assert.equal((stored.variant as { name?: string } | undefined)?.name, 'base');
+    assert.equal((stored.variant as { selection?: string } | undefined)?.selection, 'fixed');
+
+    // The refused record is left out of spend: the next call is refused with the same spend of three runs.
+    const again = await rejection(() => requestCall(requests, 'alpha', new CountingProvider(), store));
+    assertMessage({ code: again.code, phase: again.phase, message: again.message }, 'the second call');
+    assert.match(again.message, /current spend 3 runs/u, 'the refused record must not count toward spend');
+    assert.equal(store.appended.length, 2);
   });
 });
 
