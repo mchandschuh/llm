@@ -1,0 +1,276 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0053
+taskUid: WI-0053-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the consumer sample test strategy
+objective: Define provider-free evidence that the consumer sample runs the measurement flow against the scripted provider and a temporary run store, prints the per-variant summary with the recorded signal, writes nothing to the configured store, and is linked from README.md, and that the existing samples test runs it unchanged.
+references:
+  required:
+    - .docs/work-items/WI-0053/work-item.json
+    - .docs/work-items/WI-0053/work-item-request.md
+    - .docs/work-items/WI-0037/work-item.json
+    - .docs/work-items/WI-0052/work-item.json
+    - samples/unified-provider.mjs
+    - tests/samples.test.ts
+    - README.md
+  informational:
+    - .docs/work-items/WI-0036/work-item.json
+    - .docs/work-items/WI-0033/work-item.json
+    - tests/chat-session-samples.test.ts
+    - tests/library-api.test.ts
+    - tests/support/run-store-guard.ts
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0053/steps/WI-0053-10000000-test-strategy.yaml
+  commitSubject: "WI-0053: docs(planning): plan the consumer sample"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0053
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/result
+  intent:
+    summary: Three marked tests in the new file tests/consumer-sample.test.ts plus one operational case. The tests run the built sample in a child process with temporary HOME and run-store directories and read README.md; none starts the real claude CLI or reaches a provider, the network or the user's HOME. The operational case records the gates and the diff scope.
+    inputs:
+      - id: WI-0053-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0053#work-item.json#requirement/WI-0053_REQ_001
+        purpose: Define evidence for WI-0053_REQ_001.
+        required: true
+      - id: WI-0053-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0053#work-item.json#requirement/WI-0053_REQ_002
+        purpose: Define evidence for WI-0053_REQ_002.
+        required: true
+      - id: WI-0053-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0053#work-item.json#requirement/WI-0053_REQ_003
+        purpose: Define evidence for WI-0053_REQ_003.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The sample runs a request through completeRequest with tags and the scripted provider under two variants, records a consumer signal for each returned run ID, prints the per-variant summary including that metric, and keeps all records in a temporary run store.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: README.md links the sample as the reference consumer flow.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: The unchanged samples test runs the sample, and nothing else changes.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-003
+        required: true
+    invariants:
+      - id: WI-0053-10000000_INV-001
+        statement: npm test never starts the real claude CLI, calls a provider or writes run records outside a temporary location.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-001
+          - WI-0053-10000000_INPUT-REQ-002
+          - WI-0053-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0053-10000000_OBJ-001
+        statement: Verify WI-0053_REQ_001.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-001
+        requirementRefs:
+          - WI-0053_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_001_AC_001
+          - WI-0053_REQ_001_AC_002
+          - WI-0053_REQ_001_AC_003
+      - id: WI-0053-10000000_OBJ-002
+        statement: Verify WI-0053_REQ_002.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-002
+        requirementRefs:
+          - WI-0053_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_002_AC_001
+      - id: WI-0053-10000000_OBJ-003
+        statement: Verify WI-0053_REQ_003.
+        inputRefs:
+          - WI-0053-10000000_INPUT-REQ-003
+        requirementRefs:
+          - WI-0053_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_003_AC_001
+          - WI-0053_REQ_003_AC_002
+    nonGoals:
+      - Do not retest completeRequest, recordSignal, summarizeRuns, the run store or the scripted provider; the cases of WI-0033, WI-0036, WI-0037 and WI-0052 prove them, and the cases here prove only that the sample combines them.
+      - Do not test the real claude CLI or a provider, and do not change tests/samples.test.ts.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0053-10000000_TC-SAMPLE-FLOW
+        title: Run the consumer sample and read its per-variant summary with the recorded signal
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0053_REQ_001_AC_001 and WI-0053_REQ_001_AC_002. Prove the built sample exits 0 with one result line, runs a request from its own request directory under two variants, and that its summary by variant holds, for each variant, the signal recorded for the run ID that variant's call returned."
+        procedure:
+          executionMode: executable
+          target: samples/consumer-measurement.mjs, its request directory samples/consumer-requests/ and the built dist (tests/consumer-sample.test.ts, new)
+          steps:
+            - Run `node samples/consumer-measurement.mjs` as a child process from the repository root with HOME and the run-store variables pointing at temporary directories, and read its exit status, stderr and stdout.
+            - Parse the one stdout line and read its sample, ok, feature and assertions.
+            - Check the request directory named by assertions.requestName and read the source of the sample for the names of real providers.
+            - For each entry of assertions.runs, look up the summary group whose key is its variantDigest.
+          command: npm test -- --test-name-pattern=WI-0053-10000000_TC-SAMPLE-FLOW
+        expectedOutcome: Exit 0, empty stderr, exactly one stdout line with sample "consumer-measurement", ok true, a string feature and an assertions object; samples/consumer-requests/<requestName>/<requestName>.prompt.md exists; assertions.runs has two entries with distinct non-empty runIds, distinct 64-hex variantDigests and the values 1 and 0; assertions.summary is a run-summary/v2 document with by "variant" and two groups keyed by those digests, each with runs 1 and metrics "consumer.accepted" equal to { count 1, mean v, min v, max v, runShare 1 } for the value v of its own run; the source names no real provider.
+        passCriteria: Exact equality of the group metrics entry with the value of the run whose variantDigest is the group key (a sample that summarizes by model, request or tag has one group and fails; one that records the signal for the wrong run ID, or that records none, has the wrong mean or no entry and fails), distinct run IDs and digests, the schema identifier of run-summary/v2, and the source scan; a non-zero exit, output on stderr or a second stdout line fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-EMPTY-HOME"
+        limitations:
+          - The case needs the build output (dist/) that the sample imports; npm test runs after npm run build in the gates, as tests/samples.test.ts does.
+      - id: WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION
+        title: Keep every run record and signal out of the configured run store and the home directory
+        type: integration
+        requirementLevel: required
+        purpose: "Negative: covers WI-0053_REQ_001_AC_003. Prove the sample writes its records only to a store of its own, not to the store that LLM_RUN_STORE_ROOT names or to the default store under the home directory."
+        procedure:
+          executionMode: executable
+          target: samples/consumer-measurement.mjs run as a child process (tests/consumer-sample.test.ts, new)
+          steps:
+            - Create two empty temporary directories and run the sample with HOME set to the first and LLM_RUN_STORE_ROOT to the second.
+            - List both directories recursively after the run.
+          command: npm test -- --test-name-pattern=WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION
+        expectedOutcome: The sample exits 0 and both directories are still empty.
+        passCriteria: Exit status 0 and an empty recursive listing of each directory. A sample that passes no runStore to completeRequest or recordSignal writes records and signals under one of them and fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-EMPTY-HOME"
+        limitations:
+          - Proves nothing about the sample's own temporary store being removed at the end of the run.
+      - id: WI-0053-10000000_TC-README-LINK
+        title: Link the sample from README.md as the reference consumer flow
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0053_REQ_002_AC_001. Prove README.md links the sample in a passage that calls it the reference consumer flow and names its three steps."
+        procedure:
+          executionMode: executable
+          target: README.md and samples/consumer-measurement.mjs (tests/consumer-sample.test.ts, new)
+          steps:
+            - Find the Markdown links of README.md whose target is samples/consumer-measurement.mjs.
+            - Read the paragraph or section that holds the link and look for the phrase "reference consumer flow" and for completeRequest, recordSignal and summarizeRuns.
+            - Check that the linked file exists.
+          command: npm test -- --test-name-pattern=WI-0053-10000000_TC-README-LINK
+        expectedOutcome: README.md holds at least one link to the sample, the passage around it contains "reference consumer flow" and the three names, and the file exists.
+        passCriteria: Each item is found by its own assertion, so a README that mentions the sample by name only, links another file, omits one of the three names or lacks the phrase fails.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0053-10000000_TC-QUALITY-GATES
+        title: Pass the gates, run the sample through the unchanged samples test and keep the diff in scope
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0053_REQ_003_AC_001 and WI-0053_REQ_003_AC_002. Prove the whole suite, including tests/samples.test.ts with the new sample, passes and that nothing outside the plan changed."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check, and record the run in the implementation result.
+            - Run git diff master...HEAD --stat and git diff master...HEAD -- tests/samples.test.ts, and record that tests/samples.test.ts, src/, schemas/, package.json, SKILL.md and requests/ are unchanged, that no line was added to an existing test file, and that the other changed files are the implementation task's ownedPaths.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0; tests/samples.test.ts runs samples/consumer-measurement.mjs with the other samples and passes; the diff matches the scope above.
+        passCriteria: Exit code 0 for the whole command and the diff inspection recorded in the implementation result, and each executable WI-0053 case has exactly one SDLC-TEST-CASE marker.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations:
+          - Local gates do not prove that a consumer outside this repository can run the sample.
+    fixtures:
+      - id: FIX-EMPTY-HOME
+        name: empty-home-and-store-directories
+        purpose: Give the child process a HOME and a run-store root of its own, so that a record written outside the sample's own store is visible and nothing lands in the user's home.
+        setup: Create temporary directories for HOME and for LLM_RUN_STORE_ROOT and pass them in the environment of the child process that runs the sample.
+        teardown: Remove the temporary directories.
+        sourceRefs:
+          - WI-0053#work-item.json#requirement/WI-0053_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - WI-0053_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0053-10000000_OBJ-001"
+        testCaseRefs:
+          - "#result/testCases/WI-0053-10000000_TC-SAMPLE-FLOW"
+          - "#result/testCases/WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION"
+        rationale: The flow case proves the run, the signal and the per-variant summary and the request directory; the isolation case proves the temporary store.
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_001_AC_001
+          - WI-0053_REQ_001_AC_002
+          - WI-0053_REQ_001_AC_003
+      - id: COV-002
+        requirementRefs:
+          - WI-0053_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0053-10000000_OBJ-002"
+        testCaseRefs:
+          - "#result/testCases/WI-0053-10000000_TC-README-LINK"
+        rationale: The README case checks the link and the passage around it.
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_002_AC_001
+      - id: COV-003
+        requirementRefs:
+          - WI-0053_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0053-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0053-10000000_OBJ-003"
+        testCaseRefs:
+          - "#result/testCases/WI-0053-10000000_TC-QUALITY-GATES"
+        rationale: The gates run the unchanged samples test, and the diff inspection proves the scope.
+        acceptanceCriterionRefs:
+          - WI-0053_REQ_003_AC_001
+          - WI-0053_REQ_003_AC_002
+    minimumRequiredTestCaseRefs:
+      - "#result/testCases/WI-0053-10000000_TC-SAMPLE-FLOW"
+      - "#result/testCases/WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION"
+      - "#result/testCases/WI-0053-10000000_TC-README-LINK"
+      - "#result/testCases/WI-0053-10000000_TC-QUALITY-GATES"
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All cases are provider-free; they do not establish provider behavior or consumption from another repository.

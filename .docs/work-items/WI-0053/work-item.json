@@ -1,0 +1,162 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0053",
+  "status": "planned",
+  "title": "Consumer sample: run, feedback, and summary end to end",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Show the measurement loop a consumer will use, working in llm before any consumer adopts it. A new sample, samples/consumer-measurement.mjs, with its own request directory samples/consumer-requests/, runs a request through `completeRequest` with tags and a scripted provider (WI-0052) under two variants, takes the run ID each call returns, records a consumer quality signal for each run ID with `recordSignal` (WI-0036), and reads a per-variant summary that includes that metric (WI-0037), all against a temporary run store. README.md links the sample as the reference consumer flow, and the existing samples test runs it.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0053-consumer-sample",
+      "created": false,
+      "rationale": "Isolates the new sample, its request directory, its test and the README link from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision phase 5: the measurement loop a consumer such as sdlc will use, shown working in llm before any consumer\nadopts it. (The first sdlc step backed by llm is sdlc's own work item, not filed here.)\n\n- A sample under samples/ with its own request directory: runs a request through `completeRequest` with tags,\n  takes the returned run ID, records a consumer quality signal with `recordSignal`, and reads a per-variant summary\n  including that metric, all against the scripted provider and a temporary run store.\n- README links the sample as the reference consumer flow. The samples test runs it.\n\nDepends on: WI-0037 (summary with quality); WI-0052 (scripted provider for a provider-free run).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "d332ed81d70f9f763bd582e1332bf5c250f974e229315ace89803a1c7372c58a"
+  },
+  "dependsOn": [
+    "WI-0037",
+    "WI-0052"
+  ],
+  "scope": [
+    {
+      "name": "sample",
+      "description": "Add samples/consumer-measurement.mjs and its request directory samples/consumer-requests/, which run the consumer measurement flow against the scripted provider and a temporary run store.",
+      "reason": "Request: \"A sample under samples/ with its own request directory: runs a request through `completeRequest` with tags, takes the returned run ID, records a consumer quality signal with `recordSignal`, and reads a per-variant summary including that metric, all against the scripted provider and a temporary run store.\""
+    },
+    {
+      "name": "readme-link",
+      "description": "Link the sample from README.md as the reference consumer flow.",
+      "reason": "Request: \"README links the sample as the reference consumer flow.\""
+    },
+    {
+      "name": "test",
+      "description": "Add tests/consumer-sample.test.ts, which runs the sample and checks its result, and rely on the existing tests/samples.test.ts, which already runs every .mjs sample, to run it with the others.",
+      "reason": "Request: \"The samples test runs it.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-library-change",
+      "description": "Do not change the library, the CLI, any schema or package.json: the sample only consumes what WI-0033, WI-0035, WI-0036, WI-0037 and WI-0052 export. Add no helper, export or command for the consumer flow.",
+      "reason": "Request scope: a sample and its link; \"No consumer domain logic\" and \"Every new persisted or emitted shape gets a versioned JSON Schema\" leave nothing to add here.",
+      "forbiddenFileWrites": [
+        "src/",
+        "schemas/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-samples-and-tests",
+      "description": "Do not change tests/samples.test.ts, any other existing sample or any other existing test, SKILL.md, requests/ or the bundled request assets.",
+      "reason": "Request: \"The samples test runs it\" (the existing test discovers the sample by its .mjs extension); the request names only README.md as documentation.",
+      "forbiddenFileWrites": [
+        "tests/samples.test.ts",
+        "SKILL.md",
+        "requests/",
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "consumer-logic-and-live-providers",
+      "description": "Put no consumer domain logic (sdlc, finance, personal), optimizer or selection policy in the sample, and use no real provider, no real claude CLI, no network and no run store under the user's home in the sample or its test.",
+      "reason": "Common constraint of the vision series: \"npm test never starts the real claude CLI or calls a provider\"; \"No optimizer and no consumer domain logic in llm\".",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Planning and implementation are local.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0053_REQ_001",
+        "name": "consumer-flow-sample",
+        "description": "A new sample samples/consumer-measurement.mjs with its own request directory samples/consumer-requests/ must show, provider-free, the measurement loop of a consumer: it runs a request of that directory through `completeRequest` with tags and a scripted provider (`createScriptedProvider` of the `llm/testing` subpath, WI-0052) under two variants of the request (two `settings.model` values), takes the `runId` each call returns, records a consumer quality signal for each of those run IDs with `recordSignal` (WI-0036), selects the runs from its run store by their tag and reads their signals, and prints the per-variant summary (`summarizeRuns` by `variant`, WI-0037) that includes the signal's metric. The runs and signals go to a temporary run store that the sample creates, passes to every call as `runStore` and removes at its end, so a standalone run writes nothing to the user's configured run store. It prints exactly one JSON line `{ sample, ok, feature, assertions }` with `ok` true and sets exit status 1 when `ok` is false.",
+        "reason": "Request: \"A sample under samples/ with its own request directory: runs a request through `completeRequest` with tags, takes the returned run ID, records a consumer quality signal with `recordSignal`, and reads a per-variant summary including that metric, all against the scripted provider and a temporary run store.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0053_REQ_001_AC_001",
+            "description": "samples/consumer-measurement.mjs is a file directly under samples/ and the request directory samples/consumer-requests/ holds the request it runs; after `npm run build`, `node samples/consumer-measurement.mjs` exits 0 with nothing on stderr and prints exactly one stdout line that parses to an object whose `sample` is `consumer-measurement`, whose `ok` is true and whose `feature` is a string and `assertions` an object; the sample imports only `../dist/index.js` and `../dist/testing.js` and names no real provider (`ClaudeProvider`, `OpenRouterProvider`, `createProvider`)."
+          },
+          {
+            "id": "WI-0053_REQ_001_AC_002",
+            "description": "The `assertions` of that line hold `requestName`, the name of a request directory under samples/consumer-requests/ that contains its `<requestName>.prompt.md`; `runs`, two entries `{ runId, variantDigest, value }` with distinct non-empty run IDs, distinct variant digests of 64 lowercase hexadecimal characters and the values 1 and 0; and `summary`, a run-summary/v2 document whose `by` is `variant` and whose two groups have the two variant digests as keys, each with `runs` 1 and a `metrics` entry `consumer.accepted` equal to `{ count: 1, mean: v, min: v, max: v, runShare: 1 }`, where `v` is the value of the run of that variant."
+          },
+          {
+            "id": "WI-0053_REQ_001_AC_003",
+            "description": "With HOME and LLM_RUN_STORE_ROOT pointing at empty directories, running the sample exits 0 and leaves both directories empty."
+          }
+        ]
+      },
+      {
+        "id": "WI-0053_REQ_002",
+        "name": "readme-link",
+        "description": "README.md must link samples/consumer-measurement.mjs as the reference consumer flow, in a passage that names `completeRequest`, `recordSignal` and `summarizeRuns` as its three steps.",
+        "reason": "Request: \"README links the sample as the reference consumer flow.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0053_REQ_002_AC_001",
+            "description": "README.md holds a Markdown link whose target is samples/consumer-measurement.mjs, in a passage that calls it the reference consumer flow and names `completeRequest`, `recordSignal` and `summarizeRuns`; the linked file exists."
+          }
+        ]
+      },
+      {
+        "id": "WI-0053_REQ_003",
+        "name": "samples-test-and-unchanged",
+        "description": "The existing samples test, tests/samples.test.ts, unchanged, must run the new sample with the other samples and pass. Apart from the sample, its request directory, its test file and the README passage, nothing changes: the library, the CLI, the schemas, package.json, SKILL.md, requests/, the other samples and the other tests keep their behavior and assertions, and `npm run typecheck`, `npm run build`, `npm test` and `git diff --check` pass.",
+        "reason": "Request: \"The samples test runs it.\"; the vision series constraints leave existing behavior unchanged.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0053_REQ_003_AC_001",
+            "description": "tests/samples.test.ts is unchanged and `npm test` exits 0 with it running samples/consumer-measurement.mjs among the .mjs files it discovers directly under samples/."
+          },
+          {
+            "id": "WI-0053_REQ_003_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build`, `npm test` and `git diff --check` exit 0 after the final edit, and the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0053/, adds no line to an existing test file, and leaves src/, schemas/, package.json, SKILL.md and requests/ unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0053/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Adds a sample, its request directory, a test and a README passage; no export, option, schema or behavior of the package changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
