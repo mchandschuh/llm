@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0054",
+  "round": 1,
+  "commit": "827792ad10d0693999e35527851bd3275bd0e449",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0054_REQ_001_AC_002, WI-0054_REQ_001_AC_004, WI-0054_REQ_002_AC_002, WI-0054-10000000_TC-SCHEMA-VALID, WI-0054-10000000_TC-CURRENT-IS-REAL, WI-0054-10000000_TC-ADAPTER-SAMPLE",
+      "problem": "The request asks to \"Cover the v1 that Vector pins\" (commit 15f0aad), but the planned v1 fixtures are not that shape, and no test case could detect it. response/v1 changed in place under the same identifier between 15f0aad and tag 0.3.0 (git diff 15f0aad 0.3.0 -- schemas/response/v1/response.schema.json: 346 insertions, 6 deletions). At 15f0aad the closed v1 has six members (schema, status, output, failedAttempts, iterations, errors; git show 15f0aad:schemas/response/v1/response.schema.json). From 0.3.0 on, v1 also requires toolRounds, toolCalls and toolResults, and its status enum gains cancelled, tool_calls_pending, tool_rounds_exhausted, tool_invocation_error and unvalidated. The plan defines v1 as v3 minus the run members, and validates it only against the current schemas/response/v1 (AC_002, AC_004, TC-SCHEMA-VALID, TC-CURRENT-IS-REAL). So a v1 fixture holding the nine members passes every case, while Vector's closed adapter at 15f0aad (additionalProperties false, six members) would reject it, and the v1-only adapter in the sample (TC-ADAPTER-SAMPLE) is built on the same nine-member shape. The v1 fixtures could therefore all pass while not covering what Vector pins. The Decisions section and REQ_002 name only the in-place change of request/v1 between 0.3.1 and 0.4.0, and the response/v1 change (and the request/v1 change between 15f0aad and 0.3.0: 328 insertions) is not in the README note, which AC_002 pins. The cancellation and tool-use fixtures also have no status or members at 15f0aad (no cancelled status, no tool members), which AC_003 handles only as \"in each version that can show it\".",
+      "fix": "Keep the request's wording, and make the plan state and test which v1 it covers. (1) In REQ_001 and AC_002/AC_004 define the v1 fixtures as the shape of the response/v1 file at 15f0aad (six members), with the scenarios that its status enum and members can show (structured-success, invalid-output, missing-usage-cost); a cancellation or tool-use scenario that the pin cannot express is omitted for that version, not given extra members. (2) Validate those fixtures against a copy of the 15f0aad response/v1 schema kept in a fixture file under tests/fixtures/ (the test must not read git), and in TC-SCHEMA-VALID assert that a fixture carrying toolRounds, toolCalls or toolResults fails it. (3) Add to AC_002 of REQ_002 and to the README note that response/v1 and request/v1 each changed in place between 15f0aad and 0.3.0 (response/v1: toolRounds, toolCalls and toolResults required, wider status enum), in addition to the request/v1 change between 0.3.1 and 0.4.0, and check this in TC-COMPAT-TABLE-RELEASED. (4) Point the v1-only adapter of the sample at that six-member shape. If the planner decides to keep the nine-member v1 as well, name it a separate, labelled shape of tags 0.3.0 to 0.5.0 in REQ_001 and the README, stay within the five-name export and the moderate budget, and say so in Decisions."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0054-10000000_TC-COMPAT-TABLE-RELEASED",
+      "problem": "The only proof of WI-0054_REQ_002_AC_002 is an inspection whose pass criterion is that the implementation result records the values and \"states that they match the row\". Nothing re-checks the rows afterwards, and the checks that mattered here (the in-place response/v1 and request/v1 changes) are the ones such an inspection can miss.",
+      "fix": "Name in the inspection steps the exact commands whose output is recorded: git diff <ref-a> <ref-b> --stat -- schemas/request/v1 schemas/response/v1 for each pair of consecutive rows (15f0aad, 0.3.0, 0.3.1, 0.4.0, 0.5.0), plus git show <ref>:src/types.ts and <ref>:package.json. No new test case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0054-10000000_TC-CURRENT-IS-REAL",
+      "problem": "The tool-use request fixture needs toolOptions and the real-output case needs an injected tool invoker. toolOptions is not a member of request/v1 at 15f0aad (additionalProperties false there), so that request fixture is valid for the current request/v1 only. The Decisions section claims the request fixtures are valid for both contents.",
+      "fix": "In the README table note, or REQ_001, say that the tool-use request fixture uses toolOptions, which request/v1 does not have at 15f0aad; do not widen the tests."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "Decisions of the planning commit",
+      "problem": "The Decisions section calls WI-0053 active and says to place this item's section beside its README passage. master now holds the merge of WI-0053-consumer-sample (79df789), so WI-0053 is complete and its README text is on master.",
+      "fix": "In the implementation task's rebase note, say WI-0053 has landed and its README text must be kept; no change to dependsOn."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-3", "SR-4"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "Whether sdlc work-item trace should show the strategy's coverage refs of the form #result/testCases/<id> as resolved: it reports TEST_CASE_UNDEFINED for all ten cases, but WI-0052 and WI-0053 use the same ref form, so I treated it as the convention and not as a defect of this plan.",
+    "The content of the scenarios when run through complete with the scripted provider (the plan's claims that each scenario can be produced, for example an aborted signal giving CANCELLED) was checked against the option names in src/types.ts and src/complete.ts only, not run.",
+    "Whether any source at 15f0aad, 0.3.0 to 0.5.0 reads a response back (the 'none' accepted-response cells); left to the inspection case."
+  ]
+}

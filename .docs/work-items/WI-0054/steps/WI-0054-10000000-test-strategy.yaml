@@ -1,0 +1,456 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0054
+taskUid: WI-0054-10000000
+orderKey: '10000000'
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the consumer fixtures and compatibility table test strategy
+objective: Define provider-free evidence that the llm/testing subpath exports valid, versioned fixtures that equal the real output for the current version, that the README table of schema versions agrees with the checkout and the tags, that an adapter sample runs over both versions, and that no format changed.
+references:
+  required:
+    - .docs/work-items/WI-0054/work-item.json
+    - .docs/work-items/WI-0054/work-item-request.md
+    - .docs/work-items/WI-0052/work-item.json
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0042/work-item.json
+    - src/testing.ts
+    - src/types.ts
+    - src/complete.ts
+    - schemas/response/v1/response.schema.json
+    - schemas/response/v2/response.schema.json
+    - schemas/response/v3/response.schema.json
+    - schemas/request/v1/request.schema.json
+    - tests/scripted-provider.test.ts
+    - tests/samples.test.ts
+    - README.md
+    - SKILL.md
+  informational:
+    - tests/library-api.test.ts
+    - samples/scripted-provider.mjs
+    - samples/cooperative-cancellation.mjs
+    - src/schema.ts
+    - .docs/work-items/WI-0053/work-item.json
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0054/steps/WI-0054-10000000-test-strategy.yaml
+  commitSubject: 'WI-0054: docs(planning): plan the consumer fixtures and compatibility table'
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0054
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/result
+  intent:
+    summary: Eight marked tests in the new file tests/response-fixtures.test.ts, one inspection case and one operational case. They use the scripted provider, an in-memory run store, the repository schema files, a committed copy of the response/v1 schema file at 15f0aad (tests/fixtures/response-v1-15f0aad.schema.json) and temporary directories; none starts the real claude CLI or reaches a provider, the network or the user's HOME. The inspection case reads the git tags; no test does.
+    inputs:
+      - id: WI-0054-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0054#work-item.json#requirement/WI-0054_REQ_001
+        purpose: Define evidence for WI-0054_REQ_001.
+        required: true
+      - id: WI-0054-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0054#work-item.json#requirement/WI-0054_REQ_002
+        purpose: Define evidence for WI-0054_REQ_002.
+        required: true
+      - id: WI-0054-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0054#work-item.json#requirement/WI-0054_REQ_003
+        purpose: Define evidence for WI-0054_REQ_003.
+        required: true
+      - id: WI-0054-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0054#work-item.json#requirement/WI-0054_REQ_004
+        purpose: Define evidence for WI-0054_REQ_004.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The llm/testing subpath exports versioned fixtures, a request/v1 document per scenario and response documents in v1 (the closed six-member shape at 15f0aad, three scenarios), v2 and v3 (five scenarios each), valid for their own version, equal to the real output for v3, as independent plain copies.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: README.md has a table of the schema versions that each release tag and the unreleased source produce and accept.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: A sample shows an adapter test over the fixtures of both versions.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: No request or response format changes and the gates pass.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-004
+        required: true
+    invariants:
+      - id: WI-0054-10000000_INV-001
+        statement: 'A fixture is never invented: its version is the one its schema member names, it validates against that version (v1: the schema file at 15f0aad), and the current version equals what the package produces.'
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-001
+        required: true
+      - id: WI-0054-10000000_INV-002
+        statement: npm test never starts the real claude CLI, calls a provider or writes run records or files outside a temporary location.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-001
+          - WI-0054-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0054-10000000_OBJ-001
+        statement: Verify WI-0054_REQ_001.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-001
+        requirementRefs:
+          - WI-0054_REQ_001
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-001'
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        acceptanceCriterionRefs: &id001
+          - WI-0054_REQ_001_AC_001
+          - WI-0054_REQ_001_AC_002
+          - WI-0054_REQ_001_AC_003
+          - WI-0054_REQ_001_AC_004
+          - WI-0054_REQ_001_AC_005
+          - WI-0054_REQ_001_AC_006
+      - id: WI-0054-10000000_OBJ-002
+        statement: Verify WI-0054_REQ_002.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-002
+        requirementRefs:
+          - WI-0054_REQ_002
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        acceptanceCriterionRefs: &id002
+          - WI-0054_REQ_002_AC_001
+          - WI-0054_REQ_002_AC_002
+      - id: WI-0054-10000000_OBJ-003
+        statement: Verify WI-0054_REQ_003.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-003
+        requirementRefs:
+          - WI-0054_REQ_003
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-001'
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        acceptanceCriterionRefs: &id003
+          - WI-0054_REQ_003_AC_001
+          - WI-0054_REQ_003_AC_002
+      - id: WI-0054-10000000_OBJ-004
+        statement: Verify WI-0054_REQ_004.
+        inputRefs:
+          - WI-0054-10000000_INPUT-REQ-004
+        requirementRefs:
+          - WI-0054_REQ_004
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        acceptanceCriterionRefs: &id004
+          - WI-0054_REQ_004_AC_001
+    nonGoals:
+      - Do not retest the response schemas, the run fields or the scripted provider; the cases of WI-0031, WI-0042 and WI-0052 prove them, and the cases here check only that the fixtures agree with them.
+      - Do not test the real claude CLI or openrouter, or a consumer such as Vector.
+      - Do not read git history, tags or the repository .docs data in a test.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0054-10000000_TC-EXPORTS
+        title: Export the fixtures from the testing module and keep them off the root entry
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive and negative: covers WI-0054_REQ_001_AC_001. Prove the testing module exports the scripted provider and the four fixture names, with the stated scenario and version lists, and the root does not export them.'
+        procedure:
+          executionMode: executable
+          target: The testing module src/testing.ts, the root module src/index.ts and package.json (tests/response-fixtures.test.ts, new)
+          steps:
+            - List the runtime export names of the testing module and read FIXTURE_SCENARIOS and FIXTURE_RESPONSE_VERSIONS.
+            - Look for each of the five names on the root module.
+            - Read the exports keys of package.json.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-EXPORTS
+        expectedOutcome: The runtime exports of the testing module are exactly createScriptedProvider, FIXTURE_SCENARIOS, FIXTURE_RESPONSE_VERSIONS, requestFixture and responseFixture; the two lists have the stated members in the stated order; the root module has none of the five; the package.json exports keys are still . and ./testing.
+        passCriteria: Exact equality of the sorted export names, of the two lists and of the key list. A module that exports only the scenarios, drops createScriptedProvider, exports a sixth value, lists v2 and v3 only or in another order, or adds a name to the root fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations:
+          - The test runs against src; the import of the built subpath by package name is proven by the operational case WI-0054-10000000_TC-QUALITY-GATES.
+      - id: WI-0054-10000000_TC-SCHEMA-VALID
+        title: Validate every fixture against its own schema and against no other version
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive and negative: covers WI-0054_REQ_001_AC_002. Prove each request fixture is a request/v1 document with systemPrompt, provider and model, and each response fixture is valid for its own version (v1 being the six-member shape at 15f0aad) and invalid for the other two.'
+        procedure:
+          executionMode: executable
+          target: requestFixture and responseFixture for every scenario and version, with schemas/request/v1, schemas/response/v2 and v3 and the copy of the 15f0aad response/v1 schema file tests/fixtures/response-v1-15f0aad.schema.json (tests/response-fixtures.test.ts and the fixture file, new)
+          steps:
+            - Compile the request/v1 schema, the v2 and v3 response schemas and the committed copy of the 15f0aad response/v1 schema; compile the copy on its own validator instance, because it has the identifier of schemas/response/v1.
+            - For every scenario, validate the request fixture and read its systemPrompt, provider and model.
+            - For every scenario and version for which responseFixture returns a document, read the schema member and validate the document against all three response schemas.
+            - Add toolRounds, toolCalls and toolResults to a copy of each v1 fixture and validate it against the v1 copy.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-SCHEMA-VALID
+        expectedOutcome: Every request fixture validates against request/v1 and has a string systemPrompt, a provider and a model. Every response fixture has the identifier of its version in schema, validates against that version and fails against both other versions. There are thirteen response fixtures (three v1, five v2, five v3). Each v1 fixture with the three tool members added fails the 15f0aad schema.
+        passCriteria: Thirteen own-version validations pass, twenty-six cross-version validations fail and three extended v1 documents fail; the request check names the three members. A fixture set whose v1 documents carry the nine-member shape or any v3 member, whose documents are all labelled v3, or whose request lacks systemPrompt fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0054-10000000_TC-SCENARIO-CONTENT
+        title: Show the named scenario in each fixture, with v1 lacking usage and cost
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive: covers WI-0054_REQ_001_AC_003. Prove each scenario shows what its name says in the versions that have it (v1: structured-success, invalid-output, missing-usage-cost; v2 and v3: all five), and that missing usage or cost is expressed as unknown cost and empty usage in v2 and v3 and as absent members in v1.'
+        procedure:
+          executionMode: executable
+          target: responseFixture for every scenario and version (tests/response-fixtures.test.ts, new)
+          steps:
+            - 'For every version that has the scenario (v1: three scenarios; v2 and v3: five) read status, output, errors and, in v2 and v3, the tool members of structured-success, invalid-output, cancellation and tool-use.'
+            - Read the member names of every v1 document.
+            - Read usage and cost of missing-usage-cost in v2 and v3, and the member names of its v1 document.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-SCENARIO-CONTENT
+        expectedOutcome: 'structured-success: status success, a structured output, no errors. invalid-output: status output_invalid or attempts_exhausted, null output, at least one error. cancellation: status cancelled, null output, first error CANCELLED. tool-use: status success, toolRounds, toolCalls and toolResults non-empty. missing-usage-cost: success, usage {} and cost { amount null, currency null, source unknown } in v2 and v3, no usage or cost member in v1.'
+        passCriteria: Every statement holds in every version that has the scenario, and every v1 document has exactly the six members of the 15f0aad shape. A tool-use fixture without a tool result, a cancellation fixture with another status, a missing-usage fixture whose usage has counts or whose cost is reported, or a v1 fixture with a usage member fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0054-10000000_TC-CURRENT-IS-REAL
+        title: Equal the real output for v3 and relate v2 and v1 to it
+        type: integration
+        requirementLevel: required
+        purpose: 'Positive and negative: covers WI-0054_REQ_001_AC_004. Prove the current-version fixtures are what the package produces, so they are not invented, and that the older versions are the same answer in their older envelope.'
+        procedure:
+          executionMode: executable
+          target: complete from src/index.ts with createScriptedProvider and an in-memory run store, and the fixtures (tests/response-fixtures.test.ts, new)
+          steps:
+            - For each scenario, run the request fixture through complete with a scripted provider whose responses make the scenario happen (a tool invoker for tool-use, an aborted signal for cancellation, content that fails the output schema for invalid-output, no usage or cost for missing-usage-cost), passing the in-memory run store.
+            - Compare the response with the v3 fixture after removing runId, startedAt and durationMs from both, and check that those three are present in the response.
+            - Compare the v2 fixture with the v3 fixture of the scenario except for schema, and each of the three v1 fixtures with the v3 fixture of its scenario without the run, usage, cost and tool members.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-CURRENT-IS-REAL
+        expectedOutcome: For all five scenarios the real response equals the v3 fixture apart from runId, startedAt and durationMs; each v2 fixture equals its v3 fixture except for schema; each v1 fixture is the v3 fixture without runId, provider, model, startedAt, durationMs, usage, cost, toolRounds, toolCalls and toolResults, with the v1 identifier as schema.
+        passCriteria: Deep equality for each of the five scenarios and eight derived comparisons (five v2, three v1). A hand-written v3 fixture that differs from real output in a status, an error code or a count, or a v2 fixture that differs from v3 in anything but schema, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - '#result/fixtures/FIX-RECORDING-STORE'
+        limitations:
+          - v1 and v2 are no longer emitted, so their fixtures are proven by the schemas and their relation to v3, not by running a package of that version.
+          - The request fixtures follow the current request/v1 only (the tool-use fixture uses toolOptions and an output schema is an object, which request/v1 at 15f0aad does not have); they are validated against the current request/v1 only.
+      - id: WI-0054-10000000_TC-UNKNOWN-INPUT
+        title: Reject an unknown scenario or version
+        type: unit
+        requirementLevel: required
+        purpose: 'Negative: covers WI-0054_REQ_001_AC_005. Prove an unknown scenario or version, and a scenario that v1 cannot show, fails with a message that names it instead of returning nothing or a default.'
+        procedure:
+          executionMode: executable
+          target: requestFixture and responseFixture (tests/response-fixtures.test.ts, new)
+          steps:
+            - Call requestFixture with an unknown scenario, and responseFixture with an unknown scenario and with an unknown version, and capture what is thrown.
+            - Call responseFixture for cancellation and for tool-use in v1 and capture what is thrown.
+            - Call responseFixture for each scenario and version that exists (thirteen), to show the known inputs still return a document.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-UNKNOWN-INPUT
+        expectedOutcome: Each unknown call throws an Error whose message contains the unknown value; the two v1 calls throw an Error whose message contains the scenario and v1; the thirteen existing calls return documents.
+        passCriteria: Each thrown message contains the unknown value, or the scenario and the version. A module that returns undefined, returns the first fixture, a v2 or v3 document or another default for v1 cancellation or v1 tool-use, or throws without naming the value fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0054-10000000_TC-COMPAT-TABLE
+        title: Check the compatibility table against the schemas and constants of the checkout
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive and negative: covers WI-0054_REQ_002_AC_001. Prove the README section exists with a row for the pinned commit 15f0aad, each release tag and the unreleased source, the unreleased row names the current schema versions, and every schema version of the repository appears in the table.'
+        procedure:
+          executionMode: executable
+          target: README.md, src/types.ts and the directories under schemas/request and schemas/response (tests/response-fixtures.test.ts, new)
+          steps:
+            - Read the section headed "Consumer fixtures and schema compatibility" and its table rows.
+            - Read REQUEST_SCHEMA and RESPONSE_SCHEMA and list the directory names under schemas/request and schemas/response.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-COMPAT-TABLE
+        expectedOutcome: The table has rows for 15f0aad, 0.3.0, 0.3.1, 0.4.0, 0.5.0 and the unreleased source; the unreleased row names the request and response versions of the two constants as produced; every schemas/request and schemas/response directory is named as request/<version> or response/<version>; the section states the tag or commit, not the package.json version, identifies a package version.
+        passCriteria: Each named row and name is found by its own assertion. A table without the unreleased row, one that names response/v2 as produced by the unreleased source, or one that omits response/v3 or response/v1 fails.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations:
+          - The rows of the released tags are checked against git by the inspection case, because tests never read the repository history.
+      - id: WI-0054-10000000_TC-COMPAT-TABLE-RELEASED
+        title: Verify the pinned-commit and released rows against their source
+        type: inspection
+        requirementLevel: required
+        purpose: 'Positive: covers WI-0054_REQ_002_AC_002. Prove each row other than the unreleased one states what the package at that commit or tag produces and accepts, and that the note names the in-place changes of response/v1 and request/v1 between 15f0aad and 0.3.0 and of request/v1 between tags 0.3.1 and 0.4.0.'
+        procedure:
+          executionMode: inspection
+          target: The table rows for 15f0aad, 0.3.0, 0.3.1, 0.4.0 and 0.5.0 and git show <ref>:src/types.ts, <ref>:package.json, <ref>:src/schema.ts and <ref>:schemas/
+          steps:
+            - For 15f0aad and each tag, read REQUEST_SCHEMA and RESPONSE_SCHEMA in git show <ref>:src/types.ts, the version in git show <ref>:package.json, the schema directories under <ref>:schemas/, the request schema file that git show <ref>:src/schema.ts compiles, and search the source at that ref (for example git grep) for any reader of a response.
+            - 'For each pair of consecutive rows (15f0aad and 0.3.0, 0.3.0 and 0.3.1, 0.3.1 and 0.4.0, 0.4.0 and 0.5.0) run git diff <ref-a> <ref-b> --stat -- schemas/request/v1 schemas/response/v1 schemas/response/v2 and read the changes of request/v1 and response/v1 (git show <ref>:schemas/response/v1/response.schema.json for the required members and the status enum).'
+            - Record each command, the values found and the row cell or note sentence they agree with, in the implementation result.
+        expectedOutcome: Each row equals what its ref holds; the note names that response/v1 required toolRounds, toolCalls and toolResults, widened its status enum and added error codes and phases, and that request/v1 gained messages and toolOptions, allowed an object as task and made taskSchema and outputSchema objects instead of strings, between 15f0aad and 0.3.0, and that systemPrompt stopped being required and became nullable and the defaults for an omitted provider and model changed between 0.3.1 and 0.4.0.
+        passCriteria: The implementation result records the output of the commands above for 15f0aad and every released tag and states that it matches the row and the note. A row that gives a package.json version or a response version its ref does not have, or a note that omits the response/v1 or request/v1 change between 15f0aad and 0.3.0 or the request/v1 change between 0.3.1 and 0.4.0, fails the inspection.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations:
+          - An inspection of the history at the time of the work item; the table is not regenerated when a tag is added.
+      - id: WI-0054-10000000_TC-DOCS-FIXTURES
+        title: Document the fixtures and link the sample in the README and SKILL.md
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive: covers WI-0054_REQ_001_AC_006 and WI-0054_REQ_003_AC_002. Prove the documentation names the exports, scenarios and versions as implemented, says that v1 is the six-member shape at 15f0aad with three scenarios and that the request fixtures follow the current request/v1 only, classifies the new names outside the root lists, and links the adapter sample.'
+        procedure:
+          executionMode: executable
+          target: README.md and SKILL.md (tests/response-fixtures.test.ts, new)
+          steps:
+            - Read the section "Consumer fixtures and schema compatibility" for the five names, the five scenarios, the three versions, the statement of the v1 shape and its three scenarios, the current-request/v1-only note and the link to samples/response-fixtures-adapter.mjs.
+            - Read the Library API "Testing exports" part and the two Stable and Experimental lists, and the scripted provider section for the sentence about one value.
+            - Read SKILL.md for the fixture names.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-DOCS-FIXTURES
+        expectedOutcome: The section names every export, scenario and version, says v1 is the 15f0aad shape that shows three scenarios and that the request fixtures follow the current request/v1 only (toolOptions, object output schema), and links the sample in a passage that says it is the adapter test against both versions; Testing exports lists the new names as experimental while the Stable and Experimental root lists do not; the sentence that the subpath exports one value is gone; SKILL.md names the fixtures.
+        passCriteria: Each item has its own assertion. A README that omits a scenario, says nothing of the v1 shape or of the request fixtures following the current request/v1 only, lists the new names among the root lists, keeps the one-value sentence, or has no sample link, or a SKILL.md without the names, fails.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0054-10000000_TC-ADAPTER-SAMPLE
+        title: Run the adapter sample against both versions
+        type: integration
+        requirementLevel: required
+        purpose: 'Positive and negative: covers WI-0054_REQ_003_AC_001. Prove the sample runs provider-free, the adapter that accepts only the closed response/v1 shape accepts the three v1 fixtures, rejects every v2 and v3 fixture and a v1 fixture with an added member, and the version-aware adapter accepts all thirteen with the same status per scenario.'
+        procedure:
+          executionMode: executable
+          target: samples/response-fixtures-adapter.mjs run as a child process, with the built dist (tests/response-fixtures.test.ts, new)
+          steps:
+            - Run the sample from the repository root with HOME and the run-store variables pointing at empty temporary directories, and read its exit status, stderr and stdout.
+            - Parse the one stdout line and read its assertions.
+            - Read the source of the sample for its imports and for names of real providers.
+          command: npm test -- --test-name-pattern=WI-0054-10000000_TC-ADAPTER-SAMPLE
+        expectedOutcome: 'Exit 0, empty stderr, one stdout line with sample response-fixtures-adapter, ok true, a string feature and an assertions object that shows: the v1-only adapter accepted 3 of 3 v1 fixtures, 0 of the 10 v2 and v3 fixtures and rejected a v1 fixture with toolRounds added; the version-aware adapter accepted 13 of 13 with one status per scenario across the versions that have it; the sample imports only ../dist/testing.js and no real provider; both temporary directories are still empty.'
+        passCriteria: Exact counts 3 of 3, 0 of 10 and 13 of 13, the rejection of the extended v1 document and equality of the status across versions per scenario. A sample whose strict adapter checks only the schema member or also accepts v2, whose version-aware adapter reads only v1, that imports a provider, or that writes under the temporary home fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - '#result/fixtures/FIX-EMPTY-HOME'
+        limitations:
+          - The case needs dist/ from npm run build, as tests/samples.test.ts does.
+      - id: WI-0054-10000000_TC-QUALITY-GATES
+        title: Pass the gates, import the fixtures by package name and keep the diff in scope
+        type: operational
+        requirementLevel: required
+        purpose: 'Positive: covers WI-0054_REQ_004_AC_001 and the built-import part of WI-0054_REQ_001_AC_001. Prove the whole suite, the build and the samples test pass, the fixtures resolve from llm/testing after the build, and no format or other behavior changed.'
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check, and record the run in the implementation result.
+            - After the build, import llm/testing by package name from the repository root, record its export names, and call requestFixture and responseFixture for one scenario.
+            - Run git diff master...HEAD --stat and record that nothing under schemas/ and none of package.json, package-lock.json, src/index.ts, src/types.ts, src/complete.ts and src/request.ts changed, and that the only existing test file that changed is tests/scripted-provider.test.ts, in its expected export names.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0; tests/samples.test.ts runs samples/response-fixtures-adapter.mjs with the other samples and passes; the import lists the five names; the diff matches the scope above.
+        passCriteria: Exit code 0 for the whole command, the import output and the diff inspection recorded in the implementation result, and each executable WI-0054 case has exactly one SDLC-TEST-CASE marker.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations:
+          - Local gates do not prove consumption by Vector or langgraph-exec.
+    fixtures:
+      - id: FIX-RECORDING-STORE
+        name: recording-run-store
+        purpose: Collect the run records of the calls under test in memory, so no test writes records to the home directory.
+        setup: Create an in-memory object that implements the RunStore contract (append, read by run ID, iterate) and pass it as the runStore option of the call.
+        teardown: Drop the object.
+        sourceRefs:
+          - WI-0054#work-item.json#requirement/WI-0054_REQ_001
+      - id: FIX-EMPTY-HOME
+        name: empty-home-and-run-store
+        purpose: Show that the sample writes nothing under the home directory or the configured run store.
+        setup: Create two empty temporary directories and pass them as HOME and LLM_RUN_STORE_ROOT to the child process that runs the sample.
+        teardown: Remove both directories.
+        sourceRefs:
+          - WI-0054#work-item.json#requirement/WI-0054_REQ_003
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - WI-0054_REQ_001
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-001'
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        objectiveRefs:
+          - '#objective/WI-0054-10000000_OBJ-001'
+        testCaseRefs:
+          - '#result/testCases/WI-0054-10000000_TC-EXPORTS'
+          - '#result/testCases/WI-0054-10000000_TC-SCHEMA-VALID'
+          - '#result/testCases/WI-0054-10000000_TC-SCENARIO-CONTENT'
+          - '#result/testCases/WI-0054-10000000_TC-CURRENT-IS-REAL'
+          - '#result/testCases/WI-0054-10000000_TC-UNKNOWN-INPUT'
+          - '#result/testCases/WI-0054-10000000_TC-DOCS-FIXTURES'
+          - '#result/testCases/WI-0054-10000000_TC-QUALITY-GATES'
+        rationale: One case for the export list, one for validity against the own and the other schemas, one for the content of the scenarios, one that ties v3 to the real output, one for unknown arguments, the documentation case, and the gate case for the built import.
+        acceptanceCriterionRefs: *id001
+      - id: COV-002
+        requirementRefs:
+          - WI-0054_REQ_002
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        objectiveRefs:
+          - '#objective/WI-0054-10000000_OBJ-002'
+        testCaseRefs:
+          - '#result/testCases/WI-0054-10000000_TC-COMPAT-TABLE'
+          - '#result/testCases/WI-0054-10000000_TC-COMPAT-TABLE-RELEASED'
+        rationale: The executable case checks the table against the checkout; the inspection case checks the released rows against the tags, which tests cannot read.
+        acceptanceCriterionRefs: *id002
+      - id: COV-003
+        requirementRefs:
+          - WI-0054_REQ_003
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-001'
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        objectiveRefs:
+          - '#objective/WI-0054-10000000_OBJ-003'
+        testCaseRefs:
+          - '#result/testCases/WI-0054-10000000_TC-ADAPTER-SAMPLE'
+          - '#result/testCases/WI-0054-10000000_TC-DOCS-FIXTURES'
+        rationale: The sample case runs the adapters over the fixtures; the documentation case checks the link.
+        acceptanceCriterionRefs: *id003
+      - id: COV-004
+        requirementRefs:
+          - WI-0054_REQ_004
+        invariantRefs:
+          - '#intent/invariants/WI-0054-10000000_INV-002'
+        objectiveRefs:
+          - '#objective/WI-0054-10000000_OBJ-004'
+        testCaseRefs:
+          - '#result/testCases/WI-0054-10000000_TC-QUALITY-GATES'
+        rationale: The gates and the diff inspection prove the formats and the rest of the suite stay as they were.
+        acceptanceCriterionRefs: *id004
+    minimumRequiredTestCaseRefs:
+      - '#result/testCases/WI-0054-10000000_TC-EXPORTS'
+      - '#result/testCases/WI-0054-10000000_TC-SCHEMA-VALID'
+      - '#result/testCases/WI-0054-10000000_TC-SCENARIO-CONTENT'
+      - '#result/testCases/WI-0054-10000000_TC-CURRENT-IS-REAL'
+      - '#result/testCases/WI-0054-10000000_TC-UNKNOWN-INPUT'
+      - '#result/testCases/WI-0054-10000000_TC-COMPAT-TABLE'
+      - '#result/testCases/WI-0054-10000000_TC-COMPAT-TABLE-RELEASED'
+      - '#result/testCases/WI-0054-10000000_TC-DOCS-FIXTURES'
+      - '#result/testCases/WI-0054-10000000_TC-ADAPTER-SAMPLE'
+      - '#result/testCases/WI-0054-10000000_TC-QUALITY-GATES'
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free; they do not establish provider behavior, publication, or consumption by Vector or langgraph-exec.
