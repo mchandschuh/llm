@@ -753,7 +753,7 @@ const PREVIOUS_USAGE_LINES = [
   'llm -c <prompt> [--format=full|raw] [--chat-id <id>] [--print-chat-id]',
   'llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]',
   'llm summarize --content <text> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]',
-  'llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]',
+  'llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]',
   'llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]',
   'llm agent -c <prompt> [--print-chat-id] [the options of llm agent]',
   'llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]',

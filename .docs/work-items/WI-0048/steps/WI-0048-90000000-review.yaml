@@ -52,7 +52,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,87 @@ task:
       ref: .docs/work-items/WI-0048/steps/WI-0048-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: |-
+      Re-review (same round 1) of the rebased branch, tip 8572236b47c2168077a7daf919f7577adc966128 (merge base master 158e9e0), after the rebase onto master stopped on a conflict in src/cli/help.ts. Accepted: no high finding.
+      Files both changed: src/cli/help.ts and tests/data-policies.test.ts. Why master changed them: WI-0043 (data policies and `llm runs prune`, commit f332c6c) added the RUNS_PRUNE_USAGE import and its help lines to src/cli/help.ts and the test WI-0043-10000000_TC-HELP, which pins the usage lines `llm --help` printed before WI-0043 (PREVIOUS_USAGE_LINES); WI-0040 (224d3ee) added the EVAL_USAGE import to src/cli/help.ts. Competing demands: none. WI-0043 requires the earlier help lines to stay; WI-0048 changes one of them, the usage line of `llm agent`, by adding `[--agent <name>]` after `<prompt>` (src/cli/arguments.ts AGENT_USAGE), which WI-0048_REQ_003/REQ_004 (the option and its help) require. Conflict resolution (src/cli/help.ts, import line): `git range-diff` of the reviewed tip a86485d against the rebased commits shows the only difference in the code commit is the merged import line, which keeps master's EVAL_USAGE and RUNS_PRUNE_USAGE and the branch's agent-definition and errors imports; `git diff master...HEAD -- src/cli/help.ts` shows only WI-0048 additions (agent listing and --agent text) and nothing of WI-0043 or WI-0040 removed. tests/data-policies.test.ts: the branch changes one expected string of PREVIOUS_USAGE_LINES (the agent usage line gains `[--agent <name>]`); a re-pin by a scope-granted path (commit 8042931), with no marker, no title change and no other change, and the changed behavior (`llm agent -h` documents `--agent` and lists agents) is proven by the passing cases TC-HELP-LISTS-AGENTS and TC-HELP-WITHOUT-CONFIGURATION in tests/named-agents.test.ts. The merged content serves both work items: WI-0043-10000000_TC-HELP passes.
+      Trace gate and gates reproduced through STATE gate-run on the rebased tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0048/reviewer2-guard.jsonl npm test` each exit 0 (npm test: 411 tests, 411 passed, 0 failed, 0 skipped; outputs .claude/.scratch/WI-0048/reviewer2-gate1.txt to reviewer2-gate4.txt; the guard log was not created, so no claude invocation was recorded). `STATE validate --work-item WI-0048` and `sdlc work-item validate --work-item WI-0048 --json` report valid. `sdlc work-item trace --work-item WI-0048`: 31 rows, 0 gaps, 0 unresolved references. `sdlc work-item merge-check` is still not registered in this build ("Unknown arguments: work-item, workItem, merge-check"). `sdlc work-item amendments --work-item WI-0048`: every requirement and criterion in force. Scope: `git diff --name-only master...HEAD` lists only ownedPaths (now including tests/data-policies.test.ts by the approved scope request 8042931) and the task records; no forbiddenFileWrites path is touched; `git diff --check` is clean and no conflict marker remains. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. The three mutation spot-checks and the code review of the first round below still hold: the range-diff shows the code is unchanged apart from the merged import line.
+      Original round 1 review of branch tip a86485d (merge base 02b2889). Accepted: no high finding.
+      Gates reproduced through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0048/reviewer-guard.jsonl npm test` each exit 0 (npm test: 389 tests, 389 passed, 0 failed, 0 skipped; outputs .claude/.scratch/WI-0048/reviewer-gate-*.txt; the guard log was not created, so no claude invocation was recorded). `STATE validate --work-item WI-0048` and `sdlc work-item validate --work-item WI-0048 --json` report valid. `sdlc work-item trace --work-item WI-0048` prints 31 rows, 0 gaps, 0 unresolved references: each of the 12 executable cases has one testImplementations entry and exactly one marker in tests/named-agents.test.ts, and the operational case TC-SCOPE-AND-GATES has a verification.tests entry (EXEC-GATES) that the gates above reproduce. `sdlc work-item merge-check` is not registered in this build ("Unknown arguments: work-item, workItem, merge-check"). `sdlc work-item amendments --work-item WI-0048` shows every requirement in force and REQ_003 amending WI-0047_REQ_001/002/003 and REQ_005 amending WI-0033_REQ_004 (all complete work items); the code follows WI-0048: without --agent the defaults, the run-needs-allow-command parse error and the absence of requestName are unchanged (parser returns the old result without agentName, runAgentSession adds no name without requestName). master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+      Scope: `git diff --name-only master...HEAD` lists only ownedPaths of the implementation task (README.md, SKILL.md, schemas/agent-definition/v1/agent-definition.schema.json, src/agent-definition.ts, src/agent.ts, src/cli.ts, src/cli/agent-command.ts, src/cli/arguments.ts, src/cli/help.ts, src/requests-config.ts, tests/named-agents.test.ts), the task records and the test-strategy status change. No forbiddenFileWrites path is touched (package.json, src/index.ts, run-record and agent-run schemas, providers, fake-claude, requests/README.md all unchanged); no existing test file changes and none needed a re-pin. src/requests-config.ts was refactored to export its loading and entry checks; the request-directory messages are unchanged (tests/request-directories.test.ts passes).
+      Mutation spot-checks on a copy of the tree outside the worktree (scratchpad) each failed the expected marked test: appending records without requestName (TC-RUN-RECORD-REQUEST-NAME), merging instead of replacing the definition's allowCommands (TC-COMMAND-LINE-OVERRIDES), ignoring --max-rounds over the definition's maxRounds (TC-COMMAND-LINE-OVERRIDES); the unmutated copy passed 12 of 12. The recorded fail-without-change run (12 of 12 red on the unchanged tree, with the one case that is red only on its added assertion explained) is consistent.
+      Integration note: master moved after the branch was cut (WI-0043 landed). `git merge-tree --write-tree master HEAD` reports a content conflict in src/cli/help.ts (base 34ea0bf, master 5f6b21b, branch 340afc8); src/cli.ts, src/cli/arguments.ts, README.md and SKILL.md also changed on master and merged without a reported conflict. This is not a defect of the branch: the refresher or rebaser resolves the help.ts conflict, reruns the gates, and a re-review follows when rebase-compare does not report the change identical.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'src/agent-definition.ts resolves agentDirectories through the same exported checks as requestDirectories (non-empty array of absolute existing directories without .., real directories once), finds <dir>/<name>/agent.md in every directory, fails with a CONFIGURATION_INVALID LlmFailure naming every match for a duplicate and the configured directories for none, splits the front matter and validates it with Ajv 2020 against the closed agent-definition/v1 schema (required description, tools, allowCommands, maxRounds; optional provider, model, thinking; if tools contains run then allowCommands minItems 1; additionalProperties false), and the own YAML-subset reader rejects what it cannot read with a message naming the file and line. src/cli/agent-command.ts loads the definition before any provider call and prints the configuration_error object on stderr with exit 1; tools, allowlist (a given list replaces the definition''s), maxRounds and the system prompt come from the command line when given and from the definition otherwise; provider, model and thinking go into every complete call (an unregistered provider ends the run through createProvider before any claude call); namedRunStore stamps requestName on every appended record. printAgentHelp documents --agent, lists available agents with descriptions in name order, lists invalid and duplicate agents separately without a description, and exits 0 whatever the configuration state. Proven by marked tests that fail under mutation.'
+      evidenceRefs:
+      - WI-0048-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0048-90000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'README.md ("Named agents") and SKILL.md describe agentDirectories, the definition path, each front-matter member, the schema path, the YAML subset, the overrides (a --allow-command list replaces the definition''s), the configuration_error cases, the help listing, the request name (and that `llm runs --request <name>` filters on it, which runs-command.ts supports) and the --continue limit; they match the code. Every changed path is inside ownedPaths and outside forbiddenFileWrites, no existing test changes, the new tests use temporary HOME, LLM_CONFIG, current directory and run-store root, the fake claude CLI behind the guard, restore the current directory and environment, and the gates pass. Without --agent the behavior is unchanged.'
+      evidenceRefs:
+      - WI-0048-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0048-90000000_FIND-001'
+    findings:
+    - id: WI-0048-90000000_FIND-001
+      severity: advisory
+      status: resolved
+      message: 'Resolved by the rebase and re-review. Lesser, not pursued. The branch conflicts with master in src/cli/help.ts (WI-0043 changed the same file). Not pursued as a finding to fix: it is an integration matter that the branch refresher or rebaser resolves under the process (rebase, gates, re-review unless rebase-compare reports the change identical), not a defect of the reviewed change.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0048_REQ_004
+      evidenceRefs:
+      - WI-0048-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0048-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at a86485d adds src/agent-definition.ts, the agent-definition/v1 schema and tests/named-agents.test.ts (12 marked tests), changes the agent loop, the agent command, parser, help, requests-config, README.md and SKILL.md, and changes the implementation and test-strategy task records; nothing in the files of the contracts-unchanged, no-new-dependency and request-bundles-unchanged non-goals.'
+    - id: EVID-002
+      kind: validation
+      ref: WI-0048-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'Reproduced through STATE gate-run on the tip: npm ci check, npm run typecheck, npm run build and npm test each exit 0; npm test 389 passed, 0 failed. STATE validate and sdlc work-item validate report valid. sdlc work-item trace: 31 rows, 0 gaps.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0048-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Three mutations of a copy of the tree outside the worktree failed the expected marked tests; the unmutated copy passed 12 of 12.'
+    - id: EVID-004
+      kind: repository-state
+      ref: .docs/work-items/WI-0043/work-item.json
+      source: repository
+      tier: inspection
+      claim: 'git merge-tree --write-tree master HEAD reports a conflict in src/cli/help.ts after WI-0043 landed on master.'
+    - id: EVID-005
+      kind: command
+      ref: WI-0048-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Re-review on the rebased tip 8572236: npm ci check, npm run typecheck, npm run build and npm test each exit 0 through STATE gate-run (npm test 411 passed, 0 failed); STATE validate and sdlc work-item validate valid; sdlc work-item trace 31 rows, 0 gaps; git range-diff of the reviewed tip against the rebased commits shows only the merged import line of src/cli/help.ts and the one re-pinned string of tests/data-policies.test.ts.'
+    limitations:
+    - All evidence is local and provider-free, on Linux; the fake claude CLI replies scripted envelopes, so no live provider is proven, and the live claude suite was not run.
+    - The conflict in src/cli/help.ts of the first review is resolved on the rebased branch (tip 8572236), and the gates ran on the rebased tip (re-review). The merge itself into master and its gate run are the integrator's.
+    - sdlc work-item merge-check is not registered in this build.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and did not run the live claude suite.
+    executionReceipt:
+      executionId: WI-0048-90000000_EXEC-REVIEW-R1
+      status: succeeded

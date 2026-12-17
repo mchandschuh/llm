@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { discoverAgents, resolveAgentDirectories } from '../agent-definition.js';
+import { boundedMessage } from '../errors.js';
 import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
@@ -78,14 +80,46 @@ export function printHelp(): number {
   return 0;
 }
 
-/** The help of `llm agent -h` and `llm agent --help`; it loads nothing and calls no provider. */
-export function printAgentHelp(): number {
+function alignedLines(entries: readonly { readonly name: string; readonly text: string }[]): string[] {
+  const width = Math.max(...entries.map((entry) => entry.name.length));
+  return entries.map((entry) => `  ${entry.name.padEnd(width)}  ${entry.text}`);
+}
+
+/**
+ * The lines about the named agents of the configured `agentDirectories`: the available agents with their descriptions,
+ * then those that cannot be used and why. A configuration that cannot be resolved is one line that says so, never a failure.
+ */
+async function agentListing(): Promise<string[]> {
+  let directories: readonly string[];
+  try {
+    directories = await resolveAgentDirectories();
+  } catch (error) {
+    return [`No agents are available: ${boundedMessage(error instanceof Error ? error.message : 'The agent directories could not be resolved.')}`];
+  }
+  try {
+    const { available, unavailable, duplicates } = await discoverAgents(directories);
+    const lines = [directories.length === 1 ? `Agent directory: ${directories[0]}` : 'Agent directories:', ...(directories.length === 1 ? [] : directories.map((directory) => `  ${directory}`)), ''];
+    lines.push(...(available.length === 0 ? ['No agents are available.'] : ['Available agents:', ...alignedLines(available.map((entry) => ({ name: entry.name, text: entry.description })))]));
+    if (unavailable.length > 0) lines.push('', 'Unavailable agents (invalid definition):', ...alignedLines(unavailable.map((entry) => ({ name: entry.name, text: entry.reason }))));
+    if (duplicates.length > 0) lines.push('', "Duplicate agents (ambiguous; 'llm agent --agent <name>' fails until only one directory defines the name):", ...alignedLines(duplicates.map((entry) => ({ name: entry.name, text: entry.directories.join(', ') }))));
+    return lines;
+  } catch (error) {
+    return [`No agents are available: ${boundedMessage(error instanceof Error ? error.message : 'The agent directories could not be read.')}`];
+  }
+}
+
+/** The help of `llm agent -h` and `llm agent --help`; it calls no provider, and a configuration that cannot be read only changes its agent listing. */
+export async function printAgentHelp(): Promise<number> {
   console.log(`Usage: ${AGENT_USAGE}`);
   for (const line of AGENT_SESSION_USAGE) console.log(`       ${line}`);
   console.log('\nRun a bounded loop over the tools of a workspace directory. A round is one model reply, obtained by one');
   console.log('provider call, together with the tool calls the reply returns; the tool results go to the next round.');
   console.log('The loop stops at the model\'s final answer, after --max-rounds rounds, or at a failure.');
   console.log('\nOptions:');
+  console.log('  --agent <name>         Run the named agent: its definition <dir>/<name>/agent.md, from a directory of agentDirectories in config.json, supplies');
+  console.log('                         the tools, allowlist, round limit, system prompt, provider, model and thinking of the run. --tools, --allow-command,');
+  console.log('                         --max-rounds and --system override its values; a --allow-command list replaces the definition\'s list. The run records');
+  console.log('                         have the agent name as their request name. Cannot be given with --continue.');
   console.log('  --workspace <dir>      Directory the tools are confined to (default: the current directory).');
   console.log('  --tools <list>         Comma-separated tools to offer: read (read_file), write (write_file), list (list_directory),');
   console.log('                         edit (edit_file), run (run_command) (default: read,list).');
@@ -105,6 +139,10 @@ export function printAgentHelp(): number {
   console.log('\nAgent sessions: with -c or --continue every run that called the provider is saved, whatever its stop reason, with the tool calls');
   console.log('and tool results in order. --continue exits 1 with a configuration_error object when LLM_CHAT_ID is unset or names no');
   console.log('session, and when it names a chat session of llm -c; llm <prompt> in turn refuses an agent session.');
+  console.log('\nAgent definitions: --agent exits 1 with a configuration_error object, before any provider call, for a name that is defined in no');
+  console.log('configured directory or in more than one, a missing or invalid agentDirectories, and a definition whose front matter does not');
+  console.log('satisfy schemas/agent-definition/v1/agent-definition.schema.json.\n');
+  for (const line of await agentListing()) console.log(line);
   return 0;
 }
 

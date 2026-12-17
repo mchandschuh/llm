@@ -60,6 +60,7 @@ governance:
   - tests/agent-command.test.ts
   - README.md
   - SKILL.md
+  - tests/data-policies.test.ts
   commitSubject: 'WI-0048: feat(agent): named agent definitions from configured directories'
   validationProcedures:
   - id: typecheck
@@ -90,7 +91,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -189,6 +190,7 @@ task:
     - tests/agent-command.test.ts
     - README.md
     - SKILL.md
+    - tests/data-policies.test.ts
     nonGoals:
     - Add no command-line option for provider, model or thinking, and change neither the agent-run/v1 document, run-record/v1, the request and response contracts, the providers, the fake claude CLI nor src/index.ts.
     - Add no package dependency; package.json and package-lock.json do not change.
@@ -205,4 +207,187 @@ task:
     - 'Documentation (WI-0048_REQ_006). In README.md and SKILL.md, beside the `llm agent` text of WI-0047, describe `--agent <name>`, `agentDirectories`, the definition `<dir>/<name>/agent.md` with each front-matter member and the system prompt (the YAML the loader accepts: plain and quoted strings, integers, and block and flow lists of strings), the schema path schemas/agent-definition/v1/agent-definition.schema.json, that command-line options override definition values (a given `--allow-command` list replaces the definition''s), the configuration_error for a name in more than one directory and for an invalid definition, the agent listing of `llm agent -h`, and that the run record''s `requestName` is the agent name. Do not change requests/README.md.'
     - 'Tests. Add tests/named-agents.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts, so a subdirectory would never run), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0048-10000000_TC-DIRECTORY-RESOLUTION, WI-0048-10000000_TC-AMBIGUOUS-NAME, WI-0048-10000000_TC-CONFIGURATION-FAILURES, WI-0048-10000000_TC-DEFINITION-SCHEMA, WI-0048-10000000_TC-INVALID-DEFINITION, WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS, WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS, WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES, WI-0048-10000000_TC-HELP-LISTS-AGENTS, WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION, WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME, WI-0048-10000000_TC-DOCUMENTATION. The operational case WI-0048-10000000_TC-SCOPE-AND-GATES gets no marker. Drive `main` of src/cli.ts in-process as tests/agent-command.test.ts does, reuse its way of configuring the fake claude CLI with a local helper (do not import from or change another test file for a helper), point HOME, LLM_CONFIG, the current directory and the run-store root at temporary directories, and restore the current directory and the environment after each test. If adding `--agent` and the agent listing changes expected values that tests/agent-command.test.ts pins (the help output or parse results), re-pin only those expected values there: no marker, no test case, no other change.'
     - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0048-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: '`llm agent --agent <name> <prompt>` loads `<dir>/<name>/agent.md` from the directories of `agentDirectories` (resolved as request directories are), validates its YAML front matter against the new closed schema agent-definition/v1, and runs the agent loop with the definition''s tools, allowlist, round limit, system prompt and provider, model and thinking, each of --tools, --allow-command, --max-rounds and --system replacing the definition''s value when given. A name in several directories, in none, a missing or relative agentDirectories and an invalid definition are configuration_error objects on stderr with exit 1 before any provider call. Every run record of a named run has the agent name as requestName. `llm agent -h` documents --agent and lists the available agents with their descriptions and exits 0 whatever the configuration holds. README.md and SKILL.md describe it.'
+      changes:
+      - id: WI-0048-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-001
+        - WI-0048-20000000_OBJ-002
+        summary: 'New src/agent-definition.ts. resolveAgentDirectories resolves `agentDirectories` from the same layered config.json as `requestDirectories` (non-empty array of absolute existing directories without `..`, each real directory kept once) and fails with a CONFIGURATION_INVALID LlmFailure when it is missing, not an array, empty or has a bad entry. loadAgentDefinition checks the name as one safe child directory name (no leading dot), finds `<dir>/<name>/agent.md` in every directory, fails naming every matching directory when there are several and naming the configured directories when there is none, reads the file, splits the front matter (first line `---`, closing `---` line) from the system prompt (the rest, trimmed), parses the front matter with an own YAML-subset reader (plain, single- and double-quoted strings, integers, booleans and null for the schema to reject by type, `#` comments, block and flow lists of strings; a plain value containing `: `, block scalars, nested mappings, duplicate keys and bad indentation are errors) and validates it against agent-definition/v1 with Ajv 2020. Every failure is a CONFIGURATION_INVALID LlmFailure whose message names the definition file. discoverAgents lists available, unavailable (invalid) and duplicate agents for the help.'
+        paths:
+        - src/agent-definition.ts
+      - id: WI-0048-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-001
+        summary: src/requests-config.ts exports its loading and entry checks for reuse (loadConfiguration, configuredDirectory, validatedDirectories, directoryConfigurationFailure, DirectoryConfigurationSubject), parameterised by a noun and a guidance text whose request-directory defaults produce the same messages as before; resolveRequestDirectories and REQUEST_DIRECTORY_GUIDANCE are unchanged in behavior.
+        paths:
+        - src/requests-config.ts
+      - id: WI-0048-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-002
+        summary: 'New schemas/agent-definition/v1/agent-definition.schema.json (draft 2020-12, $id https://schemas.handschuh.dev/llm/agent-definition/v1): closed object with the required description (non-empty string), tools (array of read, write, list, edit, run), allowCommands (array of non-empty strings) and maxRounds (integer, minimum 1), the optional provider and model (non-empty strings) and thinking (minimal, low, medium, high, xhigh), an if/then that requires at least one allowCommands entry when tools contains run, a description of every member and two examples. It is published by the `files` entry `schemas/` of package.json, which is unchanged.'
+        paths:
+        - schemas/agent-definition/v1/agent-definition.schema.json
+      - id: WI-0048-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-003
+        - WI-0048-20000000_OBJ-005
+        summary: 'src/agent.ts: AgentSessionRunOptions gains `settings` (provider, model, thinking, put into the request of every completion call, which makes `complete` select the provider through createProvider, so an unregistered provider ends the run with stopReason error and an error naming it before any claude invocation), `requestName` and `runStore`. namedRunStore wraps the run store (the given one, or the configured one resolved once; undefined when that cannot be resolved, so complete reports it as before) so that append adds `requestName` to each record; src/complete.ts is unchanged. Without these options the loop behaves as before.'
+        paths:
+        - src/agent.ts
+      - id: WI-0048-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-001
+        - WI-0048-20000000_OBJ-003
+        - WI-0048-20000000_OBJ-005
+        summary: src/cli/arguments.ts accepts `--agent <name>` (also `--agent=<name>`) once on `agent`, extends AGENT_USAGE, and with `--agent` returns agentTools and agentAllowCommands only when they were given (without `--agent` the parse result is unchanged); `--agent` counts as a session option, so `--agent` with `--continue` is a usage error. src/cli/agent-command.ts, with `agent`, loads the definition before any provider call (a failure is the configuration_error JSON object on stderr, exit 1, as `llm req` prints it), uses the command-line tools, allowlist (a given list replaces the definition's), round limit and --system file when given and the definition's otherwise, passes the definition's provider, model and thinking as settings, passes the agent name as requestName, and exits 2 when the effective tools include run and the effective allowlist is empty. src/cli.ts passes `agent`, and tools and allowCommands only as parsed.
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/agent-command.ts
+        - src/cli.ts
+      - id: WI-0048-20000000_CHANGE-006
+        type: production-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-004
+        summary: 'src/cli/help.ts: printAgentHelp is now asynchronous. It documents `--agent <name>` and the configuration_error cases, and ends with the agent listing: the configured directories, `Available agents:` with one line per agent (name and description, in name order), and separate `Unavailable agents` (reason) and `Duplicate agents` (directories) sections that carry no description. A configuration that cannot be resolved, or a directory that cannot be read, prints one `No agents are available: <reason>` line instead; the help still exits 0 and calls no provider.'
+        paths:
+        - src/cli/help.ts
+      - id: WI-0048-20000000_CHANGE-007
+        type: documentation
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-006
+        summary: README.md gets the usage line, an `--agent` row and the subsection "Named agents" (agentDirectories, the definition path, a front-matter example and member table, the schema path, the YAML subset, overrides, requestName, the configuration_error cases, the help listing and the `-c` / `--continue` behavior); SKILL.md gets the usage line, the `--agent` option and a "Named agents" bullet list with the same content.
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0048-20000000_CHANGE-008
+        type: test-code
+        objectiveRefs:
+        - WI-0048-20000000_OBJ-001
+        - WI-0048-20000000_OBJ-002
+        - WI-0048-20000000_OBJ-003
+        - WI-0048-20000000_OBJ-004
+        - WI-0048-20000000_OBJ-005
+        - WI-0048-20000000_OBJ-006
+        summary: 'New tests/named-agents.test.ts with one marked test per executable case (12), driving main of src/cli.ts in-process with the fake claude CLI, with HOME, LLM_CONFIG and LLM_RUN_STORE_ROOT in temporary directories, the current directory and the environment restored after each run. Every valid definition text is a module-level constant that the schema test validates. No existing test file changes: the existing tests of `llm agent -h` and the parse results pass unchanged, so tests/agent-command.test.ts needed no re-pin.'
+        paths:
+        - tests/named-agents.test.ts
+      testImplementations:
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-DIRECTORY-RESOLUTION
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-DIRECTORY-RESOLUTION an agent is loaded from whichever configured agent directory defines it
+        traceMarker: WI-0048-10000000_TC-DIRECTORY-RESOLUTION
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-AMBIGUOUS-NAME
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-AMBIGUOUS-NAME a name defined in two configured directories fails with a configuration_error naming both
+        traceMarker: WI-0048-10000000_TC-AMBIGUOUS-NAME
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-CONFIGURATION-FAILURES
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-CONFIGURATION-FAILURES an unknown name, no agentDirectories and a relative agentDirectories entry each fail with a configuration_error
+        traceMarker: WI-0048-10000000_TC-CONFIGURATION-FAILURES
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SCHEMA
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-DEFINITION-SCHEMA agent-definition/v1 accepts its examples and the definitions the tests run, and rejects the five altered front matters
+        traceMarker: WI-0048-10000000_TC-DEFINITION-SCHEMA
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-INVALID-DEFINITION
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-INVALID-DEFINITION a definition without front matter, without maxRounds or with an unknown member fails with a configuration_error
+        traceMarker: WI-0048-10000000_TC-INVALID-DEFINITION
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS the definition supplies the tools, the allowlist, the round limit and the system prompt
+        traceMarker: WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS the definition supplies the model, the thinking and the provider of every provider call
+        traceMarker: WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES --tools, --allow-command, --max-rounds and --system replace the definition's values
+        traceMarker: WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-LISTS-AGENTS
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-HELP-LISTS-AGENTS llm agent -h lists the available agents with their descriptions, and not a duplicate or an invalid one
+        traceMarker: WI-0048-10000000_TC-HELP-LISTS-AGENTS
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION llm agent -h prints the usage and exits 0 without a config.json, without agentDirectories and with a relative entry
+        traceMarker: WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME every run record of a named agent run has the agent name as its request name, and a run without --agent has none
+        traceMarker: WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME
+      - testCaseRef: WI-0048-10000000#test-case/WI-0048-10000000_TC-DOCUMENTATION
+        path: tests/named-agents.test.ts
+        selector: WI-0048-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe llm agent --agent, the definition, the schema and the request name
+        traceMarker: WI-0048-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0048-20000000_OBJ-001
+      - WI-0048-20000000_OBJ-002
+      - WI-0048-20000000_OBJ-003
+      - WI-0048-20000000_OBJ-004
+      - WI-0048-20000000_OBJ-005
+      - WI-0048-20000000_OBJ-006
+      tests:
+      - id: WI-0048-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DIRECTORY-RESOLUTION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-AMBIGUOUS-NAME
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-CONFIGURATION-FAILURES
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SCHEMA
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-INVALID-DEFINITION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-LISTS-AGENTS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/named-agents.test.ts, run in a copy of the tree at the branch point (git archive HEAD before the production change) with only tests/named-agents.test.ts added and the import of src/agent-definition.ts stubbed
+        status: passed
+        result: 'Fail-without-change proof on the unchanged tree: tests/named-agents.test.ts, as committed, was run in a copy of the tree at the branch point (git archive HEAD of the commit before the production change, with only the test file added) with npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/named-agents.test.ts; output in .claude/.scratch/WI-0048/implementer-baseline-run.txt. In the copy the static import of src/agent-definition.ts, which does not exist there, was replaced by a stub that throws, because otherwise the file fails to load as a whole (12 tests would not even start). Result: 12 tests, 0 passed, 12 failed. Where each first fails: DIRECTORY-RESOLUTION, AMBIGUOUS-NAME, CONFIGURATION-FAILURES, INVALID-DEFINITION, DEFINITION-SUPPLIES-OPTIONS, DEFINITION-PROVIDER-SETTINGS, COMMAND-LINE-OVERRIDES and RUN-RECORD-REQUEST-NAME fail at their first `llm agent --agent ...` run, which exits 2 with the unknown-option usage error instead of the expected 0 or the configuration_error exit 1 (the later assertions never run); DEFINITION-SCHEMA fails with ENOENT for schemas/agent-definition/v1/agent-definition.schema.json; HELP-LISTS-AGENTS fails at `result.stdout.includes(''--agent'')`; DOCUMENTATION fails with ''README.md names --agent''. HELP-WITHOUT-CONFIGURATION passes in substance on the unchanged tree: there `llm agent -h` already exits 0, prints nothing on stderr and prints the usage line (the behavior of WI-0047_REQ_005_AC_001 that WI-0048_REQ_004_AC_002 requires to stay), and the test goes red only on its additional assertion that the help says `No agents are available`; its other assertions guard against a regression of that behavior (a help that fails on a missing or invalid configuration).'
+      - id: WI-0048-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DIRECTORY-RESOLUTION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-AMBIGUOUS-NAME
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-CONFIGURATION-FAILURES
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SCHEMA
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-INVALID-DEFINITION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-SUPPLIES-OPTIONS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DEFINITION-PROVIDER-SETTINGS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-COMMAND-LINE-OVERRIDES
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-LISTS-AGENTS
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-HELP-WITHOUT-CONFIGURATION
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/named-agents.test.ts tests/agent-command.test.ts tests/agent-session.test.ts
+        status: passed
+        result: 12 new tests passed; with tests/agent-command.test.ts (WI-0047) and tests/agent-session.test.ts (WI-0050) 35 tests, 35 passed, 0 failed, with no change to either existing file.
+      - id: WI-0048-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0048-10000000#test-case/WI-0048-10000000_TC-SCOPE-AND-GATES
+        status: passed
+        target: The WI-0048 context branch after the final edit of source, tests, schema and documents, each gate through STATE gate-run
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0048/implementer-guard-log.jsonl npm test; git diff --name-only master...HEAD; git diff master...HEAD -- tests/; sdlc work-item validate --work-item WI-0048 --json'
+        result: 'Run after the final edit of source, tests, schema and documents through STATE gate-run (output in .claude/.scratch/WI-0048/implementer-final-gate-0.txt to implementer-final-gate-3.txt): [ -L node_modules ] || npm ci (node_modules is a link to the main checkout''s, as for other worktrees), npm run typecheck, npm run build and npm test each exited 0. npm test: 389 tests, 389 passed, 0 failed, 0 skipped (377 before the 12 new tests). FAKE_CLAUDE_GUARD_LOG was set for npm test and the log file does not exist, which means the guard recorded no claude invocation. The diff, checked after the commit with git diff --name-only master...HEAD, lists only README.md, SKILL.md, src/agent-definition.ts, src/agent.ts, src/cli.ts, src/cli/agent-command.ts, src/cli/arguments.ts, src/cli/help.ts, src/requests-config.ts, schemas/agent-definition/v1/agent-definition.schema.json, tests/named-agents.test.ts and the records under .docs/work-items/WI-0048/; git diff master...HEAD -- tests/ showed only the new file, so no re-pin was needed at that time (after the rebase onto master 158e9e0 one re-pin of tests/data-policies.test.ts was needed, see limitations). STATE validate, sdlc work-item validate and sdlc hook precommit testCase are run before the commit and reported in the commit message.'
+    limitations:
+    - 'Rework round 1 (rebase onto master 158e9e0): src/cli/help.ts conflicted on its import line and was resolved by keeping the imports of both sides. The scope request for tests/data-policies.test.ts was approved, and the one expected string of PREVIOUS_USAGE_LINES that pins the agent usage line now carries [--agent <name>] after <prompt> (a re-pin: no marker, title or other change). After that edit npm run typecheck, npm run build and npm test each exited 0 (npm test: 411 tests, 411 passed, 0 failed; output in .claude/.scratch/WI-0048/implementer-rework1b-*.txt). The conflict resolution needs a re-review.'
+    - 'A session started with `llm agent -c --agent X` and continued with `llm agent --continue` loses the definition''s provider, model and thinking and its records have no requestName: the session stores the workspace, tools and allowlist only, and storing more would change src/chat-session-store.ts, which a non-goal forbids. `--agent` with `--continue` is therefore a usage error (exit 2) instead of being accepted and ignored.'
+    - 'The front-matter reader is a YAML subset written for the members of the schema (no YAML dependency may be added): plain, quoted and integer scalars, `#` comments, and block and flow lists of strings. A plain value containing `: `, block scalars (`|`, `>`), nested mappings and anchors make the definition invalid, with a message naming the line; booleans, null and floats are read as such so that the schema rejects them by type.'
+    - The system prompt is the text after the front matter with leading and trailing whitespace removed. An empty prompt is not rejected, because neither the requirement nor the plan names it as invalid.
+    - A run whose configuration_error happens before the first provider call (an unknown, ambiguous or invalid agent) appends no run record, as `llm agent` without --agent appends none for its usage errors; the request names records only for calls that were made.
+    - The thinking and model of a definition reach the claude provider as `--effort` and `--model`; a definition's `provider` other than claude or openrouter is refused by createProvider, and an injected provider (library use of runAgentSession) bypasses the name as it does for `complete`.
+    - 'Provider-free evidence only (fake claude CLI): nothing here proves a live provider run with a definition.'

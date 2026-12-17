@@ -1,10 +1,12 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentRun } from '../agent.js';
+import { loadAgentDefinition, resolveAgentDirectories, type AgentDefinition } from '../agent-definition.js';
+import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentProviderSettings, type AgentRun } from '../agent.js';
 import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
 import { ChatSessionStoreFactory, isAgentSession, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
 import { boundedMessage } from '../errors.js';
 import { composePrompt } from '../prompt.js';
+import type { RunStore } from '../run-store.js';
 import { REQUEST_SCHEMA, type LlmChatMessage, type LlmProvider, type LlmRequest, type ToolDefinition } from '../types.js';
 import { createWorkspaceTools } from '../workspace-tools.js';
 import { AGENT_USAGE, type AgentToolName, type ResponseFormat } from './arguments.js';
@@ -13,6 +15,8 @@ import { debugSink, printUsageError, type OutputWriter } from './output.js';
 
 export interface AgentCommandOptions {
   readonly prompt: string;
+  /** The name of the definition `<dir>/<name>/agent.md` of `agentDirectories` that supplies the options not given; not used with `session: 'continue'`. */
+  readonly agent?: string;
   /** The workspace directory; the current directory when omitted. */
   readonly workspace?: string;
   /** The tools to offer; `read` and `list` when omitted. Not used with `session: 'continue'`, which reuses the stored ones. */
@@ -30,6 +34,8 @@ export interface AgentCommandOptions {
   readonly sessionStoreConfig?: ChatSessionStoreConfig;
   readonly sessionStore?: ChatSessionStore;
   readonly provider?: LlmProvider;
+  /** The run store the records of a run go to; the configured store when omitted. */
+  readonly runStore?: RunStore;
   readonly write?: OutputWriter;
   readonly writeError?: OutputWriter;
   readonly writeHandoff?: OutputWriter;
@@ -92,6 +98,12 @@ function sessionRequest(prompt: string): LlmRequest {
  * `llm agent`: runs the bounded loop over the workspace tools. The workspace and the
  * system file are checked before any provider call; an invalid one is a usage error.
  *
+ * With `agent` the definition of that name is loaded first, from the configured `agentDirectories`: its tools,
+ * allowlist, round limit and system prompt are used for each of `tools`, `allowCommands`, `maxRounds` and `system`
+ * that is not given, its provider, model and thinking are those of every provider call, and every run record of the
+ * run has the agent name as its request name. A definition that cannot be loaded is a configuration_error before
+ * any provider call.
+ *
  * With `session: 'start'` the run is saved as a new agent session at its end, and with
  * `session: 'continue'` it continues the session named by LLM_CHAT_ID with the workspace,
  * tools and allowlist that session stored, and extends it.
@@ -119,6 +131,8 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
   let history: LlmChatMessage[];
   let tools: ToolDefinition[];
   let invoker;
+  let providerSettings: AgentProviderSettings | undefined;
+  let rounds = options.maxRounds;
   if (continuation) {
     const requested = process.env.LLM_CHAT_ID;
     if (!requested) return configurationError('No active agent session. Start one with llm agent -c <prompt> --print-chat-id.', writeError);
@@ -139,6 +153,14 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     invoker = workspace.invoker;
     history = [...persisted.history, { role: 'user', content: composePrompt({ task: options.prompt, files: [] }) }];
   } else {
+    let definition: AgentDefinition | undefined;
+    if (options.agent !== undefined) {
+      try {
+        definition = await loadAgentDefinition(await resolveAgentDirectories(), options.agent);
+      } catch (error) {
+        return configurationError(error instanceof Error ? error.message : 'The agent definition could not be loaded.', writeError);
+      }
+    }
     const root = resolve(options.workspace ?? process.cwd());
     try {
       if (!(await stat(root)).isDirectory()) return usage('--workspace is not a directory.', writeError);
@@ -153,8 +175,17 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
         return usage('--system file cannot be read.', writeError);
       }
     }
-    const names = options.tools ?? ['read', 'list'];
-    const allowCommands = options.allowCommands ?? [];
+    const names = options.tools ?? definition?.tools ?? ['read', 'list'];
+    const allowCommands = options.allowCommands !== undefined && options.allowCommands.length > 0 ? options.allowCommands : definition?.allowCommands ?? [];
+    if (definition !== undefined && names.includes('run') && allowCommands.length === 0) return usage('the run tool requires at least one --allow-command.', writeError);
+    if (definition !== undefined) {
+      rounds = options.maxRounds ?? definition.maxRounds;
+      providerSettings = {
+        ...(definition.provider === undefined ? {} : { provider: definition.provider }),
+        ...(definition.model === undefined ? {} : { model: definition.model }),
+        ...(definition.thinking === undefined ? {} : { thinking: definition.thinking }),
+      };
+    }
     const workspace = await workspaceTools(root, allowCommands);
     if (!workspace) return usage('--workspace is not an existing directory.', writeError);
     request = sessionRequest(options.prompt);
@@ -162,7 +193,7 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     tools = selectTools(workspace, names);
     invoker = workspace.invoker;
     history = [
-      { role: 'system', content: system ?? DEFAULT_AGENT_SYSTEM_PROMPT },
+      { role: 'system', content: system ?? definition?.systemPrompt ?? DEFAULT_AGENT_SYSTEM_PROMPT },
       { role: 'user', content: options.prompt },
     ];
     if (saving) chatId = newChatId();
@@ -173,7 +204,10 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     history,
     tools,
     invoker,
-    ...(options.maxRounds === undefined ? {} : { maxRounds: options.maxRounds }),
+    ...(rounds === undefined ? {} : { maxRounds: rounds }),
+    ...(providerSettings === undefined ? {} : { settings: providerSettings }),
+    ...(options.agent === undefined || continuation ? {} : { requestName: options.agent }),
+    ...(options.runStore === undefined ? {} : { runStore: options.runStore }),
     provider: options.provider,
     debug: debugSink(options.debug),
   });

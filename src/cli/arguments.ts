@@ -14,7 +14,7 @@ export const AGENT_TOOL_NAMES = ['read', 'write', 'list', 'edit', 'run'] as cons
 export type AgentToolName = typeof AGENT_TOOL_NAMES[number];
 
 /** The usage line of `llm agent`, shared by the help and the usage errors. */
-export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
+export const AGENT_USAGE = 'llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
 
 /** The usage line of `llm variant promote`, shared by the help and the usage errors. */
 export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <variant>';
@@ -100,6 +100,8 @@ export interface ParsedCliArguments {
   readonly agentTools?: readonly AgentToolName[];
   readonly agentAllowCommands?: readonly string[];
   readonly agentSystem?: string;
+  /** Set only on `llm agent --agent <name>` results: the name of the definition that supplies the options not given. */
+  readonly agentName?: string;
   /** Absent means the default of 20 rounds. */
   readonly agentMaxRounds?: number;
   /** Set only on `llm agent -c` results: the run is saved as a new agent session. */
@@ -293,7 +295,7 @@ function parseFeedbackArguments(args: readonly string[], common: Common): Parsed
   };
 }
 
-const AGENT_OPTIONS = ['workspace', 'tools', 'allow-command', 'system', 'max-rounds'] as const;
+const AGENT_OPTIONS = ['agent', 'workspace', 'tools', 'allow-command', 'system', 'max-rounds'] as const;
 type AgentOption = typeof AGENT_OPTIONS[number];
 
 function agentUsageError(common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }, problem: string): ParsedCliArguments {
@@ -306,6 +308,7 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   let tools: readonly AgentToolName[] | undefined;
   const allowCommands: string[] = [];
   let system: string | undefined;
+  let agentName: string | undefined;
   let maxRounds: number | undefined;
   let start = false;
   let continuation = false;
@@ -332,11 +335,14 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
     const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
     if (!(AGENT_OPTIONS as readonly string[]).includes(name)) return agentUsageError(common, `unknown option ${token.split('=', 1)[0]}.`);
     const option = name as AgentOption;
-    if (option === 'workspace' || option === 'tools' || option === 'allow-command' || option === 'system') sessionOption ??= `--${option}`;
+    if (option === 'agent' || option === 'workspace' || option === 'tools' || option === 'allow-command' || option === 'system') sessionOption ??= `--${option}`;
     const value = separator === -1 ? args[++index] : token.slice(separator + 1);
     if (value === undefined || value === '') return agentUsageError(common, `--${option} requires a value.`);
     if (option === 'allow-command') {
       allowCommands.push(value);
+    } else if (option === 'agent') {
+      if (agentName !== undefined) return agentUsageError(common, '--agent may be given once.');
+      agentName = value;
     } else if (option === 'workspace') {
       if (workspace !== undefined) return agentUsageError(common, '--workspace may be given once.');
       workspace = value;
@@ -362,6 +368,21 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   if (continuation) {
     if (sessionOption !== undefined) return agentUsageError(common, `${sessionOption} cannot be given with --continue; the session stores its workspace, tools, allowlist and system prompt.`);
     return { ...common, command: 'agent', prompt, agentContinue: true, ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }) };
+  }
+  if (agentName !== undefined) {
+    // The definition supplies what is not given; the run tool's allowlist is checked once the definition is loaded.
+    return {
+      ...common,
+      command: 'agent',
+      prompt,
+      agentName,
+      ...(tools === undefined ? {} : { agentTools: tools }),
+      ...(allowCommands.length === 0 ? {} : { agentAllowCommands: allowCommands }),
+      ...(workspace === undefined ? {} : { agentWorkspace: workspace }),
+      ...(system === undefined ? {} : { agentSystem: system }),
+      ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }),
+      ...(start ? { agentStartSession: true as const } : {}),
+    };
   }
   const selected: readonly AgentToolName[] = tools ?? ['read', 'list'];
   if (selected.includes('run') && allowCommands.length === 0) return agentUsageError(common, 'the run tool requires at least one --allow-command.');

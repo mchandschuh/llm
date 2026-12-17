@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/agent-definition/v1",
+  "title": "LLM Agent Definition v1",
+  "description": "The YAML front matter of a named agent definition, `<dir>/<name>/agent.md` in a directory of `agentDirectories`; the rest of the file is the system prompt. `llm agent --agent <name>` runs the agent with these values, and the command-line options --tools, --allow-command, --max-rounds and --system override them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "description",
+    "tools",
+    "allowCommands",
+    "maxRounds"
+  ],
+  "properties": {
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the agent does, one line; `llm agent -h` lists it beside the agent's name."
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "read",
+          "write",
+          "list",
+          "edit",
+          "run"
+        ]
+      },
+      "description": "The tools the agent is offered, as the names `llm agent --tools` accepts: read (read_file), write (write_file), list (list_directory), edit (edit_file) and run (run_command)."
+    },
+    "allowCommands": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The executables that run_command may start, as repeated --allow-command options give them. At least one when `tools` includes `run`."
+    },
+    "maxRounds": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The most rounds of the run, as --max-rounds gives it."
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The provider of every provider call of the run; the provider of a run without --agent when absent. A name that no provider adapter is registered for fails the run."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The model of every provider call of the run; the model of a run without --agent when absent."
+    },
+    "thinking": {
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "description": "The thinking level of every provider call of the run; the level of a run without --agent when absent."
+    }
+  },
+  "if": {
+    "required": [
+      "tools"
+    ],
+    "properties": {
+      "tools": {
+        "contains": {
+          "const": "run"
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "allowCommands": {
+        "minItems": 1
+      }
+    }
+  },
+  "examples": [
+    {
+      "description": "Reads the workspace and answers questions about it.",
+      "tools": [
+        "read",
+        "list"
+      ],
+      "allowCommands": [],
+      "maxRounds": 10
+    },
+    {
+      "description": "Runs the tests and fixes what they report.",
+      "tools": [
+        "read",
+        "list",
+        "edit",
+        "run"
+      ],
+      "allowCommands": [
+        "npm"
+      ],
+      "maxRounds": 30,
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "thinking": "medium"
+    }
+  ]
+}

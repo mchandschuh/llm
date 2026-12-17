@@ -6,8 +6,9 @@ import addFormatsModule from 'ajv-formats';
 import { complete } from './complete.js';
 import type { DebugSink } from './debug.js';
 import { boundedMessage } from './errors.js';
+import { resolveRunStore, type RunStore } from './run-store.js';
 import { REQUEST_SCHEMA } from './types.js';
-import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, TaskValue, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
+import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, TaskValue, Thinking, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
@@ -102,6 +103,37 @@ async function performToolCalls(calls: ToolCalls, tools: ReadonlySet<string>, in
   return { messages, count };
 }
 
+/** The provider settings of every completion call of a run; a member left out is the default of a call without it. */
+export interface AgentProviderSettings {
+  readonly provider?: string;
+  readonly model?: string;
+  readonly thinking?: Thinking;
+}
+
+/**
+ * A run store that appends every record with `requestName` set to `requestName`, over `store` or the configured
+ * store. When the configured store cannot be resolved this returns undefined, so that the completion call reports
+ * that failure as it does without a name.
+ */
+export function namedRunStore(store: RunStore | undefined, requestName: string): RunStore | undefined {
+  let inner = store;
+  if (inner === undefined) {
+    try {
+      inner = resolveRunStore();
+    } catch {
+      return undefined;
+    }
+  }
+  const target = inner;
+  return {
+    append: (record) => target.append({ ...record, requestName }),
+    read: (runId) => target.read(runId),
+    iterate: (range) => target.iterate(range),
+    ...(typeof target.appendSignal === 'function' ? { appendSignal: (signal: Parameters<NonNullable<RunStore['appendSignal']>>[0]) => target.appendSignal!(signal) } : {}),
+    ...(typeof target.readSignals === 'function' ? { readSignals: (runId: string) => target.readSignals!(runId) } : {}),
+  };
+}
+
 /** The loop of a run that may start from a persisted history, as `llm agent -c` and `llm agent --continue` run it. */
 export interface AgentSessionRunOptions {
   /** The task of the first completion request: the first prompt of the session, which the provider carries as the first user message. */
@@ -112,6 +144,12 @@ export interface AgentSessionRunOptions {
   readonly invoker: ToolInvoker;
   /** The most rounds to run; `DEFAULT_MAX_ROUNDS` when omitted. */
   readonly maxRounds?: number;
+  /** The provider, model and thinking of every completion call; those of a call without them when omitted. */
+  readonly settings?: AgentProviderSettings;
+  /** The request name of every run record the loop appends; no record has one when omitted. */
+  readonly requestName?: string;
+  /** The run store the records go to; the configured store when omitted. */
+  readonly runStore?: RunStore;
   readonly provider?: LlmProvider;
   readonly debug?: DebugSink;
 }
@@ -147,15 +185,18 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   let toolCalls = 0;
   let reachedProvider = false;
   const finish = (run: AgentRun): AgentSessionRun => ({ run, history, reachedProvider });
+  const runStore = options.requestName === undefined ? options.runStore : namedRunStore(options.runStore, options.requestName);
+  const settings = options.settings ?? {};
   try {
     while (rounds < maxRounds) {
       const captured: { assistant?: LlmAssistantMessage } = {};
       const response = await complete(
         // The system prompt travels in the history only, so that it is never read as the path of a file.
-        { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, toolOptions: { tools: options.tools, autoInvoke: false } },
+        { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, ...(settings.provider === undefined ? {} : { provider: settings.provider }), ...(settings.model === undefined ? {} : { model: settings.model }), ...(settings.thinking === undefined ? {} : { thinking: settings.thinking }), toolOptions: { tools: options.tools, autoInvoke: false } },
         {
           provider: options.provider,
           debug: options.debug,
+          ...(runStore === undefined ? {} : { runStore }),
           conversationHistory: history.slice(),
           messageSink: (message) => {
             if (message.role === 'assistant') captured.assistant = message;

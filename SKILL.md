@@ -1156,7 +1156,7 @@ const session = chatFactory.createSession({
 ### Agent command: `llm agent`
 
 ```text
-llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
 llm agent -c <prompt> [--print-chat-id] [the options of llm agent]
 llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]
 ```
@@ -1166,6 +1166,7 @@ the task. A round is one model reply, obtained by one completion call (which
 retries a failed provider call), together with the tool calls the reply returns;
 their results go to the next round.
 
+- `--agent <name>`: run the named agent (below); once; not with `--continue`.
 - `--workspace <dir>`: the directory the tools are confined to; default the
   current directory; it must exist.
 - `--tools <list>`: comma-separated `read` (`read_file`), `write` (`write_file`),
@@ -1199,6 +1200,40 @@ final answer, otherwise null) and `errors` (`{ code, message }`).
 A tool call the tools reject (a path outside the workspace, a command that is not
 allowed) does not end the run: the model gets an error tool result. Without
 `-c` or `--continue`, an agent run persists no session and prints no chat ID.
+
+Named agents: `llm agent --agent <name> <prompt>` loads the definition
+`<dir>/<name>/agent.md` from the directories of `agentDirectories`, an array of
+absolute directory paths in the layered `config.json` (resolved like
+`requestDirectories`; every entry an existing absolute directory).
+
+- A definition is YAML front matter between a first line `---` and a closing
+  `---` line, then the system prompt (trimmed). Members, no others:
+  `description` (non-empty string), `tools` (list of `read`, `write`, `list`,
+  `edit`, `run`), `allowCommands` (list of executables, at least one when `tools`
+  has `run`, otherwise `[]`), `maxRounds` (positive integer), and the optional
+  `provider`, `model` (non-empty strings) and `thinking` (`minimal`, `low`,
+  `medium`, `high`, `xhigh`). Schema:
+  `schemas/agent-definition/v1/agent-definition.schema.json`. llm reads plain and
+  quoted strings, integers, `#` comments and block (`- item`) or flow (`[a, b]`)
+  lists of strings; quote a value containing `: `.
+- The definition supplies the tools, the allowlist, the round limit, the system
+  prompt and the provider, model and thinking of every provider call. `--tools`,
+  `--allow-command`, `--max-rounds` and `--system` on the command line override
+  its values; the `--allow-command` options replace the whole `allowCommands`
+  list. A `provider` that no adapter is registered for fails the run before any
+  provider call.
+- Every run record of the run has the agent name as its `requestName`
+  (`llm runs --request <name>`); a run without `--agent` records none.
+- A name in more than one directory (the message names each), a name in none, a
+  missing or relative `agentDirectories` and an invalid definition exit 1 with a
+  `configuration_error` JSON object on stderr and no provider call.
+- `llm agent -h` documents `--agent` and lists the available agents, one line
+  each with name and `description`; an agent in more than one directory or with
+  an invalid definition is not listed as available. The help exits 0 whatever the
+  configuration holds.
+- `--agent` works with `-c` but is a usage error with `--continue`: a continued
+  session does not apply the definition's provider settings, and its run records
+  have no `requestName`.
 
 Resumable agent sessions (the store is the one of `llm -c`):
 
