@@ -12,15 +12,29 @@ export interface RequestsDirectoryResolutionOptions {
   readonly environment?: Readonly<Record<string, string | undefined>>;
 }
 
-function missingConfiguration(): LlmFailure {
-  return new LlmFailure('CONFIGURATION_INVALID', 'configuration', `No llm request configuration was found. ${REQUEST_DIRECTORY_GUIDANCE}`);
+/** What the failures of one kind of configured directories say: `request` or `agent`, and the guidance that ends each message. */
+export interface DirectoryConfigurationSubject {
+  readonly noun: string;
+  readonly guidance: string;
+}
+
+const REQUEST_SUBJECT: DirectoryConfigurationSubject = { noun: 'request', guidance: REQUEST_DIRECTORY_GUIDANCE };
+
+function missingConfiguration(subject: DirectoryConfigurationSubject): LlmFailure {
+  return new LlmFailure('CONFIGURATION_INVALID', 'configuration', `No llm ${subject.noun} configuration was found. ${subject.guidance}`);
+}
+
+/** The failure of an invalid configuration, worded for `subject`. */
+export function directoryConfigurationFailure(subject: DirectoryConfigurationSubject, message: string): LlmFailure {
+  return new LlmFailure('CONFIGURATION_INVALID', 'configuration', `The llm ${subject.noun} configuration is invalid. ${message} ${subject.guidance}`);
 }
 
 function configurationFailure(message: string): LlmFailure {
-  return new LlmFailure('CONFIGURATION_INVALID', 'configuration', `The llm request configuration is invalid. ${message} ${REQUEST_DIRECTORY_GUIDANCE}`);
+  return directoryConfigurationFailure(REQUEST_SUBJECT, message);
 }
 
-async function loadConfiguration(options: RequestsDirectoryResolutionOptions): Promise<Record<string, unknown>> {
+/** The merged value of the layered `config.json`: the same layers for every kind of configured directories. */
+export async function loadConfiguration(options: RequestsDirectoryResolutionOptions, subject: DirectoryConfigurationSubject = REQUEST_SUBJECT): Promise<Record<string, unknown>> {
   try {
     const result = await resolveConfigJson({
       applicationSourceDirectory: resolve(options.applicationSourceDirectory ?? process.cwd()),
@@ -31,26 +45,45 @@ async function loadConfiguration(options: RequestsDirectoryResolutionOptions): P
     });
     return result.value;
   } catch (error) {
-    if (error instanceof ConfigError && error.code === 'CONFIGURATION_FILE_NOT_FOUND') throw missingConfiguration();
-    throw configurationFailure(error instanceof Error ? error.message : 'The configuration file could not be resolved.');
+    if (error instanceof ConfigError && error.code === 'CONFIGURATION_FILE_NOT_FOUND') throw missingConfiguration(subject);
+    throw directoryConfigurationFailure(subject, error instanceof Error ? error.message : 'The configuration file could not be resolved.');
   }
 }
 
 /** Validate one configured directory; `label` is `requestsDirectory` or `requestDirectories[<index>]`. */
-async function configuredDirectory(label: string, configured: unknown): Promise<string> {
+export async function configuredDirectory(label: string, configured: unknown, subject: DirectoryConfigurationSubject = REQUEST_SUBJECT): Promise<string> {
   if (typeof configured !== 'string' || configured.length === 0) {
-    throw configurationFailure(`${label} must be a non-empty absolute directory path.`);
+    throw directoryConfigurationFailure(subject, `${label} must be a non-empty absolute directory path.`);
   }
   if (!isAbsolute(configured) || configured.split('/').includes('..')) {
-    throw configurationFailure(`${label} must be an absolute path without parent traversal.`);
+    throw directoryConfigurationFailure(subject, `${label} must be an absolute path without parent traversal.`);
   }
   const directory = resolve(configured);
   try {
     if (!(await stat(directory)).isDirectory()) throw new Error('not a directory');
   } catch {
-    throw configurationFailure(`${label} does not exist or is not a directory: ${directory}.`);
+    throw directoryConfigurationFailure(subject, `${label} does not exist or is not a directory: ${directory}.`);
   }
   return directory;
+}
+
+/** The directories of the candidates in order, each validated, those that resolve to the same real directory kept once at their first position. */
+export async function validatedDirectories(candidates: readonly { readonly label: string; readonly value: unknown }[], subject: DirectoryConfigurationSubject = REQUEST_SUBJECT): Promise<readonly string[]> {
+  const directories: string[] = [];
+  const seen = new Set<string>();
+  for (const candidate of candidates) {
+    const directory = await configuredDirectory(candidate.label, candidate.value, subject);
+    let identity = directory;
+    try {
+      identity = await realpath(directory);
+    } catch {
+      // stat succeeded above; fall back to the resolved path if realpath races.
+    }
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    directories.push(directory);
+  }
+  return directories;
 }
 
 /**
@@ -77,19 +110,5 @@ export async function resolveRequestDirectories(options: RequestsDirectoryResolu
     multiple.forEach((value: unknown, index) => candidates.push({ label: `requestDirectories[${index}]`, value }));
   }
 
-  const directories: string[] = [];
-  const seen = new Set<string>();
-  for (const candidate of candidates) {
-    const directory = await configuredDirectory(candidate.label, candidate.value);
-    let identity = directory;
-    try {
-      identity = await realpath(directory);
-    } catch {
-      // stat succeeded above; fall back to the resolved path if realpath races.
-    }
-    if (seen.has(identity)) continue;
-    seen.add(identity);
-    directories.push(directory);
-  }
-  return directories;
+  return validatedDirectories(candidates);
 }

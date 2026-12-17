@@ -1462,7 +1462,7 @@ the calls after it on the same invoker until it ends or times out.
 ## Agent: a bounded tool loop over a workspace
 
 ```text
-llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
 llm agent -c <prompt> [--print-chat-id] [the options of llm agent]
 llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]
 ```
@@ -1475,6 +1475,7 @@ round. The model is offered exactly the selected tools and nothing else.
 
 | Option | Meaning |
 | --- | --- |
+| `--agent <name>` | Run the [named agent](#named-agents) `<name>`: its definition supplies the options below that are not given. May be given once; cannot be given with `--continue`. |
 | `--workspace <dir>` | The directory the tools are confined to. Default: the current directory. It must be an existing directory. |
 | `--tools <list>` | Comma-separated `read` (`read_file`), `write` (`write_file`), `list` (`list_directory`), `edit` (`edit_file`) and `run` (`run_command`). Default: `read,list`, so a run is read-only unless you select more. |
 | `--allow-command <exe>` | An executable that `run_command` may start; repeat the option for each one. `run` requires at least one, and without `run` the option has no effect. |
@@ -1508,6 +1509,93 @@ command that is not allowed, does not end the run: the model receives it as an
 error tool result in the next round. Without `-c` or `--continue`, an agent run
 reads and writes no chat session and prints no chat ID, and its rounds are not
 recorded. `llm agent -h` prints the options.
+
+### Named agents
+
+`llm agent --agent <name> <prompt>` runs an agent whose definition lives in the
+consumer's own repository instead of on the command line. A definition is the
+file `<dir>/<name>/agent.md` in one of the directories that `agentDirectories`
+lists in the layered `config.json` (`.config` in the current directory, then
+`~/.llm`, then the directory named by `LLM_CONFIG`; the file `requestDirectories`
+is read from, see [Dynamic requests](#dynamic-requests)):
+
+```json
+{ "agentDirectories": ["/home/me/src/github/sdlc/.llm/agents"] }
+```
+
+`agentDirectories` is an array of absolute directory paths without `..`; every
+entry must be an existing directory, and entries that resolve to the same real
+directory count once. A relative entry, a missing `agentDirectories` and an
+array that is empty fail as the request directories do.
+
+`agent.md` is YAML front matter, between a first line `---` and a closing `---`
+line, followed by the system prompt:
+
+```markdown
+---
+description: Reviews a change and reports what is wrong with it.
+tools: [read, list, run]
+allowCommands:
+  - git
+maxRounds: 15
+model: claude-sonnet-4-5-20250929
+thinking: medium
+---
+You review the change in the workspace. Run `git diff` and read the files it names.
+Give your findings as a list when you are done.
+```
+
+| Member | Meaning |
+| --- | --- |
+| `description` (required) | A non-empty string; `llm agent -h` lists it beside the name. |
+| `tools` (required) | The tools offered: a list of `read`, `write`, `list`, `edit` and `run`, as `--tools` takes them. |
+| `allowCommands` (required) | The executables `run_command` may start, as `--allow-command` gives them; at least one when `tools` includes `run`, otherwise `[]`. |
+| `maxRounds` (required) | The round limit, a positive integer, as `--max-rounds` gives it. |
+| `provider`, `model` (optional) | Non-empty strings: the provider and the model of every provider call. A run without them uses what a run without `--agent` uses. A `provider` that no adapter is registered for fails the run with an error that names it, before any call of the provider. |
+| `thinking` (optional) | `minimal`, `low`, `medium`, `high` or `xhigh`: the thinking of every provider call. |
+
+No other member is allowed. The text after the closing `---` line, with
+leading and trailing whitespace removed, is the system prompt of every provider
+call. The front matter is described by the closed schema
+`schemas/agent-definition/v1/agent-definition.schema.json`
+(`https://schemas.handschuh.dev/llm/agent-definition/v1`), published with the
+package's `schemas/`. llm reads the YAML subset that the members need: plain,
+`'single-quoted'` and `"double-quoted"` strings, integers, `#` comments, and
+lists of strings in block (`- item`) or flow (`[a, b]`) form; a value that
+contains `: ` must be quoted, and block scalars (`|`, `>`), nested mappings and
+anything else it cannot read make the definition invalid.
+
+The definition supplies the options of the run: `tools`, `allowCommands`,
+`maxRounds`, the system prompt, and `provider`, `model` and `thinking`. The
+command-line options `--tools`, `--allow-command`, `--max-rounds` and `--system`
+override the definition's values: the value given is used in its place, and the
+`--allow-command` options given replace the definition's whole `allowCommands`
+list, they are not merged with it. `--workspace` and `--format` are not
+definition members. `--tools` with `run` and no allowlist from either source is
+a usage error (exit 2).
+
+Every run record that a named agent run appends to the run store has the agent
+name as its `requestName`, so `llm runs --request <name>` lists the runs of one
+agent; a run without `--agent` appends records without a `requestName`.
+
+A definition that cannot be used is a `configuration_error`, printed on stderr
+as the JSON object `llm req` prints, with exit status 1 and no provider call: a
+name defined in more than one directory (the message names every directory that
+defines it), a name defined in none, a missing, malformed or relative
+`agentDirectories`, and an invalid definition (no front matter, or front matter
+that cannot be read or does not satisfy the schema; the message names the file).
+
+`llm agent -h` documents `--agent` and lists the available agents, one line each
+with the name and the `description`, in name order. An agent whose name is in
+more than one directory, or whose definition is invalid, is not listed as
+available: the help lists them separately, without a description. Whatever the
+state of the configuration, the help prints the usage and exits 0, with a line
+that says why no agents are listed.
+
+`--agent` also works with `-c`, which saves the session as it does for any run,
+but not with `--continue`, which is a usage error: a continued session uses the
+workspace, tools and allowlist it stored and the provider settings of a run
+without `--agent`, and its run records have no `requestName`.
 
 ### Resumable agent sessions
 
