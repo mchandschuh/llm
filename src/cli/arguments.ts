@@ -29,6 +29,8 @@ export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|p
 export const RUNS_PRUNE_USAGE = 'llm runs prune [--older-than <duration>] [--dry-run]';
 /** The usage line of `llm runs show`. */
 export const RUNS_SHOW_USAGE = 'llm runs show <run-id>';
+/** The usage line of `llm runs export`, shared by the help and the usage errors. */
+export const RUNS_EXPORT_USAGE = 'llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]';
 
 export type RunsFormat = 'table' | 'jsonl';
 
@@ -62,6 +64,11 @@ export interface RunsPruneArguments {
   readonly dryRun: boolean;
 }
 
+/** The options of `llm runs export`: the filter options of `llm runs` and the file to write instead of stdout. */
+export interface RunsExportArguments extends RunsFilterArguments {
+  readonly output?: string;
+}
+
 /** The options of `llm runs summary`. */
 export interface RunsSummaryArguments extends RunsFilterArguments {
   readonly by: RunSummaryGrouping;
@@ -79,7 +86,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-help' | 'feedback' | 'variant' | 'eval';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-export' | 'runs-help' | 'feedback' | 'variant' | 'eval';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -115,6 +122,8 @@ export interface ParsedCliArguments {
   readonly evalCases?: readonly string[];
   /** Set only on `llm runs` results. */
   readonly runsList?: RunsListArguments;
+  /** Set only on `llm runs export` results. */
+  readonly runsExport?: RunsExportArguments;
   /** Set only on `llm runs summary` results. */
   readonly runsSummary?: RunsSummaryArguments;
   /** Set only on `llm runs prune` results. */
@@ -440,6 +449,8 @@ function parseEvalArguments(args: readonly string[]): ParsedCliArguments {
 const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
 const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric'] as const;
 const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
+/** The filter options of `llm runs` (not `--metric`, as for `llm runs summary`), and `--output` instead of `--format`. */
+const RUNS_EXPORT_OPTIONS = [...RUNS_FILTER_OPTIONS.filter((name) => name !== 'format'), 'output'] as const;
 
 /** The metric pattern of signal/v1, and the characters it is made of (the longest prefix of the option value that is a name). */
 const METRIC_NAME = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/u;
@@ -591,6 +602,14 @@ function parseRunsSummaryArguments(args: readonly string[]): ParsedCliArguments 
   return { ...runsCommon(), command: 'runs-summary', runsSummary: { ...options.filter, by: by as RunSummaryGrouping, format } };
 }
 
+/** `llm runs export ...`: the filter options of `llm runs` and `--output <file>`; `--format` is not an option of it. */
+function parseRunsExportArguments(args: readonly string[]): ParsedCliArguments {
+  const options = parseRunsOptions(args, 2, RUNS_EXPORT_OPTIONS, RUNS_EXPORT_USAGE);
+  if (!('given' in options)) return options;
+  const output = options.given.get('output');
+  return { ...runsCommon(), command: 'runs-export', runsExport: { ...options.filter, ...(output === undefined ? {} : { output }) } };
+}
+
 /**
  * `llm runs ...`, parsed before the common flags are, because `--format` takes `table` or `jsonl` here and `--tag`
  * is a filter. Each option takes its value as the next argument or after `=`; `-h` and `--help` count only directly
@@ -608,6 +627,7 @@ function parseRunsArguments(args: readonly string[]): ParsedCliArguments {
   }
   if (second === 'summary') return parseRunsSummaryArguments(args);
   if (second === 'prune') return parseRunsPruneArguments(args);
+  if (second === 'export') return parseRunsExportArguments(args);
   const options = parseRunsOptions(args, 1, RUNS_OPTIONS, RUNS_USAGE);
   if (!('given' in options)) return options;
   const format = options.given.get('format') ?? 'table';

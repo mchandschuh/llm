@@ -902,8 +902,8 @@ llm runs summary --by request|variant|model|provider|tag:<key>
          [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
 ```
 
-`summary` directly after `runs` selects this command; every other further argument
-of `llm runs` stays a usage error. Each option takes its value as the next argument or
+`summary` directly after `runs` selects this command (so does `export`, see below, and
+`show`); every other further argument of `llm runs` stays a usage error. Each option takes its value as the next argument or
 after `=`, `--by` is required, and every option but `--tag` may be given once. The
 filter options and `--limit` take the values and forms they take for `llm runs`
 (see above), and `--limit` keeps the `n` newest of the matching runs before they are
@@ -985,6 +985,80 @@ and a scripted provider (`llm/testing`), records a consumer quality signal for t
 of its own, in a temporary directory that it removes at its end, to every call, so a standalone run writes nothing to the
 configured run store, and it prints one JSON line `{ sample, ok, feature, assertions }`. `tests/samples.test.ts` runs
 it.
+
+### Exporting runs: `llm runs export`
+
+`llm runs export` writes the runs of the configured run store, each followed by its
+signals, as JSON lines that an external optimizer can read. It selects the runs with
+the filter of `llm runs` (`selectRuns`) and, like `llm runs`, only reads the store that
+`resolveRunStoreConfig()` selects: it appends no record or signal, creates no file or
+directory under the store root (a root that does not exist holds no runs and stays
+absent), changes no byte of a store file and starts no provider. The one file it
+writes is the `--output` file.
+
+```text
+llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
+         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]
+```
+
+`export` directly after `runs` selects this command. The filter options take their
+values and forms as they do for `llm runs` (see above) and are refused as it refuses
+them; `--format` and `--metric` are not options of this command (as for `llm runs summary`, `--metric` is refused as an unknown option). `--output <file>` (or
+`--output=<file>`, given once) writes the lines to that file instead of stdout,
+replacing its content, and then nothing is written to stdout; the file is written only
+once the arguments are valid and the store is resolved, so a usage or configuration
+error creates none.
+
+Each line is one envelope of the closed schema run-export/v1
+([`schemas/run-export/v1/run-export.schema.json`](schemas/run-export/v1/run-export.schema.json),
+`https://schemas.handschuh.dev/llm/run-export/v1`): a JSON object with `schema`
+(that identifier) and `kind`, which is `run` or `signal`. An envelope of kind `run`
+holds the run record exactly as the store holds it in `run` (a run-record/v1,
+run-record/v2 or run-record/v3 document, `schemas/run-record/`; a v3 record carries the
+`content` its request's data policy stored, exported as stored), and no `signal`; an envelope of kind
+`signal` holds the signal exactly as the store holds it in `signal`
+(`schemas/signal/v1/signal.schema.json`), and no `run`.
+
+```json
+{"schema":"https://schemas.handschuh.dev/llm/run-export/v1","kind":"run","run":{"schema":"https://schemas.handschuh.dev/llm/run-record/v1","runId":"3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90","...":"..."}}
+{"schema":"https://schemas.handschuh.dev/llm/run-export/v1","kind":"signal","signal":{"schema":"https://schemas.handschuh.dev/llm/signal/v1","runId":"3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90","metric":"review.accepted","value":1,"...":"..."}}
+```
+
+The order is stable: runs by descending `startedAt`, runs that started at the same
+instant by ascending run ID (compared as UTF-16 code units), whatever order the store
+yields them in; `--limit <n>` keeps the first `n` runs of that order. Each run
+envelope is directly followed by one envelope of kind `signal` for each signal the
+store's `readSignals` returns for that run ID, in the order it returns them (the order
+they were recorded); a store type that does not implement `readSignals` contributes run
+envelopes alone. Two exports of an unchanged store with the same options are
+byte-identical. When no run matches, nothing is written (an empty `--output` file).
+
+Exit statuses: `0` success. `1` when the run store cannot be resolved (the JSON error
+envelope on stderr with status `configuration_error`, code `CONFIGURATION_INVALID`,
+phase `configuration`), when the `--output` file cannot be written (status
+`configuration_error`, code `SOURCE_RESOLUTION_FAILED`, phase `source-resolution`, a
+message that names the file; nothing on stdout), when the store holds a line that is
+not a valid run record (a line on stderr names the file and the line number), or when
+the signals of a run cannot be read (a line on stderr names the file and the line
+number the store reports); the other runs and signals are still exported, and a run
+whose signals cannot be read is exported without signal envelopes. `2` for a usage
+error (the JSON error envelope with status `input_invalid` and code `REQUEST_INVALID`
+on stderr, nothing on stdout, no `--output` file): an argument `llm runs` refuses,
+`--format`, an `--output` without a value or given twice, and a further argument.
+
+#### Proposing a variant from outside llm
+
+llm contains no optimizer and no command that changes a variants file. An optimizer
+outside llm reads the export (the runs of a request, with `--request <name>`, and
+their signals) and proposes a variant by writing it into the request bundle's
+`<request-name>.variants.json` itself, as configuration: a new entry under `variants`
+of the file described in [Request variants](#request-variants), which conforms to
+[`schemas/request-variants/v1/request-variants.schema.json`](schemas/request-variants/v1/request-variants.schema.json)
+(or request-variants/v2 when the file declares a selection policy). The proposed
+variant is then run with `llm req <request-name> --variant <variant>`, and the run
+records of later exports carry its `variant.name` and `variant.digest`, so the
+optimizer can compare it with the runs of the other variants through `--variant
+<digest-or-name>` and the signals recorded for them.
 
 ## Evaluation sets: `llm eval`
 

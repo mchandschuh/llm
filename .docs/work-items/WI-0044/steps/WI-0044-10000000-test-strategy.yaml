@@ -58,7 +58,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -361,10 +361,10 @@ task:
       purpose: 'Positive and negative case: covers WI-0044_REQ_001_AC_001 and WI-0044_REQ_001_AC_002.'
       procedure:
         executionMode: executable
-        target: schemas/run-export/v1/run-export.schema.json compiled in one Ajv 2020 instance with ajv-formats after schemas/run-record/v1 and schemas/signal/v1 are added to it (tests/runs-export.test.ts (new))
+        target: schemas/run-export/v1/run-export.schema.json compiled in one Ajv 2020 instance with ajv-formats after schemas/run-record/v1, schemas/run-record/v2, schemas/run-record/v3 and schemas/signal/v1 are added to it (tests/runs-export.test.ts (new))
         steps:
         - Compile the schema; read its `$id`, `examples` and `x-negativeExamples`.
-        - Validate an envelope of kind `run` holding a valid run record and one of kind `signal` holding a valid signal.
+        - Validate an envelope of kind `run` holding a valid run-record/v1 record, one holding a valid run-record/v2 record with `variant.selection`, one holding a valid run-record/v3 record with `content`, and one of kind `signal` holding a valid signal.
         - Validate each rejected envelope that WI-0044_REQ_001_AC_002 lists.
       expectedOutcome: The schema compiles with the stated `$id`; the examples (one per kind) and the two valid envelopes validate; the negative examples and every listed envelope fail.
       passCriteria: The case passes only when the schema compiles, its `$id` is `https://schemas.handschuh.dev/llm/run-export/v1`, its examples include one envelope of kind `run` and one of kind `signal` and all validate, every negative example fails, the two valid envelopes validate, and each of the ten listed envelopes fails. A schema whose `run` or `signal` member is an unconstrained object (it accepts the run record without `usage` or the signal with the value `"1"`), one that allows the other kind's member beside its own, one that is not closed, or one without examples of both kinds fails.
@@ -389,6 +389,40 @@ task:
       evidenceTier: cli-audit
       fixtureRefs:
       - FIX-RUN-STORE
+      - FIX-SCHEMAS
+      limitations: []
+    - id: WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+      title: llm runs export exports a run-record/v2 record of a run with a chosen variant, and it validates against run-export/v1
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: positive case: covers WI-0044_REQ_001_AC_001. A run made with a named variant is recorded as a run-record/v2 document (WI-0039_REQ_003), and those are the runs an optimizer reads, so run-export/v1 must accept the record as stored.'
+      procedure:
+        executionMode: executable
+        target: '`main` with `runs export` over a temporary jsonl store holding a run-record/v2 record and a run-record/v1 record, and the export validated against run-export/v1 (tests/runs-export.test.ts (new))'
+        steps:
+        - Seed one run-record/v2 record with a `variant` that holds `digest`, `name` and `selection`, one run-record/v1 record with a variant digest alone, and one signal for the v2 run.
+        - Run `runs export` with and without `--variant <name>` and validate every stdout line against run-export/v1.
+      expectedOutcome: Both exports exit 0 with nothing on stderr, every line validates, and the run envelope of the v2 run holds the record as stored.
+      passCriteria: The case passes only when every exported line validates against run-export/v1 and the `run` member of the v2 run's envelope deep-equals the stored record. A schema that accepts run-record/v1 records alone fails it.
+      evidenceTier: unit
+      fixtureRefs:
+      - FIX-SCHEMAS
+      limitations: []
+    - id: WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
+      title: llm runs export exports a run-record/v3 record that holds stored content, and it validates against run-export/v1
+      type: unit
+      requirementLevel: required
+      purpose: 'Added during implementation: positive case: covers WI-0044_REQ_001_AC_001. A run of a request whose data policy stores content is recorded as a run-record/v3 document (WI-0043_REQ_001, complete on master) that the jsonl store accepts, and the export writes the record as stored, so run-export/v1 must accept it.'
+      procedure:
+        executionMode: executable
+        target: '`main` with `runs export` over a temporary jsonl store holding a run-record/v3 record with `content`, and the export validated against run-export/v1 (tests/runs-export.test.ts (new))'
+        steps:
+        - Seed one run-record/v3 record whose `content` holds `parameters` and `output`, one run-record/v1 record, and one signal for the v3 run.
+        - Run `runs export` and validate every stdout line against run-export/v1.
+      expectedOutcome: The export exits 0 with nothing on stderr, every line validates, and the run envelope of the v3 run holds the record as stored, `content` included.
+      passCriteria: The case passes only when every exported line validates against run-export/v1 and the `run` member of the v3 run's envelope deep-equals the stored record. A schema that accepts only run-record/v1 and run-record/v2 records fails it.
+      evidenceTier: unit
+      fixtureRefs:
       - FIX-SCHEMAS
       limitations: []
     - id: WI-0044-10000000_TC-EXPORT-FILTERS
@@ -585,6 +619,8 @@ task:
       - WI-0044-10000000_OBJ-001
       testCaseRefs:
       - WI-0044-10000000_TC-SCHEMA
+      - WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+      - WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
       rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
     - id: COV-002
       requirementRefs:
@@ -654,6 +690,8 @@ task:
     minimumRequiredTestCaseRefs:
     - WI-0044-10000000_TC-SCHEMA
     - WI-0044-10000000_TC-EXPORT-CONTENT
+    - WI-0044-10000000_TC-EXPORT-VARIANT-RUN
+    - WI-0044-10000000_TC-EXPORT-DATA-POLICY-RUN
     - WI-0044-10000000_TC-EXPORT-FILTERS
     - WI-0044-10000000_TC-OUTPUT-FILE
     - WI-0044-10000000_TC-STABLE-ORDER
