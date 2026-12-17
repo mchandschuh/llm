@@ -96,7 +96,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -164,6 +164,7 @@ task:
           - WI-0040-20000000_INPUT-REQ-003
         testCaseRefs:
           - WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
           - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
       - id: WI-0040-20000000_OBJ-004
         statement: "`llm eval` prints the per-variant table and exits non-zero only on harness and usage errors."
@@ -202,4 +203,156 @@ task:
       - "Tests. Add tests/evaluation-sets.test.ts, following tests/agent-command.test.ts (WI-0047: withFake, withTemp and run through main of src/cli.ts) and withRequests of tests/variant-digest.test.ts (WI-0032), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0040-10000000_TC-EVAL-CASE-SCHEMA, WI-0040-10000000_TC-GRADERS, WI-0040-10000000_TC-RUNS-AND-SIGNALS, WI-0040-10000000_TC-TABLE-AND-FAILED-RUN, WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS, WI-0040-10000000_TC-DOCUMENTATION, WI-0040-10000000_TC-BUNDLE-UNCHANGED. The operational case WI-0040-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses in it; restore every environment variable and console capture and remove every temporary directory, also when a test fails."
       - "Existing tests. No existing test changes. Run the whole suite before changing any existing assertion; an existing test that must change is not changed silently: request the wording change of WI-0040_REQ_006_AC_002 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0040-10000000_TC-RUNS-AND-SIGNALS, WI-0040-10000000_TC-GRADERS and WI-0040-10000000_TC-TABLE-AND-FAILED-RUN against master. Run the gates after the final edit and record verification.tests entries for WI-0040-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Added evaluation sets: the closed eval-case/v1 schema, the case loader and the equals, subset and schema graders in src/eval.ts, the llm eval command (parser, dispatch, src/cli/eval-command.ts) that runs each chosen case against each chosen variant as ordinary recorded completeRequest calls sharing one evaluationId with one eval.pass signal per returned run, the per-variant table and exit statuses, and the documentation and usage line.'
+      changes:
+      - id: WI-0040-20000000_CHANGE-001
+        type: schema
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-001
+        summary: Added the closed eval-case/v1 schema (schema, parameters, grader as a oneOf of equals, subset and schema graders) with one example of each grader type and the x-negativeExamples the strategy needs, and evalCaseProblems in src/schema.ts, which compiles it with Ajv 2020 and ajv-formats like the other schemas.
+        paths:
+        - schemas/eval-case/v1/eval-case.schema.json
+        - src/schema.ts
+      - id: WI-0040-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-001
+        - WI-0040-20000000_OBJ-002
+        summary: 'Added src/eval.ts: the case loader (reads every *.json directly in <request-name>.eval/ of the located bundle only, validates each against eval-case/v1 and compiles each schema grader, before any run, naming the file of the first failure) and the graders jsonEquals, jsonSubset and gradeContent (null or unparsable content grades 0).'
+        paths:
+        - src/eval.ts
+      - id: WI-0040-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-003
+        summary: runEvaluation in src/eval.ts resolves the variants (--variant names in order, else the variants file default passed by name, else no variant labelled default) with chooseRequestVariant and the cases (--case names, else all, in ascending case-ID order) before the first call, then makes one completeRequest call per pair, variant by variant, with one random UUID evaluation ID per invocation; a rejected call counts as not passed, a returned call with a store error stops the evaluation, and each returned call gets one eval.pass signal (source deterministic) through recordSignal in the same store. The evaluation ID reaches the run records, those of rejected calls included, through the exported internal completeEvaluationRequest of src/request.ts and the optional evaluationId of RunRecordInput in src/run-record.ts; completeRequest, CompleteRequestOptions and the root exports are unchanged.
+        paths:
+        - src/eval.ts
+        - src/request.ts
+        - src/run-record.ts
+      - id: WI-0040-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-004
+        summary: Added src/cli/eval-command.ts (the evaluation line, the aligned table with the header variant cases passed rate tokens cost latency_ms, exit 0 once every chosen case ran, and on a harness error one configuration_error JSON object on stderr, no table, exit 1), the eval parser (first argument eval, selected before the common flags like runs, repeatable --variant and --case with value or =value, usage errors with exit 2) and its dispatch in src/cli.ts.
+        paths:
+        - src/cli/eval-command.ts
+        - src/cli/arguments.ts
+        - src/cli.ts
+      - id: WI-0040-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-005
+        summary: README.md and SKILL.md have an Evaluation sets section (the .eval directory, the schema path, the graders, llm eval, the evaluationId, eval.pass, the table, the exit statuses) and name eval.pass among the metrics llm defines; the llm eval usage line is in llm --help.
+        paths:
+        - README.md
+        - SKILL.md
+        - src/cli/help.ts
+      - id: WI-0040-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs: &id001
+        - WI-0040-20000000_OBJ-001
+        - WI-0040-20000000_OBJ-002
+        - WI-0040-20000000_OBJ-003
+        - WI-0040-20000000_OBJ-004
+        - WI-0040-20000000_OBJ-005
+        - WI-0040-20000000_OBJ-006
+        summary: Added the seven marked tests of tests/evaluation-sets.test.ts, run through main with the fake claude CLI, temporary request directories and temporary run-store roots. No existing test changed.
+        paths:
+        - tests/evaluation-sets.test.ts
+      - id: WI-0040-20000000_CHANGE-007
+        type: production-code
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-003
+        summary: 'Rework round 3 (FIND-004 of the review): without --variant runEvaluation now reads the variants file with readVariantsFile and passes its default by name, so the explicit choice wins over a request-variants/v2 split policy (WI-0039_REQ_002) and llm eval never draws a variant at random; a bundle without a variants file still runs as it is, labelled default. The run records of such an evaluation carry variant.selection explicit, because the name is passed by the caller (WI-0039_REQ_003); no WI-0040 assertion pins fixed. Added the strategy case TC-DEFAULT-VARIANT-SPLIT and its marked test in tests/evaluation-sets.test.ts.'
+        paths:
+        - src/eval.ts
+        - tests/evaluation-sets.test.ts
+      testImplementations:
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-EVAL-CASE-SCHEMA
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-EVAL-CASE-SCHEMA eval-case/v1 accepts its examples and the fixture cases and rejects its negative examples
+        traceMarker: WI-0040-10000000_TC-EVAL-CASE-SCHEMA
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-GRADERS
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-GRADERS equals, subset and schema grade the returned content, and content that is not JSON fails every grader
+        traceMarker: WI-0040-10000000_TC-GRADERS
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-RUNS-AND-SIGNALS llm eval runs each chosen case against each chosen variant in order, as recorded runs that share one evaluation ID, each with one eval.pass signal
+        traceMarker: WI-0040-10000000_TC-RUNS-AND-SIGNALS
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-TABLE-AND-FAILED-RUN the per-variant table reports cases, passed, rate, tokens, cost and latency, and a failed case run counts as not passed without stopping the evaluation
+        traceMarker: WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS harness errors exit 1 with a configuration_error before any run, a store that cannot be written exits 1, and usage errors exit 2
+        traceMarker: WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-DOCUMENTATION
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-DOCUMENTATION README.md, SKILL.md and llm --help describe evaluation sets
+        traceMarker: WI-0040-10000000_TC-DOCUMENTATION
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-BUNDLE-UNCHANGED
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-BUNDLE-UNCHANGED a bundle with an .eval directory lists, dry-runs and completes as without it
+        traceMarker: WI-0040-10000000_TC-BUNDLE-UNCHANGED
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT llm eval without --variant runs the variants file default even when the policy is a split that never selects it
+        traceMarker: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+    verification:
+      status: passed
+      objectiveRefs: *id001
+      tests:
+      - id: WI-0040-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-EVAL-CASE-SCHEMA
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-GRADERS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-DOCUMENTATION
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-BUNDLE-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/evaluation-sets.test.ts
+        status: passed
+        result: 'Fail-without-change proof: tests/evaluation-sets.test.ts was copied into an export of the unchanged master (git archive, in .claude/.scratch/WI-0040/master-src; output .claude/.scratch/WI-0040/implementer-eval-master.txt). Its one import of production code that does not exist on master, gradeContent from src/eval.ts, was replaced there by a stub returning -1, so that the file loads and each test fails on behavior. 6 of 7 failed, each on its own assertion: TC-EVAL-CASE-SCHEMA with ENOENT because schemas/eval-case/v1/eval-case.schema.json does not exist; TC-GRADERS, TC-RUNS-AND-SIGNALS and TC-TABLE-AND-FAILED-RUN on the exit status of `llm eval <request>` (actual 2, expected 0), because on master `llm eval <request>` reaches the config branch of the parser and prints the generic usage error; TC-HARNESS-AND-USAGE-ERRORS on the exit status of `llm eval no-such-request` (actual 2, expected 1); TC-DOCUMENTATION on the assertion that README.md contains `.eval/`. TC-BUNDLE-UNCHANGED passes either way, by design: it proves that a bundle with an .eval directory behaves as without it, which holds on master where nothing reads the directory.'
+      - id: WI-0040-20000000_EXEC-RED-SPLIT
+        type: cli-audit
+        testCaseRefs:
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+        command: node --import tsx --test tests/evaluation-sets.test.ts (src/eval.ts restored to the previous commit), through STATE gate-run
+        status: passed
+        result: 'Fail-without-change proof for the strategy case added in rework round 3: with src/eval.ts as at the previous commit (no variant name passed for the default) 7 tests pass and TC-DEFAULT-VARIANT-SPLIT fails on its own assertion (the split policy selects alt, so the invoked prompts are those of alt, not base), exit 1 (.claude/.scratch/WI-0040/implementer-r3-evalfile-before.txt). With the fix 8 of 8 pass, exit 0 (.claude/.scratch/WI-0040/implementer-r3-evalfile-fixed.txt).'
+      - id: WI-0040-20000000_EXEC-GREEN
+        type: cli-audit
+        testCaseRefs:
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-EVAL-CASE-SCHEMA
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-GRADERS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-DOCUMENTATION
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-BUNDLE-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/evaluation-sets.test.ts
+        status: passed
+        result: '7 tests, 7 pass, 0 fail with the change (.claude/.scratch/WI-0040/implementer-eval-2.txt, the file alone after the final edit through STATE gate-run; it also passes inside the full suite of the EXEC-GATES entry).'
+      - id: WI-0040-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-SCOPE-AND-GATES
+        target: The WI-0040 context branch
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test'
+        status: passed
+        result: 'Rework round 3 (FIND-004), after the final edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 385 tests, 385 pass, 0 fail (.claude/.scratch/WI-0040/implementer-r3-gate-*.txt). Earlier, rework round 1 (rebase onto master 454b9ab, WI-0039 and WI-0037 landed): conflicts in src/cli.ts, src/cli/arguments.ts, src/cli/help.ts and src/schema.ts were resolved by keeping both sides (the eval command beside variant promote, the --metric options of runs, the eval-case schema beside the v2 schemas); tests/evaluation-sets.test.ts TC-RUNS-AND-SIGNALS now validates each case run record against the run-record version its own schema names (runRecordVersion of src/schema.ts: a run against a named variant is a run-record/v2 record under WI-0039). After that edit, each through STATE gate-run: `npm run typecheck` exit 0, `npm run build` exit 0, `npm test` exit 0 with 384 tests, 384 pass, 0 fail (.claude/.scratch/WI-0040/implementer-test.txt). Earlier result before the rebase: each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0 (node_modules is an untracked symbolic link to the main checkout, not staged); `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 352 tests, 352 pass, 0 fail (outputs .claude/.scratch/WI-0040/implementer-final-gate-1.txt to -4.txt). Before the change the same suite had 345 tests; the 7 added are the marked tests of tests/evaluation-sets.test.ts. Scope commands run after the final edit: `git diff --name-only master...HEAD` (.claude/.scratch/WI-0040/implementer-scope-names.txt) lists only README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, src/request.ts, src/run-record.ts, src/schema.ts, schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts, tests/evaluation-sets.test.ts and the two task records under .docs/work-items/WI-0040/steps/; `git diff master...HEAD -- schemas/run-record/ schemas/signal/ schemas/request-variants/ schemas/variant/ schemas/request/ schemas/response/ requests/ src/index.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts` is empty (implementer-scope-protected.txt, 0 bytes); `git diff --name-status master...HEAD -- tests/` shows only `A tests/evaluation-sets.test.ts` (implementer-scope-tests.txt), so no existing test file changed.'
+    limitations:
+    - A case run that rejects counts as not passed, and a store error on the record of a rejected call is not reported (completeRequest rejects with its own error and swallows the store error of the failed call), so an unwritable store stops the evaluation only at the first case run that returns.
+    - 'A repeated --variant or --case name is run once, in the position of its first occurrence: the requirements do not say what a repeat means, and one row per distinct variant keeps the table unambiguous.'
+    - The case files of the request are all read and validated, also those a --case selection does not choose, so an invalid case file is a harness error whatever --case names.
+    - The description of schemas/signal/v1 still says that llm defines only llm.schema_valid and llm.parameters_valid; the file is outside the owned paths (non-goal existing-contracts-unchanged) and is not changed. The `llm --help` sentence about the deterministic signals llm records is left as it is; eval.pass is described in README.md and SKILL.md.
+    - 'The null-content grade is proven through gradeContent directly: with a claude provider and a bundle without an output schema the fake CLI cannot return null content (the provider rejects a missing text result), so the null case run is a rejected call that counts as not passed.'
+    - 'Evidence is local and provider-free: the fake claude CLI, temporary request directories and temporary run-store roots.'

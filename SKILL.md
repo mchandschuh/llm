@@ -521,14 +521,52 @@ order appended), and the `jsonl` store keeps them in `<root>/signals/<YYYY-MM-DD
 apart from the run records, which a signal never changes. A store without these
 methods receives no signals.
 
-`llm` defines two metric names and records them itself, with the source
-`deterministic`, right after the run record: `llm.parameters_valid` (1 or 0) for
+`llm` defines three metric names and records them itself, with the source
+`deterministic`. Two follow the run record: `llm.parameters_valid` (1 or 0) for
 every `completeRequest` call, `llm req` included, that reached the construction
 of its parameters, and `llm.schema_valid` (1 or 0) for every run whose record's
 `schemaValid` is not `null`. A `completeRequest` call whose bundle has an output
 schema now sets `schemaValid` by checking the returned content against the
 substituted schema. A failed signal append is reported like a failed record
-append: one added `SOURCE_RESOLUTION_FAILED` error, the result kept.
+append: one added `SOURCE_RESOLUTION_FAILED` error, the result kept. The third,
+`eval.pass`, is recorded by `llm eval` on its case runs (see "Evaluation sets").
+
+## Evaluation sets
+
+A request bundle may hold evaluation cases in `<request-name>.eval/`: one file
+`<case-id>.json` for each case, conforming to
+`schemas/eval-case/v1/eval-case.schema.json` (`schema`, `parameters` (an object) and
+`grader`). The grader is one of `{ "type": "equals", "expected": <JSON> }` (the output
+parsed as JSON equals `expected`; member order is ignored, array order is not),
+`{ "type": "subset", "expected": <JSON> }` (an object `expected` is held member by
+member at every level, any other `expected` is compared as `equals` does) and
+`{ "type": "schema", "schema": <JSON Schema> }` (Ajv 2020). The grade is 1 when the
+grader passes and 0 otherwise; null or non-JSON content fails every grader. Only
+`llm eval` reads the directory; loading, listing, dry-running and completing a
+request ignore it.
+
+```text
+llm eval <request> [--variant <v>]... [--case <id>]...
+```
+
+It runs each chosen case against each chosen variant (the `--variant` names in
+order, else the `default` variant of the variants file, else the bundle as it is,
+row `default`; the `--case` names, else every case in ascending case-ID order), one
+`completeRequest` call after another, recorded in the configured run store. The run
+records of one invocation, a failed run's included, carry one new `evaluationId`; a
+case run that returns gets one signal `eval.pass` (the grade, 0 or 1) with the source
+`deterministic`, and one that rejects counts as not passed and gets none. It prints
+`evaluation <evaluation-id>` and a table with the columns
+`variant cases passed rate tokens cost latency_ms`, one row per variant in the order
+run: the case runs, the passed count, passed divided by cases with two decimals, the
+input plus output tokens, the sum of the reported costs as a plain number or
+`unknown`, and the mean `durationMs` of the runs that returned, rounded, or `-`. It
+exits 0 whenever every chosen case ran, failing cases included. A harness error (no
+such request, a request without cases, an invalid case file or a `schema` grader that
+does not compile, an unknown `--case` or `--variant`, found before any provider call,
+and a run record or signal that cannot be written) exits 1 with one JSON object
+(`status` `configuration_error`) on stderr and no table; a missing request name, an
+option without a value and an unknown option exit 2 and run nothing.
 
 ## Request fields
 

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/eval-case/v1",
+  "title": "LLM Evaluation Case v1",
+  "description": "One evaluation case of a request: the request parameters of the case and one deterministic grader. A request bundle holds its cases as the files `<case-id>.json` directly in the directory `<request-name>.eval/`, and `llm eval` runs each of them against each chosen variant. The grader `equals` passes when the output, parsed as JSON, equals `expected` (objects in any member order, arrays in order); `subset` passes when the output holds every member of `expected` recursively; `schema` passes when the output satisfies the JSON Schema. Output that is null or not JSON fails every grader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "parameters",
+    "grader"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "description": "Version identity of this document."
+    },
+    "parameters": {
+      "type": "object",
+      "description": "The request parameters of the case, as `llm req --parameters` gives them: the parameters of the one completeRequest call that runs the case.",
+      "examples": [
+        {
+          "topic": "release notes"
+        }
+      ]
+    },
+    "grader": {
+      "description": "The one deterministic grader of the case, selected by `type`.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "expected"
+          ],
+          "properties": {
+            "type": {
+              "const": "equals"
+            },
+            "expected": {
+              "description": "Any JSON value. The output, parsed as JSON, must equal it: objects with the same member names, in any order, and equal members; arrays with equal elements in the same order; equal strings, numbers, booleans or null."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "expected"
+          ],
+          "properties": {
+            "type": {
+              "const": "subset"
+            },
+            "expected": {
+              "description": "Any JSON value. When it is an object, the output must be an object that holds every member of it with a value that is a subset of that member; any other value must be equal to the output as for `equals`."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "schema"
+          ],
+          "properties": {
+            "type": {
+              "const": "schema"
+            },
+            "schema": {
+              "type": "object",
+              "description": "A JSON Schema (draft 2020-12, validated with Ajv) that the output, parsed as JSON, must satisfy."
+            }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "equals",
+        "expected": {
+          "title": "Release notes",
+          "items": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "subset",
+        "expected": {
+          "title": "Release notes"
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "schema",
+        "schema": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {}
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "contains",
+        "expected": "x"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "equals",
+        "expected": 1
+      },
+      "label": "undefined member"
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": [],
+      "grader": {
+        "type": "equals",
+        "expected": 1
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "schema"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "equals",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v0",
+      "parameters": {},
+      "grader": {
+        "type": "equals",
+        "expected": 1
+      }
+    }
+  ]
+}

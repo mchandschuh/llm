@@ -238,6 +238,8 @@ interface RequestCallState {
   policy?: DataPolicy;
   /** The parameters the call constructed, whole; the policy decides what of them a record holds. */
   constructedParameters?: JsonObject;
+  /** The evaluation the call belongs to; set only for the case runs of `llm eval`, never by a library caller. */
+  evaluationId?: string;
 }
 
 /** The deterministic signals of a call, in recording order: `llm.parameters_valid` when it reached the parameters, then `llm.schema_valid`. */
@@ -259,8 +261,21 @@ function callSignals(runId: string, state: RequestCallState): readonly Signal[] 
  * a call that reached its parameters and `llm.schema_valid` for a call whose bundle has an output schema.
  */
 export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
+  return completeRequestOf(options);
+}
+
+/**
+ * One `completeRequest` call of an evaluation: the same call, whose run record, a rejected call's included, also
+ * carries `evaluationId`. It is an internal path of `llm eval` and is not exported from the package root, so the
+ * library API and `CompleteRequestOptions` are unchanged.
+ */
+export async function completeEvaluationRequest(options: CompleteRequestOptions, evaluationId: string): Promise<CompleteRequestResult> {
+  return completeRequestOf(options, evaluationId);
+}
+
+async function completeRequestOf(options: CompleteRequestOptions, evaluationId?: string): Promise<CompleteRequestResult> {
   const run = new RunContext();
-  const state: RequestCallState = { requestDirectory: null, providerCalled: false, parameters: 'none', schemaValid: null };
+  const state: RequestCallState = { requestDirectory: null, providerCalled: false, parameters: 'none', schemaValid: null, ...(evaluationId === undefined ? {} : { evaluationId }) };
   let result: ProviderCompletionResult;
   try {
     result = await delegate(options, run, state);
@@ -293,6 +308,7 @@ function recordIdentity(options: CompleteRequestOptions, state: RequestCallState
     requestName: options.requestName,
     requestDirectory: state.requestDirectory,
     ...(state.variantDigest === undefined ? {} : { variantDigest: state.variantDigest }),
+    ...(state.evaluationId === undefined ? {} : { evaluationId: state.evaluationId }),
   };
 }
 

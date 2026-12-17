@@ -508,7 +508,9 @@ Without a data policy a record holds digests and never content: no parameter
 value, prompt, message, file content, output or credential; only a request's
 data policy (see "Data policies") adds content, in a run-record/v3 record. The optional members that a later version
 fills (`parentRunId`, `evaluationId`) are in the schema now so that filling
-them does not change it; llm does not fill them. A `completeRequest` record
+them does not change it; llm fills `evaluationId` only for the case runs of
+`llm eval` (see "Evaluation sets: `llm eval`") and does not fill `parentRunId`.
+A `completeRequest` record
 carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
 the same options, `variant.name` when the bundle has a variants file (the name
 of the chosen variant, the default included; see "Request variants"), and the
@@ -861,7 +863,8 @@ when a line that holds the run ID is not a valid signal.
 
 `llm` itself records two signals, with the source `deterministic`, in the store
 the run record went to, right after the run record and only when that record was
-appended. They are the only metric names `llm` defines.
+appended. With `eval.pass`, which `llm eval` records on its case runs (see
+"Evaluation sets: `llm eval`"), they are the only metric names `llm` defines.
 
 | Metric | Recorded for | Value |
 | --- | --- | --- |
@@ -967,6 +970,82 @@ document for a list of run records and, optionally, the signals of those runs (a
 whose `runId` names no run of the records is ignored; without signals every group has
 `metrics: {}`), with `percentile(values, p)` (nearest rank, `null` for an
 empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
+
+## Evaluation sets: `llm eval`
+
+A request bundle may ship fixed evaluation cases: the directory
+`<request-name>.eval/` in its bundle directory, with one file `<case-id>.json` for
+each case (the case ID is the file name without `.json`). Each file conforms to
+[`schemas/eval-case/v1/eval-case.schema.json`](schemas/eval-case/v1/eval-case.schema.json)
+and holds `schema` (`https://schemas.handschuh.dev/llm/eval-case/v1`), `parameters`
+(an object: the request parameters of the case) and `grader`, one closed object of
+three deterministic kinds:
+
+```json
+{
+  "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+  "parameters": { "topic": "release notes" },
+  "grader": { "type": "subset", "expected": { "title": "Release notes" } }
+}
+```
+
+| Grader | Passes when the output, parsed as JSON, ... |
+| --- | --- |
+| `{ "type": "equals", "expected": <any JSON value> }` | equals `expected`: objects with the same member names in any order and equal members, arrays with equal elements in the same order, equal strings, numbers, booleans or null |
+| `{ "type": "subset", "expected": <any JSON value> }` | holds every member of `expected` with a value that is a subset of it, when `expected` is an object (extra members are allowed at every level); any other `expected` is compared as `equals` does |
+| `{ "type": "schema", "schema": <JSON Schema object> }` | satisfies the schema, validated with Ajv 2020 |
+
+The grade of a case run is 1 when its grader passes and 0 otherwise. Content that
+is null or not JSON fails every grader. Only `llm eval` reads the directory: loading,
+listing, dry-running and completing a request ignore it, so a bundle behaves as
+without it.
+
+```text
+llm eval <request> [--variant <v>]... [--case <id>]...
+```
+
+`llm eval` runs every chosen case against every chosen variant. The variants are
+the `--variant` names in the order given; without `--variant`, the variant that the
+request's variants file names as `default`, or the bundle as it is (row `default`)
+when it has no variants file. The cases are the `--case` names, or every case of the
+request, in ascending case-ID order. Each case run is one ordinary `completeRequest`
+call with the case's `parameters` and that variant, made one after another, variant
+by variant, and recorded in the configured run store as every call is. The run
+records of the case runs of one invocation carry the same `evaluationId`, a new ID
+for each invocation (the failed runs' records included), and no other record carries
+it. After each case run that returns, `llm eval` records one signal on its run ID
+with the metric `eval.pass` (the grade, 0 or 1) and the source `deterministic`; a
+case run that rejects counts as not passed and gets no `eval.pass` signal. Each
+option takes its value as the next argument or after `=` and may be repeated.
+
+On success it prints the line `evaluation <evaluation-id>` and a table with one row
+per chosen variant in the order run:
+
+```text
+evaluation 5b1f6c3e-7d0a-4d52-9c1e-0d6f6a1b2c3d
+variant  cases  passed  rate  tokens  cost     latency_ms
+alt      2      1       0.50  240     0.75     1520
+base     2      1       0.50  15      unknown  1310
+```
+
+The cells are the variant name; the number of its case runs; the number that
+passed; passed divided by cases with two decimals; the sum of `usage.inputTokens`
+and `usage.outputTokens` of its runs that returned; the sum of the reported costs
+(`cost.source` `reported`) of those runs as a plain number without a currency, or
+`unknown` when none reported one; and the mean `durationMs` of those runs, rounded,
+or `-` when none returned. Exit status `0` when every chosen case ran, whatever
+the grades: a failing case is not a harness error. A harness error exits `1`,
+prints one JSON error object (`status` `configuration_error`, `errors` with `code`,
+`phase` and `message`) on stderr and no table: a request that no configured request
+directory holds or that has no case; a case file that is not JSON, does not validate
+against eval-case/v1 or has a `schema` grader that cannot be compiled (the message
+names the file); a `--case` that names no case; a `--variant` the request does not
+declare; each found before any provider call or run record; and a run record or
+`eval.pass` signal that cannot be written, which stops the evaluation at that case.
+A missing request name, a `--variant` or `--case` without a value and an unknown
+option are usage errors (exit 2) that run nothing. `eval` as the first argument
+always selects this command. The evaluation is not a library API and there is no
+JSON report; read the records and signals from the run store.
 
 ## Scripted provider for tests: `llm/testing`
 

@@ -3,6 +3,7 @@ import { runConfigCommand } from './cli/config-command.js';
 import { runPromptCommand } from './cli/prompt-command.js';
 import { runChatCommand } from './cli/chat-command.js';
 import { runAgentCommand } from './cli/agent-command.js';
+import { runEvalCommand } from './cli/eval-command.js';
 import { runFeedbackCommand } from './cli/feedback-command.js';
 import { runSummarizeCommand } from './cli/summarize-command.js';
 import { runRequestCommand } from './cli/request-command.js';
@@ -33,6 +34,7 @@ export async function main(args: readonly string[] = process.argv.slice(2)): Pro
   if (parsed.command === 'runs-help') return printRunsHelp();
   if (parsed.exitCode !== undefined) return printUsageError(parsed.usageError);
   if (parsed.command === 'variant') return runVariantPromoteCommand({ requestName: parsed.requestName!, variant: parsed.promoteVariant! });
+  if (parsed.command === 'eval') return runEvalCommand({ requestName: parsed.requestName!, variants: parsed.evalVariants, cases: parsed.evalCases });
   if (parsed.command === 'runs') return runRunsListCommand({ list: parsed.runsList! });
   if (parsed.command === 'runs-summary') return runRunsSummaryCommand({ summary: parsed.runsSummary! });
   if (parsed.command === 'runs-prune') return runRunsPruneCommand({ prune: parsed.runsPrune! });

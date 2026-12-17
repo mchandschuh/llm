@@ -58,7 +58,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -374,6 +374,27 @@ task:
           - FIX-SCHEMAS
         limitations:
           - Depends on WI-0033 (run store, run records), WI-0036 (signals, readSignals, recordSignal) and WI-0038 (variants file, variant.name) as they land; the names of their options, variables and record members are those their requirements state.
+      - id: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+        title: llm eval without --variant runs the variants file's default even when the policy is a split that never selects it
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: negative case for WI-0040_REQ_003_AC_001. Since WI-0039_REQ_002 a call without a variant name lets the variants file's policy select, so an evaluation that passed no name drew a weighted random variant instead of the default."
+        procedure:
+          executionMode: executable
+          target: "`llm eval` through main of src/cli.ts with the fake claude CLI and a temporary run-store root (src/eval.ts; tests/evaluation-sets.test.ts, new)"
+          steps:
+            - Build a bundle with the cases `a` and `b` and a request-variants/v2 file that declares `base` (the default) and `alt`, with the policy `split` and the weights `alt` 100 and `base` 0.
+            - Run `llm eval <request>` without `--variant`, and `llm eval <request> --variant alt`.
+            - Read the fake CLI invocation log, the table and the run records.
+        expectedOutcome: Without `--variant` the evaluation runs the default `base` and never draws from the split policy; an explicit `--variant` still wins.
+        passCriteria: Both invocations exit 0. The invocation without `--variant` logs two fake invocations whose prompts are those of `base`, prints one table row named `base`, and adds two run records whose `variant.name` is `base`. The `--variant alt` invocation logs two prompts of `alt` and prints one row named `alt`. An implementation that passes no variant name for the default, so that the split policy selects `alt`, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-EVAL-BUNDLES
+          - FIX-FAKE-CLAUDE
+          - FIX-STORE-READER
+        limitations:
+          - Depends on WI-0038 (variants file) and WI-0039 (request-variants/v2 and its policy) as they land.
       - id: WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
         title: the per-variant table reports cases, passed, rate, tokens, cost and latency, and a failed case run counts as not passed without stopping the evaluation
         type: integration
@@ -536,8 +557,9 @@ task:
           - WI-0040-10000000_OBJ-003
         testCaseRefs:
           - WI-0040-10000000_TC-RUNS-AND-SIGNALS
+          - WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
           - WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
-        rationale: "Each acceptance criterion of WI-0040_REQ_003 is proven by: AC_001 by RUNS-AND-SIGNALS; AC_002 by TABLE-AND-FAILED-RUN."
+        rationale: "Each acceptance criterion of WI-0040_REQ_003 is proven by: AC_001 by RUNS-AND-SIGNALS and, for the default variant under a split policy, DEFAULT-VARIANT-SPLIT; AC_002 by TABLE-AND-FAILED-RUN."
       - id: COV-004
         requirementRefs: *a4
         invariantRefs:
@@ -571,6 +593,7 @@ task:
       - WI-0040-10000000_TC-EVAL-CASE-SCHEMA
       - WI-0040-10000000_TC-GRADERS
       - WI-0040-10000000_TC-RUNS-AND-SIGNALS
+      - WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
       - WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
       - WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS
       - WI-0040-10000000_TC-DOCUMENTATION
