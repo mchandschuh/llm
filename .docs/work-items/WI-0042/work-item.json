@@ -1,7 +1,7 @@
 {
   "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
   "workItemId": "WI-0042",
-  "status": "active",
+  "status": "complete",
   "title": "Budgets that refuse a run before the provider is called",
   "type": "feature",
   "priority": "low",
@@ -275,7 +275,7 @@
       {
         "id": "WI-0042_REQ_005",
         "name": "refusal-recording",
-        "description": "Every refused run must append exactly one run record (WI-0033) with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts`, `failedAttempts`, `correctionRetries`, `toolRounds` and `toolCalls` 0, `usage` `{}` and an `unknown` cost. The record of a refused `complete` or chat turn has the `runId` of its response; the record of a refused `completeRequest` call has its own new `runId`, the `requestName` and the `variant.digest` (WI-0033_REQ_005). The record validates against run-record/v1, which is not versioned. A record with status `budget_exceeded` never counts toward a budget's spend (WI-0042_REQ_003).",
+        "description": "Every refused run must append exactly one run record (WI-0033) with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts`, `failedAttempts`, `correctionRetries`, `toolRounds` and `toolCalls` 0, `usage` `{}` and an `unknown` cost. The record of a refused `complete` or chat turn has the `runId` of its response; the record of a refused `completeRequest` call has its own new `runId`, the `requestName` and the `variant.digest` (WI-0033_REQ_005). The record validates against run-record/v1, or against run-record/v2 when the call has chosen a named variant (WI-0039_REQ_003). A record with status `budget_exceeded` never counts toward a budget's spend (WI-0042_REQ_003).",
         "reason": "Request: \"is itself recorded with that status\" and \"Depends on: WI-0033 (spend is read from the store; the refusal is recorded).\"",
         "amends": [
           {
@@ -287,7 +287,25 @@
         "acceptanceCriteria": [
           {
             "id": "WI-0042_REQ_005_AC_001",
-            "description": "Each refused call of WI-0042_REQ_004_AC_001 appends exactly one record to its run store that validates against run-record/v1 with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts` 0, `usage` `{}` and an `unknown` cost; the records of the `complete` calls and the chat turn have their responses' `runId`, and the record of the `completeRequest` call has its `requestName` and a `variant.digest`. Each CLI invocation of WI-0042_REQ_004_AC_002 adds exactly one record with status `budget_exceeded` to the temporary root."
+            "description": "Each refused call of WI-0042_REQ_004_AC_001 appends exactly one record to its run store that validates against run-record/v1, or, for a bundle with a request-variants file, against run-record/v2 with a `variant` that holds `digest`, `name` and `selection`, with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts` 0, `usage` `{}` and an `unknown` cost; the records of the `complete` calls and the chat turn have their responses' `runId`, and the record of the `completeRequest` call has its `requestName` and a `variant.digest`. Each CLI invocation of WI-0042_REQ_004_AC_002 adds exactly one record with status `budget_exceeded` to the temporary root.",
+            "amendmentHistory": [
+              {
+                "previousDescription": "Each refused call of WI-0042_REQ_004_AC_001 appends exactly one record to its run store that validates against run-record/v1 with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts` 0, `usage` `{}` and an `unknown` cost; the records of the `complete` calls and the chat turn have their responses' `runId`, and the record of the `completeRequest` call has its `requestName` and a `variant.digest`. Each CLI invocation of WI-0042_REQ_004_AC_002 adds exactly one record with status `budget_exceeded` to the temporary root.",
+                "reason": "WI-0042_REQ_005 says the refusal record validates against run-record/v1, which is not versioned. WI-0039_REQ_003 (WI-0039, complete on master, no amends toward WI-0042) makes the record that completeRequest appends for a call whose variant holds the name of the chosen variant a run-record/v2 document with variant.selection, so for every bundle with a request-variants file the record of a refused completeRequest call (the budget check runs after the variant is chosen) is run-record/v2 and the requirement as worded cannot be met. WI-0039 prevails (complete on master, WI-0042 lands second). The wording only widens the version sentence of REQ_005 and the schema named in AC_001 with the variants-file case; the exactly-one-record, runId and spend-exclusion rules are unchanged, so WI-0043 and WI-0049, which amend the same requirement, do not collide. Test case WI-0042-10000000_TC-VARIANT-REFUSAL (added to the strategy) proves the added case; TC-LIBRARY-REFUSAL, which uses bundles without a variants file, stays true as worded.",
+                "conflictRefs": [
+                  "WI-0039_REQ_003"
+                ]
+              }
+            ]
+          }
+        ],
+        "amendmentHistory": [
+          {
+            "previousDescription": "Every refused run must append exactly one run record (WI-0033) with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts`, `failedAttempts`, `correctionRetries`, `toolRounds` and `toolCalls` 0, `usage` `{}` and an `unknown` cost. The record of a refused `complete` or chat turn has the `runId` of its response; the record of a refused `completeRequest` call has its own new `runId`, the `requestName` and the `variant.digest` (WI-0033_REQ_005). The record validates against run-record/v1, which is not versioned. A record with status `budget_exceeded` never counts toward a budget's spend (WI-0042_REQ_003).",
+            "reason": "WI-0042_REQ_005 says the refusal record validates against run-record/v1, which is not versioned. WI-0039_REQ_003 (WI-0039, complete on master, no amends toward WI-0042) makes the record that completeRequest appends for a call whose variant holds the name of the chosen variant a run-record/v2 document with variant.selection, so for every bundle with a request-variants file the record of a refused completeRequest call (the budget check runs after the variant is chosen) is run-record/v2 and the requirement as worded cannot be met. WI-0039 prevails (complete on master, WI-0042 lands second). The wording only widens the version sentence of REQ_005 and the schema named in AC_001 with the variants-file case; the exactly-one-record, runId and spend-exclusion rules are unchanged, so WI-0043 and WI-0049, which amend the same requirement, do not collide. Test case WI-0042-10000000_TC-VARIANT-REFUSAL (added to the strategy) proves the added case; TC-LIBRARY-REFUSAL, which uses bundles without a variants file, stays true as worded.",
+            "conflictRefs": [
+              "WI-0039_REQ_003"
+            ]
           }
         ]
       },

@@ -372,6 +372,7 @@ export function claudeArguments(request: ProviderCompletionRequest, schema?: Inl
     '--disallowedTools', 'mcp__*',
     '--no-session-persistence',
     ...(schema === undefined ? [] : ['--json-schema', JSON.stringify(withoutSchemaDialect(schema))]),
+    ...(request.maxCallCostUsd === undefined ? [] : ['--max-budget-usd', String(request.maxCallCostUsd)]),
   ];
 }
 

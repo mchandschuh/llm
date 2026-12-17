@@ -59,7 +59,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -134,4 +134,141 @@ task:
         ref: .docs/work-items/WI-0042/steps/WI-0042-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Re-review (same round 2) of the rebased branch tip 1af8481 (merge base master 158e9e0, which includes WI-0043 and WI-0040). The prompt named the files both changed or conflicted: README.md, SKILL.md, requests/README.md, src/cli/help.ts, src/request.ts, src/run-store.ts, src/schema.ts. Why master changed them: WI-0043 (data policies, run-record/v3, llm runs prune: src/request.ts loadRequest observer and withContent, src/run-store.ts prune, src/schema.ts run-record/v3 validator, help and the README, SKILL.md and requests/README.md sections) and WI-0040 (evaluation sets and llm eval: completeEvaluationRequest in src/request.ts, evalCaseProblems in src/schema.ts, EVAL_USAGE in help, README and SKILL.md). Competing demands: WI-0043_REQ_003 amends WI-0042_REQ_005 (under a policy that stores inputs a refused call that constructed its parameters records a run-record/v3 with content.parameters) and WI-0043 is complete on master, so it prevails; the merged code agrees, because checkBudgets runs in delegate after loadRequest has resolved the policy and constructed the parameters, and a refusal is recorded by recordRejected through withContent. I checked it with a scratch test (.claude/.scratch/WI-0042/reviewer-r3-policy-budget.test.ts): a bundle with dataPolicy storeContent all and a maxRuns 0 budget gives BUDGET_EXCEEDED with no provider call and one record that validates as run-record/v3 with status budget_exceeded and content.parameters. WI-0049_REQ_002 (active, not landed) is not in force yet. WI-0040 llm eval calls completeEvaluationRequest, which goes through the same delegate and so the same budget check; a refusal rejects and the case counts as not returned, as for any other rejection. The merged docs keep every master addition and add only the WI-0042 passages; no response/v2 statement is left stale in README.md, SKILL.md or help (requests/README.md line 550 names response/v2 for the run fields, which response/v3 keeps; the non-goal limits that file to one added passage). The merged src/request.ts, src/run-store.ts, src/schema.ts and src/cli/help.ts hold master''s changes unchanged plus only the WI-0042 lines (checkBudgets and allowance, the withStoreError de-duplication, response/v3 path, the budget help line). Gates through gate-run on 1af8481: npm run typecheck, npm run build, npm test (415 tests, 415 passed, 0 failed) and npm test with HOME and LLM_CONFIG naming budgets with maxRuns 0 (415 passed) exit 0. sdlc work-item trace: exit 0, no gaps. STATE validate: valid. No merge-check command in this sdlc build. master has no .docs/repository-guidelines.md, so there is no escalation area. A mutation of the rebased tree (checkBudgets in delegate replaced by an empty allowance, .claude/.scratch/WI-0042/reviewer-r3-mutant) fails 7 of the 16 tests of tests/budgets.test.ts, so the tests fail when the behavior breaks. All changed paths are inside the implementation ownedPaths; no forbiddenFileWrites path changed. No high finding. Accepted.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'Unchanged since round 1 and still met: response/v3 is response/v2 plus the status budget_exceeded, the error
+        code BUDGET_EXCEEDED and the phase budget; src/budgets.ts reads, merges and validates budgets from the three config.json
+        layers before the provider; src/schema.ts, types and validators name response/v3.'
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'Spend, refusal before provider validation on both complete paths and in completeRequest, the CLI output, the
+        fail-closed store and maxCallCostUsd are unchanged and met. Recording is now met as amended: one budget_exceeded record
+        per refusal, run-record/v1 or, for a bundle with a variants file, run-record/v2 with the chosen variant (TC-VARIANT-REFUSAL),
+        left out of spend. A refusal inside llm agent -c and llm agent --continue is no longer treated as a run that reached
+        the provider (src/agent.ts line 128; TC-AGENT-REFUSAL). The one added line in src/run-store.ts withStoreError, which
+        reports an identical store error once, was reviewed in round 1 and is unchanged.'
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0042-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'Unchanged and met: README.md, SKILL.md, the help line and the one requests/README.md passage describe the behavior;
+        requests/decisions.md is untouched. The budget guard keeps the budgets out of npm test (393 of 393 with a budgeted HOME
+        and LLM_CONFIG). Existing tests change only by the response/v3 re-pins; the 16 new tests of tests/budgets.test.ts each
+        carry one marker. The two cases added in round 2 are justified (negative cases for REQ_004_AC_002 and REQ_005_AC_001),
+        covered in the strategy and traced. Tests use injected providers and stores, temporary directories and the fake claude
+        CLI behind the existing guard.'
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0042-30000000_FIND-001'
+      - '#finding/WI-0042-30000000_FIND-003'
+    findings:
+    - id: WI-0042-30000000_FIND-001
+      severity: informational
+      status: open
+      message: 'Lesser, not pursued here (carried): tests/request-parameter-validation.test.ts lists the shared system temporary
+        directory before and after the call and can fail when another process creates a llm-request-parameter-files-* directory
+        in between. It passed in both runs of this round. The test is unchanged by WI-0042 and the draft requires-approval/WI-0051-reviewer-shared-tmpdir-flake.md
+        already queues it.'
+      requestedChange: None in this work item.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0042-20000000#result/implementation
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+    - id: WI-0042-30000000_FIND-002
+      severity: informational
+      status: open
+      message: 'Lesser, not pursued (carried): an LLM_CONFIG that is relative, missing or a symbolic link stops every complete
+        and completeRequest call with CONFIGURATION_INVALID, because the budgets cannot be known. This follows WI-0042_REQ_002;
+        the README does not name the directory case. A documentation nit only.'
+      requestedChange: 'Not pursued: low value.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0042-20000000#result/implementation
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+    - id: WI-0042-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments),
+        so no merge-check result is recorded.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0042-20000000#result/implementation
+      evidenceRefs:
+      - WI-0042-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0042-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: git diff master...HEAD at efaf1ee (merge base 454b9ab) holds the 24 paths of round 1 plus src/agent.ts (one literal),
+        the two new tests in tests/budgets.test.ts, the amended work-item.json and the strategy and implementation records;
+        git diff 5d8cb04 HEAD shows exactly those five files changed in round 2.
+    - id: EVID-005
+      kind: test
+      ref: WI-0042-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Re-review of the rebased tip 1af8481 through gate-run (outputs .claude/.scratch/WI-0042/reviewer-r3-typecheck.txt, reviewer-r3-build.txt,
+        reviewer-r3-test.txt, reviewer-r3-test-budgeted.txt, reviewer-r3-trace.txt): typecheck, build and npm test exit 0, 415 passed, 0 failed; npm test with a
+        budgeted HOME and LLM_CONFIG exit 0, 415 passed; work-item trace exit 0; scratch test reviewer-r3-policy-budget.test.ts passes.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0042-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Through gate-run on efaf1ee (outputs .claude/.scratch/WI-0042/reviewer-gate-npm_run_typecheck.txt, reviewer-gate-npm_run_build.txt,
+        reviewer-gate-npm_test.txt, reviewer-r2-budgeted.txt): typecheck, build and npm test exit 0, 393 passed, 0 failed; npm
+        test with a budgeted HOME and LLM_CONFIG exit 0, 393 passed.'
+    - id: EVID-003
+      kind: validation
+      ref: WI-0042-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'sdlc work-item trace --work-item WI-0042 (.claude/.scratch/WI-0042/reviewer-trace.txt): 50 rows, 0 gaps, 0 unresolved
+        references; TC-AGENT-REFUSAL and TC-VARIANT-REFUSAL each have one implementation, one marker and execution EXEC-ROUND2-RED.
+        STATE validate reports the work item valid.'
+    - id: EVID-004
+      kind: command
+      ref: WI-0042-20000000#result/implementation
+      source: host
+      tier: inspection
+      claim: 'Fail-without-change: the recorded run .claude/.scratch/WI-0042/implementer-r3-fail-before.txt (15 of 16 pass)
+        fails TC-AGENT-REFUSAL without the src/agent.ts change, on the assertion that a refused run prints no handoff; read
+        against src/agent.ts, where reachedProvider is set only for statuses outside BEFORE_PROVIDER. TC-VARIANT-REFUSAL asserts
+        the run-record/v2 schema validation and schema identifier, so a v1 record or a spend that grows by the refused record
+        fails it. Not mutated again by the reviewer.'
+    limitations:
+    - 'All evidence is local and provider-free: no real claude CLI reaching --max-budget-usd, no real spend, and no check of
+      several processes against one budget.'
+    - 'Round 2 limitation resolved by the re-review: the branch is now rebased on master 158e9e0 and the combination with WI-0043 (data policies, run-record/v3)
+      and WI-0040 (llm eval) was run and reviewed. The combination with WI-0049 (active, amends WI-0042_REQ_005 for agent rounds) is not testable until it lands.'
+    - The fail-without-change proof of the two round-2 tests was read from the implementer record, not re-executed by mutation.
+    - No merge-check command is registered in this sdlc build.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and does not verify real spend,
+      a real claude CLI reaching --max-budget-usd, or several processes checking one budget.
+    executionReceipt:
+      executionId: WI-0042-30000000_EXEC-REREVIEW-2
+      status: succeeded

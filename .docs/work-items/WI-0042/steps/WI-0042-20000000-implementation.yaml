@@ -80,6 +80,7 @@ governance:
     - README.md
     - SKILL.md
     - requests/README.md
+    - src/agent.ts
   commitSubject: "WI-0042: feat(budgets): refuse runs over budget before the provider is called"
   validationProcedures:
     - id: typecheck
@@ -110,7 +111,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -210,6 +211,7 @@ task:
         testCaseRefs:
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL
+          - WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL
       - id: WI-0042-20000000_OBJ-005
         statement: Every refused run is recorded with status budget_exceeded and never counts toward spend.
         inputRefs:
@@ -217,6 +219,7 @@ task:
         testCaseRefs:
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL
+          - WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL
       - id: WI-0042-20000000_OBJ-006
         statement: maxCallCostUsd reaches the claude CLI as --max-budget-usd.
         inputRefs:
@@ -254,4 +257,317 @@ task:
       - "Tests. Add tests/budgets.test.ts, following the pattern of tests/run-records.test.ts (WI-0033) and tests/variant-digest.test.ts (WI-0032), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS, WI-0042-10000000_TC-RESPONSE-V3-REJECTS, WI-0042-10000000_TC-BUDGET-LAYERS, WI-0042-10000000_TC-BUDGET-INVALID, WI-0042-10000000_TC-RUN-LIMIT-WINDOW, WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS, WI-0042-10000000_TC-UNKNOWN-COST, WI-0042-10000000_TC-PER-REQUEST-BUDGET, WI-0042-10000000_TC-NO-BUDGET-NO-READ, WI-0042-10000000_TC-SPEND-UNREADABLE, WI-0042-10000000_TC-LIBRARY-REFUSAL, WI-0042-10000000_TC-CLI-REFUSAL, WI-0042-10000000_TC-PER-CALL-CAP, WI-0042-10000000_TC-DOCUMENTATION. The operational case WI-0042-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses in it; restore every environment variable and remove every temporary directory, also when a test fails."
       - "Existing tests (no marker, no title change). Re-pin every assertion of the response/v2 identifier or path of the current contract to response/v3; assertions about the response/v2 schema file itself stay. In tests/response-v2.test.ts (WI-0031): the RESPONSE_SCHEMA assertion of WI-0031-10000000_TC-SCHEMA-ACCEPTS; the validation of the responses that complete, chat and the CLI return (TC-COMPLETE-RUN-FIELDS, TC-COMPLETE-FAILURE-RUN-FIELDS, TC-USAGE-COST-SUMMED, TC-COST-UNKNOWN, TC-CLAUDE-ENVELOPE-REPORT, TC-CHAT-TURN-RUN-IDS, TC-CLI-FULL-OUTPUT), which validate against response/v3 instead; and in WI-0031-10000000_TC-DOCUMENTATION the SKILL.md example line and the `llm --help` path, which must name response/v3 because WI-0042_REQ_007 removes response/v2 from both (its other documentation assertions keep passing while README.md and SKILL.md still name response/v2 as history). In tests/llm.test.ts the response identifiers it asserts. In tests/run-records.test.ts (WI-0033) the responses it validates against response/v2. In tests/request-directories.test.ts add the line range of the added requests/README.md passage to the `confirmed` list. Search the tests for `response/v2` after rebasing and run the whole suite before changing any other assertion; a further existing test that must change is not changed silently: request the wording change of WI-0042_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0042-10000000_TC-RUN-LIMIT-WINDOW, WI-0042-10000000_TC-LIBRARY-REFUSAL and WI-0042-10000000_TC-CLI-REFUSAL against master. Run the gates after the final edit, then `npm test` with the budgeted HOME and LLM_CONFIG of WI-0042_REQ_008_AC_001, and record verification.tests entries for WI-0042-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    {
+      "status": "implemented",
+      "implementation": {
+        "summary": "Budgets declared in the layered config.json (global or for one request name, over a period, limiting runs, tokens and reported USD cost) refuse a run before the provider is created, validated or called, in complete (both paths, chat turns included) and completeRequest. A refusal is status budget_exceeded of the new response/v3 schema with one BUDGET_EXCEEDED error of phase budget that names the budget, period, limit and spend (a rejection of that code for completeRequest, a JSON error object for llm req and llm summarize), and is recorded with status budget_exceeded without counting toward spend. maxCallCostUsd is passed to the claude CLI as --max-budget-usd. npm test keeps the developer's budgets out through tests/support/budget-guard.ts; README.md, SKILL.md, requests/README.md and llm --help describe it.",
+        "changes": [
+          {
+            "id": "WI-0042-20000000_CHANGE-001",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-001"
+            ],
+            "summary": "Added schemas/response/v3/response.schema.json (response/v2 plus the status budget_exceeded, the error code BUDGET_EXCEEDED and the error phase budget, with a budget_exceeded example) and pointed RESPONSE_SCHEMA, the status, code and phase unions, validateResponse, the CLI schema path and the help example at it; response/v1 and response/v2 are unchanged.",
+            "paths": [
+              "schemas/response/v3/response.schema.json",
+              "src/types.ts",
+              "src/schema.ts",
+              "src/cli/paths.ts",
+              "src/cli/help.ts",
+              "src/cli/request-command.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-002",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-002",
+              "WI-0042-20000000_OBJ-003",
+              "WI-0042-20000000_OBJ-004"
+            ],
+            "summary": "Added src/budgets.ts: reads the budgets member of the three layered config.json files (member by member, later layer winning), validates it (CONFIGURATION_INVALID naming budgets), computes runs, tokens and reported USD cost per applicable budget from RunStore.iterate over the period ending now (refused runs and invalid lines left out) and throws BUDGET_EXCEEDED naming the budget, period, limit and spend; the store is read only when a spend limit applies.",
+            "paths": [
+              "src/budgets.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-003",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-004",
+              "WI-0042-20000000_OBJ-005"
+            ],
+            "summary": "complete (ordinary and tool-capable path) and completeRequest check the budgets after the request is prepared and before the provider is created, validated or called; failureStatus maps BUDGET_EXCEEDED to budget_exceeded, so the refusal is returned or rejected and recorded by the existing record paths (status budget_exceeded, errorCodes [BUDGET_EXCEEDED], attempts 0); llm req and llm summarize print the budget_exceeded JSON error object; withStoreError reports an identical store failure once.",
+            "paths": [
+              "src/complete.ts",
+              "src/request.ts",
+              "src/cli/request-command.ts",
+              "src/run-store.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-004",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-006"
+            ],
+            "summary": "ProviderCompletionRequest gained the optional maxCallCostUsd, set by complete and completeRequest to the smallest maxCallCostUsd of the applicable budgets; the claude provider appends --max-budget-usd and the value only when it is set. The openrouter provider and projection are unchanged.",
+            "paths": [
+              "src/types.ts",
+              "src/complete.ts",
+              "src/request.ts",
+              "src/claude-provider.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-005",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-008"
+            ],
+            "summary": "Added tests/support/budget-guard.ts (new empty HOME, no LLM_CONFIG, removed on exit), imported by the test and test:pattern scripts; added the 14 marked tests of tests/budgets.test.ts.",
+            "paths": [
+              "package.json",
+              "tests/support/budget-guard.ts",
+              "tests/budgets.test.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-006",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-001",
+              "WI-0042-20000000_OBJ-008"
+            ],
+            "summary": "Re-pinned the response/v2 identifier and schema-path assertions of the current contract to response/v3 (RESPONSE_SCHEMA, the validators of responses that complete, chat and the CLI return, the SKILL.md example line and the llm --help path, the identifiers of tests/llm.test.ts and the help regex); assertions about the response/v2 schema file itself, markers and titles are unchanged.",
+            "paths": [
+              "tests/response-v2.test.ts",
+              "tests/llm.test.ts",
+              "tests/run-records.test.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-007",
+            "type": "documentation",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-007"
+            ],
+            "summary": "Documented budgets in README.md (new Budgets section) and SKILL.md (Budgets section), response/v3 with response/v1 and response/v2 kept for history, the sentence about unknown cost, maxCallCostUsd as --max-budget-usd, one added passage in requests/README.md, and one line in llm --help.",
+            "paths": [
+              "README.md",
+              "SKILL.md",
+              "requests/README.md",
+              "src/cli/help.ts"
+            ]
+          },
+          {
+            "id": "WI-0042-20000000_CHANGE-008",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0042-20000000_OBJ-004"
+            ],
+            "summary": "Round 2 (review FIND-004): added budget_exceeded to BEFORE_PROVIDER in src/agent.ts, so a budget refusal inside llm agent -c and llm agent --continue is not treated as a run that reached the provider and saves no session (WI-0050_REQ_001). Added the marked tests WI-0042-10000000_TC-VARIANT-REFUSAL (FIND-005, run-record/v2 for a bundle with a variants file) and WI-0042-10000000_TC-AGENT-REFUSAL to tests/budgets.test.ts.",
+            "paths": [
+              "src/agent.ts",
+              "tests/budgets.test.ts"
+            ]
+          }
+        ],
+        "testImplementations": [
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS response/v3 accepts its examples, the response/v2 examples under the v3 identifier and a budget_exceeded response, and RESPONSE_SCHEMA names it",
+            "traceMarker": "WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-REJECTS",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-RESPONSE-V3-REJECTS response/v3 rejects the v2 identifier, a missing runId and an unknown status, code or phase",
+            "traceMarker": "WI-0042-10000000_TC-RESPONSE-V3-REJECTS"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-LAYERS",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-BUDGET-LAYERS a budget declared in the home layer is merged member by member with the LLM_CONFIG layer, the later layer winning",
+            "traceMarker": "WI-0042-10000000_TC-BUDGET-LAYERS"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-INVALID",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-BUDGET-INVALID an invalid budget makes complete return configuration_error and completeRequest reject before the provider",
+            "traceMarker": "WI-0042-10000000_TC-BUDGET-INVALID"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-RUN-LIMIT-WINDOW",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-RUN-LIMIT-WINDOW a run limit counts only the runs of its period and leaves out refused runs, refusing at the limit",
+            "traceMarker": "WI-0042-10000000_TC-RUN-LIMIT-WINDOW"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS token spend sums all four token counts and cost spend sums reported USD costs, each refusing at its limit",
+            "traceMarker": "WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-UNKNOWN-COST",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-UNKNOWN-COST runs of unknown cost count toward run and token limits only",
+            "traceMarker": "WI-0042-10000000_TC-UNKNOWN-COST"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-REQUEST-BUDGET",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-PER-REQUEST-BUDGET a per-request budget applies only to completeRequest for its request name and counts only its records, while a global budget counts all",
+            "traceMarker": "WI-0042-10000000_TC-PER-REQUEST-BUDGET"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-NO-BUDGET-NO-READ",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-NO-BUDGET-NO-READ without budgets the run store is never read for spend and calls run as before",
+            "traceMarker": "WI-0042-10000000_TC-NO-BUDGET-NO-READ"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-SPEND-UNREADABLE",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-SPEND-UNREADABLE a run store that cannot be read stops a budgeted call before the provider, while a store root that does not exist yet has zero spend",
+            "traceMarker": "WI-0042-10000000_TC-SPEND-UNREADABLE"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-LIBRARY-REFUSAL a refused complete, tool-capable complete, chat turn and completeRequest make no provider call, end with budget_exceeded and are recorded",
+            "traceMarker": "WI-0042-10000000_TC-LIBRARY-REFUSAL"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-CLI-REFUSAL llm -p, llm req and llm summarize refused by a budget print budget_exceeded, exit 1, start no provider and record the refusal",
+            "traceMarker": "WI-0042-10000000_TC-CLI-REFUSAL"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-VARIANT-REFUSAL a refused completeRequest of a bundle with a variants file is recorded as one run-record/v2 record with the chosen variant and does not count toward spend",
+            "traceMarker": "WI-0042-10000000_TC-VARIANT-REFUSAL"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-AGENT-REFUSAL llm agent -c and llm agent --continue refused by a budget start no provider and save no session",
+            "traceMarker": "WI-0042-10000000_TC-AGENT-REFUSAL"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-CALL-CAP",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-PER-CALL-CAP maxCallCostUsd reaches the claude CLI as --max-budget-usd, the smallest applicable value, and nothing is passed without it",
+            "traceMarker": "WI-0042-10000000_TC-PER-CALL-CAP"
+          },
+          {
+            "testCaseRef": "WI-0042-10000000#test-case/WI-0042-10000000_TC-DOCUMENTATION",
+            "path": "tests/budgets.test.ts",
+            "selector": "WI-0042-10000000_TC-DOCUMENTATION README.md, SKILL.md, requests/README.md and llm --help describe budgets and response/v3",
+            "traceMarker": "WI-0042-10000000_TC-DOCUMENTATION"
+          }
+        ]
+      },
+      "verification": {
+        "status": "passed",
+        "objectiveRefs": [
+          "WI-0042-20000000_OBJ-001",
+          "WI-0042-20000000_OBJ-002",
+          "WI-0042-20000000_OBJ-003",
+          "WI-0042-20000000_OBJ-004",
+          "WI-0042-20000000_OBJ-005",
+          "WI-0042-20000000_OBJ-006",
+          "WI-0042-20000000_OBJ-007",
+          "WI-0042-20000000_OBJ-008"
+        ],
+        "tests": [
+          {
+            "id": "WI-0042-20000000_EXEC-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-REJECTS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-LAYERS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-INVALID",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RUN-LIMIT-WINDOW",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-UNKNOWN-COST",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-REQUEST-BUDGET",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-NO-BUDGET-NO-READ",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-SPEND-UNREADABLE",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-CALL-CAP",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-DOCUMENTATION"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budgets.test.ts (in a copy of master with only tests/budgets.test.ts and tests/support/budget-guard.ts added)",
+            "status": "passed",
+            "result": "Fail-without-change proof (output .claude/.scratch/WI-0042/implementer-fail-before.txt): tests 14, pass 1, fail 13. Every case failed because schemas/response/v3 does not exist, budgets are never read, no BUDGET_EXCEEDED refusal or record exists, llm req prints configuration_error or runs the provider, --max-budget-usd is never passed and the documents do not mention budgets. WI-0042-10000000_TC-NO-BUDGET-NO-READ passes with and without the change: without budgets master never reads spend either, so it is a regression guard for the unchanged no-budget behavior."
+          },
+          {
+            "id": "WI-0042-20000000_EXEC-FOCUSED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-ACCEPTS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RESPONSE-V3-REJECTS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-LAYERS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-BUDGET-INVALID",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-RUN-LIMIT-WINDOW",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-TOKEN-AND-COST-LIMITS",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-UNKNOWN-COST",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-REQUEST-BUDGET",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-NO-BUDGET-NO-READ",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-SPEND-UNREADABLE",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-LIBRARY-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-CLI-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-PER-CALL-CAP",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-DOCUMENTATION"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budgets.test.ts",
+            "status": "passed",
+            "result": "All 14 tests passed after the change (tests 14, pass 14, fail 0)."
+          },
+          {
+            "id": "WI-0042-20000000_EXEC-ROUND2-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-AGENT-REFUSAL",
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-VARIANT-REFUSAL"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budgets.test.ts (with the test of TC-AGENT-REFUSAL added and src/agent.ts unchanged)",
+            "status": "passed",
+            "result": "Fail-without-change proof (output .claude/.scratch/WI-0042/implementer-r3-fail-before.txt): tests 16, pass 15, fail 1. WI-0042-10000000_TC-AGENT-REFUSAL failed at 'a refused run prints no LLM_CHAT_ID' (stdout was export LLM_CHAT_ID=\"chat-...\") because BEFORE_PROVIDER of src/agent.ts lacked budget_exceeded. With `budget_exceeded` added to BEFORE_PROVIDER, tests 16, pass 16, fail 0 (implementer-r3-after.txt). WI-0042-10000000_TC-VARIANT-REFUSAL passes with and without any production change: the code already follows WI-0039_REQ_003 (a refused completeRequest of a bundle with a variants file appends a run-record/v2 record), so that test pins existing behavior and is the proof of the amended WI-0042_REQ_005."
+          },
+          {
+            "id": "WI-0042-20000000_EXEC-GATES",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0042-10000000#test-case/WI-0042-10000000_TC-SCOPE-AND-GATES"
+            ],
+            "command": "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; HOME=<budgeted directory> LLM_CONFIG=<budgeted directory> npm test; git diff --name-only master...HEAD",
+            "status": "passed",
+            "result": "After the final edit (round 2 rework), each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 393, pass 393, fail 0; output .claude/.scratch/WI-0042/implementer-r3-gate-npm_test-2.txt). HOME=<.claude/.scratch/WI-0042/budget-home> LLM_CONFIG=<.claude/.scratch/WI-0042/budget-env> npm test, whose config.json declares a global budget with period 1d and maxRuns 0, exit 0 (tests 393, pass 393, fail 0; implementer-r3-budgeted.txt). A first npm test run (implementer-r3-gate-npm_test_.txt) failed WI-0023 TC-PIPELINE-ORDER and WI-0025 TC-STRUCTURED-FAILURE, the tests that count llm-request-parameter-files-* directories of the shared system temporary directory while other worktrees run suites (review FIND-001, drafted as WI-0051-reviewer-shared-tmpdir-flake); the rerun passed and neither test is changed by this work item. The paths changed by round 2 are src/agent.ts (one literal) and tests/budgets.test.ts, both in ownedPaths, plus the task records."
+          }
+        ]
+      },
+      "limitations": [
+        "Round 2 rework addresses review FIND-004 and FIND-005. FIND-005: the amendment of WI-0042_REQ_005 and WI-0042_REQ_005_AC_001 (conflicts with WI-0039_REQ_003) was approved and applied; the new test case WI-0042-10000000_TC-VARIANT-REFUSAL pins the run-record/v2 record of a refused completeRequest of a bundle with a variants file, and needed no production change. FIND-004: the scope request for src/agent.ts was approved; `budget_exceeded` was added to BEFORE_PROVIDER, so a refused `llm agent -c` or `llm agent --continue` saves no session (WI-0050_REQ_001 prevails); WI-0042-10000000_TC-AGENT-REFUSAL pins it. Fail-before proofs are in verification.tests WI-0042-20000000_EXEC-ROUND2-RED.",
+        "Strategy additions in round 2: WI-0042-10000000_TC-VARIANT-REFUSAL (REQ_005_AC_001, for a bundle with a variants file) and WI-0042-10000000_TC-AGENT-REFUSAL (REQ_004_AC_002, llm agent -c and --continue), both required, added to coverage COV-004 and COV-005 and to minimumRequiredTestCaseRefs; WI-0042-10000000_TC-LIBRARY-REFUSAL and TC-CLI-REFUSAL are unchanged.",
+        "The 16 executable cases (the 14 of the original strategy plus the two added in round 2) are each implemented by one marked test of tests/budgets.test.ts, and TC-SCOPE-AND-GATES (operational) is recorded in verification.tests.",
+        "tests/request-directories.test.ts is unchanged: the added requests/README.md passage lies inside the one inserted hunk that starts at baseline line 536, which the confirmed ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT already include, so that test passes without a new range.",
+        "src/run-store.ts needed one change beyond the plan: withStoreError reports a store failure once when an identical error (same code, phase and message) is already present, so that a budgeted call whose store cannot be resolved returns exactly one CONFIGURATION_INVALID error as WI-0042_REQ_003 states. The jsonl store already yields no record for a root that does not exist, so it needed no change for zero spend.",
+        "src/budgets.ts rejects a budget member other than request, period, maxRuns, maxTokens, maxCostUsd and maxCallCostUsd as CONFIGURATION_INVALID (a misspelled limit would otherwise silently leave a run unbudgeted); WI-0042_REQ_002 lists those members and does not say what an unknown member does.",
+        "When a config.json that cannot be read makes the budgets unknowable, the same file also makes the run store unresolvable, so a complete call whose store is the configured one reports both failures; with an injected store it reports one (WI-0042_REQ_002_AC_002 allows this).",
+        "Cost spend is the sum of reported USD costs rounded to 12 decimals before the comparison, so that decimal amounts such as 0.4 and 0.6 reach a limit of 1; a record with a reported cost in another currency adds nothing to cost.",
+        "A refused run is recorded with the run fields of its call: provider and model of the normalized request, inputDigest and, for completeRequest, variant.digest; a call refused or failed before the request is normalized (input_invalid) applies no budget.",
+        "Nothing locks the run store or reserves spend: two processes that check a budget at the same time may both start their runs (a stated non-goal).",
+        "Evidence is local and provider-free: the tests use injected providers and stores, the fake claude CLI and temporary directories; what the real claude CLI does at --max-budget-usd is not observed.",
+        "The untracked node_modules symlink of the worktree (to the main checkout's node_modules, as the other worktrees have) and dist/ are not committed."
+      ]
+    }

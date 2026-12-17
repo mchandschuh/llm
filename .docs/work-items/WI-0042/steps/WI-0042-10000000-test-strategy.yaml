@@ -66,7 +66,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -663,6 +663,44 @@ task:
           - FIX-SCHEMAS
           - FIX-REQUEST-BUNDLES
         limitations: []
+      - id: WI-0042-10000000_TC-VARIANT-REFUSAL
+        title: a refused completeRequest of a bundle with a variants file is recorded as one run-record/v2 record with the chosen variant and does not count toward spend
+        type: unit
+        requirementLevel: required
+        purpose: "Added during implementation: negative case for WI-0042_REQ_005_AC_001 as amended for WI-0039_REQ_003: the record of a refused completeRequest call whose variant was chosen is a run-record/v2 document."
+        procedure:
+          executionMode: executable
+          target: completeRequest imported from src/index.ts (tests/budgets.test.ts, new)
+          steps:
+            - Run completeRequest for a bundle that holds a request-variants/v1 file under the budget and seeded store of WI-0042_REQ_004_AC_001, read the record the store received, then run the call once more and read the message.
+        expectedOutcome: The call is refused without a provider call and recorded once as a run-record/v2 document that names the chosen variant.
+        passCriteria: The provider records no `validate` or `complete` call and the call rejects with code `BUDGET_EXCEEDED`. The store received exactly one new record that validates against run-record/v2 with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`], `attempts` 0, `usage` `{}`, an `unknown` cost, `requestName`, and a `variant` holding `digest`, `name` and `selection` `fixed`. A second call against the store that now holds that record is refused with the same spend in its message, so the refused record did not count toward spend. A record that validates only against run-record/v1, or a spend that grows by the refused record, fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-SCHEMAS
+          - FIX-TEMP-CONFIG
+          - FIX-SEEDED-STORE
+          - FIX-INJECTED-PROVIDER
+          - FIX-REQUEST-BUNDLES
+        limitations: []
+      - id: WI-0042-10000000_TC-AGENT-REFUSAL
+        title: llm agent -c and llm agent --continue refused by a budget start no provider and save no session
+        type: cli
+        requirementLevel: required
+        purpose: "Added during implementation: negative case for WI-0042_REQ_004_AC_002: a refusal never reaches the provider, so WI-0050_REQ_001 (complete) does not save the run as an agent session."
+        procedure:
+          executionMode: executable
+          target: the llm CLI (src/cli.ts) with the fake claude CLI (tests/budgets.test.ts, new)
+          steps:
+            - Under the configuration of WI-0042_REQ_004_AC_002 run `llm agent -c <prompt> --print-chat-id`, then create a session without a budget, add the budget and run `llm agent --continue <prompt>`; read the fake CLI log, stdout and the session store root.
+        expectedOutcome: Each invocation is refused before the provider and no session is created or changed.
+        passCriteria: Each exits 1 and prints on stderr an agent-run document whose errors hold code `BUDGET_EXCEEDED`. The `llm agent -c` stdout is empty and the session store root holds no file. The existing session file is byte for byte as before the refused `llm agent --continue`. The fake CLI log is empty. A saved session, a printed `LLM_CHAT_ID` or an appended refused prompt fails.
+        evidenceTier: cli-audit
+        fixtureRefs:
+          - FIX-FAKE-CLAUDE-CLI
+          - FIX-TEMP-CONFIG
+          - FIX-SCHEMAS
+        limitations: []
       - id: WI-0042-10000000_TC-PER-CALL-CAP
         title: maxCallCostUsd reaches the claude CLI as --max-budget-usd, the smallest applicable value, and nothing is passed without it
         type: integration
@@ -829,7 +867,8 @@ task:
         testCaseRefs:
           - WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000_TC-CLI-REFUSAL
-        rationale: "Each acceptance criterion of WI-0042_REQ_004 is proven by: AC_001 by LIBRARY-REFUSAL; AC_002 by CLI-REFUSAL."
+          - WI-0042-10000000_TC-AGENT-REFUSAL
+        rationale: "Each acceptance criterion of WI-0042_REQ_004 is proven by: AC_001 by LIBRARY-REFUSAL; AC_002 by CLI-REFUSAL and, for llm agent -c and llm agent --continue, AGENT-REFUSAL."
       - id: COV-005
         requirementRefs:
           - REQ-005
@@ -841,7 +880,8 @@ task:
         testCaseRefs:
           - WI-0042-10000000_TC-LIBRARY-REFUSAL
           - WI-0042-10000000_TC-CLI-REFUSAL
-        rationale: "Each acceptance criterion of WI-0042_REQ_005 is proven by: AC_001 by LIBRARY-REFUSAL and CLI-REFUSAL."
+          - WI-0042-10000000_TC-VARIANT-REFUSAL
+        rationale: "Each acceptance criterion of WI-0042_REQ_005 is proven by: AC_001 by LIBRARY-REFUSAL, CLI-REFUSAL and, for a bundle with a variants file, VARIANT-REFUSAL."
       - id: COV-006
         requirementRefs:
           - REQ-006
@@ -888,6 +928,8 @@ task:
       - WI-0042-10000000_TC-SPEND-UNREADABLE
       - WI-0042-10000000_TC-LIBRARY-REFUSAL
       - WI-0042-10000000_TC-CLI-REFUSAL
+      - WI-0042-10000000_TC-VARIANT-REFUSAL
+      - WI-0042-10000000_TC-AGENT-REFUSAL
       - WI-0042-10000000_TC-PER-CALL-CAP
       - WI-0042-10000000_TC-DOCUMENTATION
       - WI-0042-10000000_TC-SCOPE-AND-GATES

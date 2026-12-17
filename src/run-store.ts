@@ -350,6 +350,8 @@ export async function appendRunRecord(record: RunRecord, runStore: RunStore | un
 /** The error list of a response with the store error added: at most 10 entries, the store error in the last place. */
 export function withStoreError(errors: readonly LlmError[], storeError: LlmError | undefined): readonly LlmError[] {
   if (storeError === undefined) return errors;
+  // The same failure is reported once: a budget check that could not resolve the store has already named it.
+  if (errors.some((error) => error.code === storeError.code && error.phase === storeError.phase && error.message === storeError.message)) return errors;
   return errors.length >= 10 ? [...errors.slice(0, 9), storeError] : [...errors, storeError];
 }
 

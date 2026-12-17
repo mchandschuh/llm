@@ -123,7 +123,7 @@ llm <prompt> [--format=full|raw]  # continue the active LLM_CHAT_ID session
 ```
 
 Successful completions use `raw` by default. `--format=raw` prints exactly the
-model's completion text; `--format=full` prints the versioned response/v2 envelope
+model's completion text; `--format=full` prints the versioned response/v3 envelope
 with status, output, counters, errors, and the run fields (`runId`, `provider`,
 `model`, `startedAt`, `durationMs`, `usage`, and `cost`). Both formats print
 errors as JSON, so error output is always deserializable. The legacy `--json`
@@ -463,7 +463,7 @@ that `completeRequest` rejects included). `--help`, `--version`,
 the name and content digest of each file; `null` when the inputs were not
 resolved), the execution (`provider`, `model`, `attempts`, `failedAttempts`,
 `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason`, `startedAt`,
-`durationMs`), `usage` and `cost` as in response/v2, and the outcome (`status`,
+`durationMs`), `usage` and `cost` as in response/v3, and the outcome (`status`,
 `schemaValid`, `errorCodes`). Without a data policy it stores digests, never parameter
 values, prompts, messages, file content, output or credentials.
 
@@ -567,6 +567,42 @@ does not compile, an unknown `--case` or `--variant`, found before any provider 
 and a run record or signal that cannot be written) exits 1 with one JSON object
 (`status` `configuration_error`) on stderr and no table; a missing request name, an
 option without a value and an unknown option exit 2 and run nothing.
+
+## Budgets
+
+Budgets refuse a run before the provider is called. Declare them in the member
+`budgets` of `config.json` (`<working directory>/.config`, `~/.llm` and the
+`LLM_CONFIG` directory, in that order, merged member by member with the later
+layer winning); without it there are no budgets. Each member of `budgets` is a
+named budget with the optional members `request` (a request name; without it the
+budget is global and applies to every run, with it only to `completeRequest`
+calls for that request, so to `llm req` and `llm summarize`), `period` (a
+positive integer and `h` or `d`: `1h`, `1d`, `30d`), `maxRuns`, `maxTokens` (the
+sum of the four token counts), `maxCostUsd` (provider-reported USD costs) and
+`maxCallCostUsd`. A budget sets at least one limit and a `period` whenever it
+sets `maxRuns`, `maxTokens` or `maxCostUsd`:
+
+```json
+{ "budgets": { "daily": { "period": "1d", "maxRuns": 200, "maxCostUsd": 5 } } }
+```
+
+Before a run validates or calls the provider, the spend of each budget that
+applies is computed from the run store over the period ending now (refused runs
+are left out). A run is refused when the spend is at or over a limit: it makes no
+provider call and ends with status `budget_exceeded`, one `BUDGET_EXCEEDED` error
+of phase `budget` that names the budget, its period, the limit and the current
+spend, and is recorded with status `budget_exceeded`. `completeRequest` rejects
+with an `LlmFailure` of that code, and `llm req` and `llm summarize` print the
+JSON error object on stderr and exit 1.
+Runs of unknown cost count toward run and token limits only.
+An invalid budget, or a run store that cannot be resolved or
+read while a limit applies, stops the call before the provider
+(`configuration_error`, `CONFIGURATION_INVALID` or `SOURCE_RESOLUTION_FAILED`).
+`maxCallCostUsd` is passed to the claude CLI as `--max-budget-usd` (the smallest
+value that applies) and by no other provider; a budget with only
+`maxCallCostUsd` never refuses a run. Nothing locks the store, so two concurrent
+processes may both start a run. `npm test` applies no budget of the developer's
+configuration (`tests/support/budget-guard.ts`).
 
 ## Request fields
 
@@ -831,11 +867,11 @@ rollback or forced termination of an uncooperative tool.
 ## Response contract and retry behavior
 
 The response contract is
-`schemas/response/v2/response.schema.json`. Every normal completion returns:
+`schemas/response/v3/response.schema.json`. Every normal completion returns:
 
 ```json
 {
-  "schema": "https://schemas.handschuh.dev/llm/response/v2",
+  "schema": "https://schemas.handschuh.dev/llm/response/v3",
   "status": "success",
   "output": {
     "$type": "string",
@@ -858,8 +894,10 @@ The response contract is
 }
 ```
 
-response/v2 keeps every response/v1 member and adds seven required fields that
-every response carries, failures and blocked chat turns included:
+response/v3 keeps every response/v2 member, which keeps every response/v1 member
+and adds seven required fields that every response carries, failures and blocked
+chat turns included, and adds the status `budget_exceeded`, the error code
+`BUDGET_EXCEEDED` and the error phase `budget` (see "Budgets"). The seven fields:
 
 - `runId`: a new unique identifier for each `complete` call, `completeRequest`
   call, and chat turn.
@@ -895,8 +933,9 @@ set a `report` property of the same shape on an error it throws. A value that is
 not valid (a negative or non-integer count, a negative or non-numeric cost) is
 left out and never fails the call.
 
-`schemas/response/v1/response.schema.json` stays in the repository for history;
-nothing emits response/v1 any more.
+`schemas/response/v1/response.schema.json` and
+`schemas/response/v2/response.schema.json` stay in the repository for history;
+nothing emits response/v1 or response/v2 any more.
 
 Possible statuses are:
 
@@ -909,6 +948,8 @@ Possible statuses are:
 - `output_invalid`: output was not valid JSON or did not satisfy `outputSchema`
   after the iteration limit was reached.
 - `attempts_exhausted`: provider failures reached `maxFailedAttempts`.
+- `budget_exceeded`: a budget refused the run before the provider was called (see
+  "Budgets").
 
 Provider failures and successful iterations are counted separately. When an
 output schema is configured and a provider returns invalid output, the library
@@ -1054,7 +1095,7 @@ The raw provider seam is unified across protocol versions. Implement one
 requests return `ProviderCompletionResponse`. The tool-capable request overload must be
 declared before the broader v1 overload because tool-capable extends the common provider
 request shape. The high-level `complete` and `complete` functions remain
-versioned convenience entry points for terminal `llm/response/v2` and
+versioned convenience entry points for terminal `llm/response/v3` and
 `llm/response/tool-capable` envelopes.
 
 ### Workspace file tools

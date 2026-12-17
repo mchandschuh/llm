@@ -5,6 +5,7 @@ import { constructRequestParameters } from './request-parameters.js';
 import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
 import { substituteRequestVariables } from './request-variables.js';
+import { checkBudgets } from './budgets.js';
 import { failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
@@ -377,6 +378,8 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
     run.identify(normalized.provider, normalized.model);
     run.trace.inputDigest = inputDigest(parameters, normalized.files);
     state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized));
+    // A refused call rejects here, before the provider is validated or called, and is recorded as a rejection.
+    const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore });
     const provider = providerFor(options, normalized.provider);
     if (provider.validate) {
       const validation = await provider.validate({ provider: normalized.provider, credentials: normalized.credentials });
@@ -396,6 +399,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
       ...(normalized.toolOptions === undefined ? {} : { toolOptions: normalized.toolOptions }),
       ...(normalized.credentials === undefined ? {} : { credentials: normalized.credentials }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...allowance,
     };
     state.providerCalled = true;
     let result: ProviderCompletionResult;

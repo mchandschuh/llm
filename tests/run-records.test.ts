@@ -37,7 +37,7 @@ async function compiled(path: string): Promise<{ readonly schema: Record<string,
 }
 
 const runRecordSchema = await compiled('schemas/run-record/v1/run-record.schema.json').catch(() => undefined);
-const responseSchema = await compiled('schemas/response/v2/response.schema.json');
+const responseSchema = await compiled('schemas/response/v3/response.schema.json');
 
 function validatesRecord(value: unknown): boolean {
   return runRecordSchema !== undefined && runRecordSchema.validate(value) === true;
@@ -48,7 +48,7 @@ function assertRecord(value: unknown, label = 'record'): asserts value is RunRec
 }
 
 function assertResponse(value: unknown, label = 'response'): void {
-  assert.equal(responseSchema.validate(value), true, `${label} must validate against response/v2: ${JSON.stringify(responseSchema.validate.errors)}`);
+  assert.equal(responseSchema.validate(value), true, `${label} must validate against response/v3: ${JSON.stringify(responseSchema.validate.errors)}`);
 }
 
 /** A valid record that has only the required members. */
