@@ -588,6 +588,14 @@ the canonical serialization behind the digest. `llm req` accepts `--dry-run` in
 addition to the options listed under
 [Additional input files](#additional-input-files).
 
+Budgets in the layered `config.json` (`budgets`, global or for one request name;
+the repository `README.md` describes them under "Budgets") can refuse `llm req`,
+`llm summarize` and `completeRequest` before the provider is called: such a call
+makes no provider call and is recorded with the status `budget_exceeded`. `llm req`
+prints a JSON error object with the status `budget_exceeded` and the error code
+`BUDGET_EXCEEDED` on stderr and exits 1, and `completeRequest` rejects with an
+`LlmFailure` of the code `BUDGET_EXCEEDED`.
+
 ## Request variants
 
 A request bundle may declare named variants in the optional asset

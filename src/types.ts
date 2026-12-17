@@ -1,5 +1,5 @@
 export const REQUEST_SCHEMA = 'https://schemas.handschuh.dev/llm/request/v1' as const;
-export const RESPONSE_SCHEMA = 'https://schemas.handschuh.dev/llm/response/v2' as const;
+export const RESPONSE_SCHEMA = 'https://schemas.handschuh.dev/llm/response/v3' as const;
 export const TOOL_DEFINITION_SCHEMA = 'https://schemas.handschuh.dev/llm/tool-definition/v1' as const;
 export const TOOL_CALL_SCHEMA = 'https://schemas.handschuh.dev/llm/tool-call/v1' as const;
 export const PARALLEL_TOOL_CALL_BATCH_SCHEMA = 'https://schemas.handschuh.dev/llm/parallel-tool-call-batch/v1' as const;
@@ -91,7 +91,7 @@ export interface ToolDefinition {
  * @see schemas/tool-call/v1/tool-call.schema.json
  * @see schemas/parallel-tool-call-batch/v1/parallel-tool-call-batch.schema.json
  * @see schemas/tool-calls/v1/tool-calls.schema.json
- * @see schemas/response/v2/response.schema.json
+ * @see schemas/response/v3/response.schema.json
  */
 export interface ToolCall {
   readonly id: string;
@@ -107,13 +107,13 @@ export type ParallelToolCallBatch = readonly ToolCall[];
 
 /**
  * @see schemas/tool-calls/v1/tool-calls.schema.json
- * @see schemas/response/v2/response.schema.json
+ * @see schemas/response/v3/response.schema.json
  */
 export type ToolCalls = readonly ParallelToolCallBatch[];
 
 /**
  * @see schemas/tool-result/v1/tool-result.schema.json
- * @see schemas/response/v2/response.schema.json
+ * @see schemas/response/v3/response.schema.json
  */
 export interface ToolResult {
   readonly callId: string;
@@ -182,6 +182,11 @@ export interface ProviderCompletionRequestBase {
 export interface ProviderCompletionRequest extends ProviderCompletionRequestBase {
   readonly toolOptions?: NormalizedToolOptions;
   readonly toolResults?: readonly ToolResult[];
+  /**
+   * The most one provider call may cost, in US dollars: the smallest `maxCallCostUsd` of the budgets that apply to
+   * the run. Only the claude provider uses it (`--max-budget-usd`); it is absent when no such budget applies.
+   */
+  readonly maxCallCostUsd?: number;
 }
 
 export type ProviderCompletionDecision = 'continue' | 'stop';
@@ -220,7 +225,7 @@ export interface ProviderCompletionResponse {
 
 /**
  * The cost of a run: `reported` with the provider-reported sum and its one currency, or `unknown`.
- * @see schemas/response/v2/response.schema.json
+ * @see schemas/response/v3/response.schema.json
  */
 export type RunCost =
   | (ReportedAmount & { readonly source: 'reported' })
@@ -228,7 +233,7 @@ export type RunCost =
 
 /**
  * The identity and the measured facts of one run: a `complete` call, a `completeRequest` call or a chat turn.
- * @see schemas/response/v2/response.schema.json
+ * @see schemas/response/v3/response.schema.json
  */
 export interface RunFields {
   readonly runId: string;
@@ -309,30 +314,30 @@ export interface LlmChatProvider {
   createSession(options?: ChatFactoryCreateSessionOptions): LlmChatSession;
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface SchemaMetadata {
   readonly name: string;
   readonly path?: string;
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface StructuredOutput {
   readonly $type: string;
   readonly schema: SchemaMetadata;
   readonly value: unknown;
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface RawOutput {
   readonly $type: 'string';
   readonly schema: null | string;
   readonly value: string;
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export type LlmOutput = StructuredOutput | RawOutput;
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface ToolAwareOutput {
   readonly $type: 'object';
   readonly schema: SchemaMetadata;
@@ -342,7 +347,7 @@ export interface ToolAwareOutput {
   };
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export type ResponseStatus =
   | 'success'
   | 'cancelled'
@@ -354,9 +359,10 @@ export type ResponseStatus =
   | 'provider_error'
   | 'output_invalid'
   | 'attempts_exhausted'
-  | 'unvalidated';
+  | 'unvalidated'
+  | 'budget_exceeded';
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export type ErrorCode =
   | 'REQUEST_INVALID'
   | 'TASK_SCHEMA_VALIDATION_FAILED'
@@ -371,9 +377,10 @@ export type ErrorCode =
   | 'TOOL_SCHEMA_INVALID'
   | 'TOOL_SCHEMA_VALIDATION_FAILED'
   | 'TOOL_RESULT_INVALID'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'BUDGET_EXCEEDED';
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export type ErrorPhase =
   | 'request'
   | 'configuration'
@@ -384,16 +391,17 @@ export type ErrorPhase =
   | 'tool-validation'
   | 'tool-invocation'
   | 'cancellation'
-  | 'retry';
+  | 'retry'
+  | 'budget';
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface LlmError {
   readonly code: ErrorCode;
   readonly message: string;
   readonly phase: ErrorPhase;
 }
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export interface LlmResponse extends RunFields {
   readonly schema: typeof RESPONSE_SCHEMA;
   readonly status: ResponseStatus;
@@ -455,7 +463,7 @@ export interface CompleteRequestOptions extends CompletionOptions {
 /** @see schemas/request/v1/request.schema.json */
 export type AnyLlmRequest = LlmRequest;
 
-/** @see schemas/response/v2/response.schema.json */
+/** @see schemas/response/v3/response.schema.json */
 export type AnyLlmResponse = LlmResponse;
 export type AnyCompletionOptions = CompletionOptions;
 

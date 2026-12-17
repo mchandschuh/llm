@@ -9,6 +9,7 @@ import { RESPONSE_SCHEMA } from './types.js';
 import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 import { appendRunRecord, withStoreError } from './run-store.js';
+import { checkBudgets, type BudgetAllowance } from './budgets.js';
 import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf } from './run-record.js';
 import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
 
@@ -125,9 +126,24 @@ function outputFromText(text: string, schema: ReturnType<typeof parseSchema> | u
 
 export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
   if (failure.code === 'REQUEST_INVALID' || failure.code === 'TASK_SCHEMA_VALIDATION_FAILED') return 'input_invalid';
+  if (failure.code === 'BUDGET_EXCEEDED') return 'budget_exceeded';
   if (failure.code === 'SOURCE_RESOLUTION_FAILED' || failure.code === 'CONFIGURATION_INVALID') return 'configuration_error';
   if (failure.code === 'OUTPUT_JSON_INVALID' || failure.code === 'OUTPUT_SCHEMA_VALIDATION_FAILED' || failure.code === 'OUTPUT_INVALID') return 'output_invalid';
   return 'provider_error';
+}
+
+/**
+ * Check the budgets that apply to this call. Returns what the call learns from them, or the response that ends it:
+ * `budget_exceeded` for a refusal, `configuration_error` when the budgets or the spend cannot be known.
+ */
+async function budgetGate(options: CompletionOptions, run: RunContext): Promise<{ readonly allowance: BudgetAllowance } | { readonly refusal: LlmResponse }> {
+  try {
+    return { allowance: await checkBudgets({ runStore: options.runStore }) };
+  } catch (error) {
+    emitDebug(options.debug, 'llm.error', { phase: 'budget', error: debugException(error) });
+    const failure = error instanceof Failure ? error : new Failure('CONFIGURATION_INVALID', 'configuration', 'The budgets could not be checked.');
+    return { refusal: response(run, failureStatus(failure), null, 0, 0, [errorFromFailure(failure)]) };
+  }
 }
 
 function validationMessages(failure: LlmFailure): string[] {
@@ -266,6 +282,8 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
     const failure = error instanceof Failure ? error : new Failure('REQUEST_INVALID', 'request', 'Request preparation failed.');
     return toolResponse(run, failureStatus(failure), null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
   }
+  const budget = await budgetGate(options, run);
+  if ('refusal' in budget) return budget.refusal;
   let provider: LlmProvider;
   try {
     provider = options.provider ?? createProvider(normalized.provider);
@@ -296,7 +314,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
     }
     let providerResult: ProviderCompletionResponse;
     try {
-      const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: messages.slice(), files: normalized.files, credentials: normalized.credentials, signal: options.signal, toolOptions: normalized.toolOptions, toolResults };
+      const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: messages.slice(), files: normalized.files, credentials: normalized.credentials, signal: options.signal, toolOptions: normalized.toolOptions, toolResults, ...budget.allowance };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
       if (correcting) run.trace.correctionRetries += 1;
@@ -427,6 +445,11 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
     return result;
   }
 
+  const budget = await budgetGate(options, run);
+  if ('refusal' in budget) {
+    emitDebug(options.debug, 'llm.response', budget.refusal);
+    return budget.refusal;
+  }
   let provider: LlmProvider;
   try {
     provider = options.provider ?? createProvider(normalized.provider);
@@ -448,7 +471,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   while (iterations < normalized.maxIterations) {
     let raw: string;
     try {
-      const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: conversationMessages(normalized, prompt, options.conversationHistory), files: normalized.files, credentials: normalized.credentials, signal: options.signal };
+      const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: conversationMessages(normalized, prompt, options.conversationHistory), files: normalized.files, credentials: normalized.credentials, signal: options.signal, ...budget.allowance };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
       if (correcting) run.trace.correctionRetries += 1;

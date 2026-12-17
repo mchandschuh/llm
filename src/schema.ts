@@ -8,7 +8,7 @@ import type { InlineJsonSchema, LlmResponse } from './types.js';
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
 const requestSchemaPath = fileURLToPath(new URL('../schemas/request/v1/request.schema.json', import.meta.url));
-const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
+const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v3/response.schema.json', import.meta.url));
 const runRecordSchemaPath = fileURLToPath(new URL('../schemas/run-record/v1/run-record.schema.json', import.meta.url));
 const requestVariantsSchemaPath = fileURLToPath(new URL('../schemas/request-variants/v1/request-variants.schema.json', import.meta.url));
 const signalSchemaPath = fileURLToPath(new URL('../schemas/signal/v1/signal.schema.json', import.meta.url));
@@ -169,7 +169,7 @@ export function contentSatisfiesSchema(content: string | null, loaded: LoadedSch
 }
 
 export function responseSchemaPath(): string {
-  return fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
+  return fileURLToPath(new URL('../schemas/response/v3/response.schema.json', import.meta.url));
 }
 
 export function loadResponseSchema(): Record<string, unknown> {

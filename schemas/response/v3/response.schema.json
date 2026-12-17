@@ -1,0 +1,1142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/response/v3",
+  "title": "LLM Response v3",
+  "description": "A unified terminal or pending response envelope for ordinary and tool-capable bounded completion. It keeps every response/v2 member and adds the status `budget_exceeded`, the error code `BUDGET_EXCEEDED` and the error phase `budget`: a run that a budget refuses before the provider is called.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "output",
+    "failedAttempts",
+    "iterations",
+    "errors",
+    "toolRounds",
+    "toolCalls",
+    "toolResults",
+    "runId",
+    "provider",
+    "model",
+    "startedAt",
+    "durationMs",
+    "usage",
+    "cost"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/response/v3",
+      "description": "The versioned identifier for this normalized LLM response contract.",
+      "examples": [
+        "https://schemas.handschuh.dev/llm/response/v3"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "cancelled",
+        "tool_calls_pending",
+        "tool_rounds_exhausted",
+        "tool_invocation_error",
+        "input_invalid",
+        "configuration_error",
+        "provider_error",
+        "output_invalid",
+        "attempts_exhausted",
+        "unvalidated",
+        "budget_exceeded"
+      ],
+      "description": "Terminal outcome of request validation, provider execution, output validation, or bounded retry processing.",
+      "examples": [
+        "success",
+        "output_invalid",
+        "attempts_exhausted",
+        "budget_exceeded"
+      ]
+    },
+    "output": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ToolAwareOutput"
+        },
+        {
+          "$ref": "#/$defs/StructuredOutput",
+          "description": "Validated structured output returned after applying outputSchema.",
+          "examples": [
+            {
+              "$type": "object",
+              "schema": {
+                "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+              },
+              "value": {
+                "decision": "accepted",
+                "confidence": 0.94,
+                "findings": []
+              }
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/RawOutput",
+          "description": "Unstructured text output returned when outputSchema was not configured.",
+          "examples": [
+            {
+              "$type": "string",
+              "schema": null,
+              "value": "The work item is ready for decomposition."
+            }
+          ]
+        },
+        {
+          "type": "null",
+          "description": "No output is available because request, configuration, provider, or bounded-attempt processing terminated before a usable completion was returned.",
+          "examples": [
+            null
+          ]
+        }
+      ],
+      "description": "Typed completion output on success, raw text when no output schema was configured, or null for terminal failures.",
+      "examples": [
+        {
+          "$type": "object",
+          "schema": {
+            "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+          },
+          "value": {
+            "decision": "accepted",
+            "confidence": 0.94,
+            "findings": []
+          }
+        },
+        {
+          "$type": "string",
+          "schema": null,
+          "value": "The work item is ready for decomposition."
+        },
+        null
+      ]
+    },
+    "failedAttempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "Count of provider invocations that failed before returning a usable provider response. Provider failures increment this counter without incrementing iterations; pre-provider failures leave both counters at zero.",
+      "examples": [
+        0,
+        1,
+        3
+      ]
+    },
+    "iterations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "Count of successful provider roundtrips, including responses later rejected by output-schema validation and correction responses. This value does not repeat the request's maxIterations limit.",
+      "examples": [
+        0,
+        1,
+        3
+      ]
+    },
+    "errors": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Bounded sanitized diagnostics. Entries exclude credentials, authorization headers, unbounded prompts, raw provider responses, and other secret or unbounded content.",
+      "items": {
+        "$ref": "#/$defs/Error",
+        "description": "One bounded sanitized error diagnostic.",
+        "examples": [
+          {
+            "code": "OUTPUT_SCHEMA_VALIDATION_FAILED",
+            "message": "Provider output did not satisfy the configured output schema.",
+            "phase": "output-validation"
+          }
+        ]
+      },
+      "examples": [
+        [],
+        [
+          {
+            "code": "PROVIDER_REQUEST_FAILED",
+            "message": "The provider request failed before a usable response was returned.",
+            "phase": "provider"
+          }
+        ]
+      ]
+    },
+    "toolRounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "Completed automatic model/tool/model rounds.",
+      "examples": [
+        0
+      ]
+    },
+    "toolCalls": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 128,
+      "description": "Individual tool calls executed or returned as pending.",
+      "examples": [
+        1
+      ]
+    },
+    "toolResults": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "$ref": "#/$defs/ToolResult"
+      },
+      "description": "Ordered results from automatically executed tool calls.",
+      "examples": [
+        []
+      ]
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier generated for this call: one `complete` call, one `completeRequest` call or one chat turn. It is present on every response, failures and blocked chat turns included.",
+      "examples": [
+        "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+      ]
+    },
+    "provider": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Provider name of the normalized request that ran, or null when the request could not be normalized or no provider call was made (a blocked chat turn).",
+      "examples": [
+        "claude",
+        "openrouter",
+        null
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Model the run used: the model reported by the latest provider call that reported one, otherwise the model of the normalized request; null when the request could not be normalized or no provider call was made.",
+      "examples": [
+        "claude-sonnet-4-5-20250929",
+        "openai/gpt-5",
+        null
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 time at which the call started.",
+      "examples": [
+        "2026-12-17T10:00:00.000Z"
+      ]
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Whole time of the call in milliseconds, from its start until the response was built.",
+      "examples": [
+        0,
+        1840
+      ]
+    },
+    "usage": {
+      "$ref": "#/$defs/Usage",
+      "description": "Token counts summed over every provider call of the run: failed attempts, correction retries and tool rounds included. A member is present only when at least one call reported it.",
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ]
+    },
+    "cost": {
+      "$ref": "#/$defs/Cost",
+      "description": "Cost as the provider reported it, summed over every provider call of the run, or unknown. No cost is estimated from tokens and there is no price table.",
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Token usage summed over the provider calls of the run; each member is optional because a provider may not report it.",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input (prompt) tokens.",
+          "examples": [
+            1200
+          ]
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Output (completion) tokens.",
+          "examples": [
+            310
+          ]
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens read from the provider's prompt cache.",
+          "examples": [
+            800
+          ]
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens written to the provider's prompt cache.",
+          "examples": [
+            0
+          ]
+        }
+      },
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ]
+    },
+    "Cost": {
+      "description": "Provider-reported cost of the run, or unknown. `reported` means every provider call of the run reported a cost in one currency; otherwise the cost is `unknown` with a null amount and currency.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cost summed from the amounts the provider reported.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Sum of the reported amounts.",
+              "examples": [
+                0.0123
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The one currency of the reported amounts.",
+              "examples": [
+                "USD"
+              ]
+            },
+            "source": {
+              "const": "reported",
+              "description": "The provider reported every amount of the sum.",
+              "examples": [
+                "reported"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "No cost: a provider call reported none, the calls reported different currencies, or no provider call was made.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "null",
+              "description": "No amount.",
+              "examples": [
+                null
+              ]
+            },
+            "currency": {
+              "type": "null",
+              "description": "No currency.",
+              "examples": [
+                null
+              ]
+            },
+            "source": {
+              "const": "unknown",
+              "description": "The cost is not known.",
+              "examples": [
+                "unknown"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    },
+    "SchemaMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Identity metadata for the output schema used to validate structured output.",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Configured output schema name or identifier.",
+          "examples": [
+            "https://schemas.handschuh.dev/example/assessment-output/v1",
+            "sdlc/schemas/sdlc-task-review/v1/sdlc-task-review.schema.json"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*(?:^|/)\\.env(?:\\..*)?(?:/|$)).+$",
+          "description": "Optional repository-relative path from which the configured output schema was resolved.",
+          "examples": [
+            "sdlc/schemas/sdlc-task-review/v1/sdlc-task-review.schema.json"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+        },
+        {
+          "name": "sdlc-task-review",
+          "path": "sdlc/schemas/sdlc-task-review/v1/sdlc-task-review.schema.json"
+        }
+      ]
+    },
+    "StructuredOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Validated structured completion output produced when an output schema is configured.",
+      "required": [
+        "schema",
+        "value"
+      ],
+      "dependentRequired": {
+        "schema": [
+          "$type"
+        ]
+      },
+      "properties": {
+        "schema": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
+              "description": "Absolute schema URI identifying the configured output schema.",
+              "examples": [
+                "https://schemas.handschuh.dev/example/assessment-output/v1"
+              ]
+            },
+            {
+              "$ref": "#/$defs/SchemaMetadata",
+              "description": "Schema identity and optional source path used to validate value.",
+              "examples": [
+                {
+                  "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+                }
+              ]
+            }
+          ],
+          "description": "Configured schema identity and optional source path used to validate value.",
+          "examples": [
+            "https://schemas.handschuh.dev/example/assessment-output/v1"
+          ]
+        },
+        "value": {
+          "description": "Parsed JSON value that passed validation against the configured output schema.",
+          "examples": [
+            {
+              "decision": "accepted",
+              "confidence": 0.94,
+              "findings": []
+            },
+            [
+              "finding-001",
+              "finding-002"
+            ]
+          ]
+        }
+      },
+      "patternProperties": {
+        "^\\$type$": {
+          "type": "string",
+          "enum": [
+            "object",
+            "array",
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "null"
+          ],
+          "description": "Effective JSON type of the parsed structured output value.",
+          "examples": [
+            "object",
+            "array"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "$type": "object",
+          "schema": {
+            "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+          },
+          "value": {
+            "decision": "accepted",
+            "confidence": 0.94,
+            "findings": []
+          }
+        }
+      ]
+    },
+    "RawOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Unstructured text completion output produced when no output schema is configured.",
+      "required": [
+        "schema",
+        "value"
+      ],
+      "dependentRequired": {
+        "schema": [
+          "$type"
+        ]
+      },
+      "properties": {
+        "schema": {
+          "oneOf": [
+            {
+              "type": "null",
+              "description": "Null because no output schema was configured for raw text output.",
+              "examples": [
+                null
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
+              "description": "Absolute schema URI retained as metadata for the raw response.",
+              "examples": [
+                "https://schemas.handschuh.dev/example/assessment-output/v1"
+              ]
+            }
+          ],
+          "description": "Null because no output schema was configured for raw text output, or an absolute schema URI retained as metadata.",
+          "examples": [
+            "https://schemas.handschuh.dev/example/assessment-output/v1"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Raw provider response text returned without JSON parsing or structured-output validation.",
+          "examples": [
+            "The work item is ready for decomposition."
+          ]
+        }
+      },
+      "patternProperties": {
+        "^\\$type$": {
+          "const": "string",
+          "description": "Fixed effective JSON type for raw text output.",
+          "examples": [
+            "string"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "$type": "string",
+          "schema": null,
+          "value": "The work item is ready for decomposition."
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One bounded and sanitized diagnostic describing a terminal or recoverable completion failure.",
+      "required": [
+        "code",
+        "message",
+        "phase"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "REQUEST_INVALID",
+            "TASK_SCHEMA_VALIDATION_FAILED",
+            "SOURCE_RESOLUTION_FAILED",
+            "CONFIGURATION_INVALID",
+            "PROVIDER_REQUEST_FAILED",
+            "OUTPUT_JSON_INVALID",
+            "OUTPUT_SCHEMA_VALIDATION_FAILED",
+            "ATTEMPTS_EXHAUSTED",
+            "OUTPUT_INVALID",
+            "TOOL_CALL_INVALID",
+            "TOOL_SCHEMA_INVALID",
+            "TOOL_SCHEMA_VALIDATION_FAILED",
+            "TOOL_RESULT_INVALID",
+            "CANCELLED",
+            "BUDGET_EXCEEDED"
+          ],
+          "description": "Stable sanitized error classification used by callers without exposing provider internals or secrets.",
+          "examples": [
+            "OUTPUT_SCHEMA_VALIDATION_FAILED",
+            "PROVIDER_REQUEST_FAILED",
+            "BUDGET_EXCEEDED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Bounded human-readable explanation that excludes credentials, authorization headers, raw provider output, and unbounded prompt content.",
+          "examples": [
+            "Provider output did not satisfy the configured output schema.",
+            "The provider request failed before a usable response was returned."
+          ]
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "request",
+            "configuration",
+            "source-resolution",
+            "provider",
+            "output-parsing",
+            "output-validation",
+            "tool-validation",
+            "tool-invocation",
+            "cancellation",
+            "retry",
+            "budget"
+          ],
+          "description": "Bounded processing phase in which the diagnostic was produced.",
+          "examples": [
+            "provider",
+            "output-validation",
+            "budget"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "code": "OUTPUT_SCHEMA_VALIDATION_FAILED",
+          "message": "Provider output did not satisfy the configured output schema.",
+          "phase": "output-validation"
+        }
+      ]
+    },
+    "ToolCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One normalized model-requested tool call.",
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "description": "Call identifier.",
+          "examples": [
+            "call-read-1"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+          "description": "Tool name.",
+          "examples": [
+            "read_record"
+          ]
+        },
+        "arguments": {
+          "type": "object",
+          "description": "Parsed call arguments.",
+          "examples": [
+            {
+              "logicalId": "record-a"
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "id": "call-read-1",
+          "name": "read_record",
+          "arguments": {
+            "logicalId": "record-a"
+          }
+        }
+      ]
+    },
+    "ToolCalls": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Ordered collection of parallel tool call batches.",
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 32,
+        "description": "Parallel tool call batch; calls inside may run concurrently.",
+        "items": {
+          "$ref": "#/$defs/ToolCall"
+        },
+        "examples": [
+          [
+            {
+              "id": "call-read-1",
+              "name": "read_record",
+              "arguments": {
+                "logicalId": "record-a"
+              }
+            }
+          ]
+        ]
+      },
+      "examples": [
+        [
+          [
+            {
+              "id": "call-read-1",
+              "name": "read_record",
+              "arguments": {
+                "logicalId": "record-a"
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    "ToolAwareOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Typed output containing business output and the complete tool_calls collection.",
+      "required": [
+        "$type",
+        "schema",
+        "value"
+      ],
+      "properties": {
+        "schema": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$"
+            },
+            {
+              "$ref": "#/$defs/SchemaMetadata"
+            }
+          ],
+          "description": "Effective tool-aware output schema URI or metadata.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/output"
+          ]
+        },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Business output and public tool_calls collection.",
+          "required": [
+            "output",
+            "tool_calls"
+          ],
+          "properties": {
+            "output": {
+              "description": "Validated business output or null while calls are pending.",
+              "examples": [
+                null
+              ]
+            },
+            "tool_calls": {
+              "$ref": "#/$defs/ToolCalls",
+              "description": "The complete ordered collection of parallel tool call batches.",
+              "examples": [
+                []
+              ]
+            }
+          },
+          "examples": [
+            {
+              "output": null,
+              "tool_calls": []
+            }
+          ],
+          "patternProperties": {
+            "^tool_calls$": {
+              "$ref": "#/$defs/ToolCalls",
+              "description": "The complete ordered collection of parallel tool call batches.",
+              "examples": [
+                []
+              ]
+            }
+          }
+        },
+        "$type": {
+          "const": "object",
+          "description": "Effective JSON type marker.",
+          "examples": [
+            "object"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "$type": "object",
+          "schema": {
+            "name": "https://schemas.handschuh.dev/llm/output"
+          },
+          "value": {
+            "output": null,
+            "tool_calls": []
+          }
+        }
+      ],
+      "patternProperties": {
+        "^\\$type$": {
+          "const": "object",
+          "description": "Effective JSON type marker.",
+          "examples": [
+            "object"
+          ]
+        }
+      }
+    },
+    "ToolResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One bounded result associated with an automatically executed tool call.",
+      "required": [
+        "callId",
+        "name",
+        "status"
+      ],
+      "properties": {
+        "callId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "description": "Call identifier being completed.",
+          "examples": [
+            "call-read-1"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+          "description": "Tool name that produced this result.",
+          "examples": [
+            "read_record"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "success",
+            "error"
+          ],
+          "description": "Whether the invoker completed successfully.",
+          "examples": [
+            "success"
+          ]
+        },
+        "value": {
+          "description": "JSON-serializable bounded tool value, present for successful calls.",
+          "examples": [
+            {
+              "logicalId": "record-a"
+            }
+          ]
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_.-]{0,63}$",
+              "description": "Stable sanitized tool failure code.",
+              "examples": [
+                "TOOL_INVOCATION_FAILED"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Bounded sanitized tool failure message.",
+              "examples": [
+                "The tool failed."
+              ]
+            }
+          },
+          "description": "Bounded error returned when status is error.",
+          "examples": [
+            {
+              "code": "TOOL_INVOCATION_FAILED",
+              "message": "The tool failed."
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "callId": "call-read-1",
+          "name": "read_record",
+          "status": "success",
+          "value": {
+            "logicalId": "record-a"
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "success",
+      "output": {
+        "$type": "object",
+        "schema": {
+          "name": "https://schemas.handschuh.dev/example/assessment-output/v1"
+        },
+        "value": {
+          "decision": "accepted",
+          "confidence": 0.94,
+          "findings": [
+            "Provider failures and output-correction iterations are counted separately."
+          ]
+        }
+      },
+      "failedAttempts": 0,
+      "iterations": 1,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "toolResults": [],
+      "errors": [],
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "provider": "claude",
+      "model": "claude-sonnet-4-5-20250929",
+      "startedAt": "2026-12-17T10:00:00.000Z",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310,
+        "cacheReadTokens": 800,
+        "cacheWriteTokens": 0
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "provider_error",
+      "output": null,
+      "failedAttempts": 1,
+      "iterations": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "toolResults": [],
+      "errors": [
+        {
+          "code": "PROVIDER_REQUEST_FAILED",
+          "message": "The provider request failed before a usable response was returned.",
+          "phase": "provider"
+        }
+      ],
+      "runId": "0a4b2f60-52d1-4f0e-8d0a-5b3c9e1f7a24",
+      "provider": "openrouter",
+      "model": "openai/gpt-5",
+      "startedAt": "2026-12-17T10:01:00.000Z",
+      "durationMs": 310,
+      "usage": {},
+      "cost": {
+        "amount": null,
+        "currency": null,
+        "source": "unknown"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "output_invalid",
+      "output": null,
+      "failedAttempts": 0,
+      "iterations": 3,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "toolResults": [],
+      "errors": [
+        {
+          "code": "OUTPUT_SCHEMA_VALIDATION_FAILED",
+          "message": "Provider output did not satisfy the configured output schema.",
+          "phase": "output-validation"
+        }
+      ],
+      "runId": "9d1c7e35-4b88-4a1d-b6f2-0c7a5d3e8b11",
+      "provider": "claude",
+      "model": "sonnet",
+      "startedAt": "2026-12-17T10:02:00.000Z",
+      "durationMs": 5120,
+      "usage": {
+        "inputTokens": 3600,
+        "outputTokens": 420
+      },
+      "cost": {
+        "amount": 0.0381,
+        "currency": "USD",
+        "source": "reported"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "success",
+      "output": {
+        "$type": "string",
+        "schema": null,
+        "value": "The work item is ready for decomposition."
+      },
+      "failedAttempts": 0,
+      "iterations": 1,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "toolResults": [],
+      "errors": [],
+      "runId": "c27e5a90-1f3d-4e6b-9a48-7d2b0f6c4e53",
+      "provider": "claude",
+      "model": "sonnet",
+      "startedAt": "2026-12-17T10:03:00.000Z",
+      "durationMs": 1500,
+      "usage": {
+        "inputTokens": 400,
+        "outputTokens": 60
+      },
+      "cost": {
+        "amount": 0.004,
+        "currency": "USD",
+        "source": "reported"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "tool_calls_pending",
+      "output": null,
+      "failedAttempts": 0,
+      "iterations": 1,
+      "toolRounds": 0,
+      "toolCalls": 1,
+      "toolResults": [],
+      "errors": [],
+      "runId": "5e9a1d72-8c40-4b3f-a7d6-1f0e2c8b9a35",
+      "provider": "claude",
+      "model": "sonnet",
+      "startedAt": "2026-12-17T10:04:00.000Z",
+      "durationMs": 2210,
+      "usage": {
+        "inputTokens": 900,
+        "outputTokens": 150,
+        "cacheWriteTokens": 300
+      },
+      "cost": {
+        "amount": 0.0102,
+        "currency": "USD",
+        "source": "reported"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/response/v3",
+      "status": "budget_exceeded",
+      "output": null,
+      "failedAttempts": 0,
+      "iterations": 0,
+      "toolRounds": 0,
+      "toolCalls": 0,
+      "toolResults": [],
+      "errors": [
+        {
+          "code": "BUDGET_EXCEEDED",
+          "message": "Budget 'daily' (period 1d) refuses the run: maxRuns 20 is reached, the period holds 20 runs.",
+          "phase": "budget"
+        }
+      ],
+      "runId": "9b1c4d3e-2f5a-4c87-8e60-3a7d1b0f6c25",
+      "provider": "claude",
+      "model": "sonnet",
+      "startedAt": "2026-12-17T10:05:00.000Z",
+      "durationMs": 3,
+      "usage": {},
+      "cost": {
+        "amount": null,
+        "currency": null,
+        "source": "unknown"
+      }
+    }
+  ]
+}

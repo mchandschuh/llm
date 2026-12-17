@@ -39,6 +39,7 @@ export function printHelp(): number {
   console.log(`Every call, a failed one included, appends one run record (${runRecordSchemaPath}) to the run store, JSON lines under ~/.llm/runs by default; tag it with the repeatable --tag key=value.`);
   console.log(`Quality arrives after the run: llm feedback records a signal (${signalSchemaPath}) for the run ID a call returned, with a free-form dotted metric and a number; it prints the stored signal and exits 1 for an unknown run ID.`);
   console.log('llm itself records the deterministic signals llm.schema_valid (an output schema applies) and llm.parameters_valid (llm req and completeRequest) beside each run record.');
+  console.log('The member budgets of config.json limit runs, tokens and reported cost over a period (maxRuns, maxTokens, maxCostUsd) and refuse a run at or over a limit before the provider is called: status budget_exceeded, error BUDGET_EXCEEDED, exit 1; maxCallCostUsd is passed to the claude CLI as --max-budget-usd.');
   console.log(`\nMinimal request (${requestSchemaPath}):`);
   console.log('{');
   console.log('  "schema": "https://schemas.handschuh.dev/llm/request/v1",');
@@ -56,7 +57,7 @@ export function printHelp(): number {
   console.log('Every response also carries the run fields: runId, provider, model, startedAt, durationMs, usage (token counts summed over every provider call) and cost (provider-reported or unknown).');
   console.log(`\nSuccessful raw-text response (${responseSchemaPath}):`);
   console.log('{');
-  console.log('  "schema": "https://schemas.handschuh.dev/llm/response/v2",');
+  console.log('  "schema": "https://schemas.handschuh.dev/llm/response/v3",');
   console.log('  "status": "success",');
   console.log('  "output": {');
   console.log('    "$type": "string",');

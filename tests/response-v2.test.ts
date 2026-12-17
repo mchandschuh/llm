@@ -17,6 +17,7 @@ const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const V1_ID = 'https://schemas.handschuh.dev/llm/response/v1';
 const V2_ID = 'https://schemas.handschuh.dev/llm/response/v2';
+const V3_ID = 'https://schemas.handschuh.dev/llm/response/v3';
 const FAKE = fileURLToPath(new URL('./fixtures/fake-claude.mjs', import.meta.url));
 const UNKNOWN_COST = { amount: null, currency: null, source: 'unknown' };
 const RUN_FIELDS = ['runId', 'provider', 'model', 'startedAt', 'durationMs', 'usage', 'cost'] as const;
@@ -37,6 +38,7 @@ async function compiled(path: string): Promise<{ readonly schema: Record<string,
 }
 
 const v2 = await compiled('schemas/response/v2/response.schema.json').catch(() => undefined);
+const v3 = await compiled('schemas/response/v3/response.schema.json').catch(() => undefined);
 
 /** The response/v2 validator, or a failing one while the schema file does not exist. */
 function validatesV2(value: unknown): boolean {
@@ -45,6 +47,11 @@ function validatesV2(value: unknown): boolean {
 
 function assertV2(value: unknown, label = 'response'): void {
   assert.equal(validatesV2(value), true, `${label} must validate against response/v2: ${JSON.stringify(v2?.validate.errors ?? 'schemas/response/v2 is missing')}`);
+}
+
+/** The response/v3 validator, the contract in force: every response that complete, chat and the CLI return validates against it. */
+function assertV3(value: unknown, label = 'response'): void {
+  assert.equal(v3 !== undefined && v3.validate(value) === true, true, `${label} must validate against response/v3: ${JSON.stringify(v3?.validate.errors ?? 'schemas/response/v3 is missing')}`);
 }
 
 function runFieldsOf(response: unknown): Record<string, unknown> {
@@ -198,7 +205,7 @@ test('WI-0031-10000000_TC-SCHEMA-ACCEPTS response/v2 accepts its examples and re
   assertV2({ ...validResponse(), usage: {}, cost: UNKNOWN_COST }, 'an unknown-cost response with empty usage');
   assertV2({ ...validResponse(), provider: null, model: null }, 'a response without provider and model');
 
-  assert.equal(RESPONSE_SCHEMA, V2_ID);
+  assert.equal(RESPONSE_SCHEMA, V3_ID);
   assert.equal(v2.schema.$id, V2_ID);
   assert.equal(v2.schema.properties.schema.const, V2_ID);
   assert.equal(v1.schema.$id, V1_ID);
@@ -246,7 +253,7 @@ test('WI-0031-10000000_TC-COMPLETE-RUN-FIELDS complete returns runId, provider, 
   const [ordinary, tool] = measured;
   for (const { response, before, after, elapsed } of measured) {
     assert.equal(response.status, 'success');
-    assertV2(response);
+    assertV3(response);
     assert.equal(typeof response.runId, 'string');
     assert.ok(response.runId.length > 0);
     assert.equal(response.provider, 'claude');
@@ -260,7 +267,7 @@ test('WI-0031-10000000_TC-COMPLETE-RUN-FIELDS complete returns runId, provider, 
   assert.notEqual(ordinary!.response.runId, tool!.response.runId);
 
   const silent = await complete(ordinaryRequest(), { provider: new ScriptedProvider([{ result: reply('ok') }]) }) as unknown as Record<string, any>;
-  assertV2(silent);
+  assertV3(silent);
   assert.equal(silent.model, 'sonnet');
   assert.equal(silent.provider, 'claude');
 });
@@ -282,7 +289,7 @@ test('WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS every failure outcome of c
   const runIds = new Set<string>();
   for (const [status, response, hasProvider] of outcomes) {
     assert.equal(response.status, status);
-    assertV2(response, status);
+    assertV3(response, status);
     assert.ok(typeof response.runId === 'string' && response.runId.length > 0, `${status} needs a runId`);
     runIds.add(response.runId);
     assert.ok(!Number.isNaN(Date.parse(response.startedAt)));
@@ -309,7 +316,7 @@ test('WI-0031-10000000_TC-USAGE-COST-SUMMED usage and cost are summed over a fai
   }) as unknown as Record<string, any>;
   assert.equal(ordinary.status, 'success');
   assert.equal(ordinary.failedAttempts, 1);
-  assertV2(ordinary);
+  assertV3(ordinary);
   assert.deepEqual(ordinary.usage, { inputTokens: 34, outputTokens: 5, cacheReadTokens: 5 });
   assert.deepEqual(ordinary.cost, { amount: 0.875, currency: 'USD', source: 'reported' });
 
@@ -324,7 +331,7 @@ test('WI-0031-10000000_TC-USAGE-COST-SUMMED usage and cost are summed over a fai
   }) as unknown as Record<string, any>;
   assert.equal(tool.status, 'success');
   assert.equal(tool.toolCalls, 1);
-  assertV2(tool);
+  assertV3(tool);
   assert.deepEqual(tool.usage, { inputTokens: 14, outputTokens: 2, cacheWriteTokens: 4 });
   assert.deepEqual(tool.cost, { amount: 0.25, currency: 'USD', source: 'reported' });
 });
@@ -346,7 +353,7 @@ test('WI-0031-10000000_TC-COST-UNKNOWN cost is unknown when any provider call re
   for (const [label, response, usage] of cases) {
     assert.equal(response.status, 'success', label);
     assert.deepEqual(response.errors, [], label);
-    assertV2(response, label);
+    assertV3(response, label);
     assert.deepEqual(response.usage, usage, `${label} usage`);
     assert.deepEqual(response.cost, UNKNOWN_COST, `${label} cost`);
   }
@@ -362,7 +369,7 @@ test('WI-0031-10000000_TC-COST-UNKNOWN cost is unknown when any provider call re
     const response = await run([{ result: reply('{"ok":true}', report) }]);
     assert.equal(response.status, 'success', label);
     assert.deepEqual(response.errors, [], label);
-    assertV2(response, label);
+    assertV3(response, label);
     assert.deepEqual(response.usage, usage, `${label} usage`);
     assert.deepEqual(response.cost, UNKNOWN_COST, `${label} cost`);
     assert.equal(response.model, 'sonnet', `${label} model`);
@@ -370,7 +377,7 @@ test('WI-0031-10000000_TC-COST-UNKNOWN cost is unknown when any provider call re
   const noCall = new ScriptedProvider([{ result: reply('unused') }]);
   const invalid = await complete({ ...ordinaryRequest(), unexpected: true }, { provider: noCall }) as unknown as Record<string, any>;
   assert.equal(invalid.status, 'input_invalid');
-  assertV2(invalid);
+  assertV3(invalid);
   assert.deepEqual(invalid.usage, {});
   assert.deepEqual(invalid.cost, UNKNOWN_COST);
   assert.equal(noCall.calls.length, 0);
@@ -387,7 +394,7 @@ test('WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT the claude provider reads usage
     assert.deepEqual(direct, { content: 'hello', toolCalls: [], decision: 'stop', report: EXPECTED_CLAUDE_REPORT });
     const response = await complete(ordinaryRequest(), {}) as unknown as Record<string, any>;
     assert.equal(response.status, 'success');
-    assertV2(response);
+    assertV3(response);
     assert.deepEqual(response.usage, EXPECTED_CLAUDE_REPORT.usage);
     assert.deepEqual(response.cost, { amount: 0.0123, currency: 'USD', source: 'reported' });
     assert.equal(response.model, 'claude-sonnet-test-1');
@@ -563,7 +570,7 @@ test('WI-0031-10000000_TC-CHAT-TURN-RUN-IDS every chat turn, a blocked turn incl
   assert.equal(blocked.blocked, true);
   const turns = [first, second, blocked, third];
   for (const turn of turns) {
-    assertV2(turn.response, 'a chat turn response');
+    assertV3(turn.response, 'a chat turn response');
     assert.ok(turn.response.runId.length > 0);
   }
   assert.equal(new Set(turns.map((turn) => turn.response.runId)).size, 4);
@@ -634,7 +641,7 @@ test('WI-0031-10000000_TC-CLI-FULL-OUTPUT --format=full of llm -p, llm -c and ll
       const output = await runCli([...args, '--format=full']);
       assert.equal(output.exitCode, 0, `${label}: ${output.stderr}`);
       const document = JSON.parse(output.stdout) as Record<string, any>;
-      assertV2(document, `${label} output`);
+      assertV3(document, `${label} output`);
       assert.equal(document.status, 'success');
       assert.ok(document.runId.length > 0);
       assert.deepEqual(document.usage, EXPECTED_CLAUDE_REPORT.usage, `${label} usage`);
@@ -679,7 +686,7 @@ test('WI-0031-10000000_TC-DOCUMENTATION README.md, SKILL.md, the completeRequest
   assert.ok(skill!.includes('schemas/response/v2/response.schema.json'));
   for (const term of [...RUN_FIELDS, 'reported', 'unknown', 'total_cost_usd', 'price table']) assert.ok(skill!.includes(term), `SKILL.md must mention ${term}`);
   const skillLines = skill!.split('\n').map((line) => line.trim());
-  assert.ok(skillLines.includes(`"schema": "${V2_ID}",`), 'the SKILL.md response example must name response/v2');
+  assert.ok(skillLines.includes(`"schema": "${V3_ID}",`), 'the SKILL.md response example must name response/v3');
   assert.equal(skillLines.includes(`"schema": "${V1_ID}",`), false, 'SKILL.md must not keep a response/v1 example');
   const library = skill!.slice(skill!.indexOf('Node.js library usage'));
   const entry = library.replace(/\s+/gu, ' ').match(/`completeRequest[^`]*`[^.]*\./u);
@@ -695,7 +702,7 @@ test('WI-0031-10000000_TC-DOCUMENTATION README.md, SKILL.md, the completeRequest
     console.log = originalLog;
   }
   const help = lines.join('\n');
-  assert.ok(help.includes('schemas/response/v2/response.schema.json'));
+  assert.ok(help.includes('schemas/response/v3/response.schema.json'));
   assert.equal(help.includes('response/v1'), false);
 
   assert.equal(requestsReadme!.split('\n').some((line) => line.includes('completeRequest(options: CompleteRequestOptions): Promise<ProviderCompletionResponse>')), false);

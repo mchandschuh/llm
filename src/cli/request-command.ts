@@ -1,6 +1,6 @@
 import { completeRequest, resolveRequestVariant } from '../request.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
-import { boundedMessage } from '../errors.js';
+import { boundedMessage, LlmFailure } from '../errors.js';
 import { ParameterValidationFailure, parameterIssueMessage } from '../request-parameter-validation.js';
 import type { RunStore } from '../run-store.js';
 import { RESPONSE_SCHEMA, type CompleteRequestResult, type LlmResponse, type LlmProvider, type RunFields } from '../types.js';
@@ -28,7 +28,7 @@ export interface RequestCommandOptions {
   readonly writeError?: OutputWriter;
 }
 
-/** The response/v2 envelope of one completeRequest call, with the run fields and the errors completeRequest returned. */
+/** The response/v3 envelope of one completeRequest call, with the run fields and the errors completeRequest returned. */
 function responseFromProvider(result: CompleteRequestResult): LlmResponse {
   const { runId, provider, model, startedAt, durationMs, usage, cost }: RunFields = result;
   return {
@@ -71,7 +71,9 @@ export async function runRequestCommand(options: RequestCommandOptions): Promise
     const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider, tags: options.tags, runStore: options.runStore });
     return printResponse(responseFromProvider(result), options.format ?? 'raw', result.content ?? '', options.write, writeError);
   } catch (error) {
-    writeError(`${JSON.stringify({ status: 'configuration_error', errors: errorEntries(error) })}\n`);
+    // A refusal by a budget is its own outcome; every other failure is reported as a configuration error.
+    const status = error instanceof LlmFailure && error.code === 'BUDGET_EXCEEDED' ? 'budget_exceeded' : 'configuration_error';
+    writeError(`${JSON.stringify({ status, errors: errorEntries(error) })}\n`);
     return 1;
   }
 }
@@ -88,5 +90,6 @@ function errorEntries(error: unknown): readonly Record<string, string>[] {
     }));
   }
   const message = boundedMessage(error instanceof Error ? error.message : 'The llm req command could not be completed.');
+  if (error instanceof LlmFailure && error.code === 'BUDGET_EXCEEDED') return [{ code: error.code, phase: error.phase, message }];
   return [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message }];
 }

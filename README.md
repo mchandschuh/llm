@@ -64,15 +64,18 @@ llm <prompt> [--format=full|raw]  # continue the active LLM_CHAT_ID session
 ```
 
 Successful completions use `raw` by default. `--format=raw` prints exactly the
-model's completion text; `--format=full` prints the versioned response/v2
-envelope (`schemas/response/v2/response.schema.json`) with status, output,
+model's completion text; `--format=full` prints the versioned response/v3
+envelope (`schemas/response/v3/response.schema.json`) with status, output,
 counters, errors, and the run fields: `runId`, `provider`, `model`, `startedAt`,
 `durationMs`, `usage` (input, output, cache-read, and cache-write tokens summed
 over every provider call of the run), and `cost` (only what the provider
 reports, `reported` or `unknown`; there is no price table). Both formats print
 errors as JSON, so error output is always deserializable. The legacy `--json`
-selector is not supported. response/v1 stays in `schemas/response/v1/` for
-history; nothing emits it any more.
+selector is not supported. response/v1 and response/v2 stay in
+`schemas/response/v1/` and `schemas/response/v2/` for history; nothing emits
+them any more. response/v3 keeps every response/v2 member and adds the status
+`budget_exceeded`, the error code `BUDGET_EXCEEDED` and the error phase
+`budget` (see "Budgets").
 
 `-p/--prompt` performs exactly one completion. It never reads, writes, resumes,
 or depends on chat-session state or `LLM_CHAT_ID`, so it can be interspersed
@@ -257,7 +260,7 @@ console.log(result.content);
 
 `completeRequest` returns the provider result (`content`, `toolCalls`, `decision`)
 together with the run fields of the call: a new `runId`, `provider`, `model`,
-`startedAt`, `durationMs`, `usage`, and `cost`, as in a response/v2 envelope. A
+`startedAt`, `durationMs`, `usage`, and `cost`, as in a response/v3 envelope. A
 call that fails still rejects with its error and returns no run fields.
 
 [`requests/README.md`](requests/README.md) is the authoritative contract for
@@ -498,11 +501,11 @@ which adds `content`, see "Data policies") and holds:
 
 | Group | Members |
 | --- | --- |
-| Identity | `runId` (the `runId` of the response/v2 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle with a variants file), `parentRunId` and `evaluationId` |
+| Identity | `runId` (the `runId` of the response/v3 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
-| Usage and cost | `usage` and `cost` as in response/v2, with the `reported` or `unknown` cost source |
-| Outcome | `status` (the response/v2 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
+| Usage and cost | `usage` and `cost` as in response/v3, with the `reported` or `unknown` cost source |
+| Outcome | `status` (the response/v3 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
 
 Without a data policy a record holds digests and never content: no parameter
 value, prompt, message, file content, output or credential; only a request's
@@ -791,7 +794,7 @@ appended between the read and the rewrite of a day file can be lost.
 
 Quality is often known only after the run, and by someone else. A quality
 signal is one number about one run, attached by the run ID that `llm` returned
-(`runId` of the response/v2 envelope, the `runId` of the run record). A signal
+(`runId` of the response/v3 envelope, the `runId` of the run record). A signal
 conforms to
 [`schemas/signal/v1/signal.schema.json`](schemas/signal/v1/signal.schema.json)
 and holds `schema`, `runId`, `metric`, `value`, `source`, `recordedAt` and the
@@ -1104,6 +1107,87 @@ The module also exports the types `ScriptedResponse`, `ScriptFunction`,
 `ProviderScript` and `ScriptedProvider`. The runnable sample
 [`samples/scripted-provider.mjs`](samples/scripted-provider.mjs) is run by
 `tests/samples.test.ts`.
+
+## Budgets
+
+Budgets limit spend by refusing a run before the provider is called. They are
+declared in the member `budgets` of `config.json`, which is read from
+`<working directory>/.config`, then `~/.llm`, then the directory `LLM_CONFIG`
+names, like the `runStore` member; the layers merge member by member, each
+later layer winning, so a later layer can change one limit of a budget declared
+in an earlier one. `budgets` is an object whose members are named budgets:
+
+```json
+{
+  "budgets": {
+    "daily": { "period": "1d", "maxRuns": 200, "maxTokens": 2000000, "maxCostUsd": 5 },
+    "summaries": { "request": "summarize", "period": "1h", "maxRuns": 20 },
+    "cap": { "maxCallCostUsd": 0.5 }
+  }
+}
+```
+
+A budget without `request` is global and applies to every run: `complete`, every
+chat turn, `completeRequest` and all the CLI completion commands. A budget with
+`request` applies only to `completeRequest` calls for that request name, so to
+`llm req` and `llm summarize` (request `summarize`), and counts only the runs
+of that request. Its members are:
+
+| Member | Value |
+| --- | --- |
+| `request` | A non-empty request name. |
+| `period` | A positive integer followed by `h` (hours) or `d` (days), such as `1h`, `1d` or `30d`; the period ends now. Required with `maxRuns`, `maxTokens` or `maxCostUsd`. |
+| `maxRuns` | The most runs in the period, a non-negative integer. |
+| `maxTokens` | The most tokens in the period, a non-negative integer: the sum of `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens`. |
+| `maxCostUsd` | The most cost in the period, a non-negative number of US dollars: the sum of the provider-reported USD costs. |
+| `maxCallCostUsd` | The most one provider call may cost, a positive number of US dollars (see below). |
+
+A budget sets at least one of the four limits and no other member. Without a
+`budgets` member there are no budgets. A `budgets` value that breaks these
+rules, or a `config.json` that cannot be read, makes the call fail before the
+provider is validated or called: `complete` and chat turns return status
+`configuration_error` with one `CONFIGURATION_INVALID` error that names
+`budgets`, and `completeRequest` rejects with that code.
+
+Before a run validates or calls the provider, the spend of each budget that
+applies is computed from the run store the call appends its record to (the
+`runStore` option, otherwise the configured store; see "The run store") over
+the valid records whose `startedAt` lies in the period ending now. A refused
+run (status `budget_exceeded`) is not counted. The run is refused when the runs
+reach `maxRuns`, the tokens reach `maxTokens` or the cost reaches `maxCostUsd`
+(spend at or over the limit, so `maxRuns` 0 refuses every run).
+Runs of unknown cost count toward run and token limits only.
+A cost is added only when the provider reported it in USD; llm estimates no
+cost from tokens. The store is
+read only when a budget with `maxRuns`, `maxTokens` or `maxCostUsd` applies, and
+a store that does not exist yet holds no runs. A store that cannot be resolved
+or read stops such a call before the provider (`CONFIGURATION_INVALID` or
+`SOURCE_RESOLUTION_FAILED`), because the budget cannot be checked. Nothing locks
+the store or reserves spend, so two processes that check a budget at the same
+time may both start their runs.
+
+A refused run makes no provider call. `complete` and chat turns return a
+response/v3 with status `budget_exceeded`, `output` null and one
+`BUDGET_EXCEEDED` error of phase `budget` whose message names the budget, its
+period, the limit and the current spend; `completeRequest` rejects with an
+`LlmFailure` of code `BUDGET_EXCEEDED` and that message. `llm <request.json>`,
+`llm -p`, `llm -c` and `llm <prompt>` print the response on stderr and exit 1,
+as they print every non-success response; `llm req` and `llm summarize` print
+`{ "status": "budget_exceeded", "errors": [ { "code": "BUDGET_EXCEEDED", "phase": "budget", "message": "..." } ] }`
+on stderr, print nothing on stdout and exit 1. The refusal is itself recorded
+with status `budget_exceeded` and `errorCodes` `["BUDGET_EXCEEDED"]`.
+
+`maxCallCostUsd` caps each provider call of the runs the budget applies to,
+where the provider has a mechanism for it. The claude provider passes it to the
+claude CLI as `--max-budget-usd` (the smallest value of the budgets that apply),
+and passes no such argument without a `maxCallCostUsd`; what the claude CLI does
+when a call reaches the cap is its own behavior. No other provider has such a
+mechanism, so the openrouter provider sends nothing for it. A budget with only
+`maxCallCostUsd` needs no `period` and never refuses a run.
+
+`npm test` keeps the budgets of the developer's configuration out of the test
+processes through `tests/support/budget-guard.ts`, which gives them a new empty
+home and removes `LLM_CONFIG`.
 
 ## Library API
 

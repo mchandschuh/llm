@@ -471,27 +471,27 @@ test('exposes the normalized completion service through ILlmProvider', async () 
 test('unified complete dispatches v1 and toolCapable requests to matching response schemas', async () => {
   const v1 = await complete({ schema, task: 'task', systemPrompt: 'system' }, { provider: new SequenceProvider(['ok']) });
   const toolCapable = await complete(toolRequest(), { provider: new ToolSequenceProvider([JSON.stringify({ content: '{"ok":true}', toolCalls: [] })]) });
-  assert.equal(v1.schema, 'https://schemas.handschuh.dev/llm/response/v2');
-  assert.equal(toolCapable.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(v1.schema, 'https://schemas.handschuh.dev/llm/response/v3');
+  assert.equal(toolCapable.schema, 'https://schemas.handschuh.dev/llm/response/v3');
   assert.equal(toolCapable.status, 'success');
 });
 
 test('unified complete routes malformed known toolCapable requests to response/toolCapable', async () => {
   const result = await complete({ schema: toolSchema, task: '', systemPrompt: 'system' }, { provider: new ToolSequenceProvider([]) });
-  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v3');
   assert.equal(result.status, 'input_invalid');
 });
 
 test('unified complete rejects an unknown request schema without mislabeling it as toolCapable', async () => {
   const result = await complete({ schema: 'https://schemas.handschuh.dev/llm/request/v9', task: 'task', systemPrompt: 'system' } as never, { provider: new SequenceProvider(['ok']) });
-  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v3');
   assert.equal(result.status, 'input_invalid');
 });
 
 test('reports v1 and toolCapable request-schema violations before provider invocation', async () => {
   const v1Provider = new SequenceProvider(['ok']);
   const v1 = await complete({ ...request(), extra: true }, { provider: v1Provider });
-  assert.equal(v1.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(v1.schema, 'https://schemas.handschuh.dev/llm/response/v3');
   assert.equal(v1.status, 'input_invalid');
   assert.equal(v1.errors[0]?.code, 'REQUEST_INVALID');
   assert.match(v1.errors[0]?.message ?? '', /additional properties/u);
@@ -499,7 +499,7 @@ test('reports v1 and toolCapable request-schema violations before provider invoc
 
   const toolCapableProvider = new ToolSequenceProvider([]);
   const toolCapable = await complete(toolRequest({ extra: true }), { provider: toolCapableProvider });
-  assert.equal(toolCapable.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(toolCapable.schema, 'https://schemas.handschuh.dev/llm/response/v3');
   assert.equal(toolCapable.status, 'input_invalid');
   assert.equal(toolCapable.errors[0]?.code, 'REQUEST_INVALID');
   assert.match(toolCapable.errors[0]?.message ?? '', /additional properties/u);
@@ -509,7 +509,7 @@ test('reports v1 and toolCapable request-schema violations before provider invoc
 test('ILlmProvider accepts a toolCapable request and returns response/toolCapable', async () => {
   const service: ILlmProvider = { complete };
   const result = await service.complete(toolRequest(), { provider: new ToolSequenceProvider([JSON.stringify({ content: '{"ok":true}', toolCalls: [] })]) });
-  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v2');
+  assert.equal(result.schema, 'https://schemas.handschuh.dev/llm/response/v3');
 });
 
 test('ILlmProvider performs bounded output-schema correction iterations', async () => {
@@ -925,7 +925,7 @@ test('help documents minimal request and response contracts', async () => {
   }
   const text = output.join('\n');
   assert.match(text, /Minimal request \(.*\/schemas\/request\/v1\/request\.schema\.json\)/);
-  assert.match(text, /Successful raw-text response \(.*\/schemas\/response\/v2\/response\.schema\.json\)/);
+  assert.match(text, /Successful raw-text response \(.*\/schemas\/response\/v3\/response\.schema\.json\)/);
   assert.match(text, /"schema": "https:\/\/schemas\.handschuh\.dev\/llm\/request\/v1"/);
   assert.match(text, /"task": \{ "operation": "summarize"/);
   assert.match(text, /"status": "success"/);
