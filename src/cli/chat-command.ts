@@ -85,6 +85,7 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
         return 1;
       }
       if (isAgentSession(persisted)) {
+        await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
         writeError(configurationErrorLine(`LLM_CHAT_ID=${chatId} names an agent session, which llm <prompt> cannot continue. Continue it with llm agent --continue <prompt>.`));
         return 1;
       }

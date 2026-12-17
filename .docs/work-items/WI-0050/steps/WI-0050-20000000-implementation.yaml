@@ -259,7 +259,7 @@ task:
         type: production-code
         objectiveRefs:
         - WI-0050-20000000_OBJ-005
-        summary: "src/cli/chat-command.ts: llm <prompt> refuses a continuation whose session is an agent session (exit 1, configuration_error whose message names `llm agent --continue`, before any provider call, nothing saved); newChatId and configurationErrorLine are exported for the agent command; llm -c and the chat continuation are otherwise unchanged."
+        summary: "src/cli/chat-command.ts: llm <prompt> refuses a continuation whose session is an agent session (exit 1, configuration_error whose message names `llm agent --continue`, before any provider call, nothing saved); newChatId and configurationErrorLine are exported for the agent command; llm -c and the chat continuation are otherwise unchanged. Round 2 (review finding WI-0050-90000000_FIND-002): the refusal first appends the run record of a failure before the turn, `await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID')`, as the other failures of the function do, because WI-0033_REQ_008 requires every `llm <prompt>` invocation that passes argument parsing to append one run record. TC-KIND-MISMATCH, the work item's own marked test, now runs the `llm <prompt>` refusal against a jsonl run store in a temporary directory (LLM_RUN_STORE and LLM_RUN_STORE_ROOT set for that one call and restored) and asserts exactly one record with status configuration_error and errorCodes [CONFIGURATION_INVALID]; it imports RunStoreFactory from src/run-store.js."
         paths:
         - src/cli/chat-command.ts
       - id: WI-0050-20000000_CHANGE-006
@@ -374,6 +374,13 @@ task:
         command: npx tsx --import ./tests/support/claude-guard.ts --test tests/agent-session.test.ts
         status: passed
         result: "10 tests, 10 passed, 0 failed, about 1.7 s."
+      - id: WI-0050-20000000_EXEC-ROUND2
+        type: cli-audit
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-KIND-MISMATCH
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/agent-session.test.ts
+        status: passed
+        result: "Round 2 fail-without-change proof (output in .claude/.scratch/WI-0050/implementer-proof-find002-without.txt): with the extended TC-KIND-MISMATCH and the one-line failBeforeTurn call removed from src/cli/chat-command.ts, the test fails (AssertionError, actual run records [] instead of one configuration_error record); with the call restored the file passes (10 of 10)."
       - id: WI-0050-20000000_EXEC-GATES
         type: cli-audit
         testCaseRefs:
@@ -381,7 +388,7 @@ task:
         status: passed
         target: The WI-0050 context branch after the final edit of source, tests, schema and documents, each gate through STATE gate-run
         command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0050/implementer-guard.log npm test; git diff --name-only master...HEAD; git diff master...HEAD -- tests/; sdlc work-item validate --work-item WI-0050 --json"
-        result: "Run after the final edit of source, tests, schema and documents through STATE gate-run (output in .claude/.scratch/WI-0050/implementer-final-gate-0.txt to implementer-final-gate-3.txt): [ -L node_modules ] || npm ci (exit 0), npm run typecheck (exit 0), npm run build (exit 0) and npm test with FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0050/implementer-guard.log (exit 0): 284 tests, 284 passed, 0 failed, 0 skipped (274 existing plus the 10 new). The guard log file does not exist after the run, which means the guard recorded no claude invocation. After the commit, `git diff --name-only master...HEAD` lists only the implementation task's ownedPaths, the strategy record and paths under .docs/work-items/WI-0050/, and `git diff master...HEAD -- tests/` shows only the new file tests/agent-session.test.ts, so no assertion of an existing test changed. STATE validate, sdlc work-item validate, sdlc hook precommit testCase and sdlc work-item trace are reported in the commit message and the final report."
+        result: "Run after the final edit of source, tests, schema and documents through STATE gate-run (output in .claude/.scratch/WI-0050/implementer-final-gate-0.txt to implementer-final-gate-3.txt): [ -L node_modules ] || npm ci (exit 0), npm run typecheck (exit 0), npm run build (exit 0) and npm test with FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0050/implementer-guard.log (exit 0): 284 tests, 284 passed, 0 failed, 0 skipped (274 existing plus the 10 new) at the first round; round 2, after the FIND-002 fix and the rebase onto the primary branch (output in .claude/.scratch/WI-0050/implementer-r2-gate-0.txt to implementer-r2-gate-3.txt, each through STATE gate-run, all exit 0): 302 tests, 302 passed, 0 failed, 0 skipped. The guard log file does not exist after the run, which means the guard recorded no claude invocation. After the commit, `git diff --name-only master...HEAD` lists only the implementation task's ownedPaths, the strategy record and paths under .docs/work-items/WI-0050/, and `git diff master...HEAD -- tests/` shows only the new file tests/agent-session.test.ts, so no assertion of an existing test changed. STATE validate, sdlc work-item validate, sdlc hook precommit testCase and sdlc work-item trace are reported in the commit message and the final report."
     limitations:
     - "PersistedAgentSession, PersistedSession, AgentSessionToPersist and isAgentSession are not exported from src/index.ts (non-goal no-further-session-features), while the exported ChatSessionStore.load now returns the union PersistedSession and save accepts either kind: a visible type change in an experimental export. PersistedChatSession and ChatSessionToPersist keep their shape."
     - "The first prompt P1 is the `task` of the stored request and is passed to `complete` as a string task, so it goes through resolveSource of src/source.ts, as WI-0047 records: on `--continue` a first prompt that names a file resolves relative to the current directory of the continuing process, not of the start. src/complete.ts and src/source.ts cannot change in this item."

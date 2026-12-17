@@ -8,6 +8,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import { main } from '../src/cli.js';
 import { ChatSessionStoreFactory, isAgentSession } from '../src/chat-session-store.js';
+import { RunStoreFactory } from '../src/run-store.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -144,6 +145,11 @@ async function run(args: readonly string[], cwd: string, store: string, chatId?:
       else process.env[key] = value;
     }
   }
+}
+
+/** The jsonl run store at `root`. */
+function runStoreAt(root: string) {
+  return RunStoreFactory.createRunStore({ type: 'jsonl', rootDirectory: root });
 }
 
 /** The chat ID of the one `export LLM_CHAT_ID="<id>"` line a handoff prints. */
@@ -453,7 +459,23 @@ test('WI-0050-10000000_TC-KIND-MISMATCH a chat session is not continued as an ag
       const asAgentError = JSON.parse(asAgent.stderr) as { status: string; errors: { message: string }[] };
       assert.equal(asAgentError.status, 'configuration_error');
       assert.ok(asAgentError.errors[0]!.message.includes('llm <prompt>'), asAgentError.errors[0]!.message);
-      const asChat = await run(['Go on.'], base, store, agentSession);
+      // The refusal is a failure before the turn, so WI-0033_REQ_008 requires it to append one run record of its own.
+      const runsRoot = join(base, 'runs');
+      const previousRunStore = { LLM_RUN_STORE: process.env.LLM_RUN_STORE, LLM_RUN_STORE_ROOT: process.env.LLM_RUN_STORE_ROOT };
+      process.env.LLM_RUN_STORE = 'jsonl';
+      process.env.LLM_RUN_STORE_ROOT = runsRoot;
+      let asChat: Captured;
+      try {
+        asChat = await run(['Go on.'], base, store, agentSession);
+      } finally {
+        for (const [key, value] of Object.entries(previousRunStore)) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+      const records: { status: string; errorCodes: string[] }[] = [];
+      for await (const entry of runStoreAt(runsRoot).iterate()) records.push(entry.record as unknown as { status: string; errorCodes: string[] });
+      assert.deepEqual(records.map((record) => ({ status: record.status, errorCodes: record.errorCodes })), [{ status: 'configuration_error', errorCodes: ['CONFIGURATION_INVALID'] }]);
       assert.equal(asChat.exitCode, 1);
       assert.equal(asChat.stdout, '');
       const asChatError = JSON.parse(asChat.stderr) as { status: string; errors: { message: string }[] };
