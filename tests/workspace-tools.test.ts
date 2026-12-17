@@ -76,8 +76,8 @@ test('WI-0045-10000000_TC-DEFINITIONS createWorkspaceTools returns exactly the f
     assert.equal(index.createWorkspaceTools, module.createWorkspaceTools);
 
     const { tools, invoker } = module.createWorkspaceTools({ root });
-    assert.equal(tools.length, 4);
-    assert.deepEqual(tools.map((tool) => tool.name).sort(), ['edit_file', 'list_directory', 'read_file', 'write_file']);
+    assert.equal(tools.length, 5);
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), ['edit_file', 'list_directory', 'read_file', 'run_command', 'write_file']);
     assert.equal(typeof invoker.invoke, 'function');
     /** The required arguments of each tool with their JSON types. */
     const required: Record<string, Record<string, string>> = {
@@ -85,6 +85,7 @@ test('WI-0045-10000000_TC-DEFINITIONS createWorkspaceTools returns exactly the f
       write_file: { path: 'string', content: 'string' },
       list_directory: { path: 'string' },
       edit_file: { path: 'string', oldText: 'string', newText: 'string' },
+      run_command: { argv: 'array' },
     };
     for (const tool of tools) {
       assert.ok(tool.description.trim().length > 0, tool.name);

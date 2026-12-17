@@ -73,7 +73,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -161,4 +161,127 @@ task:
       - "Tests. Add tests/workspace-run-command.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0046-10000000_TC-DEFINITIONS, WI-0046-10000000_TC-RUN-RESULT, WI-0046-10000000_TC-INVALID-INPUT, WI-0046-10000000_TC-ALLOWLIST, WI-0046-10000000_TC-TIMEOUT, WI-0046-10000000_TC-DEFAULT-TIMEOUT, WI-0046-10000000_TC-OUTPUT-CAP, WI-0046-10000000_TC-DOCUMENTATION. The operational case WI-0046-10000000_TC-SCOPE-AND-GATES gets no marker. Run only local Node scripts and temporary executables, and end every process a test starts."
       - "Re-pin (WI-0046_REQ_001). The test marked WI-0045-10000000_TC-DEFINITIONS in tests/workspace-tools.test.ts expects four tools. Change only its expected values: the list and count of tool names become five with `run_command`, and an expectation that every definition requires `path` applies to the four file tools. Add no marker and change no title; name the re-pin in the result."
       - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0046-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: src/workspace-tools.ts offers run_command as a fifth tool, with the options allowCommands (default empty) and maxOutputBytes (default 65536). The command runs without a shell in the workspace root, only when argv[0] is strictly equal to an allowlist entry, with a 60000 ms default timeout that kills its process group, and with each output stream capped in bytes. README.md and SKILL.md describe it.
+      changes:
+      - id: WI-0046-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0046-20000000_OBJ-001
+        - WI-0046-20000000_OBJ-002
+        - WI-0046-20000000_OBJ-003
+        summary: 'In src/workspace-tools.ts added the run_command definition (argv, an array of strings with at least one item; timeoutMs, an integer from 1 to 2147483647), the options allowCommands and maxOutputBytes (checked when the tools are created) and the exported CommandResult type. The invoker checks argv and timeoutMs, then refuses an argv[0] that is not strictly equal to an allowlist entry, then spawns it with shell false, stdio ignore/pipe/pipe, the real workspace root as cwd and, on POSIX, its own process group. On timeout it kills the group and the child with SIGKILL and resolves once the child has exited, without waiting for the pipes. Otherwise it resolves on close. Each stream keeps at most maxOutputBytes + 1 bytes and is read to its end; a character cut at the cap is left out by the streaming decoder. A spawn error rejects with a message that names no path. A tool error is a rejected invoke.'
+        paths:
+        - src/workspace-tools.ts
+      - id: WI-0046-20000000_CHANGE-002
+        type: documentation
+        objectiveRefs:
+        - WI-0046-20000000_OBJ-004
+        summary: Extended the section "Workspace file tools" of README.md and of SKILL.md with run_command, argv without a shell, timeoutMs and its default 60000, allowCommands and its empty default, maxOutputBytes and its default 65536, the result properties, that a non-zero exit is a result, that only the working directory is the workspace root, and that a running command delays the calls after it on the same invoker. The text now says five tools.
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0046-20000000_CHANGE-003
+        type: test-code
+        objectiveRefs:
+        - WI-0046-20000000_OBJ-001
+        - WI-0046-20000000_OBJ-002
+        - WI-0046-20000000_OBJ-003
+        - WI-0046-20000000_OBJ-004
+        summary: Added tests/workspace-run-command.test.ts with one marked test per executable case (8), on temporary workspaces and local Node scripts only.
+        paths:
+        - tests/workspace-run-command.test.ts
+      - id: WI-0046-20000000_CHANGE-004
+        type: test-code
+        objectiveRefs:
+        - WI-0046-20000000_OBJ-001
+        summary: 'Re-pin of the test marked WI-0045-10000000_TC-DEFINITIONS in tests/workspace-tools.test.ts, expected values only: the count 4 became 5, run_command joined the expected sorted tool names, and run_command: { argv: ''array'' } joined the map of required arguments. No marker, title or other assertion changed. The map entry stands in for the plan''s wording that the expectation that every definition requires path applies to the four file tools: the test has no such assertion, it compares each definition with its own entry of the map.'
+        paths:
+        - tests/workspace-tools.test.ts
+      testImplementations:
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFINITIONS
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-DEFINITIONS createWorkspaceTools returns exactly five tool definitions, and run_command takes argv and an optional timeoutMs"
+        traceMarker: WI-0046-10000000_TC-DEFINITIONS
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-RUN-RESULT
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-RUN-RESULT run_command runs argv without a shell in the workspace root and returns exit code and output, also for a non-zero exit"
+        traceMarker: WI-0046-10000000_TC-RUN-RESULT
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-INVALID-INPUT
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-INVALID-INPUT invalid argv or timeoutMs and an allowed executable that cannot be started are tool errors"
+        traceMarker: WI-0046-10000000_TC-INVALID-INPUT
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-ALLOWLIST
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-ALLOWLIST only an argv[0] equal to an allowlist entry runs; anything else, and everything under the default empty allowlist, is refused and spawns nothing"
+        traceMarker: WI-0046-10000000_TC-ALLOWLIST
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-TIMEOUT
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-TIMEOUT a command running past timeoutMs is killed with its own processes, even when it ignores SIGTERM, and reports timedOut"
+        traceMarker: WI-0046-10000000_TC-TIMEOUT
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFAULT-TIMEOUT
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-DEFAULT-TIMEOUT without timeoutMs a command is killed after 60000 ms"
+        traceMarker: WI-0046-10000000_TC-DEFAULT-TIMEOUT
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-OUTPUT-CAP
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-OUTPUT-CAP stdout and stderr are each capped at maxOutputBytes bytes with truncated true, without stopping the command, and the default is 65536"
+        traceMarker: WI-0046-10000000_TC-OUTPUT-CAP
+      - testCaseRef: WI-0046-10000000#test-case/WI-0046-10000000_TC-DOCUMENTATION
+        path: tests/workspace-run-command.test.ts
+        selector: "WI-0046-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe run_command, its allowlist, timeout, output cap and result"
+        traceMarker: WI-0046-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0046-20000000_OBJ-001
+      - WI-0046-20000000_OBJ-002
+      - WI-0046-20000000_OBJ-003
+      - WI-0046-20000000_OBJ-004
+      tests:
+      - id: WI-0046-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFINITIONS
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-RUN-RESULT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-INVALID-INPUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-ALLOWLIST
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFAULT-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-OUTPUT-CAP
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/workspace-run-command.test.ts tests/workspace-tools.test.ts, with src/workspace-tools.ts restored to HEAD (output in .claude/.scratch/WI-0046/implementer-tests-without-change-2.txt; the first run, before the docs and the final test edit, is implementer-tests-without-change.txt)
+        status: passed
+        result: 'Fail-without-change proof on the unchanged source and the final tests: 25 tests, 17 passed, 8 failed. The 8 are TC-DEFINITIONS, TC-RUN-RESULT, TC-INVALID-INPUT, TC-ALLOWLIST, TC-TIMEOUT, TC-DEFAULT-TIMEOUT and TC-OUTPUT-CAP of this work item and the re-pinned WI-0045-10000000_TC-DEFINITIONS (four tools against the expected five). Most of them fail only with "run_command: unknown tool", which shows that the tool is absent, not that each behavior is right; TC-INVALID-INPUT fails on its closing positive call (a valid timeoutMs must run), because every refusal before it also happens when the tool is unknown. TC-DOCUMENTATION is not red in that run because the documents were already updated; in the first run, on the unchanged source and documents, it failed with "README.md names run_command" and TC-INVALID-INPUT passed, as it had no positive call yet. The 17 passing tests are the unchanged WI-0045 tests.'
+      - id: WI-0046-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFINITIONS
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-RUN-RESULT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-INVALID-INPUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-ALLOWLIST
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DEFAULT-TIMEOUT
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-OUTPUT-CAP
+          - WI-0046-10000000#test-case/WI-0046-10000000_TC-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/workspace-run-command.test.ts
+        status: passed
+        result: 8 tests, 8 passed, 0 failed, about 3.4 s; run three more times after the final edit with the same result (no flakiness seen), and no process of the tests was left running.
+      - id: WI-0046-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0046-10000000#test-case/WI-0046-10000000_TC-SCOPE-AND-GATES
+        status: passed
+        target: The WI-0046 context branch after the final edit of source, tests and documents, each gate through STATE gate-run
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0046/implementer-guard.log npm test; git diff --name-only master...HEAD; git diff master...HEAD -- tests/ src/cli.ts src/cli/; sdlc work-item validate --work-item WI-0046 --json'
+        result: 'Run after the final edit of source, tests and documents through STATE gate-run (output in .claude/.scratch/WI-0046/implementer-gate-0.txt to implementer-gate-3.txt): [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test each exited 0. npm test: 247 tests, 247 passed, 0 failed, 0 skipped. FAKE_CLAUDE_GUARD_LOG was set for npm test (a run of gate-run with the variable set printed it, so it reaches the command) and the log file does not exist, which means the guard recorded no claude invocation. The diff, checked after the commit with git diff --name-only master...HEAD, lists README.md, SKILL.md, src/workspace-tools.ts, tests/workspace-run-command.test.ts, tests/workspace-tools.test.ts and the records under .docs/work-items/WI-0046/; nothing under src/cli/ and not src/cli.ts. The only existing assertions changed are the three expected values of the re-pin in tests/workspace-tools.test.ts. STATE validate, sdlc work-item validate and sdlc hook precommit testCase are run before the commit and reported in the commit message.'
+    limitations:
+    - 'Deviations from the strategy text: TC-ALLOWLIST puts a link to the Node executable named node-under-test in a temporary directory at the front of PATH (restored in a finally) and uses it as the bare name and as ./node-under-test, so that it does not depend on a node on PATH; TC-TIMEOUT also asserts that the detached process is not killed, to show that a process that left the group is not tracked; the re-pin adds a run_command entry to the map, as CHANGE-004 says.'
+    - 'When the command exits by itself but a process it started (in its group or detached) still holds the output pipes, the call waits for them until the timeout, then resolves with timedOut true and the exit code the command had (not null), after killing the group. WI-0046_REQ_004_AC_001 states the null exit code for a command still running, so this case is outside it.'
+    - 'Output that is not valid UTF-8 decodes each bad byte to U+FFFD (three bytes), so a returned string can be longer than maxOutputBytes in bytes; truncated is still true exactly when the stream had more bytes than the cap. WI-0046_REQ_004_AC_002 limits the byte bound to UTF-8 output.'
+    - 'One invoker runs its calls one at a time, as WI-0045 made it, so a running command delays the later calls of the same invoker until it ends or times out. The abort signal of the invocation context is not used.'
+    - The timeout kills the process group on POSIX only; on Windows only the child is killed. Process-group behavior is tested on Linux only.
+    - 'The allowlist is the only restriction on the command, as the request asks: an allowed command inherits the environment and can reach any file or network the calling process can, and the arguments after argv[0] are not checked (non-goal no-further-sandboxing).'
+    - Evidence is local and provider-free, on Linux.

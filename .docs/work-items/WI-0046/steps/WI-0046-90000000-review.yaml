@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,80 @@ task:
         ref: .docs/work-items/WI-0046/steps/WI-0046-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: |-
+      Round 1 review of branch tip 5521d9e0c3c12b62e420a485a0613b770aaf9ce7 (merge base 19cb1e2, equal to the current master tip, so the branch is up to date and a single commit). Accepted: no high finding. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+      Gates reproduced through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` each exit 0 (npm test with FAKE_CLAUDE_GUARD_LOG set: 247 tests, 247 passed, 0 failed, 0 skipped; the guard log was not created, so no claude invocation; output in .claude/.scratch/WI-0046/reviewer-test-out.txt). `STATE validate --work-item WI-0046` reports valid. `sdlc work-item trace --work-item WI-0046 --json` exits 0 with valid true, 21 rows, 0 gaps and 0 unresolved references (.claude/.scratch/WI-0046/reviewer-trace.json). The operational case WI-0046-10000000_TC-SCOPE-AND-GATES is reproduced by those gates plus `git diff --name-only master...HEAD`, which lists README.md, SKILL.md, src/workspace-tools.ts, tests/workspace-run-command.test.ts, tests/workspace-tools.test.ts and the records under .docs/work-items/WI-0046/ (all inside the implementation task's ownedPaths), nothing under src/cli/ or src/cli.ts and no forbiddenFileWrites path. The only existing test change is the re-pin of WI-0045-10000000_TC-DEFINITIONS (count 4 to 5, run_command in the sorted names, a run_command entry in the required-arguments map; no marker or title change). `sdlc work-item merge-check` is not registered in this build ("Unknown arguments: work-item, workItem, merge-check"). `sdlc work-item amendments --work-item WI-0046` shows every WI-0046 requirement in force, and WI-0046_REQ_001 amends WI-0045_REQ_001 and WI-0045_REQ_001_AC_001 (WI-0045 complete) as declared, which the re-pin follows.
+      Mutation spot-checks on a copy outside the worktree: removing the process-group kill (`process.kill(-pid, SIGKILL)`) fails TC-TIMEOUT ("the command and its process group are gone"); by reasoning, removing the allowlist check lets the refused calls of TC-ALLOWLIST create the marker file, using a non-streaming decode makes the four U+00E9 case at maxOutputBytes 5 produce U+FFFD in TC-OUTPUT-CAP, and dropping the positive call of TC-INVALID-INPUT is what the implementer's recorded red run already shows. The copy's other 7 tests pass unmutated.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'src/workspace-tools.ts offers exactly five definitions (run_command: argv array of strings with at least one item, optional integer timeoutMs 1 to 2147483647) with or without allowCommands. runCommand validates argv and timeoutMs, then refuses any argv[0] that is not strictly in the allowlist Set (default empty) before spawn, so nothing is spawned for invalid or unlisted input; spawn runs with shell false, cwd the real workspace root, stdin ignored and, on POSIX, its own process group. A timeout (60000 default) kills the group and the child with SIGKILL and resolves once the child has exited, without waiting for the pipes, with timedOut true and exitCode null. Each stream keeps maxOutputBytes + 1 bytes and is read to its end, so a large writer is never blocked; the streaming decoder drops a cut character; truncated is exact; a non-zero exit is a result; a spawn error rejects. Each is proven by a marked test that fails under mutation.'
+      evidenceRefs:
+      - WI-0046-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0046-90000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'README.md and SKILL.md each describe run_command: argv without a shell, timeoutMs and 60000, allowCommands and its empty default, maxOutputBytes and 65536, the result shape, non-zero exit as a result, and that only the working directory is the workspace root, so an allowed command can reach outside it; the text says five tools. The diff stays in ownedPaths and outside every forbiddenFileWrites, the CLI is unchanged, the re-pin changes expected values only, tests use temporary directories under the system temp dir, end the processes they start and are guarded against any claude invocation, and the gates pass.'
+      evidenceRefs:
+      - WI-0046-20000000#result/implementation
+      findingRefs: []
+    findings:
+    - id: WI-0046-90000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. When the command exits by itself but a process it started still holds the output pipes, the call waits until the timeout (60000 ms by default) and then resolves with timedOut true and the exit code the command had, not null. This is disclosed in the implementation limitations and documented behavior; WI-0046_REQ_004_AC_001 states exitCode null for a command still running, so the case is outside the criterion, and the request asks for no more. Not pursued: a narrow edge, no requirement or non-goal is violated, and a change would be new behavior to plan with its consumer (WI-0047).'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0046_REQ_004_AC_001
+      evidenceRefs:
+      - WI-0046-20000000#result/implementation
+    - id: WI-0046-90000000_FIND-002
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. The strategy text says the TC-ALLOWLIST bare-name case uses `node`; the test links the Node executable as `node-under-test` in a temporary directory placed first on PATH (restored in a finally), the same bare-name behavior without depending on a node on PATH. Disclosed by the implementer as a deviation; the case still proves its pass criteria.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0046-10000000_TC-ALLOWLIST
+      evidenceRefs:
+      - WI-0046-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0046-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at 5521d9e changes README.md, SKILL.md, src/workspace-tools.ts, tests/workspace-run-command.test.ts, tests/workspace-tools.test.ts and the WI-0046 task records; nothing under src/cli/, src/cli.ts, src/types.ts, src/complete.ts, src/chat.ts, the providers or schemas/. Every changed path is in ownedPaths.'
+    - id: EVID-002
+      kind: validation
+      ref: WI-0046-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'Reproduced through STATE gate-run on the tip: [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test each exit 0; npm test 247 passed, 0 failed, no guard log. STATE validate --work-item WI-0046 is valid. sdlc work-item trace exits 0 with 21 rows and 0 gaps.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0046-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Removing the process-group kill from a copy of src/workspace-tools.ts outside the worktree fails TC-TIMEOUT; the other 7 tests of the file pass on the copy. The recorded fail-without-change proof (8 failing tests on the unchanged source) is consistent.'
+    limitations:
+    - All evidence is local and provider-free, on Linux; the live claude suite was not run.
+    - Process-group kill is implemented for POSIX only and tested on Linux only; nothing is claimed for Windows.
+    - Only one mutation was run; the others are by reasoning.
+    - sdlc work-item merge-check is not registered in this build.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and did not run the live claude suite.
+    executionReceipt:
+      executionId: WI-0046-90000000_EXEC-REVIEW-R1
+      status: succeeded
