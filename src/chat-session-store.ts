@@ -2,10 +2,18 @@ import { chmod, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import type { ValidateFunction } from 'ajv/dist/2020.js';
+import addFormatsModule from 'ajv-formats';
 import { boundedMessage, LlmFailure } from './errors.js';
 import type { LlmChatMessage, LlmRequest } from './types.js';
 
+const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
+
 export const CHAT_SESSION_SCHEMA = 'https://schemas.handschuh.dev/llm/chat-session/v1' as const;
+/** The schema of an agent session, a document of `llm agent -c`. @see schemas/chat-session/v2/chat-session.schema.json */
+export const AGENT_SESSION_SCHEMA = 'https://schemas.handschuh.dev/llm/chat-session/v2' as const;
 export const DEFAULT_CHAT_SESSION_STORE_TYPE = 'tempFile' as const;
 export const DEFAULT_CHAT_SESSION_ROOT = '/tmp/.llm/chat';
 const DEFAULT_PERSISTENT_CHAT_SESSION_ROOT = '.llm/chat';
@@ -23,6 +31,36 @@ export interface PersistedChatSession {
 
 export type ChatSessionToPersist = Omit<PersistedChatSession, 'schema' | 'updatedAt'>;
 
+/** The tools of `llm agent --tools`, as an agent session stores them. */
+export type AgentSessionToolName = 'read' | 'write' | 'list' | 'edit' | 'run';
+
+/** The settings of the run that started an agent session, reused by every continuation. */
+export interface AgentSessionSettings {
+  /** The absolute path of the workspace directory. */
+  readonly workspace: string;
+  readonly tools: readonly AgentSessionToolName[];
+  readonly allowCommands: readonly string[];
+}
+
+/** An agent session, a chat-session/v2 document. */
+export interface PersistedAgentSession {
+  readonly schema: typeof AGENT_SESSION_SCHEMA;
+  readonly chatId: string;
+  readonly request: LlmRequest;
+  readonly agent: AgentSessionSettings;
+  readonly history: readonly LlmChatMessage[];
+  readonly updatedAt: string;
+}
+
+export type AgentSessionToPersist = Omit<PersistedAgentSession, 'schema' | 'updatedAt'>;
+
+/** What the store loads: a chat session (chat-session/v1) or an agent session (chat-session/v2), told apart by `schema`. */
+export type PersistedSession = PersistedChatSession | PersistedAgentSession;
+
+export function isAgentSession(session: PersistedSession): session is PersistedAgentSession {
+  return session.schema === AGENT_SESSION_SCHEMA;
+}
+
 export interface ChatSessionTimeRange {
   /** Inclusive lower bound for the persisted session's updatedAt value. */
   readonly from?: Date;
@@ -31,8 +69,8 @@ export interface ChatSessionTimeRange {
 }
 
 export interface ChatSessionStore {
-  load(chatId: string): Promise<PersistedChatSession | undefined>;
-  save(session: ChatSessionToPersist): Promise<string>;
+  load(chatId: string): Promise<PersistedSession | undefined>;
+  save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<string>;
   query(timeRange?: ChatSessionTimeRange): Promise<readonly string[]>;
 }
 
@@ -111,6 +149,24 @@ function parsePersistedSession(value: unknown, expectedChatId: string): Persiste
   return value as unknown as PersistedChatSession;
 }
 
+const agentSessionSchemaPath = fileURLToPath(new URL('../schemas/chat-session/v2/chat-session.schema.json', import.meta.url));
+let agentSessionValidator: Promise<ValidateFunction> | undefined;
+
+/** chat-session/v2 compiled on first use, so that a library import reads no schema file. */
+function agentSessionValidation(): Promise<ValidateFunction> {
+  agentSessionValidator ??= (async () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    addFormats(ajv);
+    return ajv.compile(JSON.parse(await readFile(agentSessionSchemaPath, 'utf8')) as Record<string, unknown>);
+  })();
+  return agentSessionValidator;
+}
+
+async function isAgentSessionDocument(value: unknown, expectedChatId: string): Promise<boolean> {
+  const validate = await agentSessionValidation();
+  return validate(value) === true && isRecord(value) && value.chatId === expectedChatId && !Number.isNaN(Date.parse(value.updatedAt as string));
+}
+
 function validateTimeRange(timeRange: ChatSessionTimeRange | undefined): { readonly from?: number; readonly to?: number } {
   const from = timeRange?.from?.getTime();
   const to = timeRange?.to?.getTime();
@@ -129,7 +185,7 @@ function validateTimeRange(timeRange: ChatSessionTimeRange | undefined): { reado
 class FileBackedChatSessionStore implements ChatSessionStore {
   constructor(private readonly rootDirectory: string) {}
 
-  async load(chatId: string): Promise<PersistedChatSession | undefined> {
+  async load(chatId: string): Promise<PersistedSession | undefined> {
     const path = sessionPath(chatId, this.rootDirectory);
     let source: string;
     try {
@@ -142,25 +198,32 @@ class FileBackedChatSessionStore implements ChatSessionStore {
       throw new LlmFailure('REQUEST_INVALID', 'request', 'The persisted chat session exceeds the allowed size.');
     }
     try {
-      return parsePersistedSession(JSON.parse(source), validateChatId(chatId));
+      const document: unknown = JSON.parse(source);
+      if (isRecord(document) && document.schema === AGENT_SESSION_SCHEMA) {
+        if (!(await isAgentSessionDocument(document, validateChatId(chatId)))) {
+          throw new LlmFailure('REQUEST_INVALID', 'request', 'The persisted chat session is invalid or incompatible.');
+        }
+        return document as unknown as PersistedAgentSession;
+      }
+      return parsePersistedSession(document, validateChatId(chatId));
     } catch (error) {
       if (error instanceof LlmFailure) throw error;
       throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage('The persisted chat session is not valid JSON.'));
     }
   }
 
-  async save(session: ChatSessionToPersist): Promise<string> {
+  async save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<string> {
     const path = sessionPath(session.chatId, this.rootDirectory);
     const root = dirname(path);
     await mkdir(root, { recursive: true, mode: 0o700 });
     await chmod(root, 0o700);
-    const persisted: PersistedChatSession = {
-      schema: CHAT_SESSION_SCHEMA,
-      chatId: validateChatId(session.chatId),
-      request: requestWithoutSecrets(session.request),
-      history: session.history,
-      updatedAt: new Date().toISOString(),
-    };
+    const chatId = validateChatId(session.chatId);
+    const persisted: PersistedSession = 'agent' in session
+      ? { schema: AGENT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), agent: session.agent, history: session.history, updatedAt: new Date().toISOString() }
+      : { schema: CHAT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), history: session.history, updatedAt: new Date().toISOString() };
+    if (isAgentSession(persisted) && !(await isAgentSessionDocument(JSON.parse(JSON.stringify(persisted)), chatId))) {
+      throw new LlmFailure('REQUEST_INVALID', 'request', 'The agent session does not satisfy chat-session/v2.');
+    }
     const content = `${JSON.stringify(persisted, null, 2)}\n`;
     if (Buffer.byteLength(content, 'utf8') > MAX_SESSION_BYTES) {
       throw new LlmFailure('REQUEST_INVALID', 'request', 'The chat session is too large to persist.');

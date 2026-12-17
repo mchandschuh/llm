@@ -52,6 +52,11 @@ export interface RunsSummaryArguments extends RunsFilterArguments {
   readonly by: RunSummaryGrouping;
   readonly format: RunsSummaryFormat;
 }
+/** The usage lines of `llm agent` sessions, shared by the help and the usage errors. */
+export const AGENT_SESSION_USAGE = [
+  'llm agent -c <prompt> [--print-chat-id] [the options of llm agent]',
+  'llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]',
+] as const;
 
 export interface ParsedCliArguments {
   readonly debug: boolean;
@@ -82,6 +87,10 @@ export interface ParsedCliArguments {
   readonly agentSystem?: string;
   /** Absent means the default of 20 rounds. */
   readonly agentMaxRounds?: number;
+  /** Set only on `llm agent -c` results: the run is saved as a new agent session. */
+  readonly agentStartSession?: true;
+  /** Set only on `llm agent --continue` results: the run continues the agent session named by LLM_CHAT_ID. */
+  readonly agentContinue?: true;
   readonly requestParameters?: string;
   readonly requestAssignments?: readonly RequestParameterAssignment[];
   /** Set only on `llm runs` results. */
@@ -276,9 +285,22 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   const allowCommands: string[] = [];
   let system: string | undefined;
   let maxRounds: number | undefined;
+  let start = false;
+  let continuation = false;
+  let sessionOption: string | undefined;
   for (let index = 1; index < args.length; index += 1) {
     const token = args[index]!;
     if (isHelpToken(token)) return { ...common, command: 'agent-help', exitCode: 0 };
+    if (token === '-c') {
+      if (start) return agentUsageError(common, '-c may be given once.');
+      start = true;
+      continue;
+    }
+    if (token === '--continue') {
+      if (continuation) return agentUsageError(common, '--continue may be given once.');
+      continuation = true;
+      continue;
+    }
     if (!token.startsWith('--')) {
       if (prompt !== undefined) return agentUsageError(common, 'exactly one prompt is allowed.');
       prompt = token;
@@ -288,6 +310,7 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
     const name = separator === -1 ? token.slice(2) : token.slice(2, separator);
     if (!(AGENT_OPTIONS as readonly string[]).includes(name)) return agentUsageError(common, `unknown option ${token.split('=', 1)[0]}.`);
     const option = name as AgentOption;
+    if (option === 'workspace' || option === 'tools' || option === 'allow-command' || option === 'system') sessionOption ??= `--${option}`;
     const value = separator === -1 ? args[++index] : token.slice(separator + 1);
     if (value === undefined || value === '') return agentUsageError(common, `--${option} requires a value.`);
     if (option === 'allow-command') {
@@ -311,8 +334,13 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
       maxRounds = parsed;
     }
   }
-  if (common.printChatId) return agentUsageError(common, '--print-chat-id does not apply to an agent run.');
+  if (start && continuation) return agentUsageError(common, '-c and --continue cannot be combined.');
+  if (common.printChatId && !start) return agentUsageError(common, '--print-chat-id requires -c.');
   if (prompt === undefined) return agentUsageError(common, 'a prompt is required.');
+  if (continuation) {
+    if (sessionOption !== undefined) return agentUsageError(common, `${sessionOption} cannot be given with --continue; the session stores its workspace, tools, allowlist and system prompt.`);
+    return { ...common, command: 'agent', prompt, agentContinue: true, ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }) };
+  }
   const selected: readonly AgentToolName[] = tools ?? ['read', 'list'];
   if (selected.includes('run') && allowCommands.length === 0) return agentUsageError(common, 'the run tool requires at least one --allow-command.');
   return {
@@ -324,6 +352,7 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
     ...(workspace === undefined ? {} : { agentWorkspace: workspace }),
     ...(system === undefined ? {} : { agentSystem: system }),
     ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }),
+    ...(start ? { agentStartSession: true as const } : {}),
   };
 }
 

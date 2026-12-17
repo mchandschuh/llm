@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -98,4 +98,166 @@ task:
         ref: .docs/work-items/WI-0050/steps/WI-0050-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Re-review of the rebased branch tip 294c33a (round 2, same round). The rebase onto master be4d0d1 stopped on a conflict in
+      src/cli.ts, src/cli/arguments.ts and src/cli/help.ts; master and this work item both changed README.md, SKILL.md, src/cli.ts,
+      src/cli/arguments.ts and src/cli/help.ts. Master changed them in WI-0034 (llm runs, cd08cf4), WI-0035 (llm runs summary, f5bc72c),
+      WI-0036 (llm feedback and quality signals, 3edb4ff), WI-0038 (llm req --variant, 988fe84) and WI-0052 (the llm/testing
+      scripted provider, 30ba805; README.md and SKILL.md); those changes add the runs, runs summary, feedback and req --variant commands, their argument parsing, usage
+      lines, help text and documentation. The merged content serves both: the diff master...HEAD of these five files holds only
+      WI-0050 additions (the agent -c and --continue parsing and AGENT_SESSION_USAGE, the agentStartSession and agentContinue
+      dispatch in src/cli.ts, the agent session help lines, and the README.md and SKILL.md agent-session text), every runs,
+      feedback and variant line of master is untouched, and no requirement of those work items competes with
+      WI-0050_REQ_001 to WI-0050_REQ_007 (their README.md, SKILL.md and help requirements, WI-0034_REQ_005 and WI-0035_REQ_005,
+      WI-0036_REQ_006, WI-0038_REQ_005 and WI-0052_REQ_004, name their own commands; `sdlc work-item amendments` shows no amendment
+      of WI-0050 beyond its own amends of WI-0047_REQ_003, which stays as reviewed). Gates re-run through STATE gate-run on
+      294c33a: npm ci guard, typecheck, build and npm test (355 of 355 pass, 0 fail, 0 skipped) exit 0, as does sdlc work-item
+      validate; STATE validate reports no finding; sdlc work-item trace reports 29 rows, 0 gaps, 0 unresolved references. A mutation
+      on a temporary copy of the tip (the failBeforeTurn call of the agent-session refusal removed) fails the marked test
+      WI-0050-10000000_TC-KIND-MISMATCH and no other of the 10 tests of tests/agent-session.test.ts. No high finding.
+      The round 2 review of the fix follows, unchanged. Round 2. The implementer's fix ee72f48 answers round 1 FIND-002: src/cli/chat-command.ts now awaits
+      failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID') before the refusal of an agent session in `llm <prompt>`,
+      as the two neighbouring failures do, so WI-0033_REQ_008 (every `llm <prompt>` invocation that fails before its turn
+      appends one run record) holds. The marked test WI-0050-10000000_TC-KIND-MISMATCH, a test of this work item,
+      now runs that refusal against a temporary jsonl run store (LLM_RUN_STORE and LLM_RUN_STORE_ROOT set for the one call
+      and restored in a finally block) and asserts exactly one record with status configuration_error and errorCodes
+      [CONFIGURATION_INVALID]; without the one-line change the actual record list is [] (recorded proof
+      .claude/.scratch/WI-0050/implementer-proof-find002-without.txt, an AssertionError on the deepEqual), so the test can
+      fail. The round 2 diff over the accepted-for-review tip 7d09715 is that one line, the test, and the task records.
+      No high finding remains. Gates through STATE gate-run on the branch tip ee72f48: `[ -L node_modules ] || npm ci`,
+      npm run typecheck, npm run build, npm test (302 tests, 302 pass, 0 fail, 0 skipped) and sdlc work-item validate all
+      exit 0; STATE validate reports no finding; sdlc work-item trace reports 29 rows, 0 gaps, 0 unresolved references. No merge-check
+      command is registered in this sdlc build (sdlc work-item merge-check is an unknown argument). master has no
+      .docs/repository-guidelines.md, so there is no escalation area and no escalation. The branch is based on master
+      5d8bfcf and master has since moved to 36208c1 (WI-0036 merged); that is for the integrator's rebase, not a finding.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          WI-0050_REQ_001 to WI-0050_REQ_006 hold as in round 1 (runAgentSession, the `llm -c` handoff, the replayed history,
+          the stored workspace, tools and allowlist, the cross-kind refusal in both directions, chat-session/v2 closed
+          schema; WI-0050_REQ_001 amends WI-0047_REQ_003 only for `-c --print-chat-id`). WI-0033_REQ_008, the requirement of a
+          complete work item that round 1 found broken, is now respected: the refusal of an agent session in `llm <prompt>`
+          appends one configuration_error record. `llm agent --continue` is not in the list of WI-0033_REQ_008 and needs no change.
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0050-90000000_FIND-001"
+          - "#finding/WI-0050-90000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          Unchanged and rechecked: `llm agent -h`, README.md and SKILL.md describe agent sessions; every changed path
+          is inside the implementation task's ownedPaths or the work item's records and no forbiddenFileWrites entry is
+          touched; the only test file changed is the new tests/agent-session.test.ts (no existing test assertion changes);
+          the tests use temporary directories and restore the environment they set; the gates pass.
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0050-90000000_FIND-003"
+    findings:
+      - id: WI-0050-90000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser, unchanged from round 1. On `llm agent --continue` the first prompt P1 is passed to complete as the string task
+          of the stored request, so a first prompt that names a file resolves relative to the current directory of the
+          continuing process (disclosed in the implementation record's limitations); a hand-edited session file is trusted as
+          stored, the local trust model of the session store.
+        requestedChange: >-
+          Not pursued: fixing the first needs src/complete.ts or src/source.ts, which the non-goal completion-contracts-unchanged
+          forbids and which WI-0047 already records; the second is the same trust boundary as every other file in the user's own store.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+      - id: WI-0050-90000000_FIND-002
+        severity: blocker
+        status: resolved
+        message: >-
+          Round 1 high finding: the refusal of an agent session in `llm <prompt>` appended no run record, against
+          WI-0033_REQ_008. Resolved by ee72f48: the refusal now awaits failBeforeTurn('configuration_error',
+          'CONFIGURATION_INVALID') first, and TC-KIND-MISMATCH asserts exactly one such record, failing without the line.
+        requestedChange: None; resolved.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+      - id: WI-0050-90000000_FIND-003
+        severity: informational
+        status: open
+        message: >-
+          Lesser, predates this work item, unchanged from round 1. README.md says an agent run without -c or --continue
+          "reads and writes no chat session and prints no chat ID, and its rounds are not recorded"; since WI-0033 every provider
+          call of the loop appends a run record, so the last clause is misleading unless it means chat sessions.
+        requestedChange: >-
+          Not pursued in this work item: the clause is not part of WI-0050's requirements and its meaning is ambiguous; no
+          draft is filed because a later documentation pass of the agent section covers it and the risk of leaving it is a
+          misleading sentence only.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0050-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD (tip ee72f48, merge-base 5d8bfcf) adds runAgentSession, the chat-session/v2 schema and the
+          store support, the -c, --print-chat-id and --continue options, the cross-kind refusal in llm <prompt> (now
+          with failBeforeTurn), the help text, the documentation and the 10 marked tests of tests/agent-session.test.ts,
+          and changes no existing test.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0050-20000000#result/implementation
+        claim: >-
+          Through STATE gate-run on ee72f48: npm ci guard, npm run typecheck, npm run build and npm test (302 of 302,
+          0 skipped) and sdlc work-item validate exit 0; outputs .claude/.scratch/WI-0050/reviewer-r2-gate-0.txt to
+          reviewer-r2-gate-3.txt and reviewer-r2-wivalidate.txt.
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0050-20000000#result/verification
+        claim: >-
+          sdlc work-item trace: 29 rows, 0 gaps, 0 unresolved references; STATE validate reports no finding; the recorded
+          fail-without-change proof .claude/.scratch/WI-0050/implementer-proof-find002-without.txt shows the extended
+          TC-KIND-MISMATCH failing (actual run records [] instead of one) without the failBeforeTurn call.
+        tier: cli-audit
+        source: host
+      - id: EVID-004
+        kind: test
+        ref: WI-0050-20000000#result/implementation
+        claim: >-
+          Re-review on the rebased tip 294c33a through STATE gate-run: npm ci guard, npm run typecheck, npm run build and npm test
+          (355 of 355, 0 skipped) exit 0; sdlc work-item validate valid; STATE validate no finding; sdlc work-item trace 29 rows, 0 gaps;
+          outputs .claude/.scratch/WI-0050/reviewer-rr-gate-0.txt to reviewer-rr-gate-3.txt, reviewer-rr-wivalidate.txt,
+          reviewer-rr-statevalidate.txt and reviewer-rr-trace.txt.
+        tier: integration
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live claude or provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - Only the tempFile session store and the jsonl run store were exercised, on Linux.
+      - The re-review mutated the FIND-002 call on a temporary copy outside the worktree (the test fails); the other nine tests were not mutated again.
+      - master is two start commits ahead of the rebased base (WI-0037 and WI-0040 start records, no source change); a clean rebase onto them needs no re-review.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0050-90000000_EXEC-REVIEW
+      status: succeeded

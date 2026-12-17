@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { chatFactory } from '../chat.js';
 import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
-import { ChatSessionStoreFactory, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
+import { ChatSessionStoreFactory, isAgentSession, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
 import { recordInvocationFailure, type RunStore } from '../run-store.js';
 import type { LlmChatMessage, LlmProvider, LlmRequest, LlmResponse } from '../types.js';
 import { stderrDebugSink } from '../debug.js';
@@ -27,7 +27,8 @@ export interface ChatCommandOptions {
   readonly writeHandoff?: OutputWriter;
 }
 
-function newChatId(): string {
+/** A new chat ID, as `llm -c` and `llm agent -c` create one. */
+export function newChatId(): string {
   return `chat-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
 }
 
@@ -48,6 +49,11 @@ function printTurn(response: LlmResponse, history: readonly LlmChatMessage[], op
 
 function handoff(chatId: string, printChatId: boolean, write: OutputWriter = (text) => process.stdout.write(text)): void {
   if (printChatId) write(`export LLM_CHAT_ID=${JSON.stringify(chatId)}\n`);
+}
+
+/** The `configuration_error` object of a continuation that cannot start, as one line of JSON. */
+export function configurationErrorLine(message: string): string {
+  return JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message }] });
 }
 
 const DEFAULT_CHAT_REQUEST: Omit<LlmRequest, 'task'> = {
@@ -76,6 +82,11 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
       if (!persisted) {
         await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
         writeError(JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: `No valid chat session was found for LLM_CHAT_ID=${chatId}. Start a new session with llm -c <prompt>.` }] }));
+        return 1;
+      }
+      if (isAgentSession(persisted)) {
+        await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
+        writeError(configurationErrorLine(`LLM_CHAT_ID=${chatId} names an agent session, which llm <prompt> cannot continue. Continue it with llm agent --continue <prompt>.`));
         return 1;
       }
       request = persisted.request;

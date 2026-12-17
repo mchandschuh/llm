@@ -1,0 +1,461 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/chat-session/v2",
+  "title": "LLM Chat Session v2 (agent session)",
+  "description": "A persisted agent session of `llm agent -c`, continued with `llm agent --continue` through the chat-session store: the request the run started from, the workspace, tool selection and command allowlist that every continuation reuses, and the message history of the run with assistant tool calls and their tool results in order. A chat session of `llm -c` is a document of chat-session/v1, which has no `agent` member.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "chatId",
+    "request",
+    "agent",
+    "history",
+    "updatedAt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/chat-session/v2",
+      "description": "Version identity of this document; it tells an agent session from a chat session (chat-session/v1)."
+    },
+    "chatId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "description": "The chat identifier of the session, equal to the file name without `.json`: 1-64 letters, digits, dot, underscore or hyphen, starting with a letter or digit."
+    },
+    "request": {
+      "type": "object",
+      "description": "The request/v1 object the provider calls of the run are built from: the first prompt of the run as `task`, and a null `systemPrompt`, because the system prompt travels in `history`. `toolOptions` are rebuilt from `agent` on every run, and `credentials` and `messages` are never persisted.",
+      "required": [
+        "schema",
+        "task"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/request/v1",
+          "description": "The request/v1 identity."
+        },
+        "task": {
+          "type": [
+            "string",
+            "object"
+          ],
+          "description": "The task of the request: the first prompt of the agent session."
+        },
+        "systemPrompt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The system prompt of the request."
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "credentials"
+            ]
+          },
+          {
+            "required": [
+              "messages"
+            ]
+          }
+        ]
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace",
+        "tools",
+        "allowCommands"
+      ],
+      "description": "The settings of the run that started the session, reused by every continuation.",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "pattern": "^(/|[A-Za-z]:[\\\\/])",
+          "description": "The absolute path of the workspace directory the tools are confined to."
+        },
+        "tools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "list",
+              "edit",
+              "run"
+            ]
+          },
+          "description": "The tools offered, by the names of `llm agent --tools`: read (read_file), write (write_file), list (list_directory), edit (edit_file) and run (run_command)."
+        },
+        "allowCommands": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The executables that run_command may start, as given by `--allow-command`."
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "description": "The messages of the session in order: the system message, the first user message, then for each round the assistant message with its tool calls followed by one tool message for each call, each final answer, and each later user message.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "content"
+            ],
+            "description": "A system or user message.",
+            "properties": {
+              "role": {
+                "enum": [
+                  "system",
+                  "user"
+                ],
+                "description": "The author of the message."
+              },
+              "content": {
+                "type": "string",
+                "description": "The text of the message."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "content",
+              "toolCalls"
+            ],
+            "description": "An assistant message: a final answer with no tool calls, or the tool calls of one round.",
+            "properties": {
+              "role": {
+                "const": "assistant",
+                "description": "The author of the message."
+              },
+              "content": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The text of the reply; null for a reply that only calls tools."
+              },
+              "toolCalls": {
+                "type": "array",
+                "description": "The tool calls of the reply, in order; empty for a final answer.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "arguments"
+                  ],
+                  "description": "One tool call.",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The identifier of the call, which its tool message repeats."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The tool the call names."
+                    },
+                    "arguments": {
+                      "type": "object",
+                      "description": "The arguments of the call."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "toolCallId",
+              "content"
+            ],
+            "description": "The result of one tool call.",
+            "properties": {
+              "role": {
+                "const": "tool",
+                "description": "The author of the message."
+              },
+              "toolCallId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The identifier of the call this message answers."
+              },
+              "content": {
+                "type": "string",
+                "description": "The result of the call as JSON text, or the bounded error object of a rejected call."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the session was last saved, as an ISO 8601 UTC timestamp."
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/chat-session/v2",
+      "chatId": "chat-lq3x9k2a-1f2e3d4c",
+      "request": {
+        "schema": "https://schemas.handschuh.dev/llm/request/v1",
+        "task": "List the files of the workspace and name the first one.",
+        "systemPrompt": null
+      },
+      "agent": {
+        "workspace": "/home/user/project",
+        "tools": [
+          "read",
+          "list"
+        ],
+        "allowCommands": []
+      },
+      "history": [
+        {
+          "role": "system",
+          "content": "You are an agent working in a workspace directory. Use the tools you are offered to inspect and change the workspace as the task requires. When the task is done, give your final answer."
+        },
+        {
+          "role": "user",
+          "content": "List the files of the workspace and name the first one."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "toolCalls": [
+            {
+              "id": "c1",
+              "name": "list_directory",
+              "arguments": {
+                "path": "."
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "toolCallId": "c1",
+          "content": "{\"entries\":[{\"name\":\"README.md\",\"type\":\"file\"}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "The first file is README.md.",
+          "toolCalls": []
+        }
+      ],
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/chat-session/v2",
+      "chatId": "agent-1",
+      "request": {
+        "schema": "https://schemas.handschuh.dev/llm/request/v1",
+        "task": "Say hello.",
+        "systemPrompt": null
+      },
+      "agent": {
+        "workspace": "/tmp/workspace",
+        "tools": [
+          "run"
+        ],
+        "allowCommands": [
+          "node"
+        ]
+      },
+      "history": [
+        {
+          "role": "system",
+          "content": "Work in the workspace."
+        },
+        {
+          "role": "user",
+          "content": "Say hello."
+        }
+      ],
+      "updatedAt": "2026-12-17T10:00:00Z"
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "chat-session-v1-identity",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/chat-session/v1",
+        "chatId": "chat-lq3x9k2a-1f2e3d4c",
+        "request": {
+          "schema": "https://schemas.handschuh.dev/llm/request/v1",
+          "task": "List the files of the workspace and name the first one.",
+          "systemPrompt": null
+        },
+        "agent": {
+          "workspace": "/home/user/project",
+          "tools": [
+            "read",
+            "list"
+          ],
+          "allowCommands": []
+        },
+        "history": [
+          {
+            "role": "system",
+            "content": "You are an agent working in a workspace directory. Use the tools you are offered to inspect and change the workspace as the task requires. When the task is done, give your final answer."
+          },
+          {
+            "role": "user",
+            "content": "List the files of the workspace and name the first one."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "c1",
+                "name": "list_directory",
+                "arguments": {
+                  "path": "."
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "c1",
+            "content": "{\"entries\":[{\"name\":\"README.md\",\"type\":\"file\"}]}"
+          },
+          {
+            "role": "assistant",
+            "content": "The first file is README.md.",
+            "toolCalls": []
+          }
+        ],
+        "updatedAt": "2026-12-17T10:00:00.000Z"
+      },
+      "reason": "The schema value must be the chat-session/v2 identity."
+    },
+    {
+      "name": "missing-agent",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/chat-session/v2",
+        "chatId": "chat-lq3x9k2a-1f2e3d4c",
+        "request": {
+          "schema": "https://schemas.handschuh.dev/llm/request/v1",
+          "task": "List the files of the workspace and name the first one.",
+          "systemPrompt": null
+        },
+        "history": [
+          {
+            "role": "system",
+            "content": "You are an agent working in a workspace directory. Use the tools you are offered to inspect and change the workspace as the task requires. When the task is done, give your final answer."
+          },
+          {
+            "role": "user",
+            "content": "List the files of the workspace and name the first one."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "c1",
+                "name": "list_directory",
+                "arguments": {
+                  "path": "."
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "c1",
+            "content": "{\"entries\":[{\"name\":\"README.md\",\"type\":\"file\"}]}"
+          },
+          {
+            "role": "assistant",
+            "content": "The first file is README.md.",
+            "toolCalls": []
+          }
+        ],
+        "updatedAt": "2026-12-17T10:00:00.000Z"
+      },
+      "reason": "The agent member is required."
+    },
+    {
+      "name": "unknown-tool",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/chat-session/v2",
+        "chatId": "chat-lq3x9k2a-1f2e3d4c",
+        "request": {
+          "schema": "https://schemas.handschuh.dev/llm/request/v1",
+          "task": "List the files of the workspace and name the first one.",
+          "systemPrompt": null
+        },
+        "agent": {
+          "workspace": "/home/user/project",
+          "tools": [
+            "shell"
+          ],
+          "allowCommands": []
+        },
+        "history": [
+          {
+            "role": "system",
+            "content": "You are an agent working in a workspace directory. Use the tools you are offered to inspect and change the workspace as the task requires. When the task is done, give your final answer."
+          },
+          {
+            "role": "user",
+            "content": "List the files of the workspace and name the first one."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "c1",
+                "name": "list_directory",
+                "arguments": {
+                  "path": "."
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "c1",
+            "content": "{\"entries\":[{\"name\":\"README.md\",\"type\":\"file\"}]}"
+          },
+          {
+            "role": "assistant",
+            "content": "The first file is README.md.",
+            "toolCalls": []
+          }
+        ],
+        "updatedAt": "2026-12-17T10:00:00.000Z"
+      },
+      "reason": "A tools entry must be read, write, list, edit or run."
+    }
+  ]
+}

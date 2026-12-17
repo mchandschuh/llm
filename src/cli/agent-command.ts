@@ -1,25 +1,38 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { runAgent, type AgentRun } from '../agent.js';
-import type { LlmProvider, ToolDefinition } from '../types.js';
+import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentRun } from '../agent.js';
+import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
+import { ChatSessionStoreFactory, isAgentSession, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
+import { boundedMessage } from '../errors.js';
+import { composePrompt } from '../prompt.js';
+import { REQUEST_SCHEMA, type LlmChatMessage, type LlmProvider, type LlmRequest, type ToolDefinition } from '../types.js';
 import { createWorkspaceTools } from '../workspace-tools.js';
 import { AGENT_USAGE, type AgentToolName, type ResponseFormat } from './arguments.js';
+import { configurationErrorLine, newChatId } from './chat-command.js';
 import { debugSink, printUsageError, type OutputWriter } from './output.js';
 
 export interface AgentCommandOptions {
   readonly prompt: string;
   /** The workspace directory; the current directory when omitted. */
   readonly workspace?: string;
-  readonly tools: readonly AgentToolName[];
-  readonly allowCommands: readonly string[];
+  /** The tools to offer; `read` and `list` when omitted. Not used with `session: 'continue'`, which reuses the stored ones. */
+  readonly tools?: readonly AgentToolName[];
+  readonly allowCommands?: readonly string[];
   /** The path of the file that holds the system prompt. */
   readonly system?: string;
   readonly maxRounds?: number;
   readonly debug: boolean;
   readonly format?: ResponseFormat;
+  /** `start` saves the run as a new agent session; `continue` continues the one named by LLM_CHAT_ID. */
+  readonly session?: 'start' | 'continue';
+  /** With `session: 'start'`: print the chat ID as `llm -c` does and send the run's own output to stderr. */
+  readonly printChatId?: boolean;
+  readonly sessionStoreConfig?: ChatSessionStoreConfig;
+  readonly sessionStore?: ChatSessionStore;
   readonly provider?: LlmProvider;
   readonly write?: OutputWriter;
   readonly writeError?: OutputWriter;
+  readonly writeHandoff?: OutputWriter;
 }
 
 /** The tool each `--tools` name selects. */
@@ -35,7 +48,7 @@ function usage(problem: string, writeError: OutputWriter | undefined): number {
   return printUsageError(`Usage: ${AGENT_USAGE}: ${problem}`, writeError);
 }
 
-/** Prints the run: the answer or the document of a final answer on stdout, every other outcome as a document on stderr. */
+/** Prints the run: the answer or the document of a final answer on `write`, every other outcome as a document on stderr. */
 function printRun(run: AgentRun, format: ResponseFormat, write: OutputWriter, writeError: OutputWriter): number {
   const text = JSON.stringify(run, null, 2);
   if (run.stopReason === 'final_answer') {
@@ -46,43 +59,132 @@ function printRun(run: AgentRun, format: ResponseFormat, write: OutputWriter, wr
   return 1;
 }
 
+function configurationError(message: string, writeError: OutputWriter): number {
+  writeError(`${configurationErrorLine(boundedMessage(message))}\n`);
+  return 1;
+}
+
+/** Creates the workspace tools of a root, or undefined when it is not an existing directory. */
+async function workspaceTools(root: string, allowCommands: readonly string[]) {
+  try {
+    if (!(await stat(root)).isDirectory()) return undefined;
+    return createWorkspaceTools({ root, allowCommands });
+  } catch {
+    return undefined;
+  }
+}
+
+function selectTools(workspace: NonNullable<Awaited<ReturnType<typeof workspaceTools>>>, names: readonly AgentToolName[]): ToolDefinition[] {
+  const selected = new Set(names.map((tool) => TOOL_NAMES[tool]));
+  return workspace.tools.filter((tool) => selected.has(tool.name));
+}
+
+function openStore(options: AgentCommandOptions): ChatSessionStore {
+  return options.sessionStore ?? ChatSessionStoreFactory.createChatSessionStore(options.sessionStoreConfig ?? resolveChatSessionStoreConfig());
+}
+
+/** The first message of an agent run and the request every provider call of the session is built from. */
+function sessionRequest(prompt: string): LlmRequest {
+  return { schema: REQUEST_SCHEMA, task: prompt, systemPrompt: null };
+}
+
 /**
  * `llm agent`: runs the bounded loop over the workspace tools. The workspace and the
  * system file are checked before any provider call; an invalid one is a usage error.
+ *
+ * With `session: 'start'` the run is saved as a new agent session at its end, and with
+ * `session: 'continue'` it continues the session named by LLM_CHAT_ID with the workspace,
+ * tools and allowlist that session stored, and extends it.
  */
 export async function runAgentCommand(options: AgentCommandOptions): Promise<number> {
   const write = options.write ?? ((text: string) => process.stdout.write(text));
   const writeError = options.writeError ?? ((text: string) => process.stderr.write(text));
-  const root = resolve(options.workspace ?? process.cwd());
-  try {
-    if (!(await stat(root)).isDirectory()) return usage('--workspace is not a directory.', writeError);
-  } catch {
-    return usage('--workspace is not an existing directory.', writeError);
-  }
-  let system: string | undefined;
-  if (options.system !== undefined) {
+  const writeHandoff = options.writeHandoff ?? ((text: string) => process.stdout.write(text));
+  const continuation = options.session === 'continue';
+  const saving = options.session !== undefined;
+  const printChatId = options.session === 'start' && options.printChatId === true;
+
+  let store: ChatSessionStore | undefined;
+  if (saving) {
     try {
-      system = await readFile(resolve(options.system), 'utf8');
-    } catch {
-      return usage('--system file cannot be read.', writeError);
+      store = openStore(options);
+    } catch (error) {
+      return configurationError(error instanceof Error ? error.message : 'The chat session store could not be opened.', writeError);
     }
   }
-  let workspace;
-  try {
-    workspace = createWorkspaceTools({ root, allowCommands: options.allowCommands });
-  } catch {
-    return usage('--workspace is not an existing directory.', writeError);
+
+  let chatId: string | undefined;
+  let request: LlmRequest;
+  let settings: AgentSessionSettings;
+  let history: LlmChatMessage[];
+  let tools: ToolDefinition[];
+  let invoker;
+  if (continuation) {
+    const requested = process.env.LLM_CHAT_ID;
+    if (!requested) return configurationError('No active agent session. Start one with llm agent -c <prompt> --print-chat-id.', writeError);
+    let persisted;
+    try {
+      chatId = ChatSessionStoreFactory.validateChatId(requested);
+      persisted = await store!.load(chatId);
+    } catch (error) {
+      return configurationError(error instanceof Error ? error.message : 'The agent session could not be loaded.', writeError);
+    }
+    if (!persisted) return configurationError(`No valid agent session was found for LLM_CHAT_ID=${chatId}. Start a new session with llm agent -c <prompt>.`, writeError);
+    if (!isAgentSession(persisted)) return configurationError(`LLM_CHAT_ID=${chatId} names a chat session, which llm agent --continue cannot continue. Continue it with llm <prompt>.`, writeError);
+    const workspace = await workspaceTools(persisted.agent.workspace, persisted.agent.allowCommands);
+    if (!workspace) return configurationError(`The workspace of the agent session ${chatId} is not an existing directory: ${persisted.agent.workspace}.`, writeError);
+    request = persisted.request;
+    settings = persisted.agent;
+    tools = selectTools(workspace, settings.tools);
+    invoker = workspace.invoker;
+    history = [...persisted.history, { role: 'user', content: composePrompt({ task: options.prompt, files: [] }) }];
+  } else {
+    const root = resolve(options.workspace ?? process.cwd());
+    try {
+      if (!(await stat(root)).isDirectory()) return usage('--workspace is not a directory.', writeError);
+    } catch {
+      return usage('--workspace is not an existing directory.', writeError);
+    }
+    let system: string | undefined;
+    if (options.system !== undefined) {
+      try {
+        system = await readFile(resolve(options.system), 'utf8');
+      } catch {
+        return usage('--system file cannot be read.', writeError);
+      }
+    }
+    const names = options.tools ?? ['read', 'list'];
+    const allowCommands = options.allowCommands ?? [];
+    const workspace = await workspaceTools(root, allowCommands);
+    if (!workspace) return usage('--workspace is not an existing directory.', writeError);
+    request = sessionRequest(options.prompt);
+    settings = { workspace: root, tools: names, allowCommands };
+    tools = selectTools(workspace, names);
+    invoker = workspace.invoker;
+    history = [
+      { role: 'system', content: system ?? DEFAULT_AGENT_SYSTEM_PROMPT },
+      { role: 'user', content: options.prompt },
+    ];
+    if (saving) chatId = newChatId();
   }
-  const selected = new Set(options.tools.map((tool) => TOOL_NAMES[tool]));
-  const tools: ToolDefinition[] = workspace.tools.filter((tool) => selected.has(tool.name));
-  const run = await runAgent({
-    prompt: options.prompt,
-    ...(system === undefined ? {} : { systemPrompt: system }),
+
+  const result = await runAgentSession({
+    task: request.task,
+    history,
     tools,
-    invoker: workspace.invoker,
+    invoker,
     ...(options.maxRounds === undefined ? {} : { maxRounds: options.maxRounds }),
     provider: options.provider,
     debug: debugSink(options.debug),
   });
-  return printRun(run, options.format ?? 'raw', write, writeError);
+  const exitCode = printRun(result.run, options.format ?? 'raw', printChatId ? writeError : write, writeError);
+  if (!saving || !result.reachedProvider) return exitCode;
+  try {
+    await store!.save({ chatId: chatId!, request, agent: settings, history: result.history });
+  } catch (error) {
+    writeError(`${JSON.stringify({ status: 'input_invalid', errors: [{ code: 'REQUEST_INVALID', phase: 'request', message: boundedMessage(error instanceof Error ? error.message : 'The agent session could not be saved.') }] })}\n`);
+    return 1;
+  }
+  if (printChatId) writeHandoff(`export LLM_CHAT_ID=${JSON.stringify(chatId)}\n`);
+  return exitCode;
 }
