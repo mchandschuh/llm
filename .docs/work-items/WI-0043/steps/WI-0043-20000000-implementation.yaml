@@ -1,0 +1,249 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0043
+taskUid: WI-0043-20000000
+orderKey: '20000000'
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add data policies, run-record/v3 and llm runs prune
+objective: Add run-record/v3 and its storage, the data policies with content and redaction in request-run records, `llm runs prune` with the optional RunStore prune and the configured retention, the help and documentation, and the fourteen marked tests of the strategy.
+references:
+  required:
+  - .docs/work-items/WI-0043/work-item.json
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0034/work-item.json
+  - .docs/work-items/WI-0036/work-item.json
+  - .docs/work-items/WI-0039/work-item.json
+  - .docs/work-items/WI-0049/work-item.json
+  - src/request.ts
+  - src/request-directory.ts
+  - src/index.ts
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - src/cli/help.ts
+  - tests/variant-digest.test.ts
+  - tests/library-api.test.ts
+  - tests/request-directories.test.ts
+  - tests/support/claude-guard.ts
+  - .docs/work-items/WI-0043/steps/WI-0043-10000000-test-strategy.yaml
+  informational:
+  - .docs/work-items/WI-0031/work-item.json
+  - .docs/work-items/WI-0032/work-item.json
+  - src/request-parameter-files.ts
+  - src/chat-session-config.ts
+  - src/errors.ts
+  - src/types.ts
+  - requests/README.md
+  - requests/decisions.md
+  - README.md
+  - SKILL.md
+  - .docs/vision.md
+dependsOn:
+- WI-0043-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0043/steps/WI-0043-20000000-implementation.yaml
+  - schemas/run-record/v3/run-record.schema.json
+  - src/data-policy.ts
+  - src/run-record.ts
+  - src/run-store.ts
+  - src/run-store-config.ts
+  - src/run-filter.ts
+  - src/schema.ts
+  - src/request.ts
+  - src/index.ts
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - src/cli/runs-command.ts
+  - src/cli/help.ts
+  - tests/data-policies.test.ts
+  - tests/library-api.test.ts
+  - tests/request-directories.test.ts
+  - README.md
+  - SKILL.md
+  - requests/README.md
+  commitSubject: 'WI-0043: feat(runs): data policies and llm runs prune'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: typecheck
+    executable: npm
+    arguments:
+    - run
+    - typecheck
+    expectedExitCode: 0
+  - id: build
+    executable: npm
+    arguments:
+    - run
+    - build
+    expectedExitCode: 0
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0043
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: A new schemas/run-record/v3 and src/data-policy.ts; validation of v1, v2 and v3 records and the optional prune in the jsonl store; the policy and content in completeRequest's records; `llm runs prune` in the runs command with the configured retention; help, README.md, SKILL.md and one requests/README.md passage; fourteen marked tests in tests/data-policies.test.ts, pinned export entries in tests/library-api.test.ts and one confirmed range in tests/request-directories.test.ts.
+    changeTypes:
+    - production-code
+    - test-code
+    - documentation
+    changeIntent: feature
+    inputs:
+    - id: WI-0043-20000000_INPUT-REQ-001
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_001
+      purpose: run-record/v3, the run-record/v2 of WI-0039 with `content`, exists beside the unchanged v1 and v2, is exported, and the jsonl store validates each record against the version it names.
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-002
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_002
+      purpose: A request's data policy comes from its defaults.json `dataPolicy` or a configured `dataPolicies` entry for its name, which wins; invalid policies reject before the provider; the variant is unchanged.
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-003
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_003
+      purpose: Request-run records hold content as the policy says (v1 without content under none); complete calls and chat turns never do.
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-004
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_004
+      purpose: Redacted parameter names are never stored and inputDigest is unchanged.
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-005
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_005
+      purpose: '`llm runs prune` removes, or with --dry-run counts, the records and signals older than the cutoff through the optional RunStore prune, with its usage and configuration errors.'
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-006
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_006
+      purpose: '`runStore.retention` is the default duration of prune, --older-than wins, and nothing else removes data.'
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-007
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_007
+      purpose: The help, README.md, SKILL.md and one requests/README.md passage describe the behavior and the new exports.
+      required: true
+    - id: WI-0043-20000000_INPUT-REQ-008
+      kind: requirement
+      ref: WI-0043#work-item.json#requirement/WI-0043_REQ_008
+      purpose: Everything else stays as it is, and the gates pass.
+      required: true
+    objectives:
+    - id: WI-0043-20000000_OBJ-001
+      statement: run-record/v3, the run-record/v2 of WI-0039 with `content`, exists beside the unchanged v1 and v2, is exported, and the jsonl store validates each record against the version it names.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-001
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-SCHEMA-V3
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-STORE-V3
+    - id: WI-0043-20000000_OBJ-002
+      statement: A request's data policy comes from its defaults.json `dataPolicy` or a configured `dataPolicies` entry for its name, which wins; invalid policies reject before the provider; the variant is unchanged.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-002
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-SOURCES
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-POLICY-INVALID
+    - id: WI-0043-20000000_OBJ-003
+      statement: Request-run records hold content as the policy says (v1 without content under none); complete calls and chat turns never do.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-003
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-LEVELS
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-CONTENT-CLI
+    - id: WI-0043-20000000_OBJ-004
+      statement: Redacted parameter names are never stored and inputDigest is unchanged.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-004
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-REDACTION
+    - id: WI-0043-20000000_OBJ-005
+      statement: '`llm runs prune` removes, or with --dry-run counts, the records and signals older than the cutoff through the optional RunStore prune, with its usage and configuration errors.'
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-005
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-CLI
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-REFUSED
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-PRUNE-STORE
+    - id: WI-0043-20000000_OBJ-006
+      statement: '`runStore.retention` is the default duration of prune, --older-than wins, and nothing else removes data.'
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-006
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-RETENTION-REFUSED
+    - id: WI-0043-20000000_OBJ-007
+      statement: The help, README.md, SKILL.md and one requests/README.md passage describe the behavior and the new exports.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-007
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-HELP
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-DOCUMENTATION
+    - id: WI-0043-20000000_OBJ-008
+      statement: Everything else stays as it is, and the gates pass.
+      inputRefs:
+      - WI-0043-20000000_INPUT-REQ-008
+      testCaseRefs:
+      - WI-0043-10000000#test-case/WI-0043-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+    - .docs/work-items/WI-0043/steps/WI-0043-20000000-implementation.yaml
+    - schemas/run-record/v3/run-record.schema.json
+    - src/data-policy.ts
+    - src/run-record.ts
+    - src/run-store.ts
+    - src/run-store-config.ts
+    - src/run-filter.ts
+    - src/schema.ts
+    - src/request.ts
+    - src/index.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/runs-command.ts
+    - src/cli/help.ts
+    - tests/data-policies.test.ts
+    - tests/library-api.test.ts
+    - tests/request-directories.test.ts
+    - README.md
+    - SKILL.md
+    - requests/README.md
+    nonGoals:
+    - Do not prune automatically, store content for complete calls or chat turns, add a content option to CompletionOptions, or add encryption, export, summaries or a per-request retention.
+    - Do not change run-record/v1, run-record/v2, signal/v1, the response, request or variant schemas, src/variant.ts, the variant inputs, a response status or an error code.
+    - Do not change requests/decisions.md, requests/summarize/, src/cli/request-help.ts, tests/request-help.test.ts or the `llm req` usage lines; requests/README.md changes only by the one confirmed passage.
+    - Tests never start the real claude CLI or reach a provider or the network, and never read or write run records, signals or configuration in the user's HOME; do not change tests/support/claude-guard.ts or tests/live/.
+    steps:
+    - 'Ordering. WI-0033 and WI-0034 are complete on master (run-record/v1, RunStore, RunStoreFactory, resolveRunStoreConfig, the jsonl store and the recording in src/request.ts; `llm runs` in src/cli/runs-command.ts, RUNS_USAGE and the runs parsing in src/cli/arguments.ts, printRunsHelp in src/cli/help.ts, selectRuns and parseRunTime in src/run-filter.ts). WI-0036 (signals, appendSignal and readSignals, and where the jsonl store keeps signal files) and WI-0039 (run-record/v2 with `variant.selection`, and the store that reads v1 and v2) must be complete first (dependsOn). Use the names and module layout of their landed code, not the ones this plan assumes. Run-record versions: this plan takes v3 as the version after the run-record/v2 of WI-0039. WI-0049 (planned) also defines a run-record/v2, with `toolCallDetails`; if master holds another run-record version or another v2 shape when this task starts (for example WI-0049 landed first and WI-0039 took v3), define the content version as the next free version number over the newest run-record version on master plus `content`, request its schema path with `STATE scope-request` and the wording of every criterion and test case that names run-record/v3 with `STATE amend-request`; neither request stops the work or flags the work item. The non-complete WI-0035 and WI-0037 (which also own src/cli/runs-command.ts), WI-0038, WI-0040, WI-0042, WI-0044, WI-0048, WI-0049, WI-0050 and WI-0052 may also change src/run-store.ts, src/request.ts, src/schema.ts, src/index.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, tests/library-api.test.ts, README.md or SKILL.md. If one has landed on master first, rebase the context branch onto master (never merge master into it) and keep both changes. If one has moved, replaced or removed code this task changes, request the paths where it now lives with `STATE scope-request`, and the wording of each criterion and test case that names the old place with `STATE amend-request`; neither request stops the work or flags the work item.'
+    - 'Tests first. Add tests/data-policies.test.ts, following tests/variant-digest.test.ts (WI-0032) and the store seeding of tests/runs-command.test.ts (WI-0034): an in-process `run` helper that captures `main` stdout, stderr and the exit status, temporary HOME, LLM_CONFIG, request directories and store roots, injected providers and recording stores for library cases, and tests/fixtures/fake-claude.mjs for CLI cases. One test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0043-10000000_TC-SCHEMA-V3, WI-0043-10000000_TC-STORE-V3, WI-0043-10000000_TC-POLICY-SOURCES, WI-0043-10000000_TC-POLICY-INVALID, WI-0043-10000000_TC-CONTENT-LEVELS, WI-0043-10000000_TC-CONTENT-CLI, WI-0043-10000000_TC-REDACTION, WI-0043-10000000_TC-PRUNE-CLI, WI-0043-10000000_TC-PRUNE-REFUSED, WI-0043-10000000_TC-PRUNE-STORE, WI-0043-10000000_TC-RETENTION, WI-0043-10000000_TC-RETENTION-REFUSED, WI-0043-10000000_TC-HELP, WI-0043-10000000_TC-DOCUMENTATION (it reads README.md, SKILL.md and requests/README.md of the repository, as tests/request-directories.test.ts and tests/library-api.test.ts do). The operational case WI-0043-10000000_TC-SCOPE-AND-GATES gets no marker. Keep every helper only this file uses in it, restore every environment variable (the run-store guard''s LLM_RUN_STORE and LLM_RUN_STORE_ROOT included) and remove every temporary directory, also when a test fails. Run the tests against the unchanged source and record which fail.'
+    - run-record/v3 (WI-0043_REQ_001). Add schemas/run-record/v3/run-record.schema.json as a copy of the run-record/v2 of WI-0039 with the v3 `$id` and `schema` const and the optional closed `content` (`parameters` an object, `output` a string or null); leave schemas/run-record/v1 and schemas/run-record/v2 unchanged. Add RUN_RECORD_V3_SCHEMA and RunRecordV3 to src/run-record.ts, a v3 validator in src/schema.ts, and let the jsonl store of src/run-store.ts validate an appended record and every line it reads against the version its `schema` member names. Keep the existing `RunRecord` type and the RunStore method signatures usable by their existing callers (src/run-filter.ts, src/signal.ts, src/complete.ts); change src/run-filter.ts only if typechecking needs it. Export the two names from src/index.ts and add them, and any other new root export, to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (pinned-list entries, no marker).
+    - 'Data policy (WI-0043_REQ_002 to WI-0043_REQ_004). Add src/data-policy.ts that validates a `dataPolicy` object and resolves the policy of a request name: the bundle''s `dataPolicy` from its defaults.json, whose storeContent is replaced by the `dataPolicies.<name>` entry of the last configuration layer that has one (the layers resolveRunStoreConfig reads) while the bundle''s redact names stay redacted beside the entry''s, `none` without either; an invalid policy is an LlmFailure of code CONFIGURATION_INVALID. In src/request.ts resolve it in completeRequest before the provider call (not in resolveRequestVariant''s variant inputs), and pass to the record builder `content.parameters` (the constructed parameters without the redacted names, once constructed) and `content.output` (the returned content) as the policy allows, writing a run-record/v3 record (with the `variant`, `selection` included, that the call records without a policy) only when content is present; under `none` build the record exactly as before. inputDigest stays over the whole parameter object. Do not change src/complete.ts, src/chat.ts or the CLI invocation-failure records.'
+    - 'Prune (WI-0043_REQ_005, WI-0043_REQ_006). Add the optional `prune(cutoff, options)` to the RunStore interface and implement it in the jsonl store: remove the valid records whose startedAt and the valid signals whose recordedAt is before the cutoff, rewriting a file that keeps other lines (through a temporary file and a rename in the same directory) and removing a file left with no line, keep invalid lines, and with dryRun only count. Read `runStore.retention` from the configuration layers in src/run-store-config.ts without changing what resolveRunStoreConfig returns for type and root. In src/cli/arguments.ts and src/cli/runs-command.ts parse `runs prune` (`--older-than <d>`, `--older-than=<d>`, `--dry-run`, usage errors through the existing exit-2 envelope), compute the cutoff from the time of the command with the relative-duration form of parseRunTime (rejecting ISO forms), resolve the store as `llm runs` does, refuse a store without `prune` with the CONFIGURATION_INVALID envelope, and print the one output line of WI-0043_REQ_005.'
+    - 'Documentation (WI-0043_REQ_007). Add a `llm runs prune` usage line to printHelp in src/cli/help.ts (a new line that does not start with `llm req ` or `llm summarize `) and the prune usage and options to the `llm runs -h` text. Describe dataPolicy, storeContent, redact, dataPolicies and its precedence, that only request runs store content, run-record/v3 and when it is written, llm runs prune with its options, output lines and exit statuses, and runStore.retention in README.md (with the new exports in the experimental tier of "Library API") and SKILL.md. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12): the request, committed to master by the repository owner, confirms exactly one passage at the end of the section "Request defaults and parameter defaults" that describes dataPolicy, its storeContent values, redact and the configured dataPolicies; add that passage and nothing else, and do not change requests/decisions.md.'
+    - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the new root exports to PINNED_ROOT_EXPORTS (pinned-list entries). tests/request-directories.test.ts: unless the insertion anchor of the new requests/README.md passage already lies in a confirmed range, add its baseline line range to the `confirmed` list of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, as WI-0031 and WI-0032 did (a re-pin). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0043_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
+    - Record fail-before evidence for WI-0043-10000000_TC-CONTENT-LEVELS, WI-0043-10000000_TC-PRUNE-CLI and WI-0043-10000000_TC-PRUNE-STORE against master. Run the gates after the final edit and record the verification.tests entry for WI-0043-10000000_TC-SCOPE-AND-GATES.
+  result: null

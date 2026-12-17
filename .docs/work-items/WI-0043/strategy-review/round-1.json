@@ -1,0 +1,57 @@
+{
+  "workItemId": "WI-0043",
+  "round": 1,
+  "commit": "24f316ce14a585b6b649b536169e0006aa30d594",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 4,
+      "subject": "WI-0043-10000000_TC-POLICY-SOURCES",
+      "problem": "The case's procedure target says `completeRequest` and `resolveRequestVariant` are \"imported from src/index.ts\". src/index.ts (planning branch and master) exports `completeRequest` but not `resolveRequestVariant`; the function lives in src/request.ts (line 138), and tests/run-records.test.ts imports it from '../src/request.js'. Written as specified, the test would need a new root export, which the request does not ask for and which would add an unplanned entry to PINNED_ROOT_EXPORTS in tests/library-api.test.ts.",
+      "fix": "In the target of WI-0043-10000000_TC-POLICY-SOURCES (test-strategy yaml, around line 473), change it to: `completeRequest` imported from src/index.ts and `resolveRequestVariant` imported from src/request.ts. Do not add a root export."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0043_REQ_003",
+      "problem": "REQ_003's description also requires that content read from disk for the provider (a `path` file binding, `files`, `--path`) is never stored and that chat turns and `complete` calls store no content. No acceptance criterion or case checks either point: CONTENT-CLI covers only `llm -p`, and the path-binding case would pass if the file text were stored.",
+      "fix": "Optional, no new case: add to the CONTENT-LEVELS or CONTENT-CLI steps one request with a `path`-bound parameter under `all` and assert content.parameters holds the path string and no file text. Alternatively cut the unchecked sentence from REQ_003."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0043-10000000_TC-DOCUMENTATION",
+      "problem": "REQ_007_AC_002 (README.md and SKILL.md each contain a fixed list of terms, requests/README.md changes only in one section) is proven by inspection only. The repository already automates this kind of check (tests/request-directories.test.ts, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT), and the term list is mechanical. The result of an inspection is only an implementer's note, so the criterion could pass while violated.",
+      "fix": "Make the term-containment part an executable check in tests/data-policies.test.ts with its own marker, or keep inspection and have the reviewer task name the check. The requests/README.md line-range check is already pinned by tests/request-directories.test.ts."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 8,
+      "subject": "WI-0043-10000000_TC-PRUNE-CLI",
+      "problem": "The case compares an ISO cutoff to `now - 7 days` and `now - 2 days` with the tolerance \"within the run time of the test\", which is not a number. The record ages (10 d, 3 d, 1 h) leave wide margins, so the counts are deterministic, but the tolerance can be written two ways.",
+      "fix": "State a fixed tolerance in the pass criteria, for example the cutoff lies between the test's timestamps taken before and after the command, minus the duration."
+    }
+  ],
+  "checklist": {
+    "1": "pass (advisory SR-2)",
+    "2": "pass",
+    "3": "pass: 8 requirements and 15 cases at tier high, which has no fixed budget; Decisions maps each requirement to a request sentence and justifies the count",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": "pass (advisory SR-3); the gate case is operational, the documentation case is inspection",
+    "7": "pass: 15 unique canonical ids; task validate and work-item validate succeed; minimumRequiredTestCaseRefs holds all 15 required cases",
+    "8": "pass (advisory SR-4)",
+    "9": "pass: planning high, implementation high, testing moderate each fit the plan",
+    "10": "pass: WI-0033 and WI-0034 from the request, WI-0036 added with a stated reason (signals to prune); no front-matter dependsOn in the request",
+    "11": "pass: tests go to the own file tests/data-policies.test.ts; the only shared test changes are re-pins of the pinned export list and the confirmed requests/README.md ranges"
+  },
+  "unverified": [
+    "Code of WI-0034 (src/cli/runs-command.ts, src/run-filter.ts, parseRunTime) and WI-0036 (appendSignal, readSignals, signal file layout) is not on master (both are active), so the plan's citations of them rest on their work-item.json requirements, not on code.",
+    "No test was run; planning does not run the suite."
+  ]
+}
