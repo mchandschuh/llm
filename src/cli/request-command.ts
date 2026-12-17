@@ -13,6 +13,8 @@ export interface RequestCommandOptions {
   readonly requestsDirectory?: string;
   readonly parameters?: string;
   readonly assignments?: readonly RequestParameterAssignment[];
+  /** The variant to ask with (`--variant <variant>`); the bundle's default variant when absent. */
+  readonly variant?: string;
   readonly debug: boolean;
   /** Print the request's variant instead of completing it. */
   readonly dryRun?: boolean;
@@ -57,6 +59,7 @@ export async function runRequestCommand(options: RequestCommandOptions): Promise
     parameters: options.parameters,
     assignments: options.assignments,
     settings: options.settings,
+    ...(options.variant === undefined ? {} : { variant: options.variant }),
   };
   try {
     if (options.dryRun) {

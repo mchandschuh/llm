@@ -67,6 +67,8 @@ export interface ParsedCliArguments {
   readonly runId?: string;
   /** Set only when `llm req <request-name>` was given `--dry-run`. */
   readonly dryRun?: true;
+  /** Set only when `llm req <request-name>` was given `--variant <variant>`. */
+  readonly requestVariant?: string;
   readonly usageError?: string;
   /** A request-directory configuration failure or ambiguous request name found while parsing `llm req <request-name>`. */
   readonly configurationError?: string;
@@ -390,6 +392,7 @@ async function parseRequestArguments(args: readonly string[], common: Common): P
   let parameters: string | undefined;
   const assignments: RequestParameterAssignment[] = [];
   let dryRun = false;
+  let variant: string | undefined;
   for (let index = 2; index < args.length; index += 1) {
     const token = args[index]!;
     if (token === '--dry-run') {
@@ -400,6 +403,13 @@ async function parseRequestArguments(args: readonly string[], common: Common): P
       if (parameters !== undefined) return { ...common, command: 'req', exitCode: 2 };
       parameters = token === '--parameters' ? args[++index] : token.slice('--parameters='.length);
       if (!parameters) return { ...common, command: 'req', exitCode: 2 };
+      continue;
+    }
+    if (token === '--variant' || token.startsWith('--variant=')) {
+      if (variant !== undefined) return { ...common, command: 'req', exitCode: 2 };
+      variant = token === '--variant' ? args[++index] : token.slice('--variant='.length);
+      // A variant name never starts with `-`, so an option in its place means the value is missing.
+      if (!variant || variant.startsWith('-')) return { ...common, command: 'req', exitCode: 2 };
       continue;
     }
     const pathToken = assignmentPath(token, roots);
@@ -422,6 +432,7 @@ async function parseRequestArguments(args: readonly string[], common: Common): P
     ...(parameters === undefined ? {} : { requestParameters: parameters }),
     ...(assignments.length === 0 ? {} : { requestAssignments: assignments }),
     ...(dryRun ? { dryRun: true as const } : {}),
+    ...(variant === undefined ? {} : { requestVariant: variant }),
   };
 }
 

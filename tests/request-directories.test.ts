@@ -506,7 +506,7 @@ test('WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT documents both keys, the na
 
   const changed = execFileSync('git', ['-C', repositoryRoot, 'diff', '--name-only', BASELINE_COMMIT, '--', 'requests/'], { encoding: 'utf8' }).trim().split('\n').sort();
   assert.deepEqual(changed, ['requests/README.md', 'requests/decisions.md']);
-  const confirmed: ReadonlyArray<readonly [number, number]> = [[26, 31], [385, 389], [392, 398], [528, 529], [536, 536], [583, 588], [512, 513], [518, 519]];
+  const confirmed: ReadonlyArray<readonly [number, number]> = [[26, 31], [385, 389], [392, 398], [528, 529], [536, 536], [583, 588], [512, 513], [518, 519], [38, 39], [57, 57], [509, 509]];
   const diff = execFileSync('git', ['-C', repositoryRoot, 'diff', '-U0', BASELINE_COMMIT, '--', 'requests/README.md'], { encoding: 'utf8' });
   const outside = changedBaselineLines(diff).filter((line) => !confirmed.some(([from, to]) => line >= from && line <= to));
   assert.deepEqual(outside, [], 'requests/README.md changes only the operator-confirmed passages');

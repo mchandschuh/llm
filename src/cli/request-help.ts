@@ -7,7 +7,7 @@ import type { OutputWriter } from './output.js';
 
 /** Usage lines shared by `llm --help`, `llm req -h`, and request help. */
 export const REQUEST_USAGE_LINES = [
-  'llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]',
+  'llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]',
   'llm req <request-name> -h|--help',
   'llm req -h|--help',
 ] as const;

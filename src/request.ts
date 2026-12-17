@@ -8,12 +8,13 @@ import { substituteRequestVariables } from './request-variables.js';
 import { failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
-import { variantDigest, VARIANT_SCHEMA, type RequestVariant, type VariantInputs } from './variant.js';
+import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, type NamedRequestVariant, type RequestVariant, type VariantInputs } from './variant.js';
+import { chooseRequestVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema } from './schema.js';
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
 import { appendRunRecord } from './run-store.js';
-import { buildRunRecord, inputDigest, stopReasonOf } from './run-record.js';
+import { buildRunRecord, inputDigest, stopReasonOf, type RunRecord } from './run-record.js';
 import type {
   CompleteRequestOptions,
   CompleteRequestResult,
@@ -98,8 +99,11 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
   // The one configured directory that holds this request; its schemas resolve only within it.
   const requestsDirectory = options.requestsDirectory
     ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
-  const loaded = await loadRequestDirectory(requestsDirectory, options.requestName);
-  located(loaded.requestDirectory);
+  const directory = await loadRequestDirectory(requestsDirectory, options.requestName);
+  located(directory.requestDirectory);
+  // The variant is chosen before the parameters are constructed, so an unknown name is reported first.
+  const variant = await chooseRequestVariant(directory, options.variant);
+  const loaded = variant === undefined ? directory : { ...directory, assets: variant.assets };
   const defaults = replaceAsset(loaded.assets.defaults, {}) as JsonObject | undefined;
   const parameters = constructRequestParameters({
     schema: loaded.assets.parametersSchema?.value,
@@ -113,18 +117,20 @@ async function loadRequest(options: CompleteRequestOptions, located: (requestDir
     name: options.requestName,
     directory: loaded.requestDirectory,
   });
-  return { loaded, defaults, parameters };
+  return { loaded, defaults, parameters, variant };
 }
 
 /** The request a resolved bundle asks, with parameters substituted into its assets. */
 function bundleRequest(
-  { loaded, defaults, parameters }: Awaited<ReturnType<typeof loadRequest>>,
+  { loaded, defaults, parameters, variant }: Awaited<ReturnType<typeof loadRequest>>,
   settings: CompleteRequestOptions['settings'],
 ): LlmRequest {
   return {
     schema: 'https://schemas.handschuh.dev/llm/request/v1',
-    ...requestSettings(defaults, settings),
+    // defaults.json, then the chosen variant, then the caller's explicit settings.
+    ...requestSettings(defaults, { ...(variant?.settings ?? {}), ...settings }),
     ...taskAndSchemas(loaded.assets, parameters),
+    ...(variant?.toolOptions === undefined ? {} : { toolOptions: variant.toolOptions }),
   };
 }
 
@@ -135,11 +141,15 @@ function bundleRequest(
  * output schema are the loaded assets, before parameter substitution; the
  * settings are the ones a run would use.
  */
-export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant> {
+export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant | NamedRequestVariant> {
   const resolved = await loadRequest(options);
   const { assets, requestDirectory } = resolved.loaded;
   const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory });
   const inputs = variantInputs(assets, normalized);
+  // A bundle with a variants file prints variant/v2: the name of the chosen variant, which is not hashed.
+  if (resolved.variant !== undefined) {
+    return { schema: VARIANT_V2_SCHEMA, name: resolved.variant.name, digest: variantDigest(inputs), ...inputs };
+  }
   return { schema: VARIANT_SCHEMA, digest: variantDigest(inputs), ...inputs };
 }
 
@@ -166,6 +176,8 @@ function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedReq
 interface RequestCallState {
   requestDirectory: string | null;
   variantDigest?: string;
+  /** The name of the chosen variant; set only for a bundle with a variants file. */
+  variantName?: string;
   providerCalled: boolean;
 }
 
@@ -189,7 +201,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     throw error;
   }
   const fields = run.fields();
-  const record = buildRunRecord({
+  const record = withVariantName(buildRunRecord({
     fields,
     status: 'success',
     errors: [],
@@ -201,7 +213,7 @@ export async function completeRequest(options: CompleteRequestOptions): Promise<
     schemaValid: null,
     tags: options.tags,
     ...recordIdentity(options, state),
-  });
+  }), state);
   const storeError = await appendRunRecord(record, options.runStore);
   return { ...result, ...fields, errors: storeError === undefined ? [] : [storeError] };
 }
@@ -216,12 +228,18 @@ function recordIdentity(options: CompleteRequestOptions, state: RequestCallState
   };
 }
 
+/** The record with the name of the chosen variant beside its digest; unchanged for a bundle without a variants file. */
+function withVariantName(record: RunRecord, state: RequestCallState): RunRecord {
+  if (state.variantName === undefined || record.variant === undefined) return record;
+  return { ...record, variant: { ...record.variant, name: state.variantName } };
+}
+
 /** Append the record of a call that rejects. The rejection itself is never changed or hidden by the record. */
 async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<void> {
   try {
     const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
     const calls = state.providerCalled ? 1 : 0;
-    const record = buildRunRecord({
+    const record = withVariantName(buildRunRecord({
       fields: run.fields(),
       status: failureStatus(failure),
       errors: [{ code: failure.code }],
@@ -233,7 +251,7 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
       schemaValid: null,
       tags: options.tags,
       ...recordIdentity(options, state),
-    });
+    }), state);
     await appendRunRecord(record, options.runStore);
   } catch {
     // A failed record of a failed call is not reported: the call rejects with its own error.
@@ -243,6 +261,7 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
 async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
   const resolved = await loadRequest(options, (requestDirectory) => { state.requestDirectory = requestDirectory; });
   const { loaded, parameters } = resolved;
+  if (resolved.variant !== undefined) state.variantName = resolved.variant.name;
   const declaredFiles = await materializeParameterFiles(loaded.assets.parametersSchema?.value, parameters);
   try {
     const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), {
@@ -268,6 +287,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
       ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }),
       messages: normalized.messages,
       files: normalized.files,
+      ...(normalized.toolOptions === undefined ? {} : { toolOptions: normalized.toolOptions }),
       ...(normalized.credentials === undefined ? {} : { credentials: normalized.credentials }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     };

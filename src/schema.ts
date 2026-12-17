@@ -10,6 +10,7 @@ const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 const requestSchemaPath = fileURLToPath(new URL('../schemas/request/v1/request.schema.json', import.meta.url));
 const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
 const runRecordSchemaPath = fileURLToPath(new URL('../schemas/run-record/v1/run-record.schema.json', import.meta.url));
+const requestVariantsSchemaPath = fileURLToPath(new URL('../schemas/request-variants/v1/request-variants.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
 
@@ -23,6 +24,9 @@ const requestValidator = createSchemaValidator().compile(requestSchema);
 const responseValidator = createSchemaValidator().compile(responseSchema);
 const runRecordSchema = JSON.parse(await readFile(runRecordSchemaPath, 'utf8')) as Record<string, unknown>;
 const runRecordValidator = createSchemaValidator().compile(runRecordSchema);
+
+const requestVariantsSchema = JSON.parse(await readFile(requestVariantsSchemaPath, 'utf8')) as Record<string, unknown>;
+const requestVariantsValidator = createSchemaValidator().compile(requestVariantsSchema);
 
 export interface SchemaValidationError {
   readonly instancePath: string;
@@ -52,6 +56,12 @@ export function validateResponse(value: LlmResponse): void {
 export function runRecordProblems(value: unknown): string[] {
   if (runRecordValidator(value)) return [];
   return validationErrors(runRecordValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
+}
+
+/** The reasons `value` is not a request-variants/v1 document, or an empty list when it is one. */
+export function requestVariantsProblems(value: unknown): string[] {
+  if (requestVariantsValidator(value)) return [];
+  return validationErrors(requestVariantsValidator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
 }
 
 export interface LoadedSchema {

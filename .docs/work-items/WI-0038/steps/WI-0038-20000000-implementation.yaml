@@ -107,7 +107,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -215,4 +215,232 @@ task:
       - "Tests. Add tests/request-variants.test.ts, following tests/variant-digest.test.ts (WI-0032: withRequests, run and the counting provider) and the recording store of tests/run-records.test.ts (added by WI-0033), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0038-10000000_TC-VARIANT-OVERRIDES, WI-0038-10000000_TC-VARIANTS-FILE-INVALID, WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA, WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE, WI-0038-10000000_TC-UNKNOWN-VARIANT, WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT, WI-0038-10000000_TC-VARIANT-V2-SCHEMA, WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME, WI-0038-10000000_TC-DOCUMENTATION, WI-0038-10000000_TC-USAGE-LINES. The operational case WI-0038-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers only this file uses in it; restore every environment variable and console.log and remove every temporary directory, also when a test fails."
       - "Existing tests (no marker, no title change). tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT add the line ranges of the changed requests/README.md passages, counted against BASELINE_COMMIT as the ranges WI-0032 and WI-0033 added are, to the `confirmed` list (a re-pin). Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0038_REQ_006_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
       - Record fail-before evidence for WI-0038-10000000_TC-VARIANT-OVERRIDES, WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT and WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME against master. Run the gates after the final edit and record verification.tests entries for WI-0038-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result: 
+    {
+      "status": "implemented",
+      "implementation": {
+        "summary": "A request bundle may declare named variants in <request-name>.variants.json (request-variants/v1); llm req --variant and CompleteRequestOptions.variant choose one (the default otherwise; an unknown name is a configuration_error naming the declared ones); --dry-run prints a variant/v2 document with the name; the run record carries variant.name; README.md, SKILL.md, requests/README.md and the usage lines describe it. A bundle without a variants file resolves, dry-runs, completes and is recorded as before.",
+        "changes": [
+          {
+            "id": "WI-0038-20000000_CHANGE-001",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-001",
+              "WI-0038-20000000_OBJ-003"
+            ],
+            "summary": "Added the schemas request-variants/v1 (closed at the file, variant and limits levels; file members are plain names without a path separator) and variant/v2 (variant/v1 with the required member `name`), each with examples and x-negativeExamples.",
+            "paths": [
+              "schemas/request-variants/v1/request-variants.schema.json",
+              "schemas/variant/v2/variant.schema.json"
+            ]
+          },
+          {
+            "id": "WI-0038-20000000_CHANGE-002",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-001",
+              "WI-0038-20000000_OBJ-002"
+            ],
+            "summary": "New module src/request-variants.ts reads and validates `<request-name>.variants.json` when a request is resolved, chooses the variant (the requested name, otherwise `default`), fails an unknown name, any name for a bundle without the file, an invalid file, an undeclared default and an unloadable file as CONFIGURATION_INVALID, and returns the bundle assets with the variant's files, its settings and its toolOptions. src/request-directory.ts only exports its asset-reading helpers; src/schema.ts compiles request-variants/v1 and exports requestVariantsProblems.",
+            "paths": [
+              "src/request-variants.ts",
+              "src/request-directory.ts",
+              "src/schema.ts"
+            ]
+          },
+          {
+            "id": "WI-0038-20000000_CHANGE-003",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-001",
+              "WI-0038-20000000_OBJ-002",
+              "WI-0038-20000000_OBJ-003",
+              "WI-0038-20000000_OBJ-004"
+            ],
+            "summary": "src/request.ts chooses the variant right after the bundle is loaded and before the parameters are built, applies it (defaults.json, then the variant, then explicit settings; the variant's toolOptions), passes the normalized toolOptions to the provider request, returns the variant/v2 document from resolveRequestVariant for a bundle with a variants file, and adds `variant.name` to the run record of completeRequest (success and rejected calls) without touching src/run-record.ts. src/variant.ts gained VARIANT_V2_SCHEMA and the internal NamedRequestVariant type; src/types.ts gained CompleteRequestOptions.variant.",
+            "paths": [
+              "src/request.ts",
+              "src/variant.ts",
+              "src/types.ts"
+            ]
+          },
+          {
+            "id": "WI-0038-20000000_CHANGE-004",
+            "type": "production-code",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-002",
+              "WI-0038-20000000_OBJ-005"
+            ],
+            "summary": "Added `--variant <variant>` and `--variant=<variant>` to `llm req` (a missing, empty, option-like or repeated value exits 2), passed it through src/cli.ts and src/cli/request-command.ts, and inserted `[--variant <variant>]` before `[--debug] [--dry-run]` in the usage lines of llm --help and llm req -h; the per-request help is unchanged.",
+            "paths": [
+              "src/cli/arguments.ts",
+              "src/cli.ts",
+              "src/cli/request-command.ts",
+              "src/cli/request-help.ts",
+              "src/cli/help.ts"
+            ]
+          },
+          {
+            "id": "WI-0038-20000000_CHANGE-005",
+            "type": "documentation",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-005"
+            ],
+            "summary": "Documented the variants file, its members, the default, precedence, --variant, CompleteRequestOptions.variant, the unknown-name configuration_error, the variant/v2 document and variant.name in README.md (new section \"Request variants\") and SKILL.md; in requests/README.md added the variants asset to the layout and the asset table, --variant to the CLI form, variant to the CompleteRequestOptions block and one `## Request variants` section.",
+            "paths": [
+              "README.md",
+              "SKILL.md",
+              "requests/README.md"
+            ]
+          },
+          {
+            "id": "WI-0038-20000000_CHANGE-006",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0038-20000000_OBJ-001",
+              "WI-0038-20000000_OBJ-002",
+              "WI-0038-20000000_OBJ-003",
+              "WI-0038-20000000_OBJ-004",
+              "WI-0038-20000000_OBJ-005"
+            ],
+            "summary": "Added the ten marked tests of tests/request-variants.test.ts. Re-pinned WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts by adding the baseline line ranges [38, 39], [57, 57] and [509, 509] of the changed requests/README.md passages to `confirmed`; no assertion, marker or title changed.",
+            "paths": [
+              "tests/request-variants.test.ts",
+              "tests/request-directories.test.ts"
+            ]
+          }
+        ],
+        "testImplementations": [
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-OVERRIDES",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-VARIANT-OVERRIDES a chosen variant's overrides reach the provider request, explicit settings still win, and an empty variant asks as the bundle does",
+            "traceMarker": "WI-0038-10000000_TC-VARIANT-OVERRIDES"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANTS-FILE-INVALID",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-VARIANTS-FILE-INVALID an invalid variants file fails as a configuration_error before any provider call",
+            "traceMarker": "WI-0038-10000000_TC-VARIANTS-FILE-INVALID"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA request-variants/v1 accepts its examples and rejects its negative examples",
+            "traceMarker": "WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE without a choice the default variant applies, and an explicit choice selects another, in the library and the CLI",
+            "traceMarker": "WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-UNKNOWN-VARIANT",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-UNKNOWN-VARIANT an unknown variant name is a configuration_error naming the declared variants, and --variant needs one value",
+            "traceMarker": "WI-0038-10000000_TC-UNKNOWN-VARIANT"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT --dry-run prints the chosen variant as variant/v2 with its name and digest; the name is not hashed",
+            "traceMarker": "WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-V2-SCHEMA",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-VARIANT-V2-SCHEMA variant/v2 requires name and stays closed",
+            "traceMarker": "WI-0038-10000000_TC-VARIANT-V2-SCHEMA"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME the run record carries the chosen variant's name and dry-run digest; a bundle without a variants file records no name",
+            "traceMarker": "WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-DOCUMENTATION",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-DOCUMENTATION README.md, SKILL.md and requests/README.md describe variants",
+            "traceMarker": "WI-0038-10000000_TC-DOCUMENTATION"
+          },
+          {
+            "testCaseRef": "WI-0038-10000000#test-case/WI-0038-10000000_TC-USAGE-LINES",
+            "path": "tests/request-variants.test.ts",
+            "selector": "WI-0038-10000000_TC-USAGE-LINES the llm req usage lines of llm --help and llm req -h name --variant before --debug and --dry-run",
+            "traceMarker": "WI-0038-10000000_TC-USAGE-LINES"
+          }
+        ]
+      },
+      "verification": {
+        "status": "passed",
+        "objectiveRefs": [
+          "WI-0038-20000000_OBJ-001",
+          "WI-0038-20000000_OBJ-002",
+          "WI-0038-20000000_OBJ-003",
+          "WI-0038-20000000_OBJ-004",
+          "WI-0038-20000000_OBJ-005",
+          "WI-0038-20000000_OBJ-006"
+        ],
+        "tests": [
+          {
+            "id": "WI-0038-20000000_EXEC-RED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-OVERRIDES",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANTS-FILE-INVALID",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-UNKNOWN-VARIANT",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-V2-SCHEMA",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DOCUMENTATION",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-USAGE-LINES"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/request-variants.test.ts (run A against a copy of aa5ed07; run B against a copy of aa5ed07 with the two new schema files)",
+            "status": "passed",
+            "result": "Fail-without-change proof against the unchanged base commit aa5ed07 (the parent of the implementation commit; each tree was `git archive aa5ed07` in .claude/.scratch/WI-0038, removed after the run). Run A, tests/request-variants.test.ts added alone (output .claude/.scratch/WI-0038/implementer-fail-before-a.txt): 10 of 10 tests failed, 0 passed. The file loads against the base because it imports no symbol that the base lacks. Run B, the test file plus the two new schema files schemas/request-variants/v1/request-variants.schema.json and schemas/variant/v2/variant.schema.json, so that the failures concern the code and not the missing files (output .claude/.scratch/WI-0038/implementer-fail-before-b.txt): 8 failed, 2 passed. Failed on a real assertion in run B: VARIANT-OVERRIDES (the provider request holds the bundle's prompt, not alt's), VARIANTS-FILE-INVALID and UNKNOWN-VARIANT (completeRequest does not reject, because the base reads no variants file and ignores `variant`), DEFAULT-AND-EXPLICIT-CHOICE (the model is the bundle's 'sonnet', not the default variant's 'haiku'), DRY-RUN-NAMED-VARIANT (the base rejects --variant as a usage error, so the dry-run prints nothing and writes a usage error to stderr), RUN-RECORD-VARIANT-NAME (the record's variant is { digest } without name), DOCUMENTATION (README.md does not name variants.json) and USAGE-LINES (the usage lines end in [--debug] [--dry-run]). Pass either way: REQUEST-VARIANTS-SCHEMA and VARIANT-V2-SCHEMA, which only read and compile the schema files that this change adds, so they fail in run A (the files do not exist) and pass in run B with the files and without any code change."
+          },
+          {
+            "id": "WI-0038-20000000_EXEC-FOCUSED",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-OVERRIDES",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANTS-FILE-INVALID",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-REQUEST-VARIANTS-SCHEMA",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DEFAULT-AND-EXPLICIT-CHOICE",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-UNKNOWN-VARIANT",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DRY-RUN-NAMED-VARIANT",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-VARIANT-V2-SCHEMA",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-DOCUMENTATION",
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-USAGE-LINES"
+            ],
+            "command": "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/request-variants.test.ts",
+            "status": "passed",
+            "result": "All 10 tests passed after the change (tests 10, pass 10, fail 0)."
+          },
+          {
+            "id": "WI-0038-20000000_EXEC-GATES",
+            "type": "cli-audit",
+            "testCaseRefs": [
+              "WI-0038-10000000#test-case/WI-0038-10000000_TC-SCOPE-AND-GATES"
+            ],
+            "command": "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only master...HEAD; git diff master...HEAD -- schemas/variant/v1/ schemas/request/ schemas/response/ schemas/run-record/ src/complete.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts src/cli/summarize-command.ts src/index.ts requests/decisions.md requests/summarize/ tests/request-help.test.ts tests/library-api.test.ts; git diff master...HEAD -- src/variant.ts; git diff master...HEAD -- tests/",
+            "status": "passed",
+            "result": "After the final code edit and the rebase onto master (aa5ed07, WI-0034 landed; the rebase stopped on no conflict), each through STATE gate-run in the worktree: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 315, pass 315, fail 0; outputs .claude/.scratch/WI-0038/implementer-final-gate-1.txt to -4.txt). Before the rebase the same gates also exited 0 (npm test: tests 302, pass 302, fail 0). git diff --name-only master...HEAD lists only ownedPaths of the implementation task and paths under .docs/work-items/WI-0038/. The diff of schemas/variant/v1/, schemas/request/, schemas/response/, schemas/run-record/, src/complete.ts, the provider modules, src/cli/summarize-command.ts, src/index.ts, requests/decisions.md, requests/summarize/, tests/request-help.test.ts and tests/library-api.test.ts is empty; the src/variant.ts diff only adds VARIANT_V2_SCHEMA and NamedRequestVariant, and variantDigest and the members it hashes are unchanged. The only removed or changed line of an existing test is the `confirmed` list of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts (a re-pin: [38, 39], [57, 57] and [509, 509] added)."
+          }
+        ]
+      },
+      "limitations": [
+        "src/run-record.ts is outside the ownedPaths and unchanged: request.ts adds `variant.name` to the record that buildRunRecord returns, for success and for rejected calls that resolved their digest.",
+        "A variant that gives `tools` (even an empty list) or a tool limit sends toolOptions, so the normalizer fills the other tool limit with its default (maxRounds 3, maxCalls 128); the dry-run limits and the digest show those values.",
+        "The variants file adds a duplicate-tool-name check beside the schema (a CONFIGURATION_INVALID instead of the normalizer's REQUEST_INVALID); tool inputSchema text is still checked by the normalizer.",
+        "No test case was added to the strategy; the ten executable cases are each implemented by one marked test of tests/request-variants.test.ts, and TC-SCOPE-AND-GATES is operational with no marker.",
+        "The variants file and a variant's files appear among the ignored files of loadRequestDirectory as before; the request listing and the per-request help do not read them.",
+        "src/schema.ts, src/request-variants.ts and the variant/v2 document do not change schemas/run-record/v1, whose `variant` description still says the name is never filled by this version of llm; that path is forbidden to this work item and is left for the reviewer to note.",
+        "Evidence is local and provider-free: the tests use injected providers and stores, the fake claude CLI and temporary directories; no real provider or claude CLI was called."
+      ]
+    }

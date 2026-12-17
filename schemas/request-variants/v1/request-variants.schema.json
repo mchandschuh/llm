@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/request-variants/v1",
+  "title": "LLM Request Variants v1",
+  "description": "The optional asset `<request-name>.variants.json` of a request bundle: named variants, each overriding any of the prompt, system prompt and output schema files, provider, model, thinking, tools and limits of the bundle, and the name of the default one. A member a variant omits keeps the bundle's value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "default",
+    "variants"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/request-variants/v1",
+      "description": "Version identity of this document."
+    },
+    "default": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "The name of the variant a run uses when no variant is chosen. It names one declared variant.",
+      "examples": [
+        "base"
+      ]
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Variant"
+      },
+      "description": "The declared variants, keyed by name, in declaration order."
+    }
+  },
+  "$defs": {
+    "FileName": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}$)[^/\\\\\\u0000-\\u001f\\u007f]+$",
+      "description": "The name of a file directly in the request bundle directory: no path separator, and not `.` or `..`."
+    },
+    "ToolDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description",
+        "inputSchema"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+          "description": "Stable caller-selected tool name used to match a model request to an injected invoker.",
+          "examples": [
+            "read_record",
+            "compare_records"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Bounded human-readable explanation of the tool's purpose and safe use.",
+          "examples": [
+            "Read one bounded record by logical identifier."
+          ]
+        },
+        "inputSchema": {
+          "type": "string",
+          "minLength": 2,
+          "description": "JSON text containing the tool argument schema. It is parsed and compiled by the library without network retrieval.",
+          "examples": [
+            "https://schemas.handschuh.dev/example/read-record-input/v1"
+          ]
+        }
+      }
+    },
+    "Variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One variant. Every member is optional and overrides the bundle's value; an empty object asks as the bundle does.",
+      "properties": {
+        "promptFile": {
+          "$ref": "#/$defs/FileName",
+          "description": "The file used in place of the task source (`<request-name>.prompt.md` or `<request-name>.task.json`), read with the kind of the bundle's own task source."
+        },
+        "systemPromptFile": {
+          "$ref": "#/$defs/FileName",
+          "description": "The file used in place of `<request-name>.prompt.system.md`, read as UTF-8 text."
+        },
+        "outputSchemaFile": {
+          "$ref": "#/$defs/FileName",
+          "description": "The file used in place of `<request-name>.outputSchema.json`, read as a JSON Schema object."
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]*$",
+          "description": "Provider adapter identity, as request/v1 `provider`."
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+          "description": "Model identifier, as request/v1 `model`."
+        },
+        "thinking": {
+          "enum": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "description": "Reasoning effort, as request/v1 `thinking`."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolDefinition"
+          },
+          "description": "Tool definitions offered to the model, in the shape of tool-definition/v1. A variant that gives tools sends them as the request's toolOptions, without autoInvoke."
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 0,
+          "description": "Runtime limits, with the bounds of request/v1. maxToolRounds and maxToolCalls are the tool-round limits of toolOptions.",
+          "properties": {
+            "maxFailedAttempts": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "maxIterations": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "maxToolRounds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "maxToolCalls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 128
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+      "default": "base",
+      "variants": {
+        "base": {}
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+      "default": "base",
+      "variants": {
+        "base": {},
+        "brief": {
+          "model": "haiku",
+          "thinking": "low"
+        },
+        "alt": {
+          "promptFile": "report.alt.prompt.md",
+          "systemPromptFile": "report.alt.system.md",
+          "outputSchemaFile": "report.alt.outputSchema.json",
+          "provider": "openrouter",
+          "model": "openai/gpt-5.6-luna",
+          "thinking": "medium",
+          "tools": [
+            {
+              "name": "read_record",
+              "description": "Read one bounded record by logical identifier.",
+              "inputSchema": "{\"type\":\"object\",\"properties\":{\"logicalId\":{\"type\":\"string\"}}}"
+            }
+          ],
+          "limits": {
+            "maxFailedAttempts": 1,
+            "maxIterations": 2,
+            "maxToolRounds": 4,
+            "maxToolCalls": 16
+          }
+        }
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-default",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "variants": {
+          "base": {}
+        }
+      },
+      "reason": "default is required."
+    },
+    {
+      "name": "undefined-variant-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "temperature": 0.2
+          }
+        }
+      },
+      "reason": "A variant allows only the members it defines."
+    },
+    {
+      "name": "prompt-file-with-path-separator",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "promptFile": "sub/report.alt.prompt.md"
+          }
+        }
+      },
+      "reason": "A file member names a file directly in the bundle directory: no path separator."
+    },
+    {
+      "name": "parent-directory-file",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "promptFile": ".."
+          }
+        }
+      },
+      "reason": "A file member is not . or .."
+    },
+    {
+      "name": "no-variants",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {}
+      },
+      "reason": "At least one variant is declared."
+    },
+    {
+      "name": "extra-file-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {}
+        },
+        "extra": true
+      },
+      "reason": "The file is closed."
+    },
+    {
+      "name": "undefined-limit",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "limits": {
+              "maxTokens": 10
+            }
+          }
+        }
+      },
+      "reason": "limits allows only the four limits."
+    },
+    {
+      "name": "thinking-outside-enum",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "thinking": "extreme"
+          }
+        }
+      },
+      "reason": "thinking is one of the request/v1 values."
+    },
+    {
+      "name": "max-iterations-zero",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "limits": {
+              "maxIterations": 0
+            }
+          }
+        }
+      },
+      "reason": "maxIterations is at least 1."
+    },
+    {
+      "name": "wrong-schema-identifier",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/request-variants/v2",
+        "default": "base",
+        "variants": {
+          "base": {}
+        }
+      },
+      "reason": "schema is the v1 identifier."
+    }
+  ]
+}

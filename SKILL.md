@@ -197,7 +197,7 @@ resolved (`configuration_error`, `CONFIGURATION_INVALID`); `2` for a usage error
 ### Dynamic requests
 
 ```text
-llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--debug] [--dry-run]
+llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]
 llm req <request-name> -h|--help
 llm req -h|--help
 llm summarize --path <path> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]
@@ -219,6 +219,25 @@ before parameter substitution, `provider`, `model`, `thinking`, `tools`, and
 `limits`; parameter values are not part of it, and neither is the task schema,
 although a run sends it to the provider. See `README.md` for the
 canonicalization.
+
+A request bundle may declare named variants in `<request-name>.variants.json`
+(`schemas/request-variants/v1/request-variants.schema.json`): `schema`,
+`default` (the name of one declared variant) and `variants`, keyed by name.
+Each variant may override `promptFile`, `systemPromptFile` and `outputSchemaFile`
+(files directly in the bundle directory, used in place of the prompt or task,
+system prompt and output schema assets), `provider`, `model`, `thinking`,
+`tools` and `limits` (`maxFailedAttempts`, `maxIterations`, `maxToolRounds`,
+`maxToolCalls`); an omitted member keeps the bundle's value, and the caller's
+explicit settings still win over the variant. `--variant <variant>` (or
+`variant` in `CompleteRequestOptions`) chooses one; without it the `default`
+variant is used. An unknown name, any name for a bundle without a variants
+file, an invalid variants file, or a chosen variant whose file cannot be loaded
+is a `configuration_error` (`CONFIGURATION_INVALID`) before any provider call;
+the message names the declared variants. `--variant` without a value exits 2.
+For a bundle with a variants file `--dry-run` prints a variant/v2 document
+(`schemas/variant/v2/variant.schema.json`): variant/v1 plus `name`, the chosen
+variant's name, which is not part of the digest. A bundle without a variants
+file is unchanged.
 
 `llm req` loads `<request-name>/` from the configured request directories in the
 layered `config.json`: `requestsDirectory` (one absolute path) and
@@ -314,7 +333,8 @@ command appends one run record to the run store, whatever its outcome (a call
 that `completeRequest` rejects included). `--help`, `--version`,
 `llm req <name> --dry-run` and usage errors append nothing. A record conforms to
 `schemas/run-record/v1/run-record.schema.json` and holds the identity of the run
-(`runId`, `tags`, and the optional `requestName`, `requestDirectory`, `variant`,
+(`runId`, `tags`, and the optional `requestName`, `requestDirectory`, `variant`
+(`digest`, and `name` for a bundle with a variants file; see "Dynamic requests"),
 `parentRunId`, `evaluationId`), `inputDigest` (a SHA-256 over the parameters and
 the name and content digest of each file; `null` when the inputs were not
 resolved), the execution (`provider`, `model`, `attempts`, `failedAttempts`,
@@ -721,7 +741,9 @@ The public exports also include:
   `provider`, `model`, `startedAt`, `durationMs`, `usage`, and `cost`), and a
   call that fails rejects as before without them. Every call also appends a
   run record, and the result's `errors` member is empty unless that record could
-  not be written;
+  not be written. `variant` (a variant name, see "Dynamic requests") chooses a
+  variant of a bundle with a variants file; the run record then carries
+  `variant.name`;
 - `RunStore`, `RunStoreFactory`, `resolveRunStoreConfig`, `RUN_RECORD_SCHEMA` and
   the `RunRecord` type for the run store (see "Run records");
 - `selectRuns(store, filter)`, which reads a `RunStore` and resolves to `{ runs, invalid }` (the

@@ -443,6 +443,13 @@ export interface CompleteRequestOptions extends CompletionOptions {
   readonly assignments?: readonly { readonly path: string; readonly value: string }[];
   readonly files?: readonly ReferenceFile[];
   readonly settings?: RequestSettingsOverrides;
+  /**
+   * The name of the variant the request asks with, as the request's `<request-name>.variants.json` declares it;
+   * the file's `default` variant when absent. A name the request does not declare, any name for a request without
+   * a variants file included, rejects with CONFIGURATION_INVALID before any provider call.
+   * @see schemas/request-variants/v1/request-variants.schema.json
+   */
+  readonly variant?: string;
 }
 
 /** @see schemas/request/v1/request.schema.json */
