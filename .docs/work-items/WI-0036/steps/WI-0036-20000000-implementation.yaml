@@ -1,0 +1,263 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0036
+taskUid: WI-0036-20000000
+orderKey: '20000000'
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add quality signals, recordSignal, llm feedback and deterministic signals
+objective: Add schemas/signal/v1, the optional signal methods of the RunStore and their jsonl implementation, recordSignal, the llm feedback command, and the deterministic signals llm.schema_valid and llm.parameters_valid beside every run record; document the behavior; and add the tests of the WI-0036 strategy.
+references:
+  required:
+  - .docs/work-items/WI-0036/work-item.json
+  - .docs/work-items/WI-0036/steps/WI-0036-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0033/steps/WI-0033-20000000-implementation.yaml
+  - src/types.ts
+  - src/complete.ts
+  - src/request.ts
+  - src/schema.ts
+  - src/index.ts
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - src/cli/help.ts
+  - src/cli/output.ts
+  - tests/library-api.test.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0010/work-item.json
+  - .docs/work-items/WI-0031/work-item.json
+  - .docs/work-items/WI-0047/work-item.json
+  - .docs/work-items/WI-0032/work-item.json
+  - tests/variant-digest.test.ts
+  - tests/llm.test.ts
+  - tests/claude-provider.test.ts
+  - tests/request-integration.test.ts
+  - tests/fixtures/fake-claude.mjs
+  - tests/support/claude-guard.ts
+  - src/chat-session-store.ts
+  - src/request-parameters.ts
+  - src/request-parameter-validation.ts
+  - src/cli/summarize-command.ts
+  - requests/README.md
+  - requests/decisions.md
+  - .docs/vision.md
+dependsOn:
+- WI-0036-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0036/steps/WI-0036-20000000-implementation.yaml
+  - schemas/signal/v1/signal.schema.json
+  - src/signal.ts
+  - src/run-store.ts
+  - src/run-record.ts
+  - src/complete.ts
+  - src/request.ts
+  - src/schema.ts
+  - src/index.ts
+  - src/cli.ts
+  - src/cli/arguments.ts
+  - src/cli/feedback-command.ts
+  - src/cli/help.ts
+  - tests/quality-signals.test.ts
+  - tests/run-records.test.ts
+  - tests/library-api.test.ts
+  - README.md
+  - SKILL.md
+  commitSubject: 'WI-0036: feat(signals): record quality signals and llm feedback'
+  validationProcedures:
+  - id: typecheck
+    executable: npm
+    arguments:
+    - run
+    - typecheck
+    expectedExitCode: 0
+  - id: build
+    executable: npm
+    arguments:
+    - run
+    - build
+    expectedExitCode: 0
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0036
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: 'The change has six parts:
+
+
+      - the signal/v1 schema, its type, constant and validator;
+
+
+      - the optional signal methods of the RunStore and their jsonl implementation;
+
+
+      - recordSignal;
+
+
+      - the llm feedback command and its help line;
+
+
+      - the deterministic signals beside run records, with completeRequest''s schemaValid check and the one-store-failure rule;
+
+
+      - the documentation.
+
+
+      It adds twelve marked tests in one new file, adds pinned export entries to tests/library-api.test.ts and re-pins the expected schemaValid of completeRequest records in tests/run-records.test.ts.'
+    changeTypes:
+    - production-code
+    - test-code
+    - documentation
+    changeIntent: feature
+    inputs:
+    - id: WI-0036-20000000_INPUT-REQ-001
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_001
+      purpose: signal/v1 is a closed schema with the requested members and free-form dotted metrics, named by SIGNAL_SCHEMA.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-002
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_002
+      purpose: The RunStore gains optional signal methods, and the jsonl store keeps signals apart from run records, in recorded order, validated.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-003
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_003
+      purpose: recordSignal records a valid signal for a recorded run and refuses an unknown run ID, an invalid signal and an unusable store without writing.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-004
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_004
+      purpose: llm feedback records a signal from a run ID, prints it, and refuses an unknown run ID and invalid options without writing.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-005
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_005
+      purpose: llm records llm.schema_valid and llm.parameters_valid beside run records, and a failed signal append keeps the result and is the one store failure.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-006
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_006
+      purpose: README.md, SKILL.md and llm --help describe signals, llm feedback, recordSignal and the deterministic metrics.
+      required: true
+    - id: WI-0036-20000000_INPUT-REQ-007
+      kind: requirement
+      ref: WI-0036#work-item.json#requirement/WI-0036_REQ_007
+      purpose: Everything else stays as it is, and the gates pass.
+      required: true
+    objectives:
+    - id: WI-0036-20000000_OBJ-001
+      statement: signal/v1 is a closed schema with the requested members and free-form dotted metrics, named by SIGNAL_SCHEMA.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-001
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-ACCEPTS
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCHEMA-REJECTS
+    - id: WI-0036-20000000_OBJ-002
+      statement: The RunStore gains optional signal methods, and the jsonl store keeps signals apart from run records, in recorded order, validated.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-002
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-STORE-SIGNALS-INVALID
+    - id: WI-0036-20000000_OBJ-003
+      statement: recordSignal records a valid signal for a recorded run and refuses an unknown run ID, an invalid signal and an unusable store without writing.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-003
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED
+    - id: WI-0036-20000000_OBJ-004
+      statement: llm feedback records a signal from a run ID, prints it, and refuses an unknown run ID and invalid options without writing.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-004
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED
+    - id: WI-0036-20000000_OBJ-005
+      statement: llm records llm.schema_valid and llm.parameters_valid beside run records, and a failed signal append keeps the result and is the one store failure.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-005
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-REQUEST-SIGNALS
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE
+    - id: WI-0036-20000000_OBJ-006
+      statement: README.md, SKILL.md and llm --help describe signals, llm feedback, recordSignal and the deterministic metrics.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-006
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-DOCUMENTATION
+    - id: WI-0036-20000000_OBJ-007
+      statement: Everything else stays as it is, and the gates pass.
+      inputRefs:
+      - WI-0036-20000000_INPUT-REQ-007
+      testCaseRefs:
+      - WI-0036-10000000#test-case/WI-0036-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+    - .docs/work-items/WI-0036/steps/WI-0036-20000000-implementation.yaml
+    - schemas/signal/v1/signal.schema.json
+    - src/signal.ts
+    - src/run-store.ts
+    - src/run-record.ts
+    - src/complete.ts
+    - src/request.ts
+    - src/schema.ts
+    - src/index.ts
+    - src/cli.ts
+    - src/cli/arguments.ts
+    - src/cli/feedback-command.ts
+    - src/cli/help.ts
+    - tests/quality-signals.test.ts
+    - tests/run-records.test.ts
+    - tests/library-api.test.ts
+    - README.md
+    - SKILL.md
+    nonGoals:
+    - Do not change llm runs show or add llm runs, summaries, signal filters, exports, evaluation sets, evaluator requests, budgets or data policies.
+    - Define no metric name other than llm.schema_valid and llm.parameters_valid, and no optimizer or consumer domain logic.
+    - Do not add or change a response, request, variant or run-record schema version, a response status or an error code.
+    - Do not change requests/ (requests/README.md, requests/decisions.md, the bundled requests). Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12).
+    - Do not change the provider adapters, provider selection or the OpenRouter projection.
+    - Tests never start the real claude CLI or reach a provider or the network, and never read or write run records, signals, ~/.llm configuration or chat sessions in the user's HOME; do not change tests/support/claude-guard.ts or tests/live/.
+    steps:
+    - 'Precondition and ordering. This task starts only once WI-0033 (run records and the run store) is complete on master; it builds on WI-0033 as it landed, not on its plan. Rebase the context branch onto master first if master has moved; never merge master into it. src/run-store.ts, src/run-record.ts and tests/run-records.test.ts are created by WI-0033; schemas/signal/v1/signal.schema.json, src/signal.ts, src/cli/feedback-command.ts and tests/quality-signals.test.ts are new. If WI-0033 landed its RunStore, its jsonl store or its recording of complete and completeRequest in other files than these ownedPaths name, or under other names than WI-0033_REQ_002 to WI-0033_REQ_006 state, request the paths with `STATE scope-request` and the wording of each criterion and test case of this work item that names the old place or name with `STATE amend-request`. Other work items change files this task owns: the active WI-0047 changes src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md and SKILL.md (it adds `llm agent`), and the active WI-0031 changes src/complete.ts, src/request.ts, src/cli/help.ts, README.md and SKILL.md. If one has landed first, rebase and keep both changes (both commands in the dispatch, the parser and the help; both sets of exports in src/index.ts and the pinned list of tests/library-api.test.ts). Neither request stops the work or flags the work item.'
+    - 'Schema (WI-0036_REQ_001). Add schemas/signal/v1/signal.schema.json (`$schema` 2020-12, `$id` `https://schemas.handschuh.dev/llm/signal/v1`, `additionalProperties: false`) with the required members `schema` (const), `runId`, `metric` (the pattern of WI-0036_REQ_001), `value` (`type: number`), `source` (enum of the four sources) and `recordedAt` (`format: date-time`), the optional `sourceId` and `note` (non-empty strings), a description for each, and examples (a consumer signal and a deterministic one). Add src/signal.ts with `SIGNAL_SCHEMA`, the `Signal` and `SignalSource` types and a validator compiled like the validators of src/schema.ts.'
+    - 'Run store (WI-0036_REQ_002). In src/run-store.ts add the optional `appendSignal(signal: Signal): Promise<void>` and `readSignals(runId: string): Promise<readonly Signal[]>` to the `RunStore` interface, so stores written against WI-0033 still compile. In the jsonl store validate a signal before appending, append it as one JSON line with the same append-only write and file modes as records, in files of their own (for example a `signals` subdirectory or a file name pattern that the record reading of `read` and `iterate` never matches; change that reading only as far as needed so it never reads a signal file), and read them back in append order across files, validating each line and rejecting with the file and 1-based line for an invalid line that holds the run ID. Never rewrite, rename or delete a record or signal file.'
+    - 'recordSignal (WI-0036_REQ_003). In src/signal.ts add `recordSignal(input: RecordSignalInput, options?: RecordSignalOptions): Promise<Signal>` with `RecordSignalInput` (`runId`, `metric`, `value`, optional `source` defaulting to `consumer`, `sourceId`, `note`) and `RecordSignalOptions` (`runStore`). Build the signal with `schema` and `recordedAt` (the current time as an ISO string), validate it (REQUEST_INVALID/request), take the store from `options.runStore` or resolve it with resolveRunStoreConfig and RunStoreFactory (CONFIGURATION_INVALID/configuration when that fails or when the store has no `appendSignal`), read the run (REQUEST_INVALID/request naming the run ID when it is undefined), then append; a rejection of `read` or `appendSignal` becomes SOURCE_RESOLUTION_FAILED/source-resolution with a message that names the run store. Nothing is appended before every check has passed. Export `recordSignal`, `SIGNAL_SCHEMA` and the types `Signal`, `SignalSource`, `RecordSignalInput` and `RecordSignalOptions` from src/index.ts, add each name to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (a pinned-list entry, no marker) and to the experimental tier of README.md "Library API".'
+    - CLI (WI-0036_REQ_004). In src/cli/arguments.ts recognize `feedback` as the first argument (before the bare-prompt fallback, as `summarize` is) and parse `<run-id>`, `--metric`, `--value`, `--source` and `--note`, each also as `--option=value`, into a new `feedback` command; `--value` must be a JSON number literal and `--source` `consumer` or `person`; a missing run ID, a missing or repeated `--metric` or `--value`, a repeated `--source` or `--note`, an empty value and an unknown option are usage errors (exit 2). Of the flags that parseFlags takes for every command, `--format` and `--debug` have no effect on `llm feedback`, while `--print-chat-id` and `--tag` (WI-0033) are usage errors for it. Dispatch it in src/cli.ts to the new src/cli/feedback-command.ts, which calls recordSignal, prints the stored signal as one JSON line on stdout and returns 0, or prints the JSON error object with the LlmFailure's code, phase and bounded message and the status of WI-0036_REQ_004 on stderr and returns 1. In src/cli/help.ts add the usage line `llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]` among the usage lines; it does not start with `llm req ` or `llm summarize `, and no other usage line changes.
+    - 'Deterministic signals (WI-0036_REQ_005). Where WI-0033 appends the run record of `complete` and of `completeRequest` (src/complete.ts, src/request.ts or the shared helper WI-0033 added), append after a successful record append, to the same store and only when it implements `appendSignal`, the signals of WI-0036_REQ_005 with source `deterministic`: `llm.parameters_valid` for a completeRequest call that reached constructRequestParameters (1 when it and runParameterValidators passed, 0 when either rejected), then `llm.schema_valid` when the record''s `schemaValid` is not null. In completeRequest, for a call that returns and whose bundle has an output schema, set the record''s `schemaValid` by parsing the returned content as JSON and checking it against the substituted output schema with the checks of src/schema.ts, without changing the returned result. Stop at the first failed signal append; for a call that returns add it as the one store error of WI-0033_REQ_006 (SOURCE_RESOLUTION_FAILED/source-resolution, message naming the run store), keeping at most 10 errors and the response valid; for a call that rejects, rethrow the original error unchanged and report nothing. The chat module and the CLI commands need no change: chat turns record through complete, and the CLI''s own failure records have a null `schemaValid` and no parameters.'
+    - Documentation (WI-0036_REQ_006). In README.md add a quality-signals section (the signal and schemas/signal/v1/signal.schema.json, free-form dotted metric names, the four sources, `llm feedback` with its usage line, output and exit statuses 0, 1 and 2, `recordSignal`, the RunStore methods `appendSignal` and `readSignals` and where the jsonl store keeps signals, the deterministic metrics `llm.schema_valid` and `llm.parameters_valid` with when each is recorded and that llm defines no other metric, that a store without signal methods receives no signals, and that a failed signal append is reported like a failed record append) and the Library API entries; in SKILL.md describe the same for agents. Keep every usage line and statement existing tests pin. Do not change requests/.
+    - 'Tests. Add tests/quality-signals.test.ts, following the pattern of tests/variant-digest.test.ts (WI-0032) with file-local helpers (the in-memory stores, the scripted provider, the request-bundle and fake-claude wrappers), one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0036-10000000_TC-SCHEMA-ACCEPTS, WI-0036-10000000_TC-SCHEMA-REJECTS, WI-0036-10000000_TC-STORE-SIGNALS, WI-0036-10000000_TC-STORE-SIGNALS-INVALID, WI-0036-10000000_TC-RECORD-SIGNAL, WI-0036-10000000_TC-RECORD-SIGNAL-REFUSED, WI-0036-10000000_TC-FEEDBACK-CLI, WI-0036-10000000_TC-FEEDBACK-CLI-REFUSED, WI-0036-10000000_TC-COMPLETE-SCHEMA-SIGNAL, WI-0036-10000000_TC-REQUEST-SIGNALS, WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE, WI-0036-10000000_TC-DOCUMENTATION. The operational case WI-0036-10000000_TC-SCOPE-AND-GATES gets no marker. Restore every environment variable (the run-store guard''s `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` included) and console.log, and remove every temporary directory, also when a test fails.'
+    - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add the new root exports to PINNED_ROOT_EXPORTS (a pinned-list entry). tests/run-records.test.ts (WI-0033): where an assertion expects `schemaValid` null for a completeRequest record of a bundle with an output schema, change the expected value to the value WI-0036_REQ_005 gives (a re-pin). Run the whole suite before changing any other existing assertion; a further existing test that must change (for example one that counts store lines by reading files rather than through read and iterate) is not changed silently: request the wording change of WI-0036_REQ_007_AC_001 and WI-0036-10000000_TC-SCOPE-AND-GATES with `STATE amend-request`, and the path with `STATE scope-request` when it is outside ownedPaths.'
+    - Record fail-before evidence for WI-0036-10000000_TC-STORE-SIGNALS, WI-0036-10000000_TC-RECORD-SIGNAL, WI-0036-10000000_TC-FEEDBACK-CLI and WI-0036-10000000_TC-REQUEST-SIGNALS against master. Run the gates after the final edit and record verification.tests entries for WI-0036-10000000_TC-SCOPE-AND-GATES.
+  result: null

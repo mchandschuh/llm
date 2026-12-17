@@ -1,0 +1,295 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0036",
+  "status": "planned",
+  "title": "Quality signals: llm feedback and recorded deterministic signals",
+  "type": "feature",
+  "priority": "high",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Let quality arrive after the run. A new closed schema, signal/v1 (schemas/signal/v1), defines one quality signal attached to a run ID with a free-form dotted metric, a number, its source and a time. The RunStore of WI-0033 gains optional signal methods (append, read by run ID in recorded order), which the default jsonl store implements in files of its own, so run records are never edited. Consumers record a signal with `llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]` or the library `recordSignal`; an unknown run ID is refused with the JSON error envelope and nothing is written. llm itself records the free deterministic signals `llm.schema_valid` (when an output schema applies, request runs included) and `llm.parameters_valid` (request runs) beside every run record. README.md, SKILL.md and `llm --help` describe the behavior; `llm runs show` is not changed.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0036-quality-signals",
+      "created": false,
+      "rationale": "Isolates the signal schema, the run-store signal methods, recordSignal, llm feedback, the deterministic signals, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "sha256": "7d5cc80bb2e69d74f7675d2f91025b6c1caa53f07df2fb2e8f47f348e3c29c32",
+    "text": "\nVision concept \"Quality signal\": quality is often known only after the run, by someone else. A consumer needs only\nthe run ID llm returned.\n\n- schemas/signal/v1: `{ runId, metric, value (number), source: deterministic|evaluator|consumer|person, sourceId?,\n  recordedAt, note? }`. Metric names are free-form dotted identifiers; llm defines none beyond its own\n  deterministic ones (documented).\n- Signals are appended to the run store as their own records (the RunStore interface gains append/read for\n  signals); run records are never edited.\n- `llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]` and a\n  library `recordSignal(...)`. An unknown run ID is refused (non-zero, JSON error envelope) and nothing is written.\n- llm records free deterministic signals for every run: `llm.schema_valid` (0/1) when an output schema applies, and\n  `llm.parameters_valid` for request runs.\n- `llm runs show <id>` is not changed here (WI-0037 does that).\n\nDepends on: WI-0033 (signals are stored in and point to its records).\nUnblocks: WI-0037, WI-0040, WI-0044, and transitively WI-0041, WI-0053.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n"
+  },
+  "dependsOn": [
+    "WI-0033"
+  ],
+  "scope": [
+    {
+      "name": "signal-schema",
+      "description": "Add schemas/signal/v1/signal.schema.json, the Signal type, the SIGNAL_SCHEMA constant and a validator, in the new module src/signal.ts.",
+      "reason": "Request: \"schemas/signal/v1: `{ runId, metric, value (number), source: deterministic|evaluator|consumer|person, sourceId?, recordedAt, note? }`.\""
+    },
+    {
+      "name": "run-store-signals",
+      "description": "Add the optional methods appendSignal and readSignals to the RunStore interface of src/run-store.ts (created by WI-0033) and implement them in its jsonl store, in signal files that reading run records never reads.",
+      "reason": "Request: \"Signals are appended to the run store as their own records (the RunStore interface gains append/read for signals); run records are never edited.\""
+    },
+    {
+      "name": "record-signal",
+      "description": "Add recordSignal to src/signal.ts and export it with its types from src/index.ts.",
+      "reason": "Request: \"a library `recordSignal(...)`. An unknown run ID is refused ... and nothing is written.\""
+    },
+    {
+      "name": "feedback-command",
+      "description": "Parse `llm feedback` in src/cli/arguments.ts, dispatch it in src/cli.ts, run it in the new src/cli/feedback-command.ts, and list its usage line in src/cli/help.ts.",
+      "reason": "Request: \"`llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]`\"."
+    },
+    {
+      "name": "deterministic-signals",
+      "description": "Record llm.schema_valid and llm.parameters_valid beside the run records that src/complete.ts and src/request.ts append (WI-0033), check completeRequest content against the bundle's output schema for schemaValid, and report a failed signal append as the one store failure.",
+      "reason": "Request: \"llm records free deterministic signals for every run: `llm.schema_valid` (0/1) when an output schema applies, and `llm.parameters_valid` for request runs.\""
+    },
+    {
+      "name": "documentation",
+      "description": "README.md (including its \"Library API\" experimental tier), SKILL.md and the help of src/cli/help.ts.",
+      "reason": "Request: \"llm defines none beyond its own deterministic ones (documented)\" and the constraint that README.md and SKILL.md describe behavior as implemented."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-measurement-items",
+      "description": "Do not change `llm runs show` or add `llm runs`, run summaries, signal filters, exports, evaluation sets, evaluator requests, budgets or data policies; do not read signals anywhere except through readSignals and recordSignal's own checks.",
+      "reason": "Request: \"`llm runs show <id>` is not changed here (WI-0037 does that)\" and \"Unblocks: WI-0037, WI-0040, WI-0044, and transitively WI-0041, WI-0053\"; those work items own these features.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-domain-metrics",
+      "description": "Define no metric name other than llm.schema_valid and llm.parameters_valid, no metric catalogue, no reserved metric namespace check, and no optimizer or consumer domain logic.",
+      "reason": "Request: \"Metric names are free-form dotted identifiers; llm defines none beyond its own deterministic ones\" and the constraint \"No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not add or change a response, request, variant or run-record schema version, a response status or an error code; signal failures use the existing codes REQUEST_INVALID, CONFIGURATION_INVALID and SOURCE_RESOLUTION_FAILED.",
+      "reason": "Constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" The request adds only signal/v1.",
+      "forbiddenFileWrites": [
+        "schemas/response/",
+        "schemas/request/",
+        "schemas/variant/",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md, requests/decisions.md and the bundled request assets do not change: the request bundle contract, the `llm req` usage and completeRequest's options and result type are unchanged by this work item. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12).",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; README.md documents the signals.",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "providers-unchanged",
+      "description": "Do not add providers or change the provider adapters, provider selection or the OpenRouter projection.",
+      "reason": "Constraint: \"No new providers.\"",
+      "forbiddenFileWrites": [
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write run records, signals, configuration or sessions in the user's HOME; they use tests/fixtures/fake-claude.mjs, the guard in tests/support/claude-guard.ts, WI-0033's run-store guard, injected providers and stores, and temporary directories.",
+      "reason": "Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master; storage is local by default and nothing is sent anywhere except to the chosen provider.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0036_REQ_001",
+        "name": "signal-schema",
+        "description": "schemas/signal/v1/signal.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/signal/v1` of one quality signal. Required members: `schema` (that identifier), `runId` (a non-empty string), `metric` (a dotted identifier matching `^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$`), `value` (a JSON number), `source` (one of `deterministic`, `evaluator`, `consumer` and `person`) and `recordedAt` (an RFC 3339 date-time); optional members: `sourceId` (a non-empty string) and `note` (a non-empty string). Metric names are free-form: the schema names no metric. src/index.ts exports the identifier as `SIGNAL_SCHEMA` and the signal type `Signal`.",
+        "reason": "Request: \"schemas/signal/v1: `{ runId, metric, value (number), source: deterministic|evaluator|consumer|person, sourceId?, recordedAt, note? }`. Metric names are free-form dotted identifiers\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_001_AC_001",
+            "description": "Every example of schemas/signal/v1/signal.schema.json, a signal with only the required members, a signal with `sourceId` and `note`, one signal for each of the four sources, and signals with the metrics `accepted`, `review.high_findings` and `llm.schema_valid` and the values 0, 1, -2.5 and 1e3 validate against signal/v1 with Ajv 2020 and ajv-formats; `SIGNAL_SCHEMA` imported from src/index.ts equals the schema's `$id` `https://schemas.handschuh.dev/llm/signal/v1`."
+          },
+          {
+            "id": "WI-0036_REQ_001_AC_002",
+            "description": "signal/v1 rejects a signal that lacks any one of its six required members; a signal with a member the schema does not define; a `value` that is a string (`\"1\"`) or null; a `source` outside the four values (`system`); a metric that is empty, has an empty segment (`a..b`, `.a`, `a.`) or contains a space; an empty `sourceId` or `note`; and a `recordedAt` that is not a date-time."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_002",
+        "name": "run-store-signals",
+        "description": "The `RunStore` interface of WI-0033 must gain two optional methods: `appendSignal(signal)`, which stores one signal as its own record, and `readSignals(runId)`, which resolves the signals of that run in the order they were appended (an empty list when there is none). The default `jsonl` store must implement both: `appendSignal` validates the signal against signal/v1, rejects an invalid one without writing anything, and otherwise appends it as one JSON line without rewriting or removing any byte already written; signals are kept in files of their own under the store root, which reading run records (`read`, `iterate`) never reads, so no run-record file is changed by a signal and no signal line is reported as an invalid run-record line; `readSignals` validates the lines it reads and rejects with an error that names the file and the 1-based line number when a line that holds that run ID (a JSON object whose `runId` is that ID) is not a valid signal. Run records are never edited. src/index.ts exports the types the new methods use.",
+        "reason": "Request: \"Signals are appended to the run store as their own records (the RunStore interface gains append/read for signals); run records are never edited.\"",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_002 defines the RunStore interface as append, read and iterate. The interface also offers the optional signal methods appendSignal and readSignals; a store that implements neither keeps working as WI-0033 defines it."
+          },
+          {
+            "ref": "WI-0033_REQ_003",
+            "kind": "amends",
+            "reason": "The jsonl store also keeps signals, in files of their own under its root that reading run records (read and iterate) never reads, so signal lines are neither run records nor invalid run-record lines; run-record files and their handling are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_002_AC_001",
+            "description": "On a `jsonl` store under a temporary root that holds two run records, appending two signals for the first run and one for the second keeps every run-record file byte for byte as it was; `readSignals` of the first run ID resolves the two signals, deep-equal to the appended ones, in the order appended, of the second run ID the one signal, and of an unknown run ID an empty list; and `iterate` without a range yields exactly the two run records and no invalid-line entry."
+          },
+          {
+            "id": "WI-0036_REQ_002_AC_002",
+            "description": "`appendSignal` of a signal that does not validate against signal/v1 (no `metric`) rejects and leaves every file under the store root byte for byte unchanged; after a line that holds a run ID but no `value` is appended to a signal file the store wrote, `readSignals` of that run ID rejects with an error that names that file and that line number."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_003",
+        "name": "record-signal",
+        "description": "A library function `recordSignal(input, options)` must record one signal for a recorded run: `input` holds `runId`, `metric`, `value`, and the optional `source` (default `consumer`, any of the four sources), `sourceId` and `note`; `options.runStore` is the store to use, otherwise the store that WI-0033's `resolveRunStoreConfig` and `RunStoreFactory` give. It sets `schema` and `recordedAt` (the time of the call), checks that the signal validates against signal/v1, reads the run with the store's `read`, appends the signal with `appendSignal` and resolves the stored signal. It rejects with an LlmFailure and appends nothing: code `REQUEST_INVALID` (phase `request`) for a signal that does not validate and for a run ID the store does not hold, with a message that names that run ID; code `CONFIGURATION_INVALID` (phase `configuration`) for a store that does not implement `appendSignal` and for a store that cannot be resolved; code `SOURCE_RESOLUTION_FAILED` (phase `source-resolution`), with a message that names the run store, when the store's `read` or `appendSignal` rejects. src/index.ts exports `recordSignal` and its input and options types.",
+        "reason": "Request: \"a library `recordSignal(...)`. An unknown run ID is refused (non-zero, JSON error envelope) and nothing is written.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_003_AC_001",
+            "description": "With a store that holds one run record, `recordSignal({ runId, metric: 'review.accepted', value: 1, source: 'person', sourceId: 'alice', note: 'looks good' }, { runStore })` resolves a signal that validates against signal/v1 with those members, `schema` the signal/v1 identifier and a `recordedAt` between the times taken before and after the call, `readSignals` of the run ID then resolves exactly that signal, and no file is written under the root of the store that the environment configures; a second call without `source`, `sourceId` and `note` stores a signal with `source` `consumer` and neither optional member."
+          },
+          {
+            "id": "WI-0036_REQ_003_AC_002",
+            "description": "`recordSignal` rejects with an LlmFailure of code `REQUEST_INVALID` for a run ID the store does not hold, with a message that contains that run ID, and for the metric `not a metric` and for the value `'1'` (a string); it rejects with code `CONFIGURATION_INVALID` for a store that holds the run but implements no `appendSignal`; and in each case the store's signals, and every file under a `jsonl` store root, are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_004",
+        "name": "feedback-command",
+        "description": "The CLI must take `llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]` (each option also as `--option=value`) and record the signal through `recordSignal` in the configured run store, with `source` `consumer` when `--source` is not given. `--value` is a JSON number literal. On success it prints the stored signal as one JSON object on stdout and exits 0. When `recordSignal` rejects, it prints the JSON error object `{ status, errors: [{ code, phase, message }] }` on stderr, with the code, phase and message of the LlmFailure and the status `complete` gives that code (`input_invalid` for `REQUEST_INVALID`, `configuration_error` for `CONFIGURATION_INVALID` and `SOURCE_RESOLUTION_FAILED`), and exits 1. A missing run ID, a missing or repeated `--metric` or `--value`, a `--value` that is not a number, a `--source` other than `consumer` and `person`, an empty option value and an unknown option are usage errors (exit 2). A failure and a usage error write nothing to the store. `llm feedback` as the first argument always selects this command. `llm --help` lists its usage line.",
+        "reason": "Request: \"`llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]` ... An unknown run ID is refused (non-zero, JSON error envelope) and nothing is written.\" and \"A consumer needs only the run ID llm returned.\"",
+        "amends": [
+          {
+            "ref": "WI-0010_REQ_003_AC_002",
+            "kind": "amends",
+            "reason": "The first argument `feedback` now names the feedback command, as `summarize`, `req` and (WI-0047) `agent` do, so `llm feedback` with no further argument is a feedback usage error (exit 2) instead of a bare-prompt continuation with the prompt \"feedback\". Continuation with every other bare prompt is unchanged."
+          },
+          {
+            "ref": "WI-0010_REQ_005_AC_002",
+            "kind": "amends",
+            "reason": "Without the LLM_CHAT_ID handoff, `llm feedback` with no further argument is a feedback usage error (exit 2) instead of the bare-continuation error that directs the user to `llm -c`, because `feedback` names the feedback command. Every other bare prompt keeps that error."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_004_AC_001",
+            "description": "With `LLM_RUN_STORE` `jsonl` and `LLM_RUN_STORE_ROOT` naming a temporary root, `llm req <name> --format=full` for a request bundle with an output schema, run through the fake claude CLI, prints a response envelope; `llm feedback <its runId> --metric accepted --value 1 --source person --note \"looks good\"` then exits 0 and prints one JSON object that validates against signal/v1 with that run ID, metric, value, source and note, and `llm feedback <its runId> --metric=review.score --value=0.5` exits 0 and prints a signal with value 0.5 and source `consumer`. `readSignals` of that run ID then resolves exactly `llm.parameters_valid` 1, `llm.schema_valid` 1 and the two printed signals, in that order, and `iterate` yields exactly the run records it yielded before the two `llm feedback` invocations."
+          },
+          {
+            "id": "WI-0036_REQ_004_AC_002",
+            "description": "With the same store, `llm feedback <unknown-run-id> --metric accepted --value 1` exits 1 and prints on stderr a JSON object with status `input_invalid` and one error of code `REQUEST_INVALID` whose message contains the unknown run ID; `llm feedback <run-id> --metric accepted --value abc`, `... --value 1 --source evaluator`, `llm feedback <run-id> --value 1` (no `--metric`) and `llm feedback --metric accepted --value 1` (no run ID) each exit 2; and after all five invocations every file under the store root is byte for byte unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_005",
+        "name": "deterministic-signals",
+        "description": "llm must record two deterministic signals (source `deterministic`, no `sourceId` or `note`) for the runs it records, in the store the run record went to, right after the run record and only when that record was appended, `llm.parameters_valid` before `llm.schema_valid` when a call records both: `llm.schema_valid` for every run whose record has a non-null `schemaValid`, value 1 when it is true and 0 when it is false; and `llm.parameters_valid` for every `completeRequest` call that reached parameter construction, value 1 when the parameters were constructed and passed the parameter schema and the request's validation functions, 0 when constructing or validating them failed (the call still rejects as today); a call that failed before parameter construction records none. For a `completeRequest` call that returns and whose request bundle has an output schema, the record's `schemaValid` is true when the returned content parses as JSON and satisfies that output schema after parameter substitution, and false otherwise; without an output schema, and for a call that rejects, it stays null; the call's result is unchanged by the check. A store that does not implement `appendSignal` receives no signal and the call adds no error for it. When a signal append fails, no further signal of that call is appended; a call that returns keeps its result and reports the failure as the one store failure of WI-0033_REQ_006 (code `SOURCE_RESOLUTION_FAILED`, phase `source-resolution`, a message that names the run store), so it never reports more than one store failure, and a call that rejects keeps its rejection and does not report it. The CLI completion commands record these signals through the library calls they run. llm defines no other metric name.",
+        "reason": "Request: \"llm records free deterministic signals for every run: `llm.schema_valid` (0/1) when an output schema applies, and `llm.parameters_valid` for request runs.\" and \"llm defines none beyond its own deterministic ones\".",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_005 sets schemaValid null for every completeRequest record because completeRequest does not check its output. For a call that returns and whose bundle has an output schema, completeRequest now checks the returned content against that schema so that the record and the llm.schema_valid signal say the same; the result it returns is unchanged, and schemaValid stays null without an output schema and for rejected calls."
+          },
+          {
+            "ref": "WI-0033_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_006 reports a failed record append or an unresolvable store as one added error. A failed signal append after a successful record append is reported the same way, as that one error, so a call still reports at most one store failure."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_005_AC_001",
+            "description": "Through an injected provider and a store that implements the signal methods: a `complete` call with an output schema whose provider returns valid output records exactly one signal, `llm.schema_valid` 1, for the response's run ID; one whose output never satisfies the schema (status `output_invalid`) records exactly `llm.schema_valid` 0; and a `complete` call without an output schema, and one whose provider always throws, record no signal. Every recorded signal validates against signal/v1 with source `deterministic`. With a store that implements only `append`, `read` and `iterate`, a `complete` call with an output schema appends its run record and returns a response without a store error."
+          },
+          {
+            "id": "WI-0036_REQ_005_AC_002",
+            "description": "Through an injected provider and a store that implements the signal methods, for a request bundle with an output schema: a `completeRequest` call whose provider returns content that satisfies the substituted output schema records exactly `llm.parameters_valid` 1 and `llm.schema_valid` 1, in that order, and a run record with `schemaValid` true; a call whose provider returns content that is not valid JSON returns that content unchanged and records exactly `llm.parameters_valid` 1 and `llm.schema_valid` 0, and `schemaValid` false; a call whose parameters fail validation rejects with the error it rejects with today and records exactly `llm.parameters_valid` 0; and a call for a request name that no configured directory holds records no signal. A `completeRequest` call for a bundle without an output schema records exactly `llm.parameters_valid` 1, and `schemaValid` null. Each signal names the run ID of the run record of its call."
+          },
+          {
+            "id": "WI-0036_REQ_005_AC_003",
+            "description": "With a store whose `appendSignal` rejects, a `complete` call with an output schema returns status `success` with the provider's output and exactly one error, code `SOURCE_RESOLUTION_FAILED` with a message containing `run store`, its run record is appended and `appendSignal` was called exactly once; a `completeRequest` call for a bundle with an output schema returns the provider's content with exactly that one error in `errors`. With a store whose `append` rejects, neither call calls `appendSignal` and each reports exactly one store error."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_006",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: the signal and its schema schemas/signal/v1/signal.schema.json; `llm feedback` with its usage line and exit statuses; `recordSignal`; the `RunStore` methods `appendSignal` and `readSignals` and where the jsonl store keeps signals; that metric names are free-form dotted identifiers and llm defines only `llm.schema_valid` and `llm.parameters_valid`, with when each is recorded. README.md's \"Library API\" lists every new root export in the experimental tier. `llm --help` prints the `llm feedback` usage line.",
+        "reason": "Request: \"llm defines none beyond its own deterministic ones (documented)\" and constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_006_AC_001",
+            "description": "README.md and SKILL.md each contain `schemas/signal/v1/signal.schema.json`, the line `llm feedback <run-id> --metric <name> --value <number> [--source consumer|person] [--note <text>]`, `recordSignal`, `appendSignal`, `readSignals`, `llm.schema_valid` and `llm.parameters_valid`; README.md lists `recordSignal` and `SIGNAL_SCHEMA` under its experimental exports; and the output of `llm --help` contains that `llm feedback` usage line."
+          }
+        ]
+      },
+      {
+        "id": "WI-0036_REQ_007",
+        "name": "unchanged-and-gates",
+        "description": "Apart from the signals, the `llm feedback` command, the `schemaValid` of completeRequest records with an output schema and a failed signal append reported as the one store failure, `complete`, chat sessions, `completeRequest`, the run store and the CLI keep their results, output, records and exit statuses; `llm runs show` is not changed here; the response, request, variant and run-record schemas and requests/ are unchanged; and the existing test suite passes with only the test changes this plan names.",
+        "reason": "Request: \"`llm runs show <id>` is not changed here (WI-0037 does that).\" and the common constraint \"a changed shape is a new schema version\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0036_REQ_007_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0036/; schemas/response/, schemas/request/, schemas/variant/, schemas/run-record/, requests/ and the provider modules are unchanged; and no assertion of an existing test changes except entries of the pinned root export list of tests/library-api.test.ts and the expected `schemaValid` of completeRequest records for a bundle with an output schema in tests/run-records.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0036/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a new schema, signal/v1, optional RunStore methods, the library function recordSignal and its types as experimental root exports, the `llm feedback` command, and deterministic signals beside every run record. completeRequest records of bundles with an output schema now carry a boolean schemaValid. No existing field, option, status, schema or command changes incompatibly; `llm feedback` as a first argument no longer continues a chat session.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
