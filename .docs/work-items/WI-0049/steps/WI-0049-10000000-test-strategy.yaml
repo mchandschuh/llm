@@ -173,48 +173,51 @@ task:
     requirements:
     - id: REQ-001
       kind: requirement
-      statement: 'schemas/run-record/v2/run-record.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-record/v2`: every member of run-record/v1 (WI-0033_REQ_001) with the
-        same rules, `schema` being the v2 identifier, and the optional member `toolCallDetails`, an array of closed objects with the required members `name` (the tool name, a non-empty string), `argumentsDigest`
-        (64 lowercase hexadecimal characters), `outcome` (`ok` or `error`) and `durationMs` (a non-negative integer), so that no member holds a tool call''s arguments or result or the content of a file.
-        The `jsonl` run store (WI-0033_REQ_003) must keep run-record/v2 records beside run-record/v1 records: `append` validates a record against the version its `schema` names and rejects, without writing
-        anything, a record that names neither version or does not validate against the one it names; `read` and `iterate` return the valid records of both versions and report every line that is not a valid
-        record of the version it names as an invalid line, as WI-0033_REQ_003 states. run-record/v1 does not change.'
+      statement: "schemas/run-record/v4/run-record.schema.json must define the closed contract `https://schemas.handschuh.dev/llm/run-record/v4`: every member of run-record/v2 (WI-0039_REQ_003:
+        run-record/v1 of WI-0033_REQ_001 with `variant.selection`) with the same rules, `schema` being the v4 identifier, and the optional member `toolCallDetails`, an array of closed objects with the
+        required members `name` (the tool name, a non-empty string), `argumentsDigest` (64 lowercase hexadecimal characters), `outcome` (`ok` or `error`) and `durationMs` (a non-negative integer), so that
+        no member holds a tool call's arguments or result or the content of a file. The `jsonl` run store (WI-0033_REQ_003) must keep run-record/v4 records beside run-record/v1, run-record/v2 and
+        run-record/v3 records (WI-0043_REQ_001): `append` validates a record against the version its `schema` names and rejects, without writing anything, a record that names none of these versions or does
+        not validate against the one it names; `read` and `iterate` return the valid records of every version and report every line that is not a valid record of the version it names as an invalid line, as
+        WI-0033_REQ_003 states. run-record/v1, run-record/v2 and run-record/v3 do not change."
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-001
       required: true
     - id: REQ-001-AC-001
       kind: acceptanceCriterion
-      statement: Every example of schemas/run-record/v2/run-record.schema.json and a record with two `toolCallDetails` entries validate against run-record/v2 with Ajv 2020 and ajv-formats; run-record/v2
-        rejects a `toolCallDetails` entry that has a further member (`arguments`), an `argumentsDigest` that is not 64 lowercase hexadecimal characters, an `outcome` other than `ok` and `error`, or a negative
-        `durationMs`, a record that lacks a member run-record/v1 requires, and a record with a member neither version defines; and run-record/v1 still rejects a record that has `toolCallDetails`.
+      statement: Every example of schemas/run-record/v4/run-record.schema.json and a record with two `toolCallDetails` entries validate against run-record/v4 with Ajv 2020 and ajv-formats; run-record/v4
+        rejects a `toolCallDetails` entry that has a further member (`arguments`), an `argumentsDigest` that is not 64 lowercase hexadecimal characters, an `outcome` other than `ok` and `error`, or a
+        negative `durationMs`, a record that lacks a member run-record/v2 requires, and a record with a member run-record/v4 does not define; and run-record/v1 and run-record/v2 still reject a record that
+        has `toolCallDetails`.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-001-AC-001
       required: true
     - id: REQ-001-AC-002
       kind: acceptanceCriterion
-      statement: A `jsonl` store in a temporary root to which a valid run-record/v1 record and a valid run-record/v2 record are appended returns each from `read` deep-equal to the appended one and yields
-        both from `iterate`; appending a record that names run-record/v2 and has an invalid `toolCallDetails` entry rejects and leaves every file under the root byte for byte unchanged; and a line that
-        names run-record/v2 but lacks `argumentsDigest` in an entry, added to a file the store wrote, is reported by `iterate` as an invalid line naming that file and its line number.
+      statement: A `jsonl` store in a temporary root to which a valid run-record/v1 record, a valid run-record/v2 record, a valid run-record/v3 record and a valid run-record/v4 record are appended returns
+        each from `read` deep-equal to the appended one and yields all four from `iterate`; appending a record that names run-record/v4 and has an invalid `toolCallDetails` entry rejects and leaves every
+        file under the root byte for byte unchanged; and a line that names run-record/v4 but lacks `argumentsDigest` in an entry, added to a file the store wrote, is reported by `iterate` as an invalid line
+        naming that file and its line number.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-001-AC-002
       required: true
     - id: REQ-002
       kind: requirement
-      statement: 'Each provider round of `llm agent` (WI-0047_REQ_003), a round whose completion call failed included, must append exactly one run record to the configured run store (WI-0033_REQ_002): a
-        run-record/v2 record whose `parentRunId` is the `runId` of the agent run (WI-0049_REQ_003) and whose `runId` is that of the round''s completion call. Its `usage`, `cost`, `stopReason`, `status`
-        and its other run-record/v1 members are those WI-0033_REQ_004 gives that completion call, except: `startedAt` is the start of the round''s completion call and `durationMs` runs from it to the end
-        of the round''s last tool call (to the end of the completion call when the round performed no tool call); `toolCallDetails` holds one entry for each tool call the round passed to the workspace tools,
-        in the order they were performed, with the tool `name`, `argumentsDigest` (the lowercase hexadecimal SHA-256 of the canonical serialization of WI-0032_REQ_002 of the call''s `arguments`), `outcome`
-        (`ok` when the tool resolved, `error` when it rejected) and `durationMs` (the time the call took); and `toolCalls` is the number of those entries. No record holds a tool call''s arguments or result
-        or the content of a file. The round''s completion call appends no record of its own, so each round leaves exactly one record in the store.'
+      statement: "Each provider round of `llm agent` (WI-0047_REQ_003), a round whose completion call failed included, must append exactly one run record to the configured run store (WI-0033_REQ_002): a
+        run-record/v4 record whose `parentRunId` is the `runId` of the agent run (WI-0049_REQ_003) and whose `runId` is that of the round's completion call. Its `usage`, `cost`, `stopReason`, `status` and
+        its other run-record/v1 members are those WI-0033_REQ_004 gives that completion call, except: `startedAt` is the start of the round's completion call and `durationMs` runs from it to the end of the
+        round's last tool call (to the end of the completion call when the round performed no tool call); `toolCallDetails` holds one entry for each tool call the round passed to the workspace tools, in the
+        order they were performed, with the tool `name`, `argumentsDigest` (the lowercase hexadecimal SHA-256 of the canonical serialization of WI-0032_REQ_002 of the call's `arguments`), `outcome` (`ok`
+        when the tool resolved, `error` when it rejected) and `durationMs` (the time the call took); and `toolCalls` is the number of those entries. No record holds a tool call's arguments or result or the
+        content of a file. The round's completion call appends no record of its own, so each round leaves exactly one record in the store."
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-002
       required: true
     - id: REQ-002-AC-001
       kind: acceptanceCriterion
-      statement: With the fake claude CLI replying in round 1 with a `list_directory` call and a `read_file` call of a file that does not exist, in round 2 with a `read_file` call of an existing file and
-        in round 3 with a final answer, each reply reporting its own usage and cost, and with `LLM_RUN_STORE_ROOT` naming a temporary root, `llm agent --format=full <prompt>` adds exactly four records to
-        the store; exactly three of them validate against run-record/v2 and have `parentRunId` equal to the `runId` the command printed, with three distinct `runId`s, `startedAt` in round order, `stopReason`
+      statement: With the fake claude CLI replying in round 1 with a `list_directory` call and a `read_file` call of a file that does not exist, in round 2 with a `read_file` call of an existing file and in
+        round 3 with a final answer, each reply reporting its own usage and cost, and with `LLM_RUN_STORE_ROOT` naming a temporary root, `llm agent --format=full <prompt>` adds exactly four records to the
+        store; exactly three of them validate against run-record/v4 and have `parentRunId` equal to the `runId` the command printed, with three distinct `runId`s, `startedAt` in round order, `stopReason`
         `continue`, `continue` and `stop`, the `usage` and `cost` each round's reply reported, `toolCallDetails` names `[list_directory, read_file]`, `[read_file]` and `[]` with outcomes `[ok, error]`,
         `[ok]` and `[]`, each `argumentsDigest` equal to the SHA-256 of the canonical serialization of the arguments the reply gave, and `toolCalls` 2, 1 and 0, summing to the `toolCalls` of the printed
         document.
@@ -304,17 +307,17 @@ task:
       required: true
     - id: REQ-006
       kind: requirement
-      statement: 'README.md and SKILL.md must describe as implemented: that each round of `llm agent` appends a child run record whose `parentRunId` is the agent run''s `runId`, with the round''s usage,
-        duration, stop reason and tool calls (name, argument digest, ok or error, duration; never arguments, results or file contents) as defined by schemas/run-record/v2/run-record.schema.json; that the
-        agent run''s own record carries the summed usage and cost of its rounds; that `llm runs show <run-id>` prints the record and then its child runs, one JSON line each; and `llm runs --parent <run-id>`.
-        `llm runs -h` documents `--parent`.'
+      statement: "README.md and SKILL.md must describe as implemented: that each round of `llm agent` appends a child run record whose `parentRunId` is the agent run's `runId`, with the round's usage,
+        duration, stop reason and tool calls (name, argument digest, ok or error, duration; never arguments, results or file contents) as defined by schemas/run-record/v4/run-record.schema.json; that the
+        agent run's own record carries the summed usage and cost of its rounds; that `llm runs show <run-id>` prints the record and then its child runs, one JSON line each; and `llm runs --parent <run-id>`.
+        `llm runs -h` documents `--parent`."
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-006
       required: true
     - id: REQ-006-AC-001
       kind: acceptanceCriterion
-      statement: README.md and SKILL.md each contain `parentRunId`, `schemas/run-record/v2/run-record.schema.json` and `--parent`, and describe the child record of each agent round with its tool-call entries
-        and that they hold no file contents, the agent run's record with the summed usage and cost, and the child runs that `llm runs show` prints.
+      statement: README.md and SKILL.md each contain `parentRunId`, `schemas/run-record/v4/run-record.schema.json` and `--parent`, and describe the child record of each agent round with its tool-call
+        entries and that they hold no file contents, the agent run's record with the summed usage and cost, and the child runs that `llm runs show` prints.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-006-AC-001
       required: true
@@ -342,9 +345,10 @@ task:
       required: true
     - id: REQ-007-AC-002
       kind: acceptanceCriterion
-      statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0049/;
-        schemas/run-record/v1/, schemas/agent-run/, schemas/response/, schemas/request/, src/types.ts, src/complete.ts, src/chat.ts, src/request.ts and requests/ are unchanged; and no assertion of an existing
-        test changes except the re-pinned expected text of `llm runs show` in tests/runs-command.test.ts, when that test compares the printed text rather than the parsed record.
+      statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and
+        .docs/work-items/WI-0049/; schemas/run-record/v1/, schemas/run-record/v2/, schemas/run-record/v3/, schemas/agent-run/, schemas/response/, schemas/request/, src/types.ts, src/complete.ts,
+        src/chat.ts, src/request.ts and requests/ are unchanged; and no assertion of an existing test changes except the re-pinned expected text of `llm runs show` in tests/runs-command.test.ts, when that
+        test compares the printed text rather than the parsed record.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-007-AC-002
       required: true
@@ -454,26 +458,27 @@ task:
     status: defined
     testCases:
     - id: WI-0049-10000000_TC-SCHEMA-V2
-      title: run-record/v2 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members
+      title: run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members
       type: unit
       requirementLevel: required
       purpose: 'Positive and negative case: covers WI-0049_REQ_001_AC_001.'
       procedure:
         executionMode: executable
-        target: schemas/run-record/v2/run-record.schema.json and schemas/run-record/v1/run-record.schema.json compiled with Ajv 2020 and ajv-formats
+        target: schemas/run-record/v4/run-record.schema.json, schemas/run-record/v2/run-record.schema.json and schemas/run-record/v1/run-record.schema.json compiled with Ajv 2020 and ajv-formats
         steps:
-        - Validate every example of run-record/v2 and a record with two toolCallDetails entries against run-record/v2.
-        - Validate against run-record/v2 a record whose entry has `arguments`, one whose argumentsDigest has 63 or uppercase hexadecimal characters, one whose outcome is `failed`, one whose entry durationMs
-          is -1, one without `usage`, and one with a member `output`; validate a v1 record with toolCallDetails against run-record/v1.
+        - Validate every example of run-record/v4 and a record with two toolCallDetails entries against run-record/v4.
+        - Validate against run-record/v4 a record whose entry has `arguments`, one whose argumentsDigest has 63 or uppercase hexadecimal characters, one whose outcome is `failed`, one whose entry durationMs
+          is -1, one without `usage`, and one with a member `output`; validate a record with toolCallDetails against run-record/v1 and against run-record/v2.
       expectedOutcome: The examples and the two-entry record validate; every other document is rejected.
-      passCriteria: The case passes only when the examples and the two-entry record validate and each of the seven other documents fails validation. A schema that is open, that leaves the entries open,
-        that accepts any digest string, any outcome or a negative duration, that drops a v1 required member, or a v1 schema that was changed to admit toolCallDetails fails.
+      passCriteria: The case passes only when the examples and the two-entry record validate and each of the eight other documents (the six run-record/v4 documents, and the record with toolCallDetails
+        against run-record/v1 and against run-record/v2) fails validation. A schema that is open, that leaves the entries open, that accepts any digest string, any outcome or a negative duration, that drops
+        a required member of run-record/v2, or a v1 or v2 schema that was changed to admit toolCallDetails fails.
       evidenceTier: unit
       fixtureRefs:
       - FIX-SCHEMAS
       limitations: []
     - id: WI-0049-10000000_TC-STORE-V2
-      title: the jsonl store appends and reads v1 and v2 records and rejects or reports invalid v2 records
+      title: the jsonl store appends and reads v1, v2, v3 and v4 records and rejects or reports invalid v4 records
       type: unit
       requirementLevel: required
       purpose: 'Positive and negative case: covers WI-0049_REQ_001_AC_002.'
@@ -481,18 +486,19 @@ task:
         executionMode: executable
         target: the jsonl store of src/run-store.ts (WI-0033) created through RunStoreFactory in a temporary root
         steps:
-        - Append one valid run-record/v1 record and one valid run-record/v2 record; read each by run ID and iterate the store.
-        - Snapshot every file under the root, append a record that names run-record/v2 with an entry whose outcome is `failed`, and compare the files.
-        - Add to a file the store wrote a line that names run-record/v2 and lacks argumentsDigest in an entry, and iterate again.
-      expectedOutcome: Both valid records are read back and iterated, the invalid append changes nothing, and the bad line is reported as an invalid line.
-      passCriteria: The case passes only when read returns each record deep-equal to the appended one, iterate yields both, the invalid append rejects and every file keeps its bytes, and iterate yields
-        an invalid-line entry naming that file and the 1-based line number of the bad line. A store that validates only against v1, that writes an invalid v2 record, or that skips the bad line fails.
+        - Append one valid run-record/v1 record, one valid run-record/v2 record, one valid run-record/v3 record and one valid run-record/v4 record; read each by run ID and iterate the store.
+        - Snapshot every file under the root, append a record that names run-record/v4 with an entry whose outcome is `failed`, and compare the files.
+        - Add to a file the store wrote a line that names run-record/v4 and lacks argumentsDigest in an entry, and iterate again.
+      expectedOutcome: All four valid records are read back and iterated, the invalid append changes nothing, and the bad line is reported as an invalid line.
+      passCriteria: The case passes only when read returns each of the four records deep-equal to the appended one, iterate yields all four, the invalid append rejects and every file keeps its bytes, and
+        iterate yields an invalid-line entry naming that file and the 1-based line number of the bad line. A store that validates only against v1, v2 and v3, that writes an invalid v4 record, or that skips
+        the bad line fails.
       evidenceTier: unit
       fixtureRefs:
       - FIX-RUN-STORE
       limitations: []
     - id: WI-0049-10000000_TC-ROUND-RECORDS
-      title: each round of llm agent appends exactly one v2 child record with its usage, stop reason and tool-call entries
+      title: each round of llm agent appends exactly one v4 child record with its usage, stop reason and tool-call entries
       type: unit
       requirementLevel: required
       purpose: 'Positive case: covers WI-0049_REQ_002_AC_001.'
@@ -503,12 +509,12 @@ task:
         - 'Configure the fake replies: round 1 a list_directory call of `.` and a read_file call of a missing file, round 2 a read_file call of an existing workspace file, round 3 a final answer; each reply
           carries its own usage and total_cost_usd.'
         - Run `agent --format=full <prompt>` in a temporary workspace and read every record of the store root.
-      expectedOutcome: 'The store gains four records: three v2 child records of the printed run and the agent record.'
-      passCriteria: The case passes only when the store holds exactly four records and exactly three validate against run-record/v2 with parentRunId equal to the printed runId, distinct runIds, startedAt
+      expectedOutcome: 'The store gains four records: three v4 child records of the printed run and the agent record.'
+      passCriteria: The case passes only when the store holds exactly four records and exactly three validate against run-record/v4 with parentRunId equal to the printed runId, distinct runIds, startedAt
         ascending in round order, stopReason continue, continue, stop, usage and cost equal to each reply's report, toolCallDetails names [list_directory, read_file], [read_file], [] with outcomes [ok,
-        error], [ok], [], each argumentsDigest equal to the SHA-256 of the canonical serialization (WI-0032_REQ_002) of the arguments in the fake reply, and toolCalls 2, 1, 0 summing to the printed toolCalls.
-        An implementation that also keeps the completion call's own record (seven records), leaves parentRunId out, records only the last round, omits the failed tool call, digests the arguments differently,
-        or stores the record as v1 fails.
+        error], [ok], [], each argumentsDigest equal to the SHA-256 of the canonical serialization (WI-0032_REQ_002) of the arguments in the fake reply, and toolCalls 2, 1, 0 summing to the printed
+        toolCalls. An implementation that also keeps the completion call's own record (seven records), leaves parentRunId out, records only the last round, omits the failed tool call, digests the arguments
+        differently, or stores the record as v1 or v2 fails.
       evidenceTier: cli-audit
       fixtureRefs:
       - FIX-FAKE-CLAUDE
@@ -676,7 +682,7 @@ task:
         steps:
         - Read README.md and SKILL.md and check each point of WI-0049_REQ_006_AC_001.
       expectedOutcome: Both documents describe every point.
-      passCriteria: 'Recorded in the implementation result with the sentence of each document for each point: `parentRunId`, schemas/run-record/v2/run-record.schema.json, the tool-call entries without file
+      passCriteria: 'Recorded in the implementation result with the sentence of each document for each point: `parentRunId`, schemas/run-record/v4/run-record.schema.json, the tool-call entries without file
         contents, the agent record with the summed usage and cost, the child runs `llm runs show` prints, and `--parent`. A missing point or a statement the code does not honor fails the case.'
       evidenceTier: cli-audit
       fixtureRefs:
@@ -695,8 +701,8 @@ task:
         - With a working temporary store root, run `-p <prompt>` and read the record it appends.
       expectedOutcome: The agent runs print the answer or the document and exit 0; the -p record is a v1 record.
       passCriteria: The case passes only when both raw runs exit 0 with stdout exactly the answer text and empty stderr, both full runs print an agent-run/v1 document with stopReason final_answer and exit
-        0, and the -p record names run-record/v1 and has neither parentRunId nor toolCallDetails. An implementation that lets a store failure end the run, change the exit status or add to the document,
-        or writes every record as v2, fails.
+        0, and the -p record names run-record/v1 and has neither parentRunId nor toolCallDetails. An implementation that lets a store failure end the run, change the exit status or add to the document, or
+        writes every record as v4, fails.
       evidenceTier: cli-audit
       fixtureRefs:
       - FIX-FAKE-CLAUDE
@@ -711,8 +717,8 @@ task:
         executionMode: operational
         target: The WI-0049 context branch
         steps:
-        - Run `git diff --name-only master...HEAD`, `git diff master...HEAD -- schemas/run-record/v1/ schemas/agent-run/ schemas/response/ schemas/request/ src/types.ts src/complete.ts src/chat.ts src/request.ts
-          requests/` and `git diff master...HEAD -- tests/`.
+        - Run `git diff --name-only master...HEAD`, `git diff master...HEAD -- schemas/run-record/v1/ schemas/run-record/v2/ schemas/run-record/v3/ schemas/agent-run/ schemas/response/ schemas/request/
+          src/types.ts src/complete.ts src/chat.ts src/request.ts requests/` and `git diff master...HEAD -- tests/`.
         - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
       expectedOutcome: Only owned paths change, the named paths are unchanged, existing assertions are kept apart from the named re-pin, and every command exits 0.
       passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0049/; the second diff is empty; the test diff removes no test or marker and changes
