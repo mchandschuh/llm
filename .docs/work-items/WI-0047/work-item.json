@@ -1,0 +1,259 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0047",
+  "status": "planned",
+  "title": "llm agent: bounded tool loop over a workspace",
+  "type": "feature",
+  "priority": "medium",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Add the CLI command `llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]`. It runs a bounded loop of rounds, each one provider call and the tool calls that call returns, over the workspace tools of src/workspace-tools.ts (WI-0045, WI-0046) rooted at the workspace: `--workspace` defaults to the current directory, `--tools` to read,list, and `run` requires at least one `--allow-command`. The loop stops at the model's final answer or after `--max-rounds` rounds (default 20). The run is reported as a document of the new closed schema agent-run/v1 with a `runId` unique per run, its `stopReason` (`final_answer`, `max_rounds` or `error`), `rounds` and `toolCalls`; reaching the limit exits non-zero. `llm agent -h` documents the options, `llm -h` lists the command, and README.md and SKILL.md describe it. The completion loop, the request and response contracts and the providers are unchanged.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0047-llm-agent-command",
+      "created": false,
+      "rationale": "Isolates the agent command, its loop module, the agent-run schema, the documentation and the new tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision concept \"Agent\": a request with tools running a bounded loop over a sandboxed workspace.\n\n  llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]...\n                     [--system <file>] [--max-rounds <n>] [--format=full|raw]\n- `--workspace` defaults to the current directory. `--tools` defaults to read,list (read-only). `run` requires at\n  least one `--allow-command`.\n- The loop stops at the model's final answer or at `--max-rounds` (default 20). Reaching the limit is reported\n  distinctly in `--format=full` (stop reason, rounds, tool-call count) and exits non-zero.\n- The agent run is an ordinary call with a runId. If WI-0033 has merged, it is recorded through the run store like\n  any other call; this item does not depend on it. Recording each round as a child run is WI-0049.\n- `llm agent -h` documents the options; `llm -h` lists the command. Tests use the fake claude CLI driving\n  scripted tool calls. No session persistence in this item.\n\nDepends on: WI-0045 (file tools); WI-0046 (run tool).\nUnblocks: WI-0048, WI-0049, WI-0050.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "adffe3f286418f9120edb3c45d00d4c4265ee2cab7bdd272cafb4eac189db9e7"
+  },
+  "dependsOn": [
+    "WI-0045",
+    "WI-0046"
+  ],
+  "scope": [
+    {
+      "name": "agent-loop",
+      "description": "New module src/agent.ts: the bounded loop of one agent run. Each round is one provider call, through `complete` of src/complete.ts unchanged, offering the selected workspace tools; the tool calls the reply returns are performed by the invoker of `createWorkspaceTools` and their results go to the next round. The loop stops at a final answer, after the round limit, or on a failure, and returns the agent-run/v1 document.",
+      "reason": "Request: \"Vision concept \\\"Agent\\\": a request with tools running a bounded loop over a sandboxed workspace.\" and \"The loop stops at the model's final answer or at `--max-rounds` (default 20).\""
+    },
+    {
+      "name": "agent-command",
+      "description": "The `agent` command in src/cli.ts, src/cli/arguments.ts and the new src/cli/agent-command.ts: the options of the request's usage line, their defaults, the usage errors, the output of both formats and the exit statuses; `llm agent -h` and the usage line in `llm -h` (src/cli/help.ts).",
+      "reason": "Request: the usage line `llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]`, its bullets, and \"`llm agent -h` documents the options; `llm -h` lists the command.\""
+    },
+    {
+      "name": "agent-run-schema",
+      "description": "New closed schema schemas/agent-run/v1/agent-run.schema.json (`https://schemas.handschuh.dev/llm/agent-run/v1`) for the document the command prints.",
+      "reason": "Request: \"The agent run is an ordinary call with a runId.\" and the common constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\". response/v1 cannot carry it: its `toolRounds` and `iterations` are capped at 10, below the default of 20 rounds."
+    },
+    {
+      "name": "documentation",
+      "description": "Describe `llm agent` in README.md and SKILL.md.",
+      "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/agent-command.test.ts that drive the command with the fake claude CLI (tests/fixtures/fake-claude.mjs) replying scripted tool calls, on temporary directories.",
+      "reason": "Request: \"Tests use the fake claude CLI driving scripted tool calls.\" Repository test policy: every work item adds its own test file; `npm test` runs tests/*.test.ts."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "completion-contracts-unchanged",
+      "description": "Do not change the completion loop, the request and response contracts, the providers, the fake claude CLI or the workspace tools: src/complete.ts, src/normalize.ts, src/chat.ts, src/types.ts, src/schema.ts, src/claude-provider.ts, src/provider.ts, src/providers.ts, src/workspace-tools.ts, schemas/request/, schemas/response/ and tests/fixtures/fake-claude.mjs. The agent loop uses them as they are.",
+      "reason": "The request adds a command over existing tools and the existing provider boundary. Raising the round bounds of request/v1 and response/v1 (both capped at 10) would be a new version of each, which the request does not ask for; WI-0031 rewrites src/complete.ts and the response contract in parallel, and WI-0046 extends src/workspace-tools.ts.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/normalize.ts",
+        "src/chat.ts",
+        "src/types.ts",
+        "src/schema.ts",
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/providers.ts",
+        "src/workspace-tools.ts",
+        "schemas/request/",
+        "schemas/response/",
+        "tests/fixtures/fake-claude.mjs"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-own-run-recording",
+      "description": "Add no run store or recording mechanism of its own, and do not record rounds as child runs (WI-0049). If WI-0033 (the run store, request-only at planning time) has merged before this item is implemented, the agent run is recorded through its store as it records other calls; otherwise nothing is recorded.",
+      "reason": "Request: \"If WI-0033 has merged, it is recorded through the run store like any other call; this item does not depend on it. Recording each round as a child run is WI-0049.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-sessions-or-named-agents",
+      "description": "No session persistence: an agent run reads and writes no chat session and prints no chat ID (resumable agent sessions are WI-0050). No named agent definitions or `--agent` option (WI-0048).",
+      "reason": "Request: \"No session persistence in this item.\" and \"Unblocks: WI-0048, WI-0049, WI-0050.\"",
+      "forbiddenFileWrites": [
+        "src/chat-session-store.ts",
+        "src/chat-session-config.ts",
+        "src/cli/chat-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-library-export",
+      "description": "Add no export to src/index.ts; the curated public API of WI-0051 stays as it is.",
+      "reason": "The request asks for a CLI command and names no library entry point.",
+      "forbiddenFileWrites": [
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider; the live suite is not run as evidence. Tests use temporary directories only, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0047_REQ_001",
+        "name": "agent-command-workspace-and-tools",
+        "description": "`llm agent <prompt>` must run the agent loop with the prompt as the task over the workspace tools of src/workspace-tools.ts rooted at `--workspace <dir>` (default: the current directory). `--tools` takes a comma-separated list of `read`, `write`, `list`, `edit` and `run`, selecting `read_file`, `write_file`, `list_directory`, `edit_file` and `run_command`; it defaults to `read,list`, and the model is offered exactly the selected tools. `--system <file>` gives the system prompt. Invalid options are usage errors that call no provider.",
+        "reason": "Request: the usage line `llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]` and \"`--workspace` defaults to the current directory. `--tools` defaults to read,list (read-only).\"",
+        "amends": [
+          {
+            "ref": "WI-0010_REQ_003_AC_002",
+            "kind": "amends",
+            "reason": "The first argument `agent` now names the agent command, as `summarize` and `req` do, so `llm agent` with no further argument is an agent usage error (exit 2) instead of a bare-prompt continuation with the prompt \"agent\". Continuation with every other bare prompt is unchanged."
+          },
+          {
+            "ref": "WI-0010_REQ_005_AC_002",
+            "kind": "amends",
+            "reason": "Without the LLM_CHAT_ID handoff, `llm agent` with no further argument is an agent usage error (exit 2) instead of the bare-continuation error that directs the user to `llm -c`, because `agent` names the agent command. Every other bare prompt keeps that error."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_001_AC_001",
+            "description": "Without `--workspace` and `--tools`, every provider call offers exactly the tools `read_file` and `list_directory`, rooted at the current directory: a `list_directory` call of `.` returns the entries of the current directory, and its result reaches the model in the next round."
+          },
+          {
+            "id": "WI-0047_REQ_001_AC_002",
+            "description": "Without `--tools`, a `write_file` or `edit_file` call the model returns is not performed: no file is created or changed, and the run ends with `stopReason` `error` and a non-zero exit status."
+          },
+          {
+            "id": "WI-0047_REQ_001_AC_003",
+            "description": "With `--workspace <dir>` and `--tools read,write,list,edit`, every provider call offers exactly `read_file`, `write_file`, `list_directory` and `edit_file`, and their calls read, create and change files in `<dir>`, not in the current directory, with each result reaching the model in the next round."
+          },
+          {
+            "id": "WI-0047_REQ_001_AC_004",
+            "description": "With `--system <file>`, the content of the file is the system prompt of every provider call of the run."
+          },
+          {
+            "id": "WI-0047_REQ_001_AC_005",
+            "description": "A missing prompt, an unknown tool name in `--tools`, a `--max-rounds` that is not a positive integer, a `--workspace` that is not an existing directory and a `--system` file that cannot be read each exit with status 2 and a JSON error object on stderr, and no provider call is made."
+          }
+        ]
+      },
+      {
+        "id": "WI-0047_REQ_002",
+        "name": "run-requires-allow-command",
+        "description": "The `run` tool must require at least one `--allow-command <exe>`; the repeatable option is the allowlist of `run_command`, so exactly the given executables may run.",
+        "reason": "Request: \"`run` requires at least one `--allow-command`.\" and the usage line `[--allow-command <exe>]...`.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_002_AC_001",
+            "description": "A `--tools` list that includes `run` without any `--allow-command` exits with status 2 and a JSON error object on stderr, and no provider call is made. With `--tools run --allow-command <exe>`, a `run_command` call of `<exe>` runs in the workspace and its result reaches the model in the next round, while a `run_command` call of an executable not given to `--allow-command` is not run."
+          }
+        ]
+      },
+      {
+        "id": "WI-0047_REQ_003",
+        "name": "bounded-loop",
+        "description": "The loop must stop at the model's final answer or after `--max-rounds` rounds (default 20), where a round is one model reply, obtained by one completion call (which retries a failed provider call as `complete` does), together with the tool calls the reply returns. A final answer exits 0; reaching the limit is reported distinctly (stop reason, rounds, tool-call count) and exits non-zero; a failure ends the run with stop reason `error` and a non-zero exit. A successful run prints the answer on stdout with `--format=raw` (the default) and the agent-run/v1 document on stdout with `--format=full`; any other outcome prints the document on stderr in both formats, as the CLI prints every error as JSON.",
+        "reason": "Request: \"The loop stops at the model's final answer or at `--max-rounds` (default 20). Reaching the limit is reported distinctly in `--format=full` (stop reason, rounds, tool-call count) and exits non-zero.\" and the usage line `[--format=full|raw]`.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_003_AC_001",
+            "description": "When the model calls a tool in round 1 and gives its final answer in round 2, the run exits 0; with `--format=raw` stdout is exactly the answer text, and with `--format=full` stdout is one agent-run/v1 document with `stopReason` `final_answer`, `rounds` 2, `toolCalls` 1 and `output` the answer."
+          },
+          {
+            "id": "WI-0047_REQ_003_AC_002",
+            "description": "With `--max-rounds <n>` and a model that never gives a final answer and whose every reply succeeds, exactly n rounds and so exactly n provider calls are made, the tool calls of every round, the last included, are performed, and the run exits non-zero and prints on stderr an agent-run/v1 document with `stopReason` `max_rounds`, `rounds` n, `toolCalls` the number of tool calls passed to the workspace tools and `output` null, with `--format=full` and with `--format=raw`."
+          },
+          {
+            "id": "WI-0047_REQ_003_AC_003",
+            "description": "Without `--max-rounds`, a model that never gives a final answer and whose every reply succeeds gets exactly 20 provider calls, and the document reports `stopReason` `max_rounds` and `rounds` 20."
+          },
+          {
+            "id": "WI-0047_REQ_003_AC_004",
+            "description": "When a provider call fails, the run exits non-zero and prints on stderr an agent-run/v1 document with `stopReason` `error`, `output` null and at least one entry in `errors`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0047_REQ_004",
+        "name": "agent-run-with-run-id",
+        "description": "The agent run must be reported as an ordinary call with a runId: a document of the new closed schema schemas/agent-run/v1/agent-run.schema.json (`https://schemas.handschuh.dev/llm/agent-run/v1`) with the required members `schema`, `runId` (a non-empty string, new for every run), `stopReason` (`final_answer`, `max_rounds` or `error`), `rounds` (the model replies received) and `toolCalls` (the tool calls passed to the workspace tools, rejected ones included), both non-negative integers, `output` (the final answer text, otherwise null) and `errors` (an array of `{ code, message }`).",
+        "reason": "Request: \"The agent run is an ordinary call with a runId.\" and the common constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_004_AC_001",
+            "description": "Every example of schemas/agent-run/v1/agent-run.schema.json and every document the command prints validates against it with Ajv 2020; the schema rejects a document that lacks one of the seven members, has another member, or has another `stopReason`; and two runs of the command print different non-empty `runId`s."
+          }
+        ]
+      },
+      {
+        "id": "WI-0047_REQ_005",
+        "name": "agent-help",
+        "description": "`llm agent -h` (and `--help`) must document the options, and `llm -h` must list the command.",
+        "reason": "Request: \"`llm agent -h` documents the options; `llm -h` lists the command.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_005_AC_001",
+            "description": "`llm agent -h` and `llm agent --help` exit 0 without a provider call and print a usage line naming `--workspace`, `--tools`, `--allow-command`, `--system`, `--max-rounds` and `--format`, with the defaults of `--workspace` (the current directory), `--tools` (`read,list`) and `--max-rounds` (20) and that `run` requires `--allow-command`; the output of `llm -h` contains a line starting with `llm agent <prompt>`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0047_REQ_006",
+        "name": "documentation-and-unchanged-behavior",
+        "description": "README.md and SKILL.md must describe `llm agent` as implemented, and all other behavior stays unchanged.",
+        "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The unchanged-behavior criterion is the one allowed beyond the request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0047_REQ_006_AC_001",
+            "description": "README.md and SKILL.md each describe `llm agent`: its options and the defaults of `--workspace`, `--tools` and `--max-rounds`, that `run` requires `--allow-command`, what a round is, the stop reasons `final_answer`, `max_rounds` and `error` with their exit statuses, and the agent-run/v1 document with its `runId`."
+          },
+          {
+            "id": "WI-0047_REQ_006_AC_002",
+            "description": "The diff changes only the implementation task's ownedPaths and .docs/work-items/WI-0047/, no assertion of an existing test changes, and `npm run typecheck`, `npm test` and `npm run build` exit 0 with no `claude` invocation recorded by the test guard."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0047/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a CLI command and a new response schema; no existing command, export, schema or tool changes, apart from `llm agent` alone no longer continuing a chat with the prompt \"agent\".",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
