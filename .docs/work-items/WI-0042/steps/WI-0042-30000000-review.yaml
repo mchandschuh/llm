@@ -1,0 +1,137 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0042
+taskUid: WI-0042-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0042-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review budgets that refuse a run before the provider is called
+objective: Independently review the WI-0042 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0031 and WI-0033 it amends.
+references:
+  required:
+    - .docs/work-items/WI-0042/work-item.json
+    - .docs/work-items/WI-0042/steps/WI-0042-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0042/steps/WI-0042-20000000-implementation.yaml
+    - src/types.ts
+    - src/complete.ts
+    - src/request.ts
+    - src/claude-provider.ts
+    - src/cli/request-command.ts
+    - package.json
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0033/work-item.json
+    - requests/README.md
+    - requests/decisions.md
+dependsOn:
+  - WI-0042-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths:
+    - .docs/work-items/WI-0042/steps/WI-0042-30000000-review.yaml
+  commitSubject: "WI-0042: review(budgets): inspect budgets and response/v3"
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0042
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review response/v3, the budget configuration, the spend computation and refusal in complete, completeRequest and the CLI, the recording of refusals, the per-call cap, the test guard, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0042-20000000
+      result:
+        ref: WI-0042-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: |-
+          WI-0042_REQ_001 and WI-0042_REQ_002 hold:
+
+          - response/v3 is response/v2 plus exactly budget_exceeded, BUDGET_EXCEEDED and the budget phase, every response names it, and response/v1, response/v2 and run-record/v1 are unchanged;
+
+          - budgets are read from the three config.json layers, merged member by member, and an invalid budget stops the call with CONFIGURATION_INVALID before the provider.
+        purpose: Verify the schema and the configuration.
+        required: true
+        evidenceRefs:
+          - WI-0042-20000000#result/implementation
+      - id: CRIT-002
+        statement: |-
+          WI-0042_REQ_003 to WI-0042_REQ_006 hold:
+
+          - spend is computed from the store the call records to, over the period ending now, leaving out refused runs and invalid lines, with all four token counts and only reported USD costs, global budgets for every call and per-request budgets only for completeRequest of their name;
+
+          - a run at or over a limit is refused before provider validation on both complete paths and in completeRequest, the error names the budget, period, limit and spend, the CLI prints and exits as stated, and a store that cannot be read fails closed;
+
+          - every refusal is recorded once with status budget_exceeded;
+
+          - maxCallCostUsd reaches only the claude CLI, as --max-budget-usd with the smallest applicable value.
+        purpose: Verify spend, refusal, recording and the per-call cap.
+        required: true
+        evidenceRefs:
+          - WI-0042-20000000#result/implementation
+      - id: CRIT-003
+        statement: |-
+          WI-0042_REQ_007 and WI-0042_REQ_008 hold:
+
+          - README.md, SKILL.md, the help and the one added requests/README.md passage describe the behavior, with the unknown-cost sentence, and requests/decisions.md and the usage lines are unchanged;
+
+          - the budget guard keeps the user's budgets out of npm test, the recorded run with a budgeted HOME and LLM_CONFIG passes, existing tests change only by the named re-pins without new markers, and the diff stays in ownedPaths and outside every forbiddenFileWrites;
+
+          - tests reach no real provider, network, HOME or user configuration, and the gates pass.
+        purpose: Verify documentation, test isolation, scope and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0042-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0042-20000000#result/implementation
+        purpose: Inspect the schema, the budget module, the refusal paths, the CLI, the claude arguments, the guard, the documentation, the tests and the recorded fail-before runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness, and does not verify real spend, a real claude CLI reaching --max-budget-usd, or several processes checking one budget.
+      - id: NON-002
+        statement: Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires requests/README.md to describe behavior as implemented, which confirms exactly the added budget passage and nothing beyond it, as for WI-0031, WI-0032 and WI-0033.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0042/steps/WI-0042-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
