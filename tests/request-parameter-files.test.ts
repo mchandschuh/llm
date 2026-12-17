@@ -302,9 +302,10 @@ test('WI-0024-10000000_TC-SUMMARIZE-EXAMPLE uses summarize schema bindings for p
   const configuration = join(root, 'configuration');
   const sourcePath = join(root, 'notes.md');
   const calls: ProviderCompletionRequest[] = [];
-  await mkdir(configuration, { recursive: true });
+  await mkdir(join(configuration, '.config'), { recursive: true });
   await Promise.all([
     writeFile(join(configuration, 'config.json'), JSON.stringify({ requestsDirectory: join(process.cwd(), 'requests') })),
+    writeFile(join(configuration, '.config', 'config.json'), JSON.stringify({ requestsDirectory: join(process.cwd(), 'requests') })),
     writeFile(sourcePath, '# Notes\nImportant source.'),
   ]);
   try {

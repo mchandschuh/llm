@@ -129,7 +129,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -356,7 +356,7 @@ task:
     - Record fail-before evidence for WI-0033-10000000_TC-COMPLETE-RECORD, WI-0033-10000000_TC-COMPLETE-REQUEST-RECORD and WI-0033-10000000_TC-CLI-RECORDS-AND-TAGS against master. Run the gates after the final edit, then the `HOME=<new empty temporary directory> npm test` run, and record verification.tests entries for WI-0033-10000000_TC-SCOPE-AND-GATES.
   result:
     {
-      "status": "partially-implemented",
+      "status": "implemented",
       "implementation": {
         "summary": "Every call now appends one run-record/v1 record to a pluggable run store (default: append-only jsonl under ~/.llm/runs). complete, chat turns, completeRequest and the CLI record failed calls too; a store failure is reported in the response errors; --tag attaches tags; npm test records to a temporary root; README.md, SKILL.md, llm --help and requests/README.md describe it.",
         "changes": [
@@ -445,6 +445,17 @@ task:
               "README.md",
               "SKILL.md",
               "requests/README.md"
+            ]
+          },
+          {
+            "id": "WI-0033-20000000_CHANGE-007",
+            "type": "test-code",
+            "objectiveRefs": [
+              "WI-0033-20000000_OBJ-010"
+            ],
+            "summary": "Made the fixture of the WI-0024 summarize example test independent of the real HOME by also writing its configuration to <configuration>/.config/config.json, so HOME=<empty directory> npm test passes; no assertion, marker or title changed.",
+            "paths": [
+              "tests/request-parameter-files.test.ts"
             ]
           }
         ],
@@ -560,7 +571,7 @@ task:
         ]
       },
       "verification": {
-        "status": "partial",
+        "status": "passed",
         "objectiveRefs": [
           "WI-0033-20000000_OBJ-001",
           "WI-0033-20000000_OBJ-002",
@@ -637,13 +648,13 @@ task:
               "WI-0033-10000000#test-case/WI-0033-10000000_TC-SCOPE-AND-GATES"
             ],
             "command": "npm run typecheck; npm run build; npm test; HOME=<new empty temporary directory> npm test; git diff --name-only master...HEAD",
-            "status": "blocked",
-            "result": "npm run typecheck exited 0 and npm run build exited 0 after the final production edit. npm test exited 0 with HOME unchanged: 279 tests, 279 passed, 0 failed. HOME=<new empty temporary directory> npm test exited 1: 279 tests, 278 passed, 1 failed, and the directory held no .llm entry (only .npm, which npm created). The one failure is WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in tests/request-parameter-files.test.ts, which fails the same way on the unchanged base commit d663601 with an empty HOME (output .claude/.scratch/WI-0033/implementer-empty-home-base.txt): it passes the option configurationRoot, which completeRequest does not use to find the configuration, so it reads the real ~/.llm/config.json. The file is outside ownedPaths, so a scope request was recorded; the empty-HOME run must be repeated after it is approved."
+            "status": "passed",
+            "result": "After the final edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 (tests 292, pass 292, fail 0). HOME=<new empty temporary directory> npm test exit 0 (tests 292, pass 292, fail 0; output .claude/.scratch/WI-0033/implementer-empty-home-after.txt) and the directory held only .npm, which npm created, and no .llm entry. The earlier empty-HOME failure of WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in tests/request-parameter-files.test.ts (it passed only configurationRoot, so it read the real ~/.llm/config.json, also on the unchanged base) is fixed by the approved scope extension: the test now also writes the configuration to <configuration>/.config/config.json, as the fixture() of that file does; no assertion, marker or title changed. git diff --name-only master...HEAD lists only ownedPaths and paths under .docs/work-items/WI-0033/; the diff of the schemas, request-help, provider and decisions paths named by the strategy is empty; the only changes to existing tests are the pinned root export entries of tests/library-api.test.ts and the fixture setup of the one test of tests/request-parameter-files.test.ts."
           }
         ]
       },
       "limitations": [
-        "The HOME=<empty directory> npm test run of WI-0033-10000000_TC-SCOPE-AND-GATES does not pass yet: WI-0024-10000000_TC-SUMMARIZE-EXAMPLE in tests/request-parameter-files.test.ts depends on the real ~/.llm/config.json, on the unchanged base as well. It needs a scope request for that file.",
+        "tests/request-parameter-files.test.ts (outside the original ownedPaths, added by an approved scope request) is changed only in the fixture setup of WI-0024-10000000_TC-SUMMARIZE-EXAMPLE, which now also writes <configuration>/.config/config.json; its assertions, marker and title are unchanged.",
         "No test case was added to the strategy; the eighteen executable cases of the strategy are all implemented, each by one marked test of tests/run-records.test.ts.",
         "A chat call whose CLI --chat-id is invalid (exit 2 after parsing) is recorded as input_invalid with REQUEST_INVALID; the requirements do not name this path, it follows from the rule that a failure after parsing appends one record.",
         "The debug llm.response event is emitted before the record is appended, so on a store failure the event lacks the store error that the returned response carries.",
