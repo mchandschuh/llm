@@ -3,7 +3,7 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { loadRequestDirectory, locateRequest } from './request-directory.js';
-import { chooseRequestVariant } from './request-variants.js';
+import { chooseRequestVariant, readVariantsFile } from './request-variants.js';
 import { completeEvaluationRequest } from './request.js';
 import { resolveRequestDirectories } from './requests-config.js';
 import { resolveRunStore, type RunStore } from './run-store.js';
@@ -180,10 +180,13 @@ export async function runEvaluation(options: EvaluationOptions): Promise<Evaluat
   }
   const selectedCases = chosenCases.length === 0 ? cases : cases.filter((entry) => chosenCases.includes(entry.id));
 
-  // The variants file's default is passed by name; a bundle without a variants file runs as it is, labelled `default`.
+  // Without `--variant` the variants file's default is passed by name, so that an explicit choice wins over a `split` policy
+  // (WI-0039_REQ_002) and the evaluation never draws a variant at random; a bundle without a variants file runs as it is,
+  // labelled `default`.
   const requested = distinct(options.variants ?? []);
+  const defaultName = requested.length === 0 ? (await readVariantsFile(bundle))?.default : undefined;
   const variants: { readonly name: string | undefined; readonly label: string }[] = [];
-  for (const name of requested.length === 0 ? [undefined] : requested) {
+  for (const name of requested.length === 0 ? [defaultName] : requested) {
     const chosen = await chooseRequestVariant(bundle, name);
     variants.push({ name: chosen?.name, label: chosen?.name ?? DEFAULT_VARIANT_LABEL });
   }

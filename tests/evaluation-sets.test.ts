@@ -389,6 +389,39 @@ test('WI-0040-10000000_TC-RUNS-AND-SIGNALS llm eval runs each chosen case agains
   });
 });
 
+// SDLC-TEST-CASE: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+test('WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT llm eval without --variant runs the variants file default even when the policy is a split that never selects it', async () => {
+  const SPLIT_REPORT: Bundle = {
+    ...REPORT,
+    files: {
+      ...REPORT.files,
+      'variants.json': {
+        schema: 'https://schemas.handschuh.dev/llm/request-variants/v2',
+        default: 'base',
+        policy: { type: 'split', weights: { alt: 100, base: 0 } },
+        variants: { base: {}, alt: { promptFile: 'report.alt.prompt.md' } },
+      },
+    },
+  };
+  await withEvaluation({ report: SPLIT_REPORT }, [OK], async ({ store, invocations }) => {
+    const byDefault = await run(['eval', 'report']);
+    assert.equal(byDefault.exitCode, 0, byDefault.stderr);
+    const prompts = await invocations();
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts.every((prompt) => prompt.includes('BASE report on ')), 'the default variant, not the one the split draws');
+    const defaultRows = lines(byDefault.stdout).slice(2).map(cells);
+    assert.deepEqual(defaultRows.map((row) => row[0]), ['base']);
+    assert.deepEqual((await records(store)).map((record) => record.variant?.name), ['base', 'base']);
+
+    const explicit = await run(['eval', 'report', '--variant', 'alt']);
+    assert.equal(explicit.exitCode, 0, explicit.stderr);
+    const all = await invocations();
+    assert.equal(all.length, 4);
+    assert.ok(all.slice(2).every((prompt) => prompt.includes('ALT report on ')));
+    assert.deepEqual(lines(explicit.stdout).slice(2).map(cells).map((row) => row[0]), ['alt']);
+  });
+});
+
 // SDLC-TEST-CASE: WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
 test('WI-0040-10000000_TC-TABLE-AND-FAILED-RUN the per-variant table reports cases, passed, rate, tokens, cost and latency, and a failed case run counts as not passed without stopping the evaluation', async () => {
   const responses = [

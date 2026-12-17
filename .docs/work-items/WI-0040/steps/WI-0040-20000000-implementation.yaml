@@ -164,6 +164,7 @@ task:
           - WI-0040-20000000_INPUT-REQ-003
         testCaseRefs:
           - WI-0040-10000000#test-case/WI-0040-10000000_TC-RUNS-AND-SIGNALS
+          - WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
           - WI-0040-10000000#test-case/WI-0040-10000000_TC-TABLE-AND-FAILED-RUN
       - id: WI-0040-20000000_OBJ-004
         statement: "`llm eval` prints the per-variant table and exits non-zero only on harness and usage errors."
@@ -262,6 +263,14 @@ task:
         summary: Added the seven marked tests of tests/evaluation-sets.test.ts, run through main with the fake claude CLI, temporary request directories and temporary run-store roots. No existing test changed.
         paths:
         - tests/evaluation-sets.test.ts
+      - id: WI-0040-20000000_CHANGE-007
+        type: production-code
+        objectiveRefs:
+        - WI-0040-20000000_OBJ-003
+        summary: 'Rework round 3 (FIND-004 of the review): without --variant runEvaluation now reads the variants file with readVariantsFile and passes its default by name, so the explicit choice wins over a request-variants/v2 split policy (WI-0039_REQ_002) and llm eval never draws a variant at random; a bundle without a variants file still runs as it is, labelled default. The run records of such an evaluation carry variant.selection explicit, because the name is passed by the caller (WI-0039_REQ_003); no WI-0040 assertion pins fixed. Added the strategy case TC-DEFAULT-VARIANT-SPLIT and its marked test in tests/evaluation-sets.test.ts.'
+        paths:
+        - src/eval.ts
+        - tests/evaluation-sets.test.ts
       testImplementations:
       - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-EVAL-CASE-SCHEMA
         path: tests/evaluation-sets.test.ts
@@ -291,6 +300,10 @@ task:
         path: tests/evaluation-sets.test.ts
         selector: WI-0040-10000000_TC-BUNDLE-UNCHANGED a bundle with an .eval directory lists, dry-runs and completes as without it
         traceMarker: WI-0040-10000000_TC-BUNDLE-UNCHANGED
+      - testCaseRef: WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+        path: tests/evaluation-sets.test.ts
+        selector: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT llm eval without --variant runs the variants file default even when the policy is a split that never selects it
+        traceMarker: WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
     verification:
       status: passed
       objectiveRefs: *id001
@@ -308,6 +321,13 @@ task:
         command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/evaluation-sets.test.ts
         status: passed
         result: 'Fail-without-change proof: tests/evaluation-sets.test.ts was copied into an export of the unchanged master (git archive, in .claude/.scratch/WI-0040/master-src; output .claude/.scratch/WI-0040/implementer-eval-master.txt). Its one import of production code that does not exist on master, gradeContent from src/eval.ts, was replaced there by a stub returning -1, so that the file loads and each test fails on behavior. 6 of 7 failed, each on its own assertion: TC-EVAL-CASE-SCHEMA with ENOENT because schemas/eval-case/v1/eval-case.schema.json does not exist; TC-GRADERS, TC-RUNS-AND-SIGNALS and TC-TABLE-AND-FAILED-RUN on the exit status of `llm eval <request>` (actual 2, expected 0), because on master `llm eval <request>` reaches the config branch of the parser and prints the generic usage error; TC-HARNESS-AND-USAGE-ERRORS on the exit status of `llm eval no-such-request` (actual 2, expected 1); TC-DOCUMENTATION on the assertion that README.md contains `.eval/`. TC-BUNDLE-UNCHANGED passes either way, by design: it proves that a bundle with an .eval directory behaves as without it, which holds on master where nothing reads the directory.'
+      - id: WI-0040-20000000_EXEC-RED-SPLIT
+        type: cli-audit
+        testCaseRefs:
+        - WI-0040-10000000#test-case/WI-0040-10000000_TC-DEFAULT-VARIANT-SPLIT
+        command: node --import tsx --test tests/evaluation-sets.test.ts (src/eval.ts restored to the previous commit), through STATE gate-run
+        status: passed
+        result: 'Fail-without-change proof for the strategy case added in rework round 3: with src/eval.ts as at the previous commit (no variant name passed for the default) 7 tests pass and TC-DEFAULT-VARIANT-SPLIT fails on its own assertion (the split policy selects alt, so the invoked prompts are those of alt, not base), exit 1 (.claude/.scratch/WI-0040/implementer-r3-evalfile-before.txt). With the fix 8 of 8 pass, exit 0 (.claude/.scratch/WI-0040/implementer-r3-evalfile-fixed.txt).'
       - id: WI-0040-20000000_EXEC-GREEN
         type: cli-audit
         testCaseRefs:
@@ -328,7 +348,7 @@ task:
         target: The WI-0040 context branch
         command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test'
         status: passed
-        result: 'Rework round 1 (rebase onto master 454b9ab, WI-0039 and WI-0037 landed): conflicts in src/cli.ts, src/cli/arguments.ts, src/cli/help.ts and src/schema.ts were resolved by keeping both sides (the eval command beside variant promote, the --metric options of runs, the eval-case schema beside the v2 schemas); tests/evaluation-sets.test.ts TC-RUNS-AND-SIGNALS now validates each case run record against the run-record version its own schema names (runRecordVersion of src/schema.ts: a run against a named variant is a run-record/v2 record under WI-0039). After that edit, each through STATE gate-run: `npm run typecheck` exit 0, `npm run build` exit 0, `npm test` exit 0 with 384 tests, 384 pass, 0 fail (.claude/.scratch/WI-0040/implementer-test.txt). Earlier result before the rebase: each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0 (node_modules is an untracked symbolic link to the main checkout, not staged); `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 352 tests, 352 pass, 0 fail (outputs .claude/.scratch/WI-0040/implementer-final-gate-1.txt to -4.txt). Before the change the same suite had 345 tests; the 7 added are the marked tests of tests/evaluation-sets.test.ts. Scope commands run after the final edit: `git diff --name-only master...HEAD` (.claude/.scratch/WI-0040/implementer-scope-names.txt) lists only README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, src/request.ts, src/run-record.ts, src/schema.ts, schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts, tests/evaluation-sets.test.ts and the two task records under .docs/work-items/WI-0040/steps/; `git diff master...HEAD -- schemas/run-record/ schemas/signal/ schemas/request-variants/ schemas/variant/ schemas/request/ schemas/response/ requests/ src/index.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts` is empty (implementer-scope-protected.txt, 0 bytes); `git diff --name-status master...HEAD -- tests/` shows only `A tests/evaluation-sets.test.ts` (implementer-scope-tests.txt), so no existing test file changed.'
+        result: 'Rework round 3 (FIND-004), after the final edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 385 tests, 385 pass, 0 fail (.claude/.scratch/WI-0040/implementer-r3-gate-*.txt). Earlier, rework round 1 (rebase onto master 454b9ab, WI-0039 and WI-0037 landed): conflicts in src/cli.ts, src/cli/arguments.ts, src/cli/help.ts and src/schema.ts were resolved by keeping both sides (the eval command beside variant promote, the --metric options of runs, the eval-case schema beside the v2 schemas); tests/evaluation-sets.test.ts TC-RUNS-AND-SIGNALS now validates each case run record against the run-record version its own schema names (runRecordVersion of src/schema.ts: a run against a named variant is a run-record/v2 record under WI-0039). After that edit, each through STATE gate-run: `npm run typecheck` exit 0, `npm run build` exit 0, `npm test` exit 0 with 384 tests, 384 pass, 0 fail (.claude/.scratch/WI-0040/implementer-test.txt). Earlier result before the rebase: each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0 (node_modules is an untracked symbolic link to the main checkout, not staged); `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 352 tests, 352 pass, 0 fail (outputs .claude/.scratch/WI-0040/implementer-final-gate-1.txt to -4.txt). Before the change the same suite had 345 tests; the 7 added are the marked tests of tests/evaluation-sets.test.ts. Scope commands run after the final edit: `git diff --name-only master...HEAD` (.claude/.scratch/WI-0040/implementer-scope-names.txt) lists only README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, src/request.ts, src/run-record.ts, src/schema.ts, schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts, tests/evaluation-sets.test.ts and the two task records under .docs/work-items/WI-0040/steps/; `git diff master...HEAD -- schemas/run-record/ schemas/signal/ schemas/request-variants/ schemas/variant/ schemas/request/ schemas/response/ requests/ src/index.ts src/providers.ts src/provider.ts src/claude-provider.ts src/openrouter-projection.ts src/provider-defaults.ts` is empty (implementer-scope-protected.txt, 0 bytes); `git diff --name-status master...HEAD -- tests/` shows only `A tests/evaluation-sets.test.ts` (implementer-scope-tests.txt), so no existing test file changed.'
     limitations:
     - A case run that rejects counts as not passed, and a store error on the record of a rejected call is not reported (completeRequest rejects with its own error and swallows the store error of the failed call), so an unwritable store stops the evaluation only at the first case run that returns.
     - 'A repeated --variant or --case name is run once, in the position of its first occurrence: the requirements do not say what a repeat means, and one row per distinct variant keeps the table unambiguous.'
