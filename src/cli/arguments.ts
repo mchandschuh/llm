@@ -4,7 +4,7 @@ import type { Thinking } from '../types.js';
 import { resolveRequestDirectories } from '../requests-config.js';
 import { AmbiguousRequestFailure, loadRequestDirectory, locateRequest } from '../request-directory.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
-import { parseRunTime } from '../run-filter.js';
+import { parseRunTime, type RunMetricFilter, type RunMetricOperator } from '../run-filter.js';
 import type { RunSummaryGrouping } from '../run-summary.js';
 
 export type ResponseFormat = 'full' | 'raw';
@@ -20,7 +20,7 @@ export const AGENT_USAGE = 'llm agent <prompt> [--workspace <dir>] [--tools read
 export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <variant>';
 
 /** The usage line of `llm runs`, shared by the help and the usage errors. */
-export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
+export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
 export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
 /** The usage line of `llm runs show`. */
@@ -36,6 +36,8 @@ export interface RunsFilterArguments {
   readonly provider?: string;
   readonly status?: string;
   readonly tags?: Readonly<Record<string, string>>;
+  /** The parsed `--metric <name>[<op><value>]`; only `llm runs` takes it, `llm runs summary` rejects it. */
+  readonly metric?: RunMetricFilter;
   readonly since?: string;
   readonly until?: string;
   readonly limit?: number;
@@ -370,8 +372,28 @@ function parseVariantArguments(args: readonly string[], common: Common): ParsedC
   return { ...common, command: 'variant', requestName, promoteVariant: variant };
 }
 
-const RUNS_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
-const RUNS_SUMMARY_OPTIONS = [...RUNS_OPTIONS, 'by'] as const;
+const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
+const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric'] as const;
+const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
+
+/** The metric pattern of signal/v1, and the characters it is made of (the longest prefix of the option value that is a name). */
+const METRIC_NAME = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/u;
+const METRIC_NAME_PREFIX = /^[A-Za-z0-9_.-]*/u;
+const METRIC_OPERATORS: readonly RunMetricOperator[] = ['<=', '>=', '!=', '=', '<', '>'];
+
+/** `<name>[<op><value>]`: the metric filter of a `--metric` value, or the problem with it. */
+function parseMetric(text: string): RunMetricFilter | string {
+  const form = '--metric must be <name>[<op><value>]: a signal metric name, then optionally one of =, !=, <, <=, > or >= and a number.';
+  const prefix = METRIC_NAME_PREFIX.exec(text)![0];
+  if (!METRIC_NAME.test(prefix)) return form;
+  const rest = text.slice(prefix.length);
+  if (rest === '') return { name: prefix };
+  const op = METRIC_OPERATORS.find((candidate) => rest.startsWith(candidate));
+  if (op === undefined) return form;
+  const number = rest.slice(op.length);
+  if (!JSON_NUMBER.test(number) || !Number.isFinite(Number(number))) return form;
+  return { name: prefix, op, value: Number(number) };
+}
 
 function runsUsageError(usage: string, problem: string): ParsedCliArguments {
   return { ...runsCommon(), command: 'runs', usageError: `Usage: ${usage}: ${problem}`, exitCode: 2 };
@@ -423,6 +445,9 @@ function parseRunsOptions(args: readonly string[], from: number, allowed: readon
     if (given.has(name)) return runsUsageError(usage, `--${name} may be given once.`);
     given.set(name, value);
   }
+  const metricText = given.get('metric');
+  const metric = metricText === undefined ? undefined : parseMetric(metricText);
+  if (typeof metric === 'string') return runsUsageError(usage, metric);
   const now = new Date();
   for (const option of ['since', 'until'] as const) {
     const text = given.get(option);
@@ -439,6 +464,7 @@ function parseRunsOptions(args: readonly string[], from: number, allowed: readon
   return {
     given,
     filter: {
+      ...(metric === undefined ? {} : { metric }),
       ...(given.has('request') ? { requestName: given.get('request')! } : {}),
       ...(given.has('variant') ? { variant: given.get('variant')! } : {}),
       ...(given.has('model') ? { model: given.get('model')! } : {}),

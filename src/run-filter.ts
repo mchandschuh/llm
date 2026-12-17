@@ -2,6 +2,22 @@ import { LlmFailure } from './errors.js';
 import type { RunRecord } from './run-record.js';
 import type { InvalidRunRecordLine, RunStore } from './run-store.js';
 
+/** The comparison operators of a metric filter. */
+export const RUN_METRIC_OPERATORS = ['=', '!=', '<', '<=', '>', '>='] as const;
+
+/** One of the operators of a metric filter. */
+export type RunMetricOperator = (typeof RUN_METRIC_OPERATORS)[number];
+
+/**
+ * Keeps the runs with a signal of the metric `name` and, when `op` and `value` are given, whose `value` satisfies
+ * `signal.value <op> value`. `op` and `value` are given together or not at all.
+ */
+export interface RunMetricFilter {
+  readonly name: string;
+  readonly op?: RunMetricOperator;
+  readonly value?: number;
+}
+
 /** The members a run record is matched on. Every given member must match; a record without the member matches none. */
 export interface RunFilter {
   /** Equals the `requestName` of the record. */
@@ -17,6 +33,11 @@ export interface RunFilter {
   readonly since?: Date;
   /** Inclusive upper bound for the `startedAt` of a record. */
   readonly until?: Date;
+  /**
+   * Keeps the runs for which the store's `readSignals` resolves at least one signal of the metric that satisfies the
+   * comparison. A store without `readSignals` has no signals, so no run is kept. Applied before `limit`.
+   */
+  readonly metric?: RunMetricFilter;
   /** The most records to return, a positive integer; the newest ones are kept. */
   readonly limit?: number;
 }
@@ -40,14 +61,45 @@ function matches(record: RunRecord, filter: RunFilter): boolean {
   return true;
 }
 
+function metricProblem(metric: RunMetricFilter): string | undefined {
+  if (metric === null || typeof metric !== 'object' || typeof metric.name !== 'string' || metric.name === '') return 'The run filter metric needs a name.';
+  if ((metric.op === undefined) !== (metric.value === undefined)) return 'The run filter metric takes op and value together or not at all.';
+  if (metric.op !== undefined && !RUN_METRIC_OPERATORS.includes(metric.op)) return `The run filter metric operator must be one of ${RUN_METRIC_OPERATORS.join(', ')}.`;
+  if (metric.value !== undefined && (typeof metric.value !== 'number' || !Number.isFinite(metric.value))) return 'The run filter metric value must be a number.';
+  return undefined;
+}
+
+function satisfies(value: number, op: RunMetricOperator, bound: number): boolean {
+  switch (op) {
+    case '=': return value === bound;
+    case '!=': return value !== bound;
+    case '<': return value < bound;
+    case '<=': return value <= bound;
+    case '>': return value > bound;
+    case '>=': return value >= bound;
+  }
+}
+
+/** Whether one of the signals of the run has the metric of `metric` and, with a comparison, satisfies it. */
+async function hasSignal(store: RunStore, runId: string, metric: RunMetricFilter): Promise<boolean> {
+  if (typeof store.readSignals !== 'function') return false;
+  const signals = await store.readSignals(runId);
+  return signals.some((signal) => signal.metric === metric.name && (metric.op === undefined || satisfies(signal.value, metric.op, metric.value!)));
+}
+
 /**
  * Read the records of `store` that match `filter`, newest first (descending `startedAt`), at most `filter.limit` of them,
  * together with every invalid line the store reported. `since` and `until` are also the range given to the store.
- * Nothing is written to the store.
+ * With `metric`, the signals of each record the other members keep are read with `readSignals`, before `limit` applies,
+ * and a rejection of `readSignals` rejects the call; without `metric` no signal is read. Nothing is written to the store.
  */
 export async function selectRuns(store: RunStore, filter: RunFilter = {}): Promise<RunSelection> {
   if (filter.limit !== undefined && (!Number.isSafeInteger(filter.limit) || filter.limit < 1)) {
     throw new LlmFailure('REQUEST_INVALID', 'request', 'The run filter limit must be a positive integer.');
+  }
+  if (filter.metric !== undefined) {
+    const problem = metricProblem(filter.metric);
+    if (problem !== undefined) throw new LlmFailure('REQUEST_INVALID', 'request', problem);
   }
   const range = filter.since !== undefined || filter.until !== undefined
     ? { ...(filter.since === undefined ? {} : { from: filter.since }), ...(filter.until === undefined ? {} : { to: filter.until }) }
@@ -58,7 +110,7 @@ export async function selectRuns(store: RunStore, filter: RunFilter = {}): Promi
   for await (const entry of store.iterate(range)) {
     if ('invalid' in entry) {
       invalid.push(entry.invalid);
-    } else if (matches(entry.record, filter)) {
+    } else if (matches(entry.record, filter) && (filter.metric === undefined || await hasSignal(store, entry.record.runId, filter.metric))) {
       found.push({ record: entry.record, order, time: Date.parse(entry.record.startedAt) });
     }
     order += 1;

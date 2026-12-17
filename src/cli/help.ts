@@ -118,6 +118,10 @@ export function printRunsHelp(): number {
   console.log('  --provider <p>            Runs of that provider.');
   console.log('  --status <s>              Runs with that status, for example success or provider_error.');
   console.log('  --tag key=value           Runs tagged with that pair; repeat the option to require several pairs (split at the first =).');
+  console.log('  --metric <name>[<op><value>]  Runs with a signal of that metric; with an operator and a number, a signal whose value');
+  console.log('                            satisfies it. Operators: = != < <= > >=, for example --metric review.score or');
+  console.log("                            --metric 'review.score>=0.5' (quote values with < > or ! in a shell). A run matches when one");
+  console.log('                            of its signals does; --limit applies after it. A store without signals matches no run.');
   console.log('  --since <time>            Runs that started at or after that time.');
   console.log('  --until <time>            Runs that started at or before that time.');
   console.log('  --limit <n>               At most n runs, the newest ones; a positive integer.');
@@ -126,10 +130,12 @@ export function printRunsHelp(): number {
   console.log('                            record as one JSON object per line.');
   console.log('\nTimes: an ISO 8601 date or timestamp (UTC when it has no offset), for example 2026-06-01 or 2026-06-01T10:00:00+02:00,');
   console.log('or a duration back from now: a positive integer and one unit of s, m, h, d or w, for example 24h or 7d.');
-  console.log('\nllm runs show <run-id> prints the record with that run ID as JSON. An ID that no record has exits 1 with a JSON error');
-  console.log('envelope on stderr (input_invalid, REQUEST_INVALID).');
+  console.log('\nllm runs show <run-id> prints the record with that run ID as one line of JSON and then each signal recorded for it, one');
+  console.log('JSON line each, in recorded order. An ID that no record has exits 1 with a JSON error envelope on stderr (input_invalid,');
+  console.log('REQUEST_INVALID).');
   console.log('\nExit status: 0 on success; 1 when a store line is not a valid run record (it is reported on stderr and the valid runs are');
-  console.log('still listed), for an unknown run ID, or for a run store that cannot be resolved or read (JSON error envelope on stderr);');
+  console.log('still listed), for an unknown run ID, or for a run store or a signal that cannot be resolved or read (JSON error envelope');
+  console.log('on stderr);');
   console.log('2 for a usage error (JSON error envelope on stderr).');
   return 0;
 }

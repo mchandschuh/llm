@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/run-summary/v2",
+  "title": "LLM Run Summary v2",
+  "description": "The summary of the run records that `llm runs summary` selects: the runs grouped by request, variant, model, provider or one tag, with each group's run count, failures, token totals, reported cost, latency percentiles and, for each quality metric of the signals recorded for its runs, the signal count, mean, min, max and share of runs. `--format=json` prints the document on stdout. Version 2 adds the group member `metrics`; run-summary/v1 stays for history.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "by",
+    "groups"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/run-summary/v2",
+      "description": "Version identity of this document."
+    },
+    "by": {
+      "type": "string",
+      "pattern": "^(request|variant|model|provider|tag:.+)$",
+      "description": "What the runs are grouped by: `request` (the request name), `variant` (the variant digest), `model`, `provider`, or `tag:` followed by the tag key."
+    },
+    "groups": {
+      "type": "array",
+      "description": "One group for each distinct value of the grouping, in ascending code-unit order of the key, then the group of the runs that have no value (key null). Empty when no run was selected.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "runs",
+          "failures",
+          "failureRate",
+          "tokens",
+          "cost",
+          "latencyMs",
+          "metrics"
+        ],
+        "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The value the runs of the group share; null for the runs that have no value for the grouping."
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The number of runs in the group."
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of runs whose status is not `success`."
+          },
+          "failureRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "`failures` divided by `runs`."
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "input",
+              "output",
+              "cacheRead",
+              "cacheWrite"
+            ],
+            "description": "The token usage totals, from the usage members `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` of the runs that report them.",
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/tokenTotal"
+              },
+              "output": {
+                "$ref": "#/$defs/tokenTotal"
+              },
+              "cacheRead": {
+                "$ref": "#/$defs/tokenTotal"
+              },
+              "cacheWrite": {
+                "$ref": "#/$defs/tokenTotal"
+              }
+            }
+          },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sums",
+              "unknownRuns"
+            ],
+            "description": "The cost of the group.",
+            "properties": {
+              "sums": {
+                "type": "object",
+                "propertyNames": {
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "The cost the provider reported, summed per currency over the runs whose cost source is `reported`; empty when none is reported."
+              },
+              "unknownRuns": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The number of runs whose cost source is `unknown`; their cost is in no sum."
+              }
+            }
+          },
+          "latencyMs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "p50",
+              "p90",
+              "p99"
+            ],
+            "description": "Nearest-rank percentiles of the run durations in milliseconds: the value at rank ceil(p * n / 100) of the sorted durations.",
+            "properties": {
+              "p50": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "p90": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "p99": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)*$"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/metricSummary"
+            },
+            "description": "One entry for each metric of which at least one signal recorded for a run of the group exists, keyed by the metric name, in ascending code-unit order of the names; empty when the group has no such signal or no signals were read."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "metricSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "mean",
+        "min",
+        "max",
+        "runShare"
+      ],
+      "description": "The signals of one metric recorded for the runs of a group.",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The number of signals of the metric recorded for the runs of the group."
+        },
+        "mean": {
+          "type": "number",
+          "description": "The arithmetic mean of the values of those signals."
+        },
+        "min": {
+          "type": "number",
+          "description": "The smallest value of those signals."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest value of those signals."
+        },
+        "runShare": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "The number of runs of the group with at least one such signal, divided by the number of runs of the group."
+        }
+      }
+    },
+    "tokenTotal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sum",
+        "mean"
+      ],
+      "description": "The total of one token usage member.",
+      "properties": {
+        "sum": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The member added over the runs that report it; 0 when none does."
+        },
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "`sum` divided by the number of runs that report the member; null when none does."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-summary/v2",
+      "by": "model",
+      "groups": [
+        {
+          "key": "m1",
+          "runs": 4,
+          "failures": 1,
+          "failureRate": 0.25,
+          "tokens": {
+            "input": { "sum": 1200, "mean": 300 },
+            "output": { "sum": 90, "mean": 30 },
+            "cacheRead": { "sum": 0, "mean": null },
+            "cacheWrite": { "sum": 0, "mean": null }
+          },
+          "cost": { "sums": { "USD": 0.75, "EUR": 0.5 }, "unknownRuns": 1 },
+          "latencyMs": { "p50": 120, "p90": 480, "p99": 480 },
+          "metrics": {
+            "accepted": { "count": 2, "mean": 0.5, "min": 0, "max": 1, "runShare": 0.5 },
+            "review.score": { "count": 3, "mean": 0.75, "min": 0.5, "max": 1, "runShare": 0.5 }
+          }
+        },
+        {
+          "key": null,
+          "runs": 1,
+          "failures": 1,
+          "failureRate": 1,
+          "tokens": {
+            "input": { "sum": 0, "mean": null },
+            "output": { "sum": 0, "mean": null },
+            "cacheRead": { "sum": 0, "mean": null },
+            "cacheWrite": { "sum": 0, "mean": null }
+          },
+          "cost": { "sums": {}, "unknownRuns": 1 },
+          "latencyMs": { "p50": 15, "p90": 15, "p99": 15 },
+          "metrics": {}
+        }
+      ]
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/run-summary/v2",
+      "by": "tag:team",
+      "groups": []
+    }
+  ]
+}

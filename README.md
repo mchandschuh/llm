@@ -573,7 +573,7 @@ llm -p 'Say hello.' --tag team=core --tag run=7
 ### Listing runs: `llm runs`
 
 `llm runs` lists the runs of the configured run store, newest first, and
-`llm runs show <run-id>` prints one record. Both read the store that
+`llm runs show <run-id>` prints one record and its signals. Both read the store that
 `resolveRunStoreConfig()` selects (`LLM_RUN_STORE_ROOT` and the `runStore`
 configuration apply as for every command) and only read it: they append no
 record, create no file or directory, and change no byte. A root that does not
@@ -581,7 +581,8 @@ exist holds no runs and stays absent. They start no provider.
 
 ```text
 llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
-         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
+         [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>]
+         [--format=table|jsonl]
 llm runs show <run-id>
 llm runs -h
 ```
@@ -599,11 +600,26 @@ option:
 | `--variant <digest-or-name>` | `variant.digest` or `variant.name` equals the value |
 | `--model <m>`, `--provider <p>`, `--status <s>` | `model`, `provider` or `status` equals the value |
 | `--tag key=value` | `tags` hold that pair; repeat the option to require several pairs (split at the first `=`, the key is not empty and not repeated) |
+| `--metric <name>[<op><value>]` | have a signal of that metric (see below) |
 | `--since <time>`, `--until <time>` | `startedAt` is at or after, or at or before, the time (both ends are inclusive) |
 | `--limit <n>` | only the `n` newest of the matching runs are listed; a positive integer |
 
 A run without the member an option names (no `requestName`, a `null` provider,
-no `variant`) matches no filter on that member. A time is an ISO 8601 date or
+no `variant`) matches no filter on that member.
+
+`--metric <name>[<op><value>]` keeps the runs that have a signal of the metric
+`<name>` (a signal metric name, [quality signals](#quality-signals)) and, when an
+operator and a value are given, a signal whose `value` satisfies the comparison
+`signal.value <op> value`. `<op>` is one of `=`, `!=`, `<`, `<=`, `>` and `>=`, and
+`<value>` is a JSON number: `--metric review.score` keeps the runs with any
+`review.score` signal, `--metric 'review.score>=0.5'` those with a `review.score` of
+at least `0.5`. A run matches when one of its signals of the metric satisfies the
+comparison, whichever of them was recorded first or last; the signals are read with
+the store's `readSignals`, and only when `--metric` is given. `--limit` applies after
+`--metric` and the other options, to the runs they leave. A value with `<`, `>` or
+`!` needs quotes in a shell. A store that does not implement `readSignals` has no
+signals, so `--metric` keeps no run. `--metric` may be given once and `llm runs summary`
+does not take it. A time is an ISO 8601 date or
 timestamp (`2026-06-01`, `2026-06-01T10:00:00Z`, `2026-06-01T10:00:00+02:00`; UTC
 when it has no offset) or a duration back from the time of the command: a
 positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `24h` or
@@ -614,17 +630,24 @@ positive integer and one unit of `s`, `m`, `h`, `d` or `w`, for example `24h` or
 a missing value written `-`; with no match it prints the header alone.
 `--format=jsonl` prints each run record as stored, one JSON object per line, and
 nothing when no run matches. `llm runs show <run-id>` prints the record with that
-run ID as JSON. Exit statuses: `0` success; `1` when the store holds a line that
+run ID as one line of JSON and then each signal recorded for the run, one signal/v1
+document per line, in the order they were recorded (a run without signals prints its
+record alone; the stored documents are printed, so every line names its own `schema`).
+A store without `readSignals` has no signals. Exit statuses: `0` success; `1` when the store holds a line that
 is not a valid run record (the valid runs are still listed, and a line on stderr
 names the file and the line number of each invalid line), when `show` finds no
 record with the ID (the JSON error envelope with status `input_invalid`, code
 `REQUEST_INVALID`; a line that holds the ID but is invalid gives
 `configuration_error`, `SOURCE_RESOLUTION_FAILED`, with a message that names the
-file and the line), or when the run store cannot be resolved (`configuration_error`,
+file and the line), when a signal of the run that `show` or `--metric` reads cannot
+be read (a line of the signal file that holds the run's ID and is not a valid signal:
+the same envelope, a message that names the file and the line, nothing on stdout, not
+even the record), or when the run store cannot be resolved (`configuration_error`,
 `CONFIGURATION_INVALID`); `2` for a usage error (the JSON error envelope on
 stderr, nothing on stdout): an unknown option, an option without a value, a
-repeated option other than `--tag`, a `--limit`, `--since`, `--until` or
-`--format` value that is not accepted, a `--since` after the `--until`, a
+repeated option other than `--tag`, a `--limit`, `--since`, `--until`,
+`--metric` or `--format` value that is not accepted (`--metric` takes a metric name
+and optionally an operator and a number), a `--since` after the `--until`, a
 `--tag` value without `=` or with an empty key, a further argument, and a missing
 or extra run ID for `show`. `llm runs -h` prints this usage without reading a
 store.
@@ -634,8 +657,10 @@ The filter is a library function that later summaries and exports share:
 invalid }`, the matching records newest first (at most `filter.limit`) and every
 invalid-line entry the store reported, whatever the filter. The members of
 `RunFilter` are `requestName`, `variant`, `model`, `provider`, `status`, `tags`,
-`since` and `until` (Dates, inclusive, also passed to the store as its range) and
-`limit`. `parseRunTime(text, now)` returns the Date of a time text as above, or
+`since` and `until` (Dates, inclusive, also passed to the store as its range),
+`metric` (`RunMetricFilter`: `{ name, op?, value? }`, `op` and `value` given together or
+not at all, applied before `limit`; `readSignals` is called only when `metric` is given,
+and a rejection of it rejects `selectRuns`) and `limit`. `parseRunTime(text, now)` returns the Date of a time text as above, or
 `undefined`.
 
 ## Quality signals
@@ -737,8 +762,8 @@ failure. A call that rejects keeps its rejection.
 ### Summarizing runs: `llm runs summary`
 
 `llm runs summary` groups the runs of the configured run store and prints, for each
-group, how many runs it holds, how many failed, their tokens, their reported cost and
-their latency. It selects the runs with the filter of `llm runs` (`selectRuns`) and,
+group, how many runs it holds, how many failed, their tokens, their reported cost,
+their latency and their quality signals. It selects the runs with the filter of `llm runs` (`selectRuns`) and,
 like `llm runs`, only reads the store that `resolveRunStoreConfig()` selects: it
 appends no record, creates no file or directory (a root that does not exist holds
 no runs and stays absent) and starts no provider.
@@ -779,30 +804,46 @@ For each group the summary holds:
   in no sum;
 - `latencyMs.p50`, `latencyMs.p90` and `latencyMs.p99`: the nearest-rank percentiles of
   the `durationMs` of the runs, the value at rank `ceil(p * n / 100)` of the `n` sorted
-  durations.
+  durations;
+- `metrics`: one entry for each metric of which a signal was recorded for a run of the
+  group, keyed by the metric name in ascending code-unit order, each `{ count, mean, min,
+  max, runShare }`: `count` is the number of those signals (a run can have several), `mean`,
+  `min` and `max` the arithmetic mean, the smallest and the largest of their values, and
+  `runShare` the number of runs of the group with at least one such signal divided by the
+  `runs` of the group. A group without signals has `metrics: {}`. The signals are read
+  with the store's `readSignals` for every run the summary covers (after `--limit`); a
+  store without `readSignals` has no signals, so every group has `metrics: {}`.
 
-`--format=json` prints the run-summary/v1 document (`schema`, `by` and `groups`; its
-closed schema is `schemas/run-summary/v1/run-summary.schema.json`); with no run it has
-no groups. `--format=table` (the default) prints a header line (`KEY`, `RUNS`,
+`--format=json` prints the run-summary/v2 document (`schema`, `by` and `groups`; its
+closed schema is `schemas/run-summary/v2/run-summary.schema.json`, and
+`schemas/run-summary/v1/run-summary.schema.json`, the version without `metrics`, stays
+in the repository for history and is no longer emitted); with no run it has no groups.
+`--format=table` (the default) prints a header line (`KEY`, `RUNS`,
 `FAILURES`, `FAILURE_RATE`, `INPUT_SUM`, `INPUT_MEAN`, `OUTPUT_SUM`, `OUTPUT_MEAN`,
 `CACHE_READ_SUM`, `CACHE_READ_MEAN`, `CACHE_WRITE_SUM`, `CACHE_WRITE_MEAN`, `COST`,
-`UNKNOWN_COST_RUNS`, `P50_MS`, `P90_MS`, `P99_MS`) and one line per group in the order
-of the document; a number is written as in the document, a null value `-`, and `COST`
-holds the currencies as `<currency>=<sum>` entries separated by commas (`-` when none is
-reported). With no run the table is the header line alone. Exit statuses: `0`
+`UNKNOWN_COST_RUNS`, `P50_MS`, `P90_MS`, `P99_MS`, `metrics`) and one line per group in
+the order of the document; a number is written as in the document, a null value `-`, and
+`COST` holds the currencies as `<currency>=<sum>` entries separated by commas (`-` when
+none is reported). `metrics` holds, for each entry of the group's `metrics` in the order of
+the document, `<name>:count=<n>,mean=<n>,min=<n>,max=<n>,runShare=<n>`, the entries
+separated by semicolons (`-` for a group without metrics). With no run the table is the header line alone. Exit statuses: `0`
 success; `1` when the store holds a line that is not a valid run record (the summary
 of the valid runs is still printed, and a line on stderr names the file and the line
-number of each invalid line) or when the run store cannot be resolved (the JSON error
+number of each invalid line), when the run store cannot be resolved (the JSON error
 envelope on stderr with status `configuration_error`, code `CONFIGURATION_INVALID`,
-and nothing on stdout); `2` for a usage error (the JSON error envelope with status
+and nothing on stdout), or when a signal of a summarized run cannot be read (the
+envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, a message
+that names the file and the line, and nothing on stdout); `2` for a usage error (the JSON error envelope with status
 `input_invalid` and code `REQUEST_INVALID` on stderr, nothing on stdout): a missing
 `--by`, a `--by` value that is not listed (`tag:` with an empty key included), an
 unknown option, an option without a value, a repeated option other than `--tag`, a
 `--format` value other than `table` and `json`, a filter or `--limit` value that
 `llm runs` does not accept, and a further argument.
 
-The summary is a library function: `summarizeRuns(records, by)` returns the document
-for a list of run records, with `percentile(values, p)` (nearest rank, `null` for an
+The summary is a library function: `summarizeRuns(records, by, signals?)` returns the
+document for a list of run records and, optionally, the signals of those runs (a signal
+whose `runId` names no run of the records is ignored; without signals every group has
+`metrics: {}`), with `percentile(values, p)` (nearest rank, `null` for an
 empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
 
 ## Scripted provider for tests: `llm/testing`
@@ -928,12 +969,12 @@ carry.
   `RunStoreFactory`, `RunStoreFactoryFunction`, `RunStoreConfig`,
   `RunStoreTimeRange`, `RunStoreEntry`, `InvalidRunRecordLine`,
   `resolveRunStoreConfig`, `RunStoreConfigResolutionOptions`
-- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunSelection`
+- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunMetricFilter`, `RunSelection`
 - Quality signals: `SIGNAL_SCHEMA`, `Signal`, `SignalSource`, `recordSignal`,
   `RecordSignalInput`, `RecordSignalOptions`
 
 - Run summaries: `percentile`, `rate`, `summarizeRuns`, `RUN_SUMMARY_SCHEMA`,
-  `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`
+  `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`, `RunSummaryMetric`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

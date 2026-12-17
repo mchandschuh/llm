@@ -1,6 +1,7 @@
 import { boundedMessage, LlmFailure } from '../errors.js';
 import { parseRunTime, selectRuns, type RunFilter } from '../run-filter.js';
 import type { RunRecord } from '../run-record.js';
+import type { Signal } from '../signal.js';
 import { RunStoreFactory, type InvalidRunRecordLine, type RunStore } from '../run-store.js';
 import { resolveRunStoreConfig } from '../run-store-config.js';
 import type { ErrorCode, ErrorPhase } from '../types.js';
@@ -62,6 +63,7 @@ export function filterOf(list: RunsFilterArguments, now: Date): RunFilter {
     ...(list.provider === undefined ? {} : { provider: list.provider }),
     ...(list.status === undefined ? {} : { status: list.status }),
     ...(list.tags === undefined ? {} : { tags: list.tags }),
+    ...(list.metric === undefined ? {} : { metric: list.metric }),
     ...(list.since === undefined ? {} : { since: parseRunTime(list.since, now)! }),
     ...(list.until === undefined ? {} : { until: parseRunTime(list.until, now)! }),
     ...(list.limit === undefined ? {} : { limit: list.limit }),
@@ -108,19 +110,23 @@ export async function runRunsListCommand(options: RunsListCommandOptions): Promi
   return reportInvalidLines(selection.invalid, writeError);
 }
 
-/** `llm runs show <run-id>`: print one stored record as JSON. Reads only. */
+/** `llm runs show <run-id>`: print one stored record and then its signals, each as one line of JSON. Reads only. */
 export async function runRunsShowCommand(options: RunsShowCommandOptions): Promise<number> {
   const write = options.write ?? stdoutWriter;
   const writeError = options.writeError ?? stderrWriter;
   let record: RunRecord | undefined;
+  let signals: readonly Signal[] = [];
   try {
-    record = await resolveStore(options).read(options.runId);
+    const store = resolveStore(options);
+    record = await store.read(options.runId);
+    // A store without `readSignals` has no signals; nothing is read for a run the store does not hold.
+    if (record !== undefined && typeof store.readSignals === 'function') signals = await store.readSignals(options.runId);
   } catch (error) {
     return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);
   }
   if (record === undefined) {
     return printFailure({ code: 'REQUEST_INVALID', phase: 'request', message: boundedMessage(`No run record has the run ID ${JSON.stringify(options.runId)}.`) }, writeError);
   }
-  write(`${JSON.stringify(record, null, 2)}\n`);
+  write([record, ...signals].map((document) => `${JSON.stringify(document)}\n`).join(''));
   return 0;
 }
