@@ -55,7 +55,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -113,4 +113,96 @@ task:
       ref: .docs/work-items/WI-0044/steps/WI-0044-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 1 review of tip 520b93f (merge base fffe253; master has since moved to 79df789 with WI-0053 and request files only, the integrator rebases). No high finding. The schema, the command, the order, the read-only use, the failure reports, the help and the documentation meet WI-0044_REQ_001 to REQ_006 as amended (run-record/v2 and v3 referenced, amendments of 8754c83 and 34bb828 checked against the request sentence, which they keep whole). Trace: 30 rows, 0 gaps. typecheck, build and npm test (438 of 438) pass through STATE gate-run, STATE validate and sdlc work-item validate are valid. Three lesser findings are recorded; none blocks. No repository-guidelines file exists on master, so there are no escalation areas and nothing was escalated.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'schemas/run-export/v1/run-export.schema.json is closed (additionalProperties false, schema const, kind enum, oneOf of exactly run or signal), references run-record v1, v2 and v3 and signal/v1 by $id, and holds examples of both kinds plus twelve x-negativeExamples. TC-SCHEMA compiles it in Ajv 2020 with the four referenced schemas and judges the listed envelopes; TC-EXPORT-VARIANT-RUN and TC-EXPORT-DATA-POLICY-RUN prove that exported v2 and v3 records validate. The implementer recorded fail-without-change runs for both the first change and the v3 change; the v3 run failed exactly TC-SCHEMA and TC-EXPORT-DATA-POLICY-RUN.'
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'src/cli/runs-export-command.ts resolves the store and selects through the shared filterOf, resolveStore and selectRuns of llm runs (argument parsing reuses parseRunsOptions with the filter options plus --output), removes the limit before selecting, sorts by Date.parse(startedAt) descending then runId by UTF-16 code units, applies the limit after sorting, appends each run envelope followed by the envelopes of readSignals in recorded order (none when the store lacks readSignals), and writes the text once to stdout or with writeFile to the --output file. I mutated a temporary copy outside the worktree: dropping the signal envelopes fails six tests, dropping the slice of --limit fails TC-EXPORT-FILTERS and TC-STABLE-ORDER, reversing the run ID tie order fails TC-STABLE-ORDER.'
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'The command only reads: it calls resolveStore, selectRuns and readSignals and writes only through writeFile of the --output path after the store resolved, so a usage or configuration error creates no file; TC-READ-ONLY compares every file name and byte under the root and checks that an absent root stays absent. TC-USAGE-ERRORS covers every refused argument list with exit 2, the input_invalid and REQUEST_INVALID envelope, no stdout and no file; TC-FAILURES covers the relative root (CONFIGURATION_INVALID), the directory as --output (SOURCE_RESOLUTION_FAILED naming the path) and the invalid run line plus invalid signal line (both files and line numbers on stderr, valid runs exported, exit 1). One weakness is recorded as WI-0044-30000000_FIND-001.'
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0044-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: 'README.md (section Exporting runs and subsection Proposing a variant from outside llm) and SKILL.md (section Exporting runs) contain llm runs export, --output, the schema path, both envelope kinds, the order, the read-only use and, in README.md, variants.json, the request-variants schema path and --variant in the optimizer passage; I checked the statements against the code (exit statuses, --format and --metric refused, the file written only after the store resolves, the signal order) and found them accurate. llm -h prints the new usage line after llm runs prune and llm runs -h documents it; the existing usage lines are kept. The diff touches only paths of the implementation task ownedPaths plus .docs/work-items/WI-0044/, no forbiddenFileWrites path (schemas/run-record, signal, request-variants, variant, requests/, src/index.ts, src/types.ts, src/run-filter.ts, src/run-store.ts) and no existing test: git diff master...HEAD -- tests removes zero lines and adds only tests/runs-export.test.ts. Lesser documentation findings are recorded as WI-0044-30000000_FIND-002 and FIND-003.'
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0044-30000000_FIND-002'
+      - '#finding/WI-0044-30000000_FIND-003'
+    findings:
+    - id: WI-0044-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. The exit status 1 that an unreadable signal alone should give is not proven independently: in a temporary copy I removed `|| unreadable > 0` from the exit expression of runs-export-command.ts and all 11 tests still passed, because the TC-FAILURES scenario that WI-0044_REQ_004_AC_003 prescribes also holds an invalid run-record line, which forces exit 1 by itself. The code does meet the requirement and the criterion as written is satisfied; a case with only a corrupt signal line would close the gap.'
+      requestedChange: 'Not pursued: the criterion is met by its prescribed combined scenario, the line is one expression that the review read directly, and a draft would cost an approval cycle for a small gain.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0044-20000000#result/implementation
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    - id: WI-0044-30000000_FIND-002
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. README.md in the sentence about llm runs summary now reads that `summary` directly after `runs` selects the command, "so does `export`, see below, and `show`", and every other further argument stays a usage error; `llm runs prune` also selects its own command (parseRunsPruneArguments on master), so the enumeration omits it. The omission predates the branch (the sentence omitted both show and prune on master) and sits outside the export passages that WI-0044_REQ_005_AC_001 checks.'
+      requestedChange: 'Not pursued: the sentence is outside this work item scope and its value is low; a later documentation pass can list prune.'
+      criterionRefs:
+      - '#criterion/CRIT-004'
+      affectedRefs:
+      - WI-0044-20000000#result/implementation
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    - id: WI-0044-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'Two statements in the task records do not match the files. CHANGE-003 of the implementation result says the help sentence that said both commands only read the store now says llm runs export writes only its --output file; src/cli/help.ts leaves the sentence "Both commands only read the store" as it was and adds a separate paragraph that says it. And TC-SCHEMA keeps passCriteria and expectedOutcome that say "the two valid envelopes", although the amendment replaced only its procedure and the test checks run-record v1, v2 and v3 runs plus a signal (the implementer recorded this in limitations). The help text and the tests themselves are correct.'
+      requestedChange: 'None for this work item; the records are history and no criterion depends on these sentences.'
+      criterionRefs:
+      - '#criterion/CRIT-004'
+      affectedRefs:
+      - WI-0044-20000000#result/implementation
+      evidenceRefs:
+      - WI-0044-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0044-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at 520b93f changes 11 files: the run-export schema, src/cli/runs-export-command.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, tests/runs-export.test.ts, README.md, SKILL.md and the WI-0044 records. The two test cases added during implementation (TC-EXPORT-VARIANT-RUN and TC-EXPORT-DATA-POLICY-RUN) are positive, in scope of WI-0044_REQ_001_AC_001, covered by coverage and minimumRequired entries, and no existing case was reworded in the feat commits (c50055e, fb594c8); the amendment commits 8754c83 and 34bb828 change only work-item.json and the TC-SCHEMA procedure, as the amendment history records.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0044-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Gates run through STATE gate-run by the reviewer on 520b93f (outputs .claude/.scratch/WI-0044/reviewer-gate-*.txt): [ -L node_modules ] || npm ci exit 0, npm run typecheck exit 0, npm run build exit 0, npm test exit 0 (438 tests, 438 passed, 0 failed). STATE validate --work-item WI-0044 reports valid, sdlc work-item validate valid (.claude/.scratch/WI-0044/reviewer-validate.json). sdlc work-item trace: 30 rows, 0 gaps, 0 unresolved references; every case has one implementation and one marker, the inspection case TC-DOCUMENTATION and the operational case TC-SCOPE-AND-GATES have recorded verification entries that I reproduced (documentation read against the code, gates re-run).'
+    limitations:
+    - All evidence is local and provider-free; nothing proves that an external optimizer can consume the export, and custom store types were checked only through the test store registered in the test.
+    - The mutation checks were run on a copy in the session scratchpad outside the worktree and are not reproducible from the repository.
+    - This sdlc build registers no work-item merge-check command, so no merge-check result is recorded.
+    - The branch is based on fffe253 and master has moved since (WI-0053 and request files); the integrator or the merge train rebases it, and a rebase that stops on a conflict needs a re-review.
+    nonClaims:
+    - This review does not approve publication, deployment, production readiness, an external optimizer or concurrent writers to the run store.
+    executionReceipt:
+      executionId: WI-0044-30000000_EXEC-REVIEW-1
+      status: succeeded
