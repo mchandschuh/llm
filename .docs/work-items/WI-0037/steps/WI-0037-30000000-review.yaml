@@ -54,7 +54,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -112,4 +112,128 @@ task:
       ref: .docs/work-items/WI-0037/steps/WI-0037-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of 7901d2e. Every requirement and acceptance criterion of WI-0037 is met by the code and no high
+      finding remains. The trace gate passes: npm test through gate-run passed 355 of 355 with 0 failed and 0 skipped, the
+      10 executable cases of WI-0037 each have one testImplementations entry and one marker on a passing test whose title
+      holds its id, and sdlc work-item trace reports 24 rows, 0 gaps and 0 unresolved references. The configured gates (the
+      node_modules link check, typecheck, build, npm test) pass through gate-run, and work-item validate reports valid.
+      This sdlc build registers no work-item merge-check command (sdlc answers "Unknown arguments"), so there is no
+      merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+      One lesser finding is recorded and queued as a draft.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        runs show reads the record, and only when it exists and the store has readSignals, the run's signals before it
+        prints anything; it prints the record and then each signal as one line of JSON in the order readSignals resolves
+        them. A store without readSignals gives the record alone, an unknown run reads no signal, and a rejection of
+        readSignals (and of selectRuns with a metric) goes through failureOf as the configuration_error
+        SOURCE_RESOLUTION_FAILED source-resolution envelope with nothing on stdout. The summary command does the same for
+        the signals of the summarized runs. TC-SIGNAL-READ-FAILURE appends a signal line without a value and checks the
+        three commands, the message (file and line), that llm runs without --metric still lists every run, and that
+        every file under the store root keeps its bytes. WI-0049 has not landed, so there are no child-run lines to
+        precede the signals.
+      evidenceRefs:
+      - WI-0037-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        selectRuns validates the metric (name, op and value together, one of six operators, finite value), reads signals
+        only when metric is given and only for the records the other members keep, matches a run when any of its signals
+        has the metric and satisfies the comparison, and applies limit after that; TC-SELECT-METRIC pins every operator
+        and the limit case (the newest run has no signal). parseMetric takes the longest name prefix of the signal/v1
+        pattern characters, tries <=, >= and != before =, < and >, and accepts only a JSON number literal; empty, repeated
+        and malformed values, and --metric on llm runs summary (whose option list excludes it), are usage errors with
+        exit 2 and nothing on stdout, and the store root is not created. The option works as the next argument and after
+        =, and the CLI selection equals selectRuns in the table and in jsonl.
+      evidenceRefs:
+      - WI-0037-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        summarizeRuns(records, by, signals = []) adds metrics to every group: per metric a count of the signals of runs of
+        the group (signals of other runs ignored), the mean, min and max of their values and runShare as the runs with such
+        a signal over the runs of the group, with the names in ascending code-unit order. RUN_SUMMARY_SCHEMA names
+        run-summary/v2. The v2 schema differs from v1 only by the identifier, title and description, the required metrics
+        member with a metric-name pattern on propertyNames and a closed metricSummary (count integer at least 1, runShare
+        above 0 and at most 1), and examples; schemas/run-summary/v1 is unchanged. The summary command prints the document
+        and a last metrics table column (name:count=,mean=,min=,max=,runShare= entries joined by semicolons, - when
+        none); with --limit only the signals of the selected runs are read. TC-SUMMARIZE-METRICS, TC-SUMMARY-V2-SCHEMA
+        (eight rejections) and TC-SUMMARY-CLI-METRICS check exact values.
+      evidenceRefs:
+      - WI-0037-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0037-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: >-
+        llm runs -h names --metric, its form and the six operators and keeps every earlier option line. README.md and
+        SKILL.md each state show with signals, --metric with its operators and semantics and the limit order, the metrics
+        values and table column, run-summary/v2 with v1 kept for history, the store without readSignals, and the signal
+        read error; no statement of a record-only show or of run-summary/v1 as emitted is left, and README.md Library API
+        lists RunMetricFilter and RunSummaryMetric (pinned in tests/library-api.test.ts). All 15 changed paths are in the
+        implementation task's ownedPaths or under .docs/work-items/WI-0037/, and none is in a forbiddenFileWrites entry
+        (src/types.ts, schemas/run-summary/v1/, requests/, src/cli/request-help.ts, tests/request-help.test.ts and the
+        record and signal sources are untouched). Existing tests changed only in the two pinned exports and in
+        tests/runs-summary.test.ts (the v2 identifier and schema file, metrics: {} in the expected group and the metrics
+        column with -), each with its marker and title kept; tests/runs-command.test.ts did not need a change because its
+        show test parses the output as JSON. No test or marker was removed. The WI-0035 test whose title still says
+        run-summary/v1 now validates v2, a re-pin the plan names.
+      evidenceRefs:
+      - WI-0037-20000000#result/implementation
+      findingRefs: []
+    findings:
+    - id: WI-0037-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: >-
+        Lesser. metricsOf in src/run-summary.ts computes min and max with Math.min(...values) and Math.max(...values), so a
+        group with about 10^5 or more signals of one metric makes summarizeRuns throw RangeError (Maximum call stack size
+        exceeded; reproduced with a 200000-element array under the reviewer's Node). No requirement or test reaches that
+        size, and a typical local store is far smaller.
+      requestedChange: 'Queued as the draft WI-0037-reviewer-summary-spread-overflow in requires-approval/ of the main checkout (compute min and max in a loop); not fixed in this work item.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0037-20000000#result/implementation
+      evidenceRefs:
+      - WI-0037-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0037-20000000#result/implementation
+      claim: git diff master...HEAD changes the run filter, the runs and summary commands, the options and help, the summary function, the exports, the new run-summary/v2 schema, README.md, SKILL.md, the new tests/run-quality.test.ts with 10 marked tests, and two existing test files in the named places.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0037-20000000#result/implementation
+      claim: npm test through gate-run passed 355 of 355 with 0 failed and 0 skipped, the 10 WI-0037 cases among them (output .claude/.scratch/WI-0037/reviewer-gate-test.txt).
+      tier: integration
+      source: host
+    - id: EVID-003
+      kind: validation
+      ref: WI-0037-20000000#result/verification
+      claim: 'TC-SCOPE-AND-GATES reproduced: typecheck, build and npm test exit 0 through gate-run (outputs .claude/.scratch/WI-0037/reviewer-gate-*.txt) and work-item validate is valid. work-item trace: 24 rows, 0 gaps, 0 unresolved references. TC-DOCUMENTATION reproduced by reading README.md and SKILL.md against both criteria.'
+      tier: cli-audit
+      source: host
+    limitations:
+    - All evidence is local and provider-free; no live provider run was made.
+    - No merge-check command is registered in this sdlc build.
+    - Store types other than the jsonl store and the test-registered one, and concurrent writers, were not verified, as the review intent excludes them.
+    - Fail-without-change was checked from the recorded EXEC-RED run and by reading the assertions (the limit-before-metric, every operator and the exact metrics values would fail on a wrong implementation); no mutation run was made.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0037-30000000_EXEC-REVIEW
+      status: succeeded
