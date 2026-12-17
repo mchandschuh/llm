@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0037",
+  "round": 1,
+  "commit": "049f01a8c23fbd2818a4d94ecda41424001eb957",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0037_REQ_001",
+      "problem": "REQ_001 and its amends reason say a run without signals 'prints what it printed before, its record on one line'. On master (WI-0034 is merged) runRunsShowCommand in src/cli/runs-command.ts prints JSON.stringify(record, null, 2), a pretty-printed multi-line document. Only WI-0049_REQ_004 (planned, not in dependsOn) makes it one line. The planning commit's Decisions also say WI-0049 'already makes llm runs show print JSON lines', which is true of its plan only. AC_001 and TC-SHOW-SIGNALS ('exactly one line', 'exactly four lines') are concrete and consistent, so nothing can pass while violated; only the prose is wrong about the code.",
+      "fix": "Reword REQ_001 and the WI-0034_REQ_003 amends reason to say that `llm runs show` now prints the record as compact single-line JSON (it printed it pretty-printed over several lines) whether or not WI-0049 has landed, and drop 'prints what it printed before' for a run without signals."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0037_REQ_004_AC_001",
+      "problem": "The table `metrics` cell is specified only as each metric name 'followed by' its count, mean, min, max and runShare, with no separator between values or entries. The table is whitespace-aligned, so TC-SUMMARY-CLI-METRICS cannot assert the cell text exactly; a test cannot tell a correct cell from one that is merely token-ordered. The request says nothing about the table form, so this precision is the planner's own.",
+      "fix": "In REQ_004 and AC_001 fix the cell grammar, for example `<name>:<count>/<mean>/<min>/<max>/<runShare>` with entries joined by a single space, or the same tokens separated by single spaces, and have the pass criteria compare that exact string."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0037_REQ_001",
+      "problem": "REQ_001 states that an unknown run ID and an unreadable record line keep the WI-0034 envelopes and exit status 'and no signal is read for them', but no acceptance criterion or case checks that no signal is read. The existing WI-0034 tests cover the envelopes only, and TC-SIGNAL-READ-FAILURE covers a bad signal line, not a missing run.",
+      "fix": "Either drop the clause 'and no signal is read for them' from REQ_001, or add to TC-SIGNAL-READ-FAILURE one `runs show <unknown id>` call over the store that holds the bad signal line and assert it still exits 1 with the REQUEST_INVALID envelope rather than the signal error."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-2"],
+    "2": ["SR-3"],
+    "3": "pass",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "WI-0035 and WI-0036 are still active and not on master, so the cited names src/run-summary.ts, src/cli/runs-summary-command.ts, src/signal.ts, the `rate` helper, tests/runs-summary.test.ts, tests/quality-signals.test.ts and the readSignals rejection message (file and 1-based line) were checked only against their work-item requirements, not against code. The implementation task states these as prerequisites and gives the rebase, scope-request and amend-request path if the landed code differs.",
+    "Whether WI-0049, planned but not landed, will keep the `on one line` form of WI-0049_REQ_004 when it is implemented was not verified.",
+    "Existing show tests in tests/runs-command.test.ts that compare the exact pretty-printed bytes were not enumerated; on master TC-SHOW parses the output with JSON.parse, which a one-line output still satisfies."
+  ]
+}

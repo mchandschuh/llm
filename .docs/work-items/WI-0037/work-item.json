@@ -1,0 +1,299 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0037",
+  "status": "planned",
+  "title": "Quality signals in llm runs show and llm runs summary",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Bring the quality signals of WI-0036 into the Monitor commands. `llm runs show <id>` prints the run's record and then each of its signals as one line of JSON, in recorded order. `llm runs` gains `--metric <name>[<op><value>]`, a new `metric` member of the reusable filter `selectRuns`, which keeps the runs that have a signal of that metric (whose value satisfies the comparison when one is given). `llm runs summary` and `summarizeRuns` add, per metric present in a group, the signal count, mean, min, max and the share of runs with such a signal, as the new version run-summary/v2 (schemas/run-summary/v2; v1 stays for history). A store without `readSignals` has no signals, a signal that cannot be read is a configuration error, and README.md, SKILL.md and `llm runs -h` describe the behavior.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0037-run-quality",
+      "created": false,
+      "rationale": "Isolates the signals of `llm runs show`, the metric filter, the per-metric summary, the run-summary/v2 schema, their documentation and tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Monitor\": summaries include quality.\n\n- `llm runs show <id>` includes the run's signals, in recorded order.\n- `llm runs` gains `--metric <name>[<op><value>]` to filter runs by a signal.\n- `llm runs summary` adds, per metric present in the group: signal count, mean, min, max, and the share of runs\n  with at least one signal for that metric. schemas/run-summary gets a new version for this.\n\nDepends on: WI-0035 (extends its output and schema); WI-0036 (reads signals).\nUnblocks: WI-0053.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "3cdd9010088da340507c6d84042dd12de1c3cbf479d8c92fb757babf7ec29ee6"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0034",
+    "WI-0035",
+    "WI-0036"
+  ],
+  "scope": [
+    {
+      "name": "show-signals",
+      "description": "Make `llm runs show` print the run's record and then its signals, each as one line of JSON, in recorded order.",
+      "reason": "Request: \"`llm runs show <id>` includes the run's signals, in recorded order.\""
+    },
+    {
+      "name": "metric-filter",
+      "description": "Add the `metric` member to `RunFilter` and `selectRuns` (src/run-filter.ts) and the `--metric <name>[<op><value>]` option to `llm runs`.",
+      "reason": "Request: \"`llm runs` gains `--metric <name>[<op><value>]` to filter runs by a signal.\" WI-0034 keeps the filter logic in the reusable `selectRuns`."
+    },
+    {
+      "name": "summary-quality",
+      "description": "Add the per-metric values to `summarizeRuns` and `llm runs summary` (json and table) and the closed schema schemas/run-summary/v2/run-summary.schema.json, which `RUN_SUMMARY_SCHEMA` then names.",
+      "reason": "Request: \"`llm runs summary` adds, per metric present in the group: signal count, mean, min, max, and the share of runs with at least one signal for that metric. schemas/run-summary gets a new version for this.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the changed behavior in README.md (with its Library API experimental tier), SKILL.md and the `llm runs -h` text.",
+      "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" and WI-0034_REQ_005, by which `llm runs -h` documents every option."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-monitoring-items",
+      "description": "Do not add `--metric` to `llm runs summary`, signal columns to the `llm runs` listing, a summary or filter by signal source, export of runs or signals, evaluation sets, prune, child runs or data policies. Do not change how signals or runs are recorded or stored, the signal or run-record contracts, `llm feedback`, `recordSignal` or the deterministic signals, and define no metric name.",
+      "reason": "The request asks for signals in `llm runs show`, `--metric` on `llm runs` and per-metric values in `llm runs summary`. WI-0036 owns recording and storing signals; WI-0033 owns run records; WI-0040, WI-0043, WI-0044 and WI-0049 own evaluation, data policies and prune, export and child runs.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/request.ts",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "src/run-store-config.ts",
+        "src/signal.ts",
+        "src/cli/feedback-command.ts",
+        "schemas/run-record/",
+        "schemas/signal/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "contracts-unchanged",
+      "description": "Do not add a response status or an error code and do not change an existing schema file: the one new shape is run-summary/v2, `llm runs show` prints only documents of existing schemas (run records and signal/v1 signals), schemas/run-summary/v1 stays byte for byte as it is, and errors use the existing JSON envelopes.",
+      "reason": "Constraint: \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\" ErrorCode and ResponseStatus mirror the response schema, and WI-0031 kept response/v1 unchanged for history when it added v2.",
+      "forbiddenFileWrites": [
+        "src/types.ts",
+        "schemas/run-summary/v1/",
+        "schemas/response/",
+        "schemas/request/",
+        "schemas/variant/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "read-only",
+      "description": "Do not write, edit or delete run records or signals, create the run store root, or send anything anywhere: the three commands only read the local store.",
+      "reason": "`llm runs` and its subcommands only read the store (WI-0034_REQ_004, WI-0035_REQ_004), and \"Storage is local by default; nothing is sent anywhere except to the chosen provider.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "Do not change requests/README.md, requests/decisions.md or the bundled request assets, src/cli/request-help.ts or tests/request-help.test.ts.",
+      "reason": "This work item changes no request-bundle behavior, requests/README.md needs explicit human operator confirmation before it is modified (requests/decisions.md D12), and WI-0032_REQ_006_AC_002 pins the end of the shared `llm req` usage line.",
+      "forbiddenFileWrites": [
+        "requests/",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "tests-offline",
+      "description": "Tests never start the real claude CLI or reach a provider or the network, and never read or write run records, signals, configuration or chat sessions in the user's HOME; they use temporary run store roots.",
+      "reason": "Constraint: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\"",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0037_REQ_001",
+        "name": "show-signals",
+        "description": "`llm runs show <run-id>` must print, for a run the store holds, each document on one line of JSON: first the run's record as stored, then every further line `llm runs show` prints for the run (the child-run records of WI-0049_REQ_004, once that work item has landed), and last each signal the store's `readSignals` (WI-0036) resolves for the run, the signal/v1 document as stored, in the order the signals were recorded; it exits 0. A run without signals prints what it printed before, its record on one line. Every line is a document of an existing schema that names itself in its `schema` member (a run record or a signal/v1 signal), so the output adds no new shape. An unknown run ID and an unreadable record line keep the envelopes and exit status of WI-0034_REQ_003, and no signal is read for them.",
+        "reason": "Request: \"`llm runs show <id>` includes the run's signals, in recorded order.\" run-record/v1 is closed, so the signals cannot be added to the record without a new shape (constraint: \"a changed shape is a new schema version\"). WI-0049_REQ_004 (planned) makes `llm runs show` print JSON lines, the record first and its child runs after it; the signals follow as further lines, each a signal/v1 document, so both changes fit one output and no schema is needed.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_001_AC_001",
+            "description": "With three runs in a jsonl store, the signals `accepted`, `review.score` and `accepted` recorded for the first in that order, one signal for the second and none for the third, `llm runs show <first run ID>` exits 0 with nothing on stderr and prints exactly four lines: the first parses to the stored record of the first run, and the next three each validate against signal/v1 and deep-equal the first run's three signals in the order recorded; no line holds the second run's signal; and `llm runs show <third run ID>` prints exactly one line, which parses to the third run's record."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_003",
+            "kind": "amends",
+            "reason": "`llm runs show <run-id>` prints the run's record on one line of JSON and then each of the run's signals on a line of its own, in recorded order, instead of the record alone, because the request asks for the signals in its output and run-record/v1 is closed. A run without signals prints its record alone; the unknown-ID and unreadable-line envelopes, the usage errors and the exit statuses are unchanged."
+          },
+          {
+            "ref": "WI-0049_REQ_004",
+            "kind": "amends",
+            "reason": "After the record and its child-run records, `llm runs show` prints the run's signals, one signal/v1 document per line in recorded order, so a run with signals prints more than its record and child runs. A run without signals prints exactly what WI-0049_REQ_004 states; the order of the record and the child runs, and the errors, are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_002",
+        "name": "metric-filter",
+        "description": "`RunFilter` (WI-0034) must gain the optional member `metric` of the new exported type `RunMetricFilter` `{ name, op?, value? }`: `name` a metric name, `op` one of `=`, `!=`, `<`, `<=`, `>` and `>=`, and `value` a number, `op` and `value` given together or not at all. With `metric`, `selectRuns` keeps only the runs for which the store's `readSignals` resolves at least one signal whose `metric` equals `name` and, when `op` is given, whose `value` satisfies `signal.value <op> value`; the other members still apply, and `limit` is applied to the runs this leaves. Without `metric`, `selectRuns` reads no signal and selects what it selected before. `llm runs` must take `--metric <name>[<op><value>]`, its value as the next argument or after `=`, where `<name>` matches the metric pattern of signal/v1, `<op>` is one of the six operators and `<value>` is a JSON number literal, and must select its runs through `selectRuns` with that `metric`. A `--metric` without a value, an empty value or one not of that form, and a repeated `--metric` are usage errors: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2. `llm runs summary` does not take `--metric`, which stays a usage error there as every option WI-0035_REQ_004 does not list.",
+        "reason": "Request: \"`llm runs` gains `--metric <name>[<op><value>]` to filter runs by a signal.\" The filter logic of `llm runs` is the reusable `selectRuns` (WI-0034_REQ_001). A run can carry several signals of one metric, so a run matches when one of them satisfies the condition. The request shows no `...` after `--metric`, as it does after `--tag`, so the option is given once, like every option of `llm runs` but `--tag`. The request gives `--metric` to `llm runs` only, and WI-0035_REQ_004 lists the options of `llm runs summary` one by one.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_002_AC_001",
+            "description": "Over a jsonl store with the runs A, B, C and D, A having the signals `review.score` 0.25 and 1, B `review.score` 0.5, C `accepted` 1 and D none, `selectRuns` with `metric` `{ name: 'review.score' }` selects A and B; with `review.score` and `>=` 0.5 A and B, `>` 0.5 A, `<` 0.5 A, `<=` 0.25 A, `=` 0.5 B and `!=` 1 A and B; with `accepted`, `=` and 0 no run; with `{ name: 'review.score' }` and a `model` that only B has, B; and with `{ name: 'review.score' }` and `limit` 1, the newer of A and B."
+          },
+          {
+            "id": "WI-0037_REQ_002_AC_002",
+            "description": "Over that store, `llm runs --metric review.score`, `llm runs --metric 'review.score>=0.5'`, `llm runs --metric=review.score<0.5` and `llm runs --metric review.score --model <the model of B>` each exit 0 with nothing on stderr and list exactly the runs `selectRuns` selects with the same filter, newest first, in the table and with `--format=jsonl`."
+          },
+          {
+            "id": "WI-0037_REQ_002_AC_003",
+            "description": "`llm runs --metric` without a value, `--metric ''`, `--metric 'a..b'`, `--metric 'score>'`, `--metric 'score>=abc'`, `--metric 'score=>1'`, `--metric 'score~1'`, `--metric a --metric b` and `llm runs summary --by model --metric accepted` each exit 2 with a JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`) and nothing on stdout."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0034_REQ_001",
+            "kind": "amends",
+            "reason": "`RunFilter` gains the member `metric`, which keeps the runs with a signal of that metric (satisfying the comparison when one is given) before `limit` applies. Every other member, the order, `limit` without `metric` and the invalid-line report are unchanged, and without `metric` `selectRuns` reads no signal."
+          },
+          {
+            "ref": "WI-0034_REQ_002",
+            "kind": "amends",
+            "reason": "`llm runs` also takes `--metric <name>[<op><value>]`, which was an unknown option and a usage error. Every other option, the formats, the invalid-line report and the other usage errors are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_003",
+        "name": "summary-quality",
+        "description": "`summarizeRuns(records, by, signals?)` must return a run-summary/v2 document: the document WI-0035_REQ_002 defines, with `schema` the run-summary/v2 identifier and, in every group, the member `metrics`, which holds one entry for each metric of which at least one of the `signals` names a run of the group, keyed by the metric name, in ascending code-unit order of the names. Each entry is `{ count, mean, min, max, runShare }`: `count` the number of those signals, `mean`, `min` and `max` the arithmetic mean, the smallest and the largest of their values, and `runShare` `rate(the number of runs of the group with at least one such signal, runs)`. A group without such signals has `metrics: {}`, as every group has when `signals` is not given; signals whose `runId` names no run of the records are ignored, and signals change no group and no other member. schemas/run-summary/v2/run-summary.schema.json must define the closed contract (draft 2020-12) `https://schemas.handschuh.dev/llm/run-summary/v2`: every member and constraint of run-summary/v1 with `schema` the v2 identifier, plus the required group member `metrics`, an object whose member names match the metric pattern of signal/v1 and whose values are closed objects that require `count` (a positive integer), `mean`, `min` and `max` (numbers) and `runShare` (a number greater than 0 and at most 1); it carries examples that validate against it. `RUN_SUMMARY_SCHEMA` names run-summary/v2, schemas/run-summary/v1 stays unchanged and is no longer emitted, and src/index.ts exports the type `RunSummaryMetric` of a `metrics` entry.",
+        "reason": "Request: \"`llm runs summary` adds, per metric present in the group: signal count, mean, min, max, and the share of runs with at least one signal for that metric. schemas/run-summary gets a new version for this.\" The summary values are computed by the library function `summarizeRuns` (WI-0035_REQ_002), which a consumer such as the WI-0053 sample calls; WI-0031 kept response/v1 in the tree for history when the constant moved to response/v2.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_003_AC_001",
+            "description": "For the records A, B, C and D of the model `m1`, E of `m2` and F of `m3`, and the signals `review.score` 1, 1 and 0.5 of A and 0.5 of B, `accepted` 1 of C, `accepted` 0 of E, and `review.score` 0 of a run that is not among the records, `summarizeRuns` by `model` returns a document whose `schema` is the run-summary/v2 identifier, whose group `m1` has `metrics` equal to `{ accepted: { count: 1, mean: 1, min: 1, max: 1, runShare: 0.25 }, 'review.score': { count: 4, mean: 0.75, min: 0.5, max: 1, runShare: 0.5 } }` with its keys in that order, whose group `m2` has `{ accepted: { count: 1, mean: 0, min: 0, max: 0, runShare: 1 } }` and group `m3` `{}`, and whose other group members equal those of `summarizeRuns` of the same records without signals, every group of which has `metrics: {}`."
+          },
+          {
+            "id": "WI-0037_REQ_003_AC_002",
+            "description": "schemas/run-summary/v2/run-summary.schema.json compiles with Ajv 2020, its `$id` equals `RUN_SUMMARY_SCHEMA` and is `https://schemas.handschuh.dev/llm/run-summary/v2`, and its examples and the documents of WI-0037_REQ_003_AC_001 (with and without signals) and of `summarizeRuns` of no records validate; it rejects a group without `metrics`, a `metrics` entry with an added member and one without `runShare`, a `count` of 0, a `runShare` of 0 and of 1.5, a metric name `a..b`, and a document whose `schema` is the run-summary/v1 identifier."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0035_REQ_002",
+            "kind": "amends",
+            "reason": "`summarizeRuns` takes the optional signals of the runs and returns the run-summary/v2 document: every group gains `metrics` with the count, mean, min, max and run share of each metric present in the group. Groups and every other per-group value are computed as before."
+          },
+          {
+            "ref": "WI-0035_REQ_003",
+            "kind": "amends",
+            "reason": "`RUN_SUMMARY_SCHEMA` and the emitted summary name run-summary/v2, the new version that adds `metrics`. schemas/run-summary/v1/run-summary.schema.json stays in the tree unchanged for history, as response/v1 stayed when WI-0031 added response/v2."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_004",
+        "name": "summary-command-quality",
+        "description": "`llm runs summary` must read with the store's `readSignals` the signals of every run it summarizes and pass them to `summarizeRuns`: `--format=json` prints the run-summary/v2 document, and the table gains a last column `metrics` whose cell on each group line holds, for each entry of the group's `metrics` in the document's order, the metric name followed by its `count`, `mean`, `min`, `max` and `runShare`, each number written as in the document, and `-` for a group without metrics. Its options, filters, `--limit`, invalid-line report, store selection, usage errors and exit statuses are unchanged.",
+        "reason": "Request: \"`llm runs summary` adds, per metric present in the group: signal count, mean, min, max, and the share of runs with at least one signal for that metric.\" The command prints the summary as json or as a table (WI-0035_REQ_004), so both forms carry the new values.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_004_AC_001",
+            "description": "With records of two models in a jsonl store and signals of two metrics recorded for runs of the first model, `llm runs summary --by model --format=json` prints one document that validates against run-summary/v2 and deep-equals `summarizeRuns` of the stored records by `model` with the stored signals, the group of the first model holding both metrics and the other `metrics: {}`; with `--limit 1` the document holds only the signals of the newest run; `llm runs summary --by model` prints a header whose last column is `metrics` and, on the line of the first model, both metric names in the document's order, each followed by its count, mean, min, max and runShare, and `-` in the last column of the other line; every invocation exits 0 with nothing on stderr."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0035_REQ_004",
+            "kind": "amends",
+            "reason": "The command reads the signals of the runs it summarizes: the json form prints run-summary/v2 instead of run-summary/v1, and the table gains a last `metrics` column. Options, filters, the invalid-line report, the store use, the usage errors and the exit statuses are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_005",
+        "name": "signal-reading",
+        "description": "Wherever this work item reads signals (`llm runs show`, the `metric` filter of `selectRuns` and `llm runs`, and `llm runs summary`), a store that does not implement the optional `readSignals` has no signals: `llm runs show` prints the record without signal lines, a `metric` filter selects no run, and every summary group has `metrics: {}`. When `readSignals` rejects (for example for a line of the run's ID in a signal file that is not a valid signal), `selectRuns` with `metric` rejects with that error, and each of the three commands prints on stderr the JSON error envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, phase `source-resolution` and a message that names the file and the line number the store reports, prints nothing on stdout (`llm runs show` not even the record), and exits 1. Reading signals writes nothing to the store.",
+        "reason": "The three request bullets read signals, which WI-0036_REQ_002 makes an optional `readSignals` that rejects with the file and line of an invalid signal line. The envelope is the one `llm runs show` prints for an unreadable record line (WI-0034_REQ_003), and the commands only read the store (WI-0034_REQ_004).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_005_AC_001",
+            "description": "With a run store type registered through `RunStoreFactory.register` whose store implements `append`, `read` and `iterate` but not `readSignals`, selected with `LLM_RUN_STORE` and holding runs, `llm runs show <id>` prints exactly one line, the run's record, `llm runs --metric accepted` prints the table header alone, and `llm runs summary --by model --format=json` prints groups that all have `metrics: {}`; each exits 0."
+          },
+          {
+            "id": "WI-0037_REQ_005_AC_002",
+            "description": "In a jsonl store where a line that holds a run's ID but no `value` was appended to the signal file the store wrote, `llm runs show <that run ID>`, `llm runs --metric accepted` and `llm runs summary --by model` each exit 1 with nothing on stdout and on stderr one envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED` and phase `source-resolution` whose message names that file and line number; `llm runs` without `--metric` still exits 0 and lists every run; and every file under the store root has the same names and bytes after the four invocations as before."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_006",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe as implemented: that `llm runs show` prints the record and then the run's signals, one JSON document per line, in recorded order; `--metric <name>[<op><value>]` with its six operators, that a run matches when one of its signals of the metric satisfies the comparison, and that `--limit` applies after it; the `metrics` values of `llm runs summary` with how each is computed, the table's `metrics` column, schemas/run-summary/v2/run-summary.schema.json, and that run-summary/v1 stays for history; that a store without `readSignals` has no signals; and the configuration error for a signal that cannot be read. `llm runs -h` names `--metric` with its form and operators. README.md \"Library API\" lists `RunMetricFilter` and `RunSummaryMetric` in the experimental tier.",
+        "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" `llm runs -h` documents every option of `llm runs` (WI-0034_REQ_005). requests/README.md is left unchanged because no request-bundle behavior changes.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_006_AC_001",
+            "description": "`llm runs -h` exits 0 with nothing on stderr and prints on stdout `--metric`, its form `<name>[<op><value>]` and each of the operators `=`, `!=`, `<`, `<=`, `>` and `>=`, besides every option it printed before."
+          },
+          {
+            "id": "WI-0037_REQ_006_AC_002",
+            "description": "README.md and SKILL.md each state every point WI-0037_REQ_006 lists, and no longer say that `llm runs show` prints only the record or that `llm runs summary` prints run-summary/v1; README.md \"Library API\" lists `RunMetricFilter` and `RunSummaryMetric` in the experimental tier, which tests/library-api.test.ts checks against the pinned root exports."
+          }
+        ],
+        "amends": [
+          {
+            "ref": "WI-0035_REQ_005",
+            "kind": "amends",
+            "reason": "The documents describe the summary schema schemas/run-summary/v2/run-summary.schema.json and its `metrics` values, and say that run-summary/v1 stays for history, instead of naming run-summary/v1 as the schema of the json form."
+          }
+        ]
+      },
+      {
+        "id": "WI-0037_REQ_007",
+        "name": "existing-behavior",
+        "description": "Apart from the changes above, the CLI, the library, the existing schemas, the existing documentation passages and the existing tests keep their behavior and assertions; `llm runs` without `--metric` reads no signal and lists what it listed before; and the existing test suite passes with only the test changes this plan names.",
+        "reason": "Proportion rule: existing behavior is otherwise unchanged.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0037_REQ_007_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0037/; requests/, src/types.ts, src/cli/request-help.ts, tests/request-help.test.ts and every schema file other than the new schemas/run-summary/v2/run-summary.schema.json are unchanged; and the test diff removes no test or marker and changes existing assertions only in the entries of the pinned root export list of tests/library-api.test.ts, the expected bytes of `llm runs show` output in tests/runs-command.test.ts, and the expected summary identifier, schema file, `metrics` member and table `metrics` column in tests/runs-summary.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0037/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the `--metric` option, the run-summary/v2 schema and two experimental type exports. The output of `llm runs show` gains signal lines and the summary document changes shape: `summarizeRuns` and `RUN_SUMMARY_SCHEMA` are experimental exports, which may change in any release, and `llm runs` and `llm runs summary` (WI-0034, WI-0035) are not in a release at planning time.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract that has already been released."
+  }
+}
