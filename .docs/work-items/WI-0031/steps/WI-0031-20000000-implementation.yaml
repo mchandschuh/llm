@@ -1,0 +1,256 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0031
+taskUid: WI-0031-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Add response/v2 with run ID, model, timing, usage and cost
+objective: "Add schemas/response/v2 and make it the response contract; generate a run ID and record provider, model, start time, duration, summed usage and reported cost in complete (both paths), every chat turn and completeRequest; add the optional report of usage, cost and model to ProviderCompletionResponse and to the failures a provider throws after it has parsed a reply, and fill it in the claude and openrouter providers; build llm req's full output from completeRequest's run fields; document the contract; and add the tests of the WI-0031 strategy."
+references:
+  required:
+    - .docs/work-items/WI-0031/work-item.json
+    - .docs/work-items/WI-0031/steps/WI-0031-10000000-test-strategy.yaml
+    - src/types.ts
+    - src/complete.ts
+    - src/chat.ts
+    - src/request.ts
+    - src/errors.ts
+    - src/claude-provider.ts
+    - src/provider.ts
+    - src/schema.ts
+    - src/cli/paths.ts
+    - src/cli/help.ts
+    - src/cli/request-command.ts
+    - schemas/response/v1/response.schema.json
+    - tests/fixtures/fake-claude.mjs
+    - tests/llm.test.ts
+    - tests/request.test.ts
+    - tests/request-integration.test.ts
+    - tests/request-directories.test.ts
+    - README.md
+    - SKILL.md
+    - requests/README.md
+  informational:
+    - requests/decisions.md
+    - .docs/work-items/WI-0029/work-item.json
+    - .docs/work-items/WI-0001/work-item.json
+    - .docs/work-items/WI-0008/work-item.json
+    - .docs/work-items/WI-0018/work-item.json
+    - .docs/work-items/WI-0026/work-item.json
+    - .docs/work-items/WI-0032/work-item.json
+    - tests/variant-digest.test.ts
+    - tests/claude-provider.test.ts
+    - tests/request-integration.test.ts
+    - tests/support/claude-guard.ts
+    - tests/live/claude-live.mjs
+    - samples/cli-help-version.mjs
+    - src/index.ts
+    - .docs/vision.md
+dependsOn:
+  - WI-0031-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  ownedPaths: &a1
+    - .docs/work-items/WI-0031/steps/WI-0031-20000000-implementation.yaml
+    - schemas/response/v2/response.schema.json
+    - src/types.ts
+    - src/complete.ts
+    - src/chat.ts
+    - src/request.ts
+    - src/errors.ts
+    - src/claude-provider.ts
+    - src/provider.ts
+    - src/schema.ts
+    - src/cli/paths.ts
+    - src/cli/help.ts
+    - src/cli/request-command.ts
+    - tests/fixtures/fake-claude.mjs
+    - tests/response-v2.test.ts
+    - tests/llm.test.ts
+    - tests/request.test.ts
+    - tests/request-integration.test.ts
+    - tests/request-directories.test.ts
+    - README.md
+    - SKILL.md
+    - requests/README.md
+  commitSubject: "WI-0031: feat(response): add response/v2 run metadata"
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0031
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: |-
+      The change has six parts:
+      - the response/v2 schema and the types, validator and paths that name it;
+      - the run fields of complete (both paths) and chat;
+      - the usage and cost aggregation over every provider call, failed attempts included;
+      - the provider report, its carrier on thrown failures, and its claude and openrouter readers;
+      - completeRequest's run fields and llm req's full output;
+      - the documentation and help.
+      It adds fourteen marked tests in one new file, re-pins tests/llm.test.ts, tests/request-integration.test.ts and tests/request-directories.test.ts, and changes one assertion of tests/request.test.ts.
+    changeTypes:
+      - production-code
+      - test-code
+      - documentation
+    changeIntent: feature
+    inputs:
+      - id: WI-0031-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_001
+        purpose: response/v2 is a closed schema with every response/v1 field and the seven run fields, named by RESPONSE_SCHEMA, and response/v1 stays unchanged.
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_002
+        purpose: complete returns the run identity and timing on every outcome of both paths.
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_003
+        purpose: usage is summed over every provider call, failed attempts included, and cost is reported only when every call reported it in one currency.
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_004
+        purpose: "The claude and openrouter providers report usage, cost and model when their replies carry them, a failure thrown after a reply is parsed carries that reply's report, and a reply without them gives today's result."
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_005
+        purpose: completeRequest returns the run fields per call and every chat turn has its own run ID.
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-006
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_006
+        purpose: "--format=full shows the run fields in every mode and the --format=raw output of a successful run is unchanged."
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-007
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_007
+        purpose: The documentation and help describe response/v2.
+        required: true
+      - id: WI-0031-20000000_INPUT-REQ-008
+        kind: requirement
+        ref: WI-0031#work-item.json#requirement/WI-0031_REQ_008
+        purpose: Everything else stays as it is, and the gates pass.
+        required: true
+    objectives:
+      - id: WI-0031-20000000_OBJ-001
+        statement: response/v2 is a closed schema with every response/v1 field and the seven run fields, named by RESPONSE_SCHEMA, and response/v1 stays unchanged.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-ACCEPTS
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCOPE-AND-GATES
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCHEMA-REJECTS
+      - id: WI-0031-20000000_OBJ-002
+        statement: complete returns the run identity and timing on every outcome of both paths.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-RUN-FIELDS
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS
+      - id: WI-0031-20000000_OBJ-003
+        statement: usage is summed over every provider call, failed attempts included, and cost is reported only when every call reported it in one currency.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-USAGE-COST-SUMMED
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-COST-UNKNOWN
+      - id: WI-0031-20000000_OBJ-004
+        statement: "The claude and openrouter providers report usage, cost and model when their replies carry them, a failure thrown after a reply is parsed carries that reply's report, and a reply without them gives today's result."
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-004
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-OPENROUTER-REPORT
+      - id: WI-0031-20000000_OBJ-005
+        statement: completeRequest returns the run fields per call and every chat turn has its own run ID.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-005
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-COMPLETE-REQUEST-RUN
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-CHAT-TURN-RUN-IDS
+      - id: WI-0031-20000000_OBJ-006
+        statement: "--format=full shows the run fields in every mode and the --format=raw output of a successful run is unchanged."
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-006
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-FULL-OUTPUT
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-CLI-RAW-UNCHANGED
+      - id: WI-0031-20000000_OBJ-007
+        statement: The documentation and help describe response/v2.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-007
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-DOCUMENTATION
+      - id: WI-0031-20000000_OBJ-008
+        statement: Everything else stays as it is, and the gates pass.
+        inputRefs:
+          - WI-0031-20000000_INPUT-REQ-008
+        testCaseRefs:
+          - WI-0031-10000000#test-case/WI-0031-10000000_TC-SCOPE-AND-GATES
+    ownedPaths: *a1
+    nonGoals:
+      - Do not record or persist runs, add a run store, tags or budgets (WI-0033 and later). A failed completeRequest call keeps rejecting as today, and the CLI's stderr error objects keep their shape.
+      - Do not estimate cost or keep a price table.
+      - "Do not add providers or change the request/v1 contract, provider selection, the OpenRouter request body, retry, correction and tool-loop rules, output validation or the --format=raw output of a successful run."
+      - Do not add, rename or remove exports of src/index.ts.
+      - Do not edit or delete schemas/response/v1/response.schema.json.
+      - requests/README.md changes only in its completeRequest signature and the sentence that says what it returns; requests/decisions.md and requests/summarize/ do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires requests/README.md to describe behavior as implemented, which confirms exactly the update of its completeRequest signature and return sentence and nothing beyond it, as for WI-0032.
+      - Tests never start the real claude CLI or reach a provider or the network, and never read or write the user's HOME, ~/.llm configuration or chat sessions; do not change tests/support/claude-guard.ts or tests/live/.
+    steps:
+      - "Precondition and ordering (no dependency): rebase the context branch onto master first if master has moved; never merge master into it. WI-0051 has landed: README.md \"Library API\" lists RESPONSE_SCHEMA, LlmResponse, ProviderCompletionResponse and completeRequest as stable exports and tests/library-api.test.ts pins the root export list, neither of which this task changes. Other work items change files this task owns: the active WI-0030 changes README.md (\"Agent skill installation\" only), the active WI-0045 changes README.md and SKILL.md (it also changes src/index.ts, which this task does not), and the planned WI-0046 changes README.md and SKILL.md. If any of them has landed first, rebase and keep both changes. If a work item that landed first has moved code this task changes into another file, request the paths where it now lives with `STATE scope-request`, and the wording of each criterion and test case that names the old place with `STATE amend-request`; neither request stops the work or flags the work item."
+      - Check the provider field names before writing the readers (WI-0031_REQ_004). The plan reads, from the claude CLI's `--output-format json` result envelope, `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens`, `usage.cache_creation_input_tokens`, `total_cost_usd` and the keys of `modelUsage`, and from an OpenRouter chat completion `model`, `usage.prompt_tokens`, `usage.completion_tokens`, `usage.prompt_tokens_details.cached_tokens` and `usage.cost`. Confirm each name against the provider's documentation without running a paid provider call (npm run test:live:claude is not a gate), and record the source of each confirmation in the result. When a name differs, request the wording change of the affected criterion and test case with `STATE amend-request` instead of reading another name silently.
+      - "Schema (WI-0031_REQ_001). Add schemas/response/v2/response.schema.json: a copy of response/v1 with `$id`, `title` and the `schema` const naming `https://schemas.handschuh.dev/llm/response/v2`, and the seven run fields added to `properties` and `required` with the shapes WI-0031_REQ_001 states (`runId` a non-empty string; `provider` and `model` a non-empty string or null; `startedAt` `format: date-time`; `durationMs` a non-negative integer; `usage` a closed object of four optional non-negative integers; `cost` a closed object whose `source` decides whether `amount` and `currency` are a non-negative number and a non-empty string or both null), a description for each field, and examples that carry the run fields (keep the success, provider_error, output_invalid, raw-text and tool_calls_pending examples). Leave schemas/response/v1/ untouched. Point RESPONSE_SCHEMA in src/types.ts, the response schema path in src/schema.ts (both places) and responseSchemaPath in src/cli/paths.ts at v2, and add the fields to the LlmResponse interface. Define the new shapes in src/types.ts without adding exports to src/index.ts."
+      - Run fields of complete (WI-0031_REQ_002). In src/complete.ts create one run context per `complete` call before normalization (a unique run ID, for example from `crypto.randomUUID()`, the start time as an ISO string and a monotonic start for the duration), and build every response of both paths (`response`, `toolResponse`, `cancelledResponse` and the early returns) from it, so no path can omit the fields. `provider` and `model` are null until the request is normalized; afterwards `provider` is the normalized provider name and `model` the model of the latest provider call that reported one, otherwise the normalized model. `durationMs` is measured when the response is built. The `llm.response` debug event carries the same response.
+      - 'Usage and cost (WI-0031_REQ_003). In the same run context, add the report of each returned provider result and the `report` carried by each error a provider call throws (correction retries and tool rounds included); keep a usage member only once some call reported it. `cost` is `reported`, with the sum and the currency, only when the run made at least one provider call and every call, failed ones included, reported a cost in that one currency; otherwise `{ amount: null, currency: null, source: "unknown" }`. Read a carried report with the validity rule of WI-0031_REQ_004 and ignore invalid members. Never derive a cost from tokens, and add no error for a missing cost.'
+      - "Provider report (WI-0031_REQ_004). Add to ProviderCompletionResponse in src/types.ts the optional `report` (`usage` with the four optional counts, `cost` `{ amount, currency }`, `model`), and let LlmFailure in src/errors.ts carry an optional `report` of the same shape. In src/claude-provider.ts extend the envelope type and, in one helper used by every response shape and by the error-envelope path of parseEnvelope, map `usage.input_tokens`, `usage.output_tokens`, `usage.cache_read_input_tokens` and `usage.cache_creation_input_tokens` to `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens`, `total_cost_usd` to `cost` with currency `USD`, and the single key of `modelUsage` to `model` (no model when it names none or several); every failure thrown after the envelope is parsed, on the error-envelope path of parseEnvelope and in every `read` of a response shape (its `failure(...)` and `toolCallInvalid(...)` throws alike), keeps its code and message and carries the envelope's report. In src/provider.ts map the OpenRouter response's `usage.prompt_tokens`, `usage.completion_tokens`, `usage.prompt_tokens_details.cached_tokens` and `usage.cost` (currency `USD`) and its `model` on both the text and the tool path, reading the report from the parsed body before its content, tool calls and finish reason are checked, so that every failure thrown for a parsed body (the `contentFromMessage`, `contentOrNull`, `normalizedToolCalls` and `completionDecision` throws) keeps its code and message and carries the report. A failure before a reply is parsed (fetch fails, a non-OK status, a body or envelope that is not valid JSON) carries none. Add a member only for a valid value (a non-negative integer count, a non-negative finite cost, a non-empty model), omit `report` when no member is valid, and never fail a call over a report. Update the header comment of tests/fixtures/fake-claude.mjs to say that tests configure envelopes with `usage`, `total_cost_usd` and `modelUsage`; the fake already replies any configured stdout."
+      - completeRequest and chat (WI-0031_REQ_005). In src/request.ts return, beside the provider result's `content`, `toolCalls` and `decision`, the run fields by the same rules for its one provider call (declare the result type in src/types.ts); keep every rejection as it is. In src/chat.ts build the blocked turn's response with its own run ID, the start time and duration of that call, provider and model null (no provider call is made), `usage` `{}` and an `unknown` cost; every other turn gets its run fields from `complete`.
+      - "CLI (WI-0031_REQ_006). In src/cli/request-command.ts build the response/v2 envelope from completeRequest's result, taking `runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and `cost` from it; keep the raw output of a successful run and the stderr error objects unchanged. src/cli/output.ts needs no change. In src/cli/help.ts update the response example to response/v2 with the run fields, and keep the `Tool-capable response` wording that samples/cli-help-version.mjs checks."
+      - "Documentation (WI-0031_REQ_007). In SKILL.md replace the response contract section's v1 path and example with response/v2 and describe the seven fields, the summing rule (failed attempts included), the reported/unknown cost rule without a price table, the claude envelope fields (`usage`, `total_cost_usd`, `modelUsage`) and the openrouter `usage` block, completeRequest's run fields, and that response/v1 stays in the tree for history; update the other response/v1 mentions. In the public exports list of SKILL.md's \"Node.js library usage\" section, replace \"it returns the raw provider result\" in the completeRequest entry with a statement that it returns that result with the run fields, naming `runId`. In README.md say that `--format=full` prints response/v2 with the run fields, and that completeRequest returns them. Keep every statement that existing tests pin, among them the SKILL.md line `completeRequest({ requestName, parameters, assignments, files, settings, provider })` (tests/request-integration.test.ts) and the claude-provider statements of tests/claude-provider.test.ts. In requests/README.md change only the `completeRequest` signature (its return type) and the sentence that says it returns the provider result, so that both say it returns that result with the run fields (naming `runId`); change no other passage of requests/README.md and nothing in requests/decisions.md."
+      - "Tests. Add tests/response-v2.test.ts, following the pattern of tests/variant-digest.test.ts (WI-0032), with one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0031-10000000_TC-SCHEMA-ACCEPTS, WI-0031-10000000_TC-SCHEMA-REJECTS, WI-0031-10000000_TC-COMPLETE-RUN-FIELDS, WI-0031-10000000_TC-COMPLETE-FAILURE-RUN-FIELDS, WI-0031-10000000_TC-USAGE-COST-SUMMED, WI-0031-10000000_TC-COST-UNKNOWN, WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT, WI-0031-10000000_TC-CLAUDE-ENVELOPE-WITHOUT-REPORT, WI-0031-10000000_TC-OPENROUTER-REPORT, WI-0031-10000000_TC-COMPLETE-REQUEST-RUN, WI-0031-10000000_TC-CHAT-TURN-RUN-IDS, WI-0031-10000000_TC-CLI-FULL-OUTPUT, WI-0031-10000000_TC-CLI-RAW-UNCHANGED, WI-0031-10000000_TC-DOCUMENTATION. The operational case WI-0031-10000000_TC-SCOPE-AND-GATES gets no marker. Keep helpers this file alone uses (the scripted provider, the fake-claude and fetch wrappers) in it, modelled on SequenceProvider of tests/llm.test.ts and withFake of tests/claude-provider.test.ts; restore every environment variable, globalThis.fetch and console.log, and remove every temporary directory, also when a test fails."
+      - "Existing tests (no marker, no title change). tests/llm.test.ts: re-pin the `response/v1` identifiers asserted in the tests from `unified complete dispatches v1 and toolCapable requests to matching response schemas` to `ILlmProvider accepts a toolCapable request and returns response/toolCapable` to the response/v2 identifier, and the help path regex of `help documents minimal request and response contracts` to schemas/response/v2 (WI-0031_REQ_001, WI-0031_REQ_007); keep `published request and response schema examples validate` as it is. tests/request-integration.test.ts: in WI-0022-10000000_TC-PACKAGE-GATES, re-pin the regex of the generated completeRequest declaration to the new return type. tests/request-directories.test.ts: in WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, add the baseline line ranges of the changed completeRequest passage of requests/README.md to the `confirmed` list, as WI-0032 added its ranges. tests/request.test.ts: in WI-0018-10000000_TC-EXPORTED-API, which keeps its WI-0018 marker and title, replace the deep-equal of the whole completeRequest result by a deep-equal of its `content`, `toolCalls` and `decision` members, because the result now also holds generated run fields; the run fields are proven by TC-COMPLETE-REQUEST-RUN (WI-0031_REQ_005). Run the whole suite before changing any other existing assertion. A further existing test that must change is not changed silently: request the wording change of WI-0031_REQ_008_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths)."
+      - Record fail-before evidence for WI-0031-10000000_TC-COMPLETE-RUN-FIELDS, WI-0031-10000000_TC-USAGE-COST-SUMMED and WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT against master. Run the gates after the final edit and record a verification.tests entry for WI-0031-10000000_TC-SCOPE-AND-GATES.
+  result: null
