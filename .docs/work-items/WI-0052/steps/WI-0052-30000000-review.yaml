@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -107,4 +107,108 @@ task:
         ref: .docs/work-items/WI-0052/steps/WI-0052-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Re-review after the rebase onto master 157b1e7 stopped on conflicts in README.md, SKILL.md and tests/library-api.test.ts (reviewed branch tip fb71da3; accepted again, no high finding): master changed those files through WI-0036 (3edb4ff, record quality signals and llm feedback) and WI-0035 (f5bc72c, llm runs summary), which added root exports (recordSignal, summarizeRuns and their types), their README and SKILL.md sections and their names to the pinned root export list. The merged content serves both: the WI-0035 and WI-0036 additions are intact, the WI-0052 section, Testing exports and SKILL.md paragraph are present, the only WI-0052 change to tests/library-api.test.ts is the exports key list re-pin to . and ./testing, src/index.ts is unchanged by this branch, no conflict marker remains and git diff --check exits 0. Gates re-run through gate-run on this tip: typecheck, build and npm test exit 0 (345 tests, 345 passed, 0 failed; the nine WI-0052 tests ran and passed); llm/testing imported by package name lists exactly createScriptedProvider; samples/scripted-provider.mjs prints ok true; work-item validate is valid. sdlc work-item trace still exits 1 with the same coverage-join format gaps (FIND-001). The original round 1 review text follows. Round 1 review of branch tip e5e6ab4 (merge base master 3eb99d9). Accepted: every requirement and acceptance criterion of WI-0052 is met by the code, and no high finding was found. The four configured gates (npm ci link check, typecheck, build, npm test with 314 tests, 314 passed, 0 failed) and git diff --check exit 0 when run through gate-run; state validate reports the work item valid; llm/testing imported by package name after the build lists exactly createScriptedProvider; samples/scripted-provider.mjs prints one JSON line with ok true. sdlc work-item trace still exits 1 with 32 coverage-join gaps, the format limitation already seen on WI-0051 (FIND-001, not high). This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. sdlc work-item amendments shows WI-0052_REQ_001 amends WI-0051_REQ_001_AC_002 (WI-0051 complete), and the re-pin follows that declared amendment.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'package.json exports gains only "./testing" with types ./dist/testing.d.ts and import ./dist/testing.js; the "." member is unchanged and package-lock.json is not in the diff. src/testing.ts has one runtime export, createScriptedProvider (the rest are types). src/index.ts is not in the diff. After the build, import of llm/testing by package name printed [ createScriptedProvider ].'
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'Read in src/testing.ts: content defaults to null, toolCalls to [] and decision to stop; the report is built only from the usage, cost and model given and omitted when none is given; no price, estimate or default usage exists; the request is pushed before the script is consulted, so an unanswered call is recorded; an exhausted list rejects with LlmFailure PROVIDER_REQUEST_FAILED, phase provider, naming the 1-based position; a function script may return a promise. The complete and completeRequest tests assert summed usage and cost over a tool round, distinct run IDs, the scripted model, and one run record per call with the response runId, the exhausted call included (attempts_exhausted with ATTEMPTS_EXHAUSTED).'
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0052-30000000_FIND-003'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'README.md has the section "Scripted provider for tests: llm/testing" (import, both forms, the six members with defaults, report, requests, exhausted failure, sample link), a "Testing exports" section in Library API outside the stable and experimental lists and marked experimental, and the "no other subpath" sentence is gone; SKILL.md names llm/testing and createScriptedProvider. The sample uses an in-memory run store and no real provider and is run by the unchanged tests/samples.test.ts. The only change to an existing test is the exports key list of tests/library-api.test.ts, with its marker and title unchanged. The changed paths are inside the implementation ownedPaths plus the task records; no forbiddenFileWrites path (package-lock.json, src/index.ts, complete.ts, request.ts, chat.ts, types.ts, claude-provider.ts, provider.ts) changed. Nine tests carry exactly one marker each; the operational case has three recorded verification entries, reproduced here.'
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0052-30000000_FIND-001'
+      - '#finding/WI-0052-30000000_FIND-002'
+    findings:
+    - id: WI-0052-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, by the reviewer''s decision. sdlc work-item trace --work-item WI-0052 exits 1 with 32 gaps (32 rows, 32 gaps: acceptance criteria reported uncovered, test cases untraced and test-case references undefined). The strategy names cases as #result/testCases/<id> and carries the criteria in acceptanceCriterionRefs of objectives and coverage, with no acceptanceCriterion inputs; this validates but the trace command does not read it. The same command reports the same kind of gap for WI-0051 and about twenty other work items. Joined by hand it is complete: each of the 12 criteria is in a coverage entry whose test cases have one implementation entry and one marker each (nine executable cases at tests/scripted-provider.test.ts lines 111 to 289) and all nine passed in the TAP run; the operational case TC-QUALITY-GATES has no marker and three passed executions.'
+      requestedChange: Not changed here. The sdlc request draft WI-0051-implementer-trace-coverage-refs (proposal-only, in the sdlc home drafts directory of this repository) covers it, so no second draft is filed.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0052-10000000#result/testCases
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+    - id: WI-0052-30000000_FIND-002
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments), so no merge-check result is recorded.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0052-20000000#result/implementation
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+    - id: WI-0052-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'Lesser, not pursued. A function script that throws rejects the call with its own error and not an LlmFailure; the request and the requirements state no behavior for it, the implementation result records it as a limitation, and the README does not claim otherwise.'
+      requestedChange: 'Not pursued: no requirement asks for it, and wrapping would add behavior beyond the request.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0052-20000000#result/implementation
+      evidenceRefs:
+      - WI-0052-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0052-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at e5e6ab4 adds src/testing.ts, samples/scripted-provider.mjs and tests/scripted-provider.test.ts, adds the ./testing member to package.json exports, changes one assertion line of tests/library-api.test.ts, edits README.md and SKILL.md, and updates the task records and statuses. git diff --check exits 0.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0052-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Reviewer run through gate-run (output in .claude/.scratch/WI-0052/reviewer-gate-npm_test.txt): 314 tests, 314 passed, 0 failed; the nine WI-0052 tests and the WI-0051 library API tests pass. Trace joined by hand: REQ_001_AC_001 and AC_002 by TC-SUBPATH-EXPORT and TC-QUALITY-GATES; REQ_002_AC_001 to AC_004 by TC-LIST-SCRIPT, TC-FUNCTION-SCRIPT, TC-REQUESTS-RECORDED, TC-SCRIPT-EXHAUSTED; REQ_003_AC_001 to AC_003 by TC-COMPLETE-ORDINARY, TC-COMPLETE-REQUEST, TC-EXHAUSTED-RUN-RECORDED; REQ_004_AC_001 and AC_002 by TC-DOCS-AND-SAMPLE and TC-QUALITY-GATES; REQ_005_AC_001 by TC-QUALITY-GATES.'
+    - id: EVID-003
+      kind: validation
+      ref: WI-0052-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'Reproduced through gate-run on e5e6ab4: npm run typecheck, npm run build and npm test each exit 0; the link-check gate prints nothing and node_modules is a link. node --input-type=module import of llm/testing lists createScriptedProvider; node samples/scripted-provider.mjs prints ok true; sdlc work-item validate --work-item WI-0052 --json reports valid true.'
+    - id: EVID-004
+      kind: command
+      ref: WI-0052-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Mutation check on a temporary copy outside the worktree: defaulting decision to continue failed 4 of 9 WI-0052 tests; wrapping the list around instead of rejecting failed TC-REQUESTS-RECORDED and TC-SCRIPT-EXHAUSTED; the unmutated copy passes. The implementer recorded all nine tests failing before the change.'
+    - id: EVID-005
+      kind: test
+      ref: WI-0052-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Re-review gate runs on tip fb71da3 through gate-run (outputs in .claude/.scratch/WI-0052/reviewer-gate-npm_test-rereview.txt): npm run typecheck, npm run build and npm test exit 0 with 345 tests, 345 passed, 0 failed, including the nine WI-0052-10000000 tests.'
+    limitations:
+    - All evidence is local and provider-free; no live provider run, publication, or consumption of llm/testing from another repository (the package stays private and sibling-dependent).
+    - The mutation check covered two mutations, not every test; the others were judged by reading their assertions against the code.
+    - sdlc work-item trace could not confirm the join (FIND-001); it was done by hand.
+    - No merge-check command is registered in this sdlc build.
+    nonClaims:
+    - This review does not approve publication, installation outside sibling checkouts, or production readiness.
+    executionReceipt:
+      executionId: WI-0052-30000000_EXEC-REVIEW-1
+      status: succeeded

@@ -85,7 +85,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -180,4 +180,138 @@ task:
       - 'Document the subpath in README.md: a section that shows the import from llm/testing, both script forms, the response members and their defaults, the report, the requests record and the exhausted-list failure, with a link to samples/scripted-provider.mjs and a line in the sample list that the README already keeps. In the "Library API" section add a section of its own, outside the "Stable exports" and "Experimental exports" lists, that lists createScriptedProvider and the exported types of src/testing.ts as experimental, and replace the sentence of "Internal symbols" that says the package declares no other subpath. Keep every line that an existing test pins (search tests/ for the README and SKILL.md text before editing) and keep the lists that tests/library-api.test.ts compares with the root exports as they are. Add a short passage about llm/testing to the library usage part of SKILL.md.'
       - 'If WI-0033 or WI-0031 landed names or shapes that differ from the work item wording (the runStore option, the RunStore contract, the report type names, the run fields), follow the landed code and request the wording of each criterion and test case that names the old place with `STATE amend-request`; do not flag the work item for it. If WI-0047 or another work item that edits README.md, SKILL.md, package.json or tests/library-api.test.ts landed first, rebase onto the primary branch, keep its additions, place this work item''s lines beside them, and request any extra path with `STATE scope-request`.'
       - 'Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result as the evidence of WI-0052-10000000_TC-QUALITY-GATES, together with the import of llm/testing by package name from the repository root after the build and the `git diff master...HEAD --stat` scope inspection that the case names.'
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Added src/testing.ts with createScriptedProvider and exposed it as the llm/testing package subpath (package.json exports gains ./testing). The provider answers from an array (in order) or a function of the request, maps content, toolCalls, decision (defaults null, [] and stop) and the given usage, cost and model to the provider report (no report when none is given), records every request before it answers, and rejects an exhausted array with LlmFailure PROVIDER_REQUEST_FAILED, phase provider, naming the 1-based position. README.md documents it (a section, the Library API "Testing exports" section, the Internal symbols sentence), SKILL.md describes it, and samples/scripted-provider.mjs is run by the unchanged tests/samples.test.ts. Nine marked tests in tests/scripted-provider.test.ts; the exports key list in tests/library-api.test.ts is re-pinned.'
+      changes:
+        - id: WI-0052-20000000_CHANGE-001
+          type: production-code
+          summary: 'New module src/testing.ts: createScriptedProvider and the types ScriptedResponse, ScriptFunction, ProviderScript and ScriptedProvider. Its only runtime export is createScriptedProvider. src/index.ts and every other source file are unchanged. package.json exports gains "./testing": { types ./dist/testing.d.ts, import ./dist/testing.js }; nothing else in package.json or package-lock.json changed.'
+          objectiveRefs:
+            - WI-0052-20000000_OBJ-001
+            - WI-0052-20000000_OBJ-002
+          paths:
+            - src/testing.ts
+            - package.json
+        - id: WI-0052-20000000_CHANGE-002
+          type: documentation
+          summary: 'README.md: new section "Scripted provider for tests: llm/testing" (import, both script forms, response members and defaults, report, requests, exhausted-script failure, link to the sample); Library API gains "Testing exports" (experimental, outside the stable and experimental root lists), a sentence in its introduction, and the "Internal symbols" sentence about no other subpath is replaced. SKILL.md: a paragraph naming llm/testing and createScriptedProvider.'
+          objectiveRefs:
+            - WI-0052-20000000_OBJ-004
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0052-20000000_CHANGE-003
+          type: test-code
+          summary: 'Added samples/scripted-provider.mjs (two complete calls with a scripted provider and an in-memory run store of its own; one JSON line with ok true) and tests/scripted-provider.test.ts (nine marked tests). Re-pinned the package.json exports key assertion in WI-0051 TC-INTERNAL-OUTSIDE-ROOT of tests/library-api.test.ts from ["."] to [".", "./testing"] (no marker added, nothing else changed; WI-0052_REQ_001 amends WI-0051_REQ_001_AC_002).'
+          objectiveRefs:
+            - WI-0052-20000000_OBJ-003
+            - WI-0052-20000000_OBJ-004
+            - WI-0052-20000000_OBJ-005
+          paths:
+            - samples/scripted-provider.mjs
+            - tests/scripted-provider.test.ts
+            - tests/library-api.test.ts
+      testImplementations:
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-SUBPATH-EXPORT
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-SUBPATH-EXPORT exposes createScriptedProvider on the llm/testing subpath and keeps it off the root entry
+          traceMarker: WI-0052-10000000_TC-SUBPATH-EXPORT
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-LIST-SCRIPT
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-LIST-SCRIPT answers from a list in order with the scripted content, tool calls, decision, usage, cost and model
+          traceMarker: WI-0052-10000000_TC-LIST-SCRIPT
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-FUNCTION-SCRIPT
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-FUNCTION-SCRIPT answers from a function of the request
+          traceMarker: WI-0052-10000000_TC-FUNCTION-SCRIPT
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-REQUESTS-RECORDED
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-REQUESTS-RECORDED records every request received, in order, for both script forms
+          traceMarker: WI-0052-10000000_TC-REQUESTS-RECORDED
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-SCRIPT-EXHAUSTED rejects the call after the last response of a list
+          traceMarker: WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-ORDINARY
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-COMPLETE-ORDINARY returns an ordinary complete response with run ID, usage, cost and a run record per call
+          traceMarker: WI-0052-10000000_TC-COMPLETE-ORDINARY
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-REQUEST
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-COMPLETE-REQUEST returns the scripted result and run fields from completeRequest and records the run
+          traceMarker: WI-0052-10000000_TC-COMPLETE-REQUEST
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED returns an attempts_exhausted complete response with a run ID and a record when the list is exhausted
+          traceMarker: WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+        - testCaseRef: WI-0052-10000000#test-case/WI-0052-10000000_TC-DOCS-AND-SAMPLE
+          path: tests/scripted-provider.test.ts
+          selector: WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in README.md and SKILL.md and adds a provider-free sample
+          traceMarker: WI-0052-10000000_TC-DOCS-AND-SAMPLE
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0052-20000000_OBJ-001
+        - WI-0052-20000000_OBJ-002
+        - WI-0052-20000000_OBJ-003
+        - WI-0052-20000000_OBJ-004
+        - WI-0052-20000000_OBJ-005
+      tests:
+        - id: WI-0052-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-SUBPATH-EXPORT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-LIST-SCRIPT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-FUNCTION-SCRIPT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-REQUESTS-RECORDED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-ORDINARY
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-REQUEST
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-DOCS-AND-SAMPLE
+          command: 'tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/scripted-provider.test.ts'
+          status: passed
+          result: 'Run before src/testing.ts, the package.json entry, the README.md and SKILL.md text and the sample existed: 9 tests, 0 passed, 9 failed (the module is loaded with a catching dynamic import, so each test failed on its own assertion). No new test passes without the production change. Output kept at .claude/.scratch/WI-0052/implementer-fail-before.txt.'
+        - id: WI-0052-20000000_EXEC-FOCUSED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-SUBPATH-EXPORT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-LIST-SCRIPT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-FUNCTION-SCRIPT
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-REQUESTS-RECORDED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-SCRIPT-EXHAUSTED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-ORDINARY
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-COMPLETE-REQUEST
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-DOCS-AND-SAMPLE
+          command: 'tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/scripted-provider.test.ts tests/library-api.test.ts tests/samples.test.ts'
+          status: passed
+          result: 'Exit 0 after the change: 9 of 9 WI-0052 tests passed, tests/library-api.test.ts (4) and tests/samples.test.ts (1, which runs the new sample with the others) passed.'
+        - id: WI-0052-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-QUALITY-GATES
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+          status: passed
+          result: 'After the final edit each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci (node_modules is a symbolic link to the main checkout), npm run typecheck, npm run build, npm test (314 tests, 314 passed, 0 failed, 0 skipped). git diff --check exited 0.'
+        - id: WI-0052-20000000_EXEC-PACKAGE-IMPORT
+          type: inspection
+          testCaseRefs:
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-QUALITY-GATES
+          command: 'node --input-type=module -e "const m = await import(''llm/testing''); console.log(Object.keys(m)); console.log(''createScriptedProvider'' in await import(''llm''))"'
+          status: passed
+          result: 'After npm run build, run from the repository root: import of llm/testing by package name printed [ ''createScriptedProvider'' ]; the root llm module has no createScriptedProvider (false). node samples/scripted-provider.mjs printed one JSON line with ok true and exit 0.'
+        - id: WI-0052-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0052-10000000#test-case/WI-0052-10000000_TC-QUALITY-GATES
+          command: 'git diff master...HEAD --stat; git diff master...HEAD -- package.json tests/library-api.test.ts'
+          status: passed
+          result: 'package.json differs only in the added "./testing" member of exports; package-lock.json is unchanged; the only source file added or changed is src/testing.ts; the only existing test changed is tests/library-api.test.ts, by the one line of the exports key list; tests/samples.test.ts is unchanged; the other changes are README.md, SKILL.md, samples/scripted-provider.mjs, tests/scripted-provider.test.ts and the two task records.'
+    limitations:
+      - 'The WI-0052 cases check that scripted values reach complete and completeRequest; the summing rules, run fields and record schema stay proven by WI-0031 and WI-0033. TC-SUBPATH-EXPORT runs against src; the built import by package name is the EXEC-PACKAGE-IMPORT inspection.'
+      - 'The package stays private and sibling-dependent, so installation of llm/testing from another repository is not proven.'
+      - 'A function script that throws rejects the call with that error as it is (not wrapped in an LlmFailure); the strategy states no case for it and the request states no behavior, so it has no test.'
+      - 'The README example passes a no-op run store as documentation text only; the sample and the tests use a recording in-memory store.'
