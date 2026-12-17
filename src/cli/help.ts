@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { AGENT_USAGE, FEEDBACK_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, FEEDBACK_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
@@ -20,6 +20,7 @@ export function printHelp(): number {
   console.log('       llm summarize --content <text> [--provider <provider>] [--model <model>] [--thinking <thinking>] [--format=full|raw]');
   console.log(`       ${AGENT_USAGE}`);
   console.log(`       ${FEEDBACK_USAGE}`);
+  for (const line of AGENT_SESSION_USAGE) console.log(`       ${line}`);
   console.log('       llm req <request-name> [--parameters <json>] [--p-<path> <value>] [--format=full|raw] [--variant <variant>] [--debug] [--dry-run]');
   console.log('       llm req <request-name> -h|--help  # list the request parameters and how to set them');
   console.log('       llm req -h|--help  # list the available requests');
@@ -76,6 +77,7 @@ export function printHelp(): number {
 /** The help of `llm agent -h` and `llm agent --help`; it loads nothing and calls no provider. */
 export function printAgentHelp(): number {
   console.log(`Usage: ${AGENT_USAGE}`);
+  for (const line of AGENT_SESSION_USAGE) console.log(`       ${line}`);
   console.log('\nRun a bounded loop over the tools of a workspace directory. A round is one model reply, obtained by one');
   console.log('provider call, together with the tool calls the reply returns; the tool results go to the next round.');
   console.log('The loop stops at the model\'s final answer, after --max-rounds rounds, or at a failure.');
@@ -87,10 +89,18 @@ export function printAgentHelp(): number {
   console.log('                         The run tool requires at least one --allow-command.');
   console.log('  --system <file>        File whose content is the system prompt of every provider call.');
   console.log('  --max-rounds <n>       Most rounds to run, a positive integer (default: 20).');
+  console.log('  -c                     Save the run as a new agent session (chat-session/v2) in the chat session store, under a new chat ID.');
+  console.log('  --print-chat-id        With -c: print only `export LLM_CHAT_ID="<id>"` on stdout, as llm -c does; the run\'s own output goes to stderr.');
+  console.log('  --continue             Continue the agent session named by LLM_CHAT_ID: the run starts from its saved history and the prompt,');
+  console.log('                         reuses its stored workspace, tools and allowlist, and extends the session. --workspace, --tools,');
+  console.log('                         --allow-command and --system cannot be given with --continue; -c and --continue cannot be combined.');
   console.log('  --format=full|raw      raw (default) prints the final answer; full prints the agent-run/v1 document.');
   console.log('  --debug                Write debug events to stderr.');
   console.log('\nA final answer exits 0. Reaching --max-rounds (stopReason max_rounds) or a failure (stopReason error) exits 1');
   console.log('and prints the agent-run/v1 document on stderr in both formats. A usage error exits 2.');
+  console.log('\nAgent sessions: with -c or --continue every run that called the provider is saved, whatever its stop reason, with the tool calls');
+  console.log('and tool results in order. --continue exits 1 with a configuration_error object when LLM_CHAT_ID is unset or names no');
+  console.log('session, and when it names a chat session of llm -c; llm <prompt> in turn refuses an agent session.');
   return 0;
 }
 

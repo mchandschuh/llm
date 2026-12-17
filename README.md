@@ -924,6 +924,11 @@ accepts inclusive `from` and `to` `Date` bounds and returns sorted chat IDs.
 Custom implementations can be registered by name with
 `ChatSessionStoreFactory.register(type, factory)`.
 
+`load` returns a chat session (`schema` chat-session/v1) or an agent session of
+`llm agent -c` (`schema` chat-session/v2, with an `agent` member holding the
+workspace, tools and allowlist); tell them apart by `schema`. `save` writes the
+kind of the session it is given, and `query` lists both.
+
 ## Session-scoped chat
 
 The package also exposes `chatFactory.createSession(...)` for one independent,
@@ -1062,6 +1067,8 @@ the calls after it on the same invoker until it ends or times out.
 
 ```text
 llm agent <prompt> [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+llm agent -c <prompt> [--print-chat-id] [the options of llm agent]
+llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]
 ```
 
 `llm agent` runs a model over the [workspace file tools](#workspace-file-tools)
@@ -1102,6 +1109,58 @@ failure, otherwise empty).
 
 A tool call that the tools reject, such as a path outside the workspace or a
 command that is not allowed, does not end the run: the model receives it as an
-error tool result in the next round. An agent run reads and writes no chat
-session and prints no chat ID, so agent sessions are not persisted, and its
-rounds are not recorded. `llm agent -h` prints the options.
+error tool result in the next round. Without `-c` or `--continue`, an agent run
+reads and writes no chat session and prints no chat ID, and its rounds are not
+recorded. `llm agent -h` prints the options.
+
+### Resumable agent sessions
+
+`llm agent -c <prompt>` runs the agent as `llm agent <prompt>` does (with the
+other options of `llm agent`) and saves the run as a new *agent session* under a
+new chat ID, in the same session store that `llm -c` uses, selected by the same layered
+configuration (`chatSessionStore`, `LLM_CHAT_SESSION_STORE` and
+`LLM_CHAT_SESSION_ROOT`). A run that called
+the provider is saved at its end whatever its stop reason: `final_answer`,
+`max_rounds` or `error`. The handoff is that of `llm -c`: with `--print-chat-id`
+stdout holds only the line `export LLM_CHAT_ID="<chat ID>"` and what the run
+would print on stdout (the answer, or the agent-run/v1 document) goes to stderr;
+without it the output is that of `llm agent <prompt>`.
+
+```bash
+eval "$(llm agent -c 'Find the TODO comments.' --workspace . --print-chat-id 2>/dev/null)"
+llm agent --continue 'Which of them is the oldest?'
+```
+
+`llm agent --continue <prompt>` continues the agent session named by
+`LLM_CHAT_ID`. The run starts from the saved history followed by the prompt as a
+new user message, and at its end, whatever its stop reason, the same session
+holds the earlier history followed by the messages of the run. A session that
+stopped at `max_rounds` continues with the tool results of its last round.
+Without `LLM_CHAT_ID`, or when it names no session in the store, the command
+exits 1 with a `configuration_error` JSON object on stderr, calls no provider and
+writes nothing.
+
+- The history keeps, in order, each user message, each assistant message with its
+  tool calls (`id`, `name`, `arguments`), after it one tool message for each call
+  with its `toolCallId` and result, and each final answer.
+- The workspace (as an absolute path), the tool selection and the allowlist of the
+  run that started the session are stored with it and reused by `--continue`,
+  whatever the current directory. `--workspace`, `--tools`, `--allow-command` and
+  `--system` therefore cannot be given with `--continue`; `--max-rounds` and
+  `--format` can.
+- `-c` together with `--continue`, `--print-chat-id` without `-c`, and `-c`
+  without a prompt are usage errors: exit status 2, a JSON error object on stderr,
+  no provider call and no session written.
+- The other kind of session is rejected: `llm agent --continue` refuses a chat
+  session of `llm -c`, and `llm <prompt>` refuses an agent session. Each exits 1
+  with a `configuration_error` object whose message names the command that
+  continues that session (`llm <prompt>` or `llm agent --continue`), calls no
+  provider and leaves the session file unchanged.
+- An agent session is a document of the closed schema chat-session/v2
+  (`schemas/chat-session/v2/chat-session.schema.json`): `schema`, `chatId`,
+  `request` (the request without `credentials` and `messages`), `agent`
+  (`workspace`, `tools`, `allowCommands`), `history` and `updatedAt`. Chat
+  sessions of `llm -c` stay chat-session/v1 documents.
+
+The stored `allowCommands` and the workspace tools confine a continuation exactly
+as they confined the first run; there is no option that widens them on continue.

@@ -7,7 +7,7 @@ import { complete } from './complete.js';
 import type { DebugSink } from './debug.js';
 import { boundedMessage } from './errors.js';
 import { REQUEST_SCHEMA } from './types.js';
-import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
+import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, TaskValue, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
@@ -102,32 +102,57 @@ async function performToolCalls(calls: ToolCalls, tools: ReadonlySet<string>, in
   return { messages, count };
 }
 
+/** The loop of a run that may start from a persisted history, as `llm agent -c` and `llm agent --continue` run it. */
+export interface AgentSessionRunOptions {
+  /** The task of the first completion request: the first prompt of the session, which the provider carries as the first user message. */
+  readonly task: TaskValue;
+  /** The messages the run starts from, ending with the user message the run answers. */
+  readonly history: readonly LlmChatMessage[];
+  readonly tools: readonly ToolDefinition[];
+  readonly invoker: ToolInvoker;
+  /** The most rounds to run; `DEFAULT_MAX_ROUNDS` when omitted. */
+  readonly maxRounds?: number;
+  readonly provider?: LlmProvider;
+  readonly debug?: DebugSink;
+}
+
+export interface AgentSessionRun {
+  readonly run: AgentRun;
+  /** The messages the run started from followed by every message of the run, the last round's included, whatever its stop reason. */
+  readonly history: readonly LlmChatMessage[];
+  /** Whether a completion call reached the provider; false when the run failed before it, for example on a configuration error. */
+  readonly reachedProvider: boolean;
+}
+
+/** The statuses of a completion that never reached the provider. */
+const BEFORE_PROVIDER: ReadonlySet<string> = new Set(['configuration_error', 'input_invalid']);
+
 /**
- * Runs the bounded loop of one agent run and reports it as an agent-run/v1 document.
+ * Runs the bounded loop from a given history and reports the run as an agent-run/v1
+ * document together with the history it ends with.
  *
  * A round is one completion call, offering the tools and not performing them, and
  * the tool calls its reply returns, which the invoker performs before the next
  * round. The loop stops at the model's final answer, after `maxRounds` rounds
  * (the tool calls of the last round are performed first), or at a failure.
  */
-export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
+export async function runAgentSession(options: AgentSessionRunOptions): Promise<AgentSessionRun> {
   const maxRounds = options.maxRounds ?? DEFAULT_MAX_ROUNDS;
   if (!Number.isSafeInteger(maxRounds) || maxRounds < 1) throw new Error('maxRounds must be a positive integer');
   const offered = new Set(options.tools.map((tool) => tool.name));
   const signal = new AbortController().signal;
-  // The first user message is carried by the prompt of the completion call; the history keeps the turns after it.
-  const history: LlmChatMessage[] = [
-    { role: 'system', content: options.systemPrompt ?? DEFAULT_AGENT_SYSTEM_PROMPT },
-    { role: 'user', content: options.prompt },
-  ];
+  // The first user message is carried by the task of the completion call; the history keeps the turns after it.
+  const history: LlmChatMessage[] = [...options.history];
   let rounds = 0;
   let toolCalls = 0;
+  let reachedProvider = false;
+  const finish = (run: AgentRun): AgentSessionRun => ({ run, history, reachedProvider });
   try {
     while (rounds < maxRounds) {
       const captured: { assistant?: LlmAssistantMessage } = {};
       const response = await complete(
         // The system prompt travels in the history only, so that it is never read as the path of a file.
-        { schema: REQUEST_SCHEMA, task: options.prompt, systemPrompt: null, toolOptions: { tools: options.tools, autoInvoke: false } },
+        { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, toolOptions: { tools: options.tools, autoInvoke: false } },
         {
           provider: options.provider,
           debug: options.debug,
@@ -137,11 +162,13 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
           },
         },
       );
+      if (!BEFORE_PROVIDER.has(response.status)) reachedProvider = true;
       if (response.status === 'success' && typeof response.output?.value === 'string') {
-        return document('final_answer', rounds + 1, toolCalls, response.output.value, []);
+        history.push(captured.assistant ?? { role: 'assistant', content: response.output.value, toolCalls: [] });
+        return finish(document('final_answer', rounds + 1, toolCalls, response.output.value, []));
       }
       if (response.status !== 'tool_calls_pending') {
-        return failureDocument(rounds, toolCalls, response.errors.map((error) => ({ code: error.code, message: error.message })), `The completion ended with status ${response.status}.`);
+        return finish(failureDocument(rounds, toolCalls, response.errors.map((error) => ({ code: error.code, message: error.message })), `The completion ended with status ${response.status}.`));
       }
       rounds += 1;
       const calls = (response.output?.value as { readonly tool_calls: ToolCalls }).tool_calls;
@@ -150,8 +177,25 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
       toolCalls += performed.count;
       history.push(...performed.messages);
     }
-    return document('max_rounds', rounds, toolCalls, null, []);
+    return finish(document('max_rounds', rounds, toolCalls, null, []));
   } catch (error) {
-    return failureDocument(rounds, toolCalls, [], error instanceof Error ? error.message : 'The agent run failed.');
+    return finish(failureDocument(rounds, toolCalls, [], error instanceof Error ? error.message : 'The agent run failed.'));
   }
+}
+
+/** Runs the bounded loop of one agent run, from the prompt, and reports it as an agent-run/v1 document. */
+export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
+  const { run } = await runAgentSession({
+    task: options.prompt,
+    history: [
+      { role: 'system', content: options.systemPrompt ?? DEFAULT_AGENT_SYSTEM_PROMPT },
+      { role: 'user', content: options.prompt },
+    ],
+    tools: options.tools,
+    invoker: options.invoker,
+    ...(options.maxRounds === undefined ? {} : { maxRounds: options.maxRounds }),
+    provider: options.provider,
+    debug: options.debug,
+  });
+  return run;
 }

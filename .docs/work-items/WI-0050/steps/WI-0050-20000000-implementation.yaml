@@ -93,7 +93,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -215,4 +215,178 @@ task:
       - Help and documentation (WI-0050_REQ_007). `llm agent -h` lists `-c`, `--print-chat-id` and `--continue` with `LLM_CHAT_ID`; add the session usage lines to `printHelp` in src/cli/help.ts beside the `llm agent` line, keeping every existing line. In README.md and SKILL.md, beside the `llm agent` text of WI-0047, describe `llm agent -c` with the `--print-chat-id` handoff, `llm agent --continue` with `LLM_CHAT_ID`, that the history keeps tool calls and tool results in order, that the workspace, tools and allowlist are stored and reused and that the options that would change them are refused on continue, that the other kind of session is rejected, and the chat-session/v2 schema; replace the statement that agent sessions are not persisted. Update the experimental chat-session store text of README.md if the store types changed.
       - "Tests. Add tests/agent-session.test.ts directly under tests/ (the `npm test` glob is tests/*.test.ts), with one test per executable case, exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0050-10000000_TC-START-HANDOFF, WI-0050-10000000_TC-HISTORY-TOOL-CALLS, WI-0050-10000000_TC-CONTINUE-HISTORY, WI-0050-10000000_TC-CONTINUE-MISSING, WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS, WI-0050-10000000_TC-STORED-SETTINGS, WI-0050-10000000_TC-USAGE-ERRORS, WI-0050-10000000_TC-KIND-MISMATCH, WI-0050-10000000_TC-SESSION-SCHEMA, WI-0050-10000000_TC-HELP-AND-DOCUMENTATION. The operational case WI-0050-10000000_TC-SCOPE-AND-GATES gets no marker. Drive `main` of src/cli.ts in-process and capture stdout and stderr as tests/variant-digest.test.ts does; configure the fake claude CLI per run with a local helper modeled on `withFake` of tests/claude-provider.test.ts; select a temporary store root with LLM_CHAT_SESSION_STORE and LLM_CHAT_SESSION_ROOT, a temporary HOME and an unset LLM_CONFIG; restore the current directory and every environment variable after each test, also when it fails. Change no existing test file except a re-pin requested as above."
       - Run the new tests once against the unchanged tree and record that they fail. Run the gates after the final edit and record a verification.tests entry for WI-0050-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "`llm agent -c <prompt> [--print-chat-id]` runs the agent and saves every run that called the provider as a new chat-session/v2 agent session in the chat-session store of `llm -c`, with the `llm -c` handoff; `llm agent --continue <prompt>` continues the session named by LLM_CHAT_ID from its persisted history (assistant tool calls and tool results in order) with its stored workspace, tools and allowlist and extends it. `--workspace`, `--tools`, `--allow-command` and `--system` with `--continue` are usage errors, and a chat session is refused by `llm agent --continue` and an agent session by `llm <prompt>`. The help, README.md and SKILL.md describe it."
+      changes:
+      - id: WI-0050-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-002
+        - WI-0050-20000000_OBJ-003
+        summary: "src/agent.ts: new runAgentSession(options) runs the bounded loop from a given task and history and returns { run, history, reachedProvider }; the history is the starting messages followed by every message of the run (the assistant message with its tool calls, one tool message for each call, and the final answer taken from the message sink), so the last round is included whatever the stop reason, and reachedProvider is true once a completion returned a status other than configuration_error or input_invalid. runAgent keeps its signature and result and builds its start history (system message, user message) for runAgentSession. The agent-run/v1 document is unchanged."
+        paths:
+        - src/agent.ts
+      - id: WI-0050-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-006
+        summary: "New schemas/chat-session/v2/chat-session.schema.json (draft 2020-12, $id https://schemas.handschuh.dev/llm/chat-session/v2): closed object with the six required members schema, chatId (the chat-ID pattern), request (request/v1 object without credentials and messages, systemPrompt string or null), agent (closed: workspace an absolute path, tools unique entries of read, write, list, edit and run, allowCommands strings), history (closed system/user, assistant with content string or null and toolCalls of closed { id, name, arguments }, and tool messages) and updatedAt (date-time), a description of each member, two examples (one with an assistant tool call and its tool message) and three x-negativeExamples."
+        paths:
+        - schemas/chat-session/v2/chat-session.schema.json
+      - id: WI-0050-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-003
+        - WI-0050-20000000_OBJ-006
+        summary: "src/chat-session-store.ts: new AGENT_SESSION_SCHEMA, AgentSessionSettings, PersistedAgentSession, AgentSessionToPersist, PersistedSession (a union on schema) and isAgentSession. save writes a chat-session/v2 document when the session has an agent member (checked against the schema with Ajv 2020 before it is written) and a chat-session/v1 document otherwise; load returns either kind, validating a v2 document against the schema (compiled on first use, so a library import reads no schema file) and a v1 document with the unchanged v1 validation; chat-ID rules, size limit, atomic write, permissions and query are shared. ChatSessionStore.load now returns PersistedSession and save accepts either kind. src/index.ts is unchanged."
+        paths:
+        - src/chat-session-store.ts
+      - id: WI-0050-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-001
+        - WI-0050-20000000_OBJ-002
+        - WI-0050-20000000_OBJ-004
+        - WI-0050-20000000_OBJ-005
+        summary: "src/cli/arguments.ts: `agent` accepts -c (agentStartSession) and --continue (agentContinue) and --print-chat-id only with -c; -c with --continue, --print-chat-id without -c, -c without a prompt and --workspace, --tools, --allow-command or --system with --continue are usage errors (exit 2); the new fields are returned only on agent session results, so the parser shape tests pass unchanged; AGENT_SESSION_USAGE holds the two session usage lines. src/cli/agent-command.ts: with -c it creates a new chat ID (newChatId of chat-command.ts), runs the loop and, when the run reached the provider, saves a chat-session/v2 session with the absolute workspace, the selected tool names, the allowlist, the request { schema, task: first prompt, systemPrompt: null } and the history, then with --print-chat-id prints the export line on stdout after the save and sends the run output to stderr; with --continue it loads the session of LLM_CHAT_ID (unset, unknown and chat-session/v1 sessions are configuration_error, exit 1, no provider call), builds the workspace tools from the stored workspace and allowlist, offers the stored tools, appends the prompt composed as sendUserMessage composes a later user message, runs, and saves the extended history under the same chat ID. src/cli.ts dispatches the new fields."
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/agent-command.ts
+        - src/cli.ts
+      - id: WI-0050-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-005
+        summary: "src/cli/chat-command.ts: llm <prompt> refuses a continuation whose session is an agent session (exit 1, configuration_error whose message names `llm agent --continue`, before any provider call, nothing saved); newChatId and configurationErrorLine are exported for the agent command; llm -c and the chat continuation are otherwise unchanged."
+        paths:
+        - src/cli/chat-command.ts
+      - id: WI-0050-20000000_CHANGE-006
+        type: production-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-007
+        summary: "src/cli/help.ts: printHelp lists the two session usage lines beside the `llm agent` line (every existing line kept) and printAgentHelp lists -c, --print-chat-id, --continue and LLM_CHAT_ID, what they reuse and refuse, and when a run is saved."
+        paths:
+        - src/cli/help.ts
+      - id: WI-0050-20000000_CHANGE-007
+        type: documentation
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-007
+        summary: "README.md gets the subsection \"Resumable agent sessions\" (handoff, continue with LLM_CHAT_ID, tool calls and results kept in order, stored and reused workspace, tools and allowlist, refused options, rejection of the other kind of session, chat-session/v2) and a note on the union of load in the chat-session store API; the statement that agent sessions are not persisted is replaced. SKILL.md gets the same content in the \"Agent command: llm agent\" subsection."
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0050-20000000_CHANGE-008
+        type: test-code
+        objectiveRefs:
+        - WI-0050-20000000_OBJ-001
+        - WI-0050-20000000_OBJ-002
+        - WI-0050-20000000_OBJ-003
+        - WI-0050-20000000_OBJ-004
+        - WI-0050-20000000_OBJ-005
+        - WI-0050-20000000_OBJ-006
+        - WI-0050-20000000_OBJ-007
+        summary: "New tests/agent-session.test.ts with one marked test per executable case (10), driving main of src/cli.ts in-process with the fake claude CLI, a temporary session-store root (LLM_CHAT_SESSION_STORE tempFile and LLM_CHAT_SESSION_ROOT), a temporary HOME and an unset LLM_CONFIG; the current directory and every environment variable are restored after each run. No existing test file changes."
+        paths:
+        - tests/agent-session.test.ts
+      testImplementations:
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-START-HANDOFF
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-START-HANDOFF llm agent -c saves a new agent session and --print-chat-id hands its chat ID off as llm -c does"
+        traceMarker: WI-0050-10000000_TC-START-HANDOFF
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-HISTORY-TOOL-CALLS
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-HISTORY-TOOL-CALLS the persisted history holds the assistant tool call and its tool result in order and loads again"
+        traceMarker: WI-0050-10000000_TC-HISTORY-TOOL-CALLS
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-HISTORY
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-CONTINUE-HISTORY llm agent --continue replays the persisted history before the new prompt and extends the same session"
+        traceMarker: WI-0050-10000000_TC-CONTINUE-HISTORY
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-MISSING
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-CONTINUE-MISSING llm agent --continue without LLM_CHAT_ID or with an unknown chat ID is a configuration error"
+        traceMarker: WI-0050-10000000_TC-CONTINUE-MISSING
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS runs that stop at max_rounds or on an error are saved, and a stopped session continues with its last tool result"
+        traceMarker: WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-STORED-SETTINGS
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-STORED-SETTINGS the workspace, tools and allowlist of the start are stored and reused by --continue from another directory"
+        traceMarker: WI-0050-10000000_TC-STORED-SETTINGS
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-USAGE-ERRORS
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-USAGE-ERRORS invalid combinations of -c, --continue and --print-chat-id, and setting options on --continue, are usage errors"
+        traceMarker: WI-0050-10000000_TC-USAGE-ERRORS
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-KIND-MISMATCH
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-KIND-MISMATCH a chat session is not continued as an agent session, nor an agent session as a chat session"
+        traceMarker: WI-0050-10000000_TC-KIND-MISMATCH
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-SESSION-SCHEMA
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-SESSION-SCHEMA chat-session/v2 is closed and validates every agent session, while llm -c still writes chat-session/v1"
+        traceMarker: WI-0050-10000000_TC-SESSION-SCHEMA
+      - testCaseRef: WI-0050-10000000#test-case/WI-0050-10000000_TC-HELP-AND-DOCUMENTATION
+        path: tests/agent-session.test.ts
+        selector: "WI-0050-10000000_TC-HELP-AND-DOCUMENTATION llm agent -h, README.md and SKILL.md describe agent sessions"
+        traceMarker: WI-0050-10000000_TC-HELP-AND-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0050-20000000_OBJ-001
+      - WI-0050-20000000_OBJ-002
+      - WI-0050-20000000_OBJ-003
+      - WI-0050-20000000_OBJ-004
+      - WI-0050-20000000_OBJ-005
+      - WI-0050-20000000_OBJ-006
+      - WI-0050-20000000_OBJ-007
+      tests:
+      - id: WI-0050-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-START-HANDOFF
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HISTORY-TOOL-CALLS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-HISTORY
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-MISSING
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-STORED-SETTINGS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-USAGE-ERRORS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-KIND-MISMATCH
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-SESSION-SCHEMA
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HELP-AND-DOCUMENTATION
+        command: "npx tsx --import ./tests/support/claude-guard.ts --test tests/agent-session.test.ts, run in a copy of the tree at the branch point (git archive HEAD, with only tests/agent-session.test.ts added and its isAgentSession import replaced by a local shim); output in .claude/.scratch/WI-0050/implementer-proof-without-change.txt"
+        status: passed
+        result: "Fail-without-change proof (output in .claude/.scratch/WI-0050/implementer-proof-without-change.txt): the new file run in a copy of the branch-point tree (git archive HEAD, only tests/agent-session.test.ts added). The file as committed does not load there, because the base has no `isAgentSession` export of src/chat-session-store.ts (the first, unshimmed attempt failed at import: 1 file failed, 0 tests ran). The proof copy therefore replaces only that import with a local `isAgentSession = (session) => 'agent' in session`; with that one change 10 tests ran, 0 passed, 10 failed. Most fail at their setup, the `llm agent -c ... --print-chat-id` start, because on the base `-c` is read as the prompt and `--print-chat-id` is an agent usage error. TC-CONTINUE-MISSING fails at its first assertion (`llm agent --continue` exits 2 on the base, not 1) and TC-SESSION-SCHEMA and TC-HELP-AND-DOCUMENTATION fail on the missing schema file and the missing help and README text. Sub-cases that already hold on the base, shown by running each TC-USAGE-ERRORS argv through main of the base tree with a fake log (output in .claude/.scratch/WI-0050/implementer-base-argv-output.txt): `agent -c --continue Task.`, `agent --print-chat-id Task.`, `agent --continue --print-chat-id Task.` and the four `agent --continue Task.` forms with --workspace, --tools, --allow-command and --system already exit 2 with an input_invalid object and no provider call, because on the base `-c` is the prompt of a second prompt, `--continue` and `--print-chat-id` are unknown or refused options; only bare `agent -c` is red there (it exits 1 after 3 provider calls, taking `-c` as the prompt). Those sub-cases still guard the new parser: an implementation that accepted any of them would call the fake or exit 0, which the exit-2, empty-stdout and no-invocation assertions reject, and the session-bytes assertions would catch a changed session."
+      - id: WI-0050-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-START-HANDOFF
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HISTORY-TOOL-CALLS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-HISTORY
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-CONTINUE-MISSING
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-RESUME-AFTER-MAX-ROUNDS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-STORED-SETTINGS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-USAGE-ERRORS
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-KIND-MISMATCH
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-SESSION-SCHEMA
+          - WI-0050-10000000#test-case/WI-0050-10000000_TC-HELP-AND-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --test tests/agent-session.test.ts
+        status: passed
+        result: "10 tests, 10 passed, 0 failed, about 1.7 s."
+      - id: WI-0050-20000000_EXEC-GATES
+        type: cli-audit
+        testCaseRefs:
+        - WI-0050-10000000#test-case/WI-0050-10000000_TC-SCOPE-AND-GATES
+        status: passed
+        target: The WI-0050 context branch after the final edit of source, tests, schema and documents, each gate through STATE gate-run
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0050/implementer-guard.log npm test; git diff --name-only master...HEAD; git diff master...HEAD -- tests/; sdlc work-item validate --work-item WI-0050 --json"
+        result: "Run after the final edit of source, tests, schema and documents through STATE gate-run (output in .claude/.scratch/WI-0050/implementer-final-gate-0.txt to implementer-final-gate-3.txt): [ -L node_modules ] || npm ci (exit 0), npm run typecheck (exit 0), npm run build (exit 0) and npm test with FAKE_CLAUDE_GUARD_LOG=<worktree>/.claude/.scratch/WI-0050/implementer-guard.log (exit 0): 284 tests, 284 passed, 0 failed, 0 skipped (274 existing plus the 10 new). The guard log file does not exist after the run, which means the guard recorded no claude invocation. After the commit, `git diff --name-only master...HEAD` lists only the implementation task's ownedPaths, the strategy record and paths under .docs/work-items/WI-0050/, and `git diff master...HEAD -- tests/` shows only the new file tests/agent-session.test.ts, so no assertion of an existing test changed. STATE validate, sdlc work-item validate, sdlc hook precommit testCase and sdlc work-item trace are reported in the commit message and the final report."
+    limitations:
+    - "PersistedAgentSession, PersistedSession, AgentSessionToPersist and isAgentSession are not exported from src/index.ts (non-goal no-further-session-features), while the exported ChatSessionStore.load now returns the union PersistedSession and save accepts either kind: a visible type change in an experimental export. PersistedChatSession and ChatSessionToPersist keep their shape."
+    - "The first prompt P1 is the `task` of the stored request and is passed to `complete` as a string task, so it goes through resolveSource of src/source.ts, as WI-0047 records: on `--continue` a first prompt that names a file resolves relative to the current directory of the continuing process, not of the start. src/complete.ts and src/source.ts cannot change in this item."
+    - "The first user message of the history is stored as the raw prompt (WI-0047's loop; the provider carries the composed prompt), while a prompt added by --continue is stored composePrompt-wrapped, as sendUserMessage of src/chat.ts composes a later user message."
+    - "An LLM_CHAT_ID of an invalid format is a configuration_error with exit 1 from `llm agent --continue` and an input_invalid object with exit 2 from `llm <prompt>`; the request specifies neither."
+    - "A run that did not reach the provider (a configuration_error or input_invalid completion) is not saved, and neither is a continued run that did not reach it; the session then stays as it was. The request is stored without toolOptions, which every run rebuilds from the stored agent settings."
+    - "`llm -c --chat-id <id>` with the ID of an agent session replaces it with a chat-session/v1 session, as it replaces any session at that ID; the request asks only for the two directions of continuation, so chat-command.ts is not changed for it."
+    - "Only the built-in `tempFile` store is exercised, on Linux, with the fake claude CLI; nothing is claimed about the real claude CLI, OpenRouter, or how a real model uses a replayed history. No run recording was added (WI-0033, WI-0049)."
