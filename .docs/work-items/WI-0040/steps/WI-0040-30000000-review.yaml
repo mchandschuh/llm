@@ -58,7 +58,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -122,4 +122,96 @@ task:
         ref: .docs/work-items/WI-0040/steps/WI-0040-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 1 review of branch tip cba1dfe (merge base 674b505; master has since moved to 58c2f15 and the integrator rebases). Accepted: every requirement and acceptance criterion of WI-0040 is met by the code and no high finding was found. Gates run through gate-run after reading the diff: the configured gates ([ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test) exit 0, npm test with 352 tests, 352 passed, 0 failed (outputs .claude/.scratch/WI-0040/reviewer-gate-1.txt to reviewer-gate-4.txt), and sdlc work-item validate exits 0 (reviewer-validate.txt). sdlc work-item trace: 15 rows, 0 gaps, 0 unresolved references; the seven executable cases each have one implementation entry and one marker above a test whose title starts with the id, and the operational case TC-SCOPE-AND-GATES has a passed execution and no marker. sdlc work-item amendments shows that WI-0041 (planned, not complete) amends WI-0040_REQ_001, REQ_002 and REQ_003 without changing what is in force; WI-0040 amends requirements of the complete WI-0033, WI-0036 and WI-0047, which it follows. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'eval-case/v1 is closed at the case and at each of the three grader branches (oneOf of equals, subset, schema with additionalProperties false), with $id https://schemas.handschuh.dev/llm/eval-case/v1, examples of each grader type and x-negativeExamples. loadEvalCases in src/eval.ts reads every *.json directly in <request-name>.eval/ of the located bundle only (loadRequestDirectory is untouched), validates each file with evalCaseProblems, compiles every schema grader with parseSchema (Ajv 2020) and names the file in the CONFIGURATION_INVALID message, all before the first completeRequest call. jsonEquals ignores object member order, keeps array order and compares scalars strictly; jsonSubset recurses over an object expected and otherwise delegates to jsonEquals; gradeContent returns 0 for null content and for content that does not parse, and validates the schema grader with the compiled validator.'
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'runEvaluation resolves the cases (unknown --case is a harness error before any call) and the variants (chooseRequestVariant, so an undeclared --variant is the WI-0038 configuration_error; the variants file default is passed by name; a bundle without a variants file runs as it is, labelled default) before the first call, then makes one completeRequest call per pair, variant by variant, in ascending case-ID order. completeEvaluationRequest in src/request.ts is an internal, non-exported path that sets evaluationId on the call state, and recordIdentity puts it on the record of every call, rejected calls included; CompleteRequestOptions, completeRequest and src/index.ts are unchanged. Each returned call is checked for store errors (a store failure throws a harness error), graded, and gets one recordSignal eval.pass with source deterministic in the same store; a rejected call counts as not passed and gets no signal. The table follows the run fields (tokens from usage, cost only when the source is reported, mean durationMs of returned runs rounded, - when none returned); exit 0 after every case ran, one configuration_error JSON on stderr, no table and exit 1 for a harness error, exit 2 through printUsageError for a missing request name, a missing option value and an unknown option, because parseCliArguments selects eval before the common flags.'
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0040-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'README.md and SKILL.md contain the Evaluation sets sections with every required phrase (.eval/, the schema path, equals, subset, the usage line, evaluationId, eval.pass, deterministic, latency_ms, harness error) and the metric passages that earlier said llm defines only two metrics now name eval.pass; llm --help prints the usage line from the shared EVAL_USAGE constant. The diff (git diff --name-only master...HEAD) touches only ownedPaths of the implementation task and .docs/work-items/WI-0040/; none of schemas/run-record, schemas/signal, schemas/request-variants, schemas/variant, schemas/request, schemas/response, requests/, src/index.ts, tests/library-api.test.ts, the provider modules or tests/support/claude-guard.ts appears in it, and tests/ has only the added tests/evaluation-sets.test.ts, so no existing assertion changed. The tests use temporary request and run-store directories, a temporary HOME and LLM_CONFIG, the fake claude CLI under the claude and run-store guards, and restore the environment and remove the directories in finally blocks. TC-BUNDLE-UNCHANGED compares the dry-run and completion output of a bundle with a valid and an invalid case file against the same bundle without the directory.'
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0040-30000000_FIND-002'
+      - '#finding/WI-0040-30000000_FIND-003'
+    findings:
+    - id: WI-0040-30000000_FIND-001
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. A repeated --variant or --case name is run once (distinct() in runEvaluation), at the position of its first occurrence; WI-0040_REQ_003 says the variants are the --variant names in the order given and does not say what a repeat means. The implementer recorded this as a limitation, and one row per distinct variant keeps the table unambiguous. Likewise all case files are validated even when --case selects one, so an invalid unchosen case file is a harness error; also recorded.'
+      requestedChange: 'Not pursued: unspecified edge, documented in the implementation limitations, low value.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0040-20000000#result/implementation
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+    - id: WI-0040-30000000_FIND-002
+      severity: advisory
+      status: open
+      message: 'Lesser, not pursued. The description of schemas/signal/v1 still says that llm defines only llm.schema_valid and llm.parameters_valid, and the llm --help sentence about deterministic signals does not name eval.pass. The signal schema is outside the ownedPaths and a non-goal of this work item (existing-contracts-unchanged); a description string has no effect on validation, and README.md and SKILL.md carry the accurate text. The implementer recorded the same limitation.'
+      requestedChange: 'Not pursued: documentation nit in a contract file this item may not change; the value does not justify a separate work item.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0040-20000000#result/implementation
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+    - id: WI-0040-30000000_FIND-003
+      severity: informational
+      status: open
+      message: 'This sdlc build registers no work-item merge-check command (sdlc work-item merge-check: Unknown arguments), so no merge-check result is recorded.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0040-20000000#result/implementation
+      evidenceRefs:
+      - WI-0040-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0040-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: 'git diff master...HEAD at cba1dfe adds schemas/eval-case/v1/eval-case.schema.json, src/eval.ts, src/cli/eval-command.ts and tests/evaluation-sets.test.ts, changes src/request.ts, src/run-record.ts, src/schema.ts, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts, README.md and SKILL.md, and updates the two task records. The implementer recorded the fail-before proof against an export of master: 6 of 7 tests fail on their own assertions, and TC-BUNDLE-UNCHANGED passes on both by design.'
+    - id: EVID-002
+      kind: test
+      ref: WI-0040-20000000#result/verification
+      source: host
+      tier: integration
+      claim: 'Reviewer run through gate-run: typecheck and build exit 0; npm test 352 tests, 352 passed, 0 failed, the seven WI-0040-10000000 tests among them. sdlc work-item trace: 15 rows, 0 gaps, 0 unresolved references. sdlc work-item validate exits 0.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0040-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Mutation check on a temporary export of HEAD outside the worktree: making jsonSubset a plain equality and removing evaluationId from recordIdentity failed TC-GRADERS, TC-RUNS-AND-SIGNALS and TC-TABLE-AND-FAILED-RUN (3 of 7); the unmutated tree passes 7 of 7.'
+    limitations:
+    - All evidence is local and provider-free; no real provider, claude CLI or network was used.
+    - The mutation check covers two mutations; the other tests were judged by reading their assertions against the code. TC-BUNDLE-UNCHANGED is a regression guard that also passes on master, by design.
+    - This sdlc build registers no work-item merge-check command.
+    - The branch is behind master (merge base 674b505, master 58c2f15 after WI-0039); the gates ran on the branch as it is, and the integrator rebases and re-runs them.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and does not verify a real provider.
+    executionReceipt:
+      executionId: WI-0040-30000000_EXEC-REVIEW-1
+      status: succeeded
