@@ -639,7 +639,8 @@ async function invocationArguments(log: string): Promise<string[][]> {
 }
 
 async function recordsUnder(root: string): Promise<Record<string, any>[]> {
-  const names = (await readdir(root).catch(() => [] as string[])).sort();
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  const names = entries.filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
   const records: Record<string, any>[] = [];
   for (const name of names) {
     for (const line of (await readFile(join(root, name), 'utf8')).split('\n').filter(Boolean)) records.push(JSON.parse(line) as Record<string, any>);
