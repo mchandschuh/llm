@@ -1,0 +1,370 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0055",
+  "status": "planned",
+  "title": "Report the life of a call without its content, including an outcome that is unknown",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "sdlc-claude-entry (owner's roadmap of 2026-12-17)",
+  "fromRepository": "vector",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Let a consumer follow each call without its content and know, when it stops, whether the provider may have received it. `complete` and `completeRequest` take an `observer`, which receives the content-free events of the new schema call-event/v1 (`call-started`, `attempt-started` before each provider attempt is handed over, `attempt-ended`, and exactly one `call-ended` whose outcome is `succeeded`, `failed`, `cancelled` or `unknown`), and an `operationId`, which every event, every attempt and the run record carry (a new run-record/v5, written only for records with a new member). The root export `PROVIDER_RECOVERY` and README state per provider that llm cannot look up a past call and that a repeat is not safe. Cancellation is passed on (`complete`'s ordinary path, `completeRequest` and the agent loop), each provider request carries the remaining budget with a missing cost left missing, and the agent run's own record is marked so that budgets do not charge its rounds' tokens twice.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0055-call-lifecycle-events",
+      "created": false,
+      "rationale": "Isolates the call events and their schema, the operation ID and run-record/v5, the provider statement, the cancellation, remaining-budget and charging changes, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nRoadmap item L02 of Vector's intake roadmap. Needed there by V24 and V25.\n\n## Observed need\n\nA consumer that stops during a call must know whether the provider may have received it. It also needs to connect calls to its own operations without storing prompts or answers.\n\n## Required behavior\n\n- A typed observer for the events of a call and its provider attempts, with timing and no content. Exactly one final outcome per call, which can be \"unknown\".\n- The caller's operation ID is passed through and stays the same across retries. Existing run records and tags stay.\n- State truthfully, per provider, whether a past call can be looked up and whether a repeat is safe.\n- Pass on cancellation and the remaining budget. Missing cost stays missing, and a parent and its child rounds are not both charged for the same tokens.\n- Tests use the scripted provider: cancellation, and an answer lost before it was stored. Marked secrets never appear in an event.\n\nExtends existing events and run records. Coordinate with WI-0042, WI-0044 and WI-0049 (active) and WI-0043 (complete).\n\nDepends on: L01.\n\n## Scope limits\n\nNo consumer-specific logic, no background service, no promise that a provider call happens exactly once.\n",
+    "sha256": "62026c94b3e4985ff0bbe09d3c3fd16a5bd54700ab3c50a69f5a74cf1d1b5979"
+  },
+  "dependsOn": [
+    "WI-0042",
+    "WI-0043",
+    "WI-0044",
+    "WI-0049",
+    "WI-0052"
+  ],
+  "scope": [
+    {
+      "name": "call-events",
+      "description": "Add the `observer` option, the call-event/v1 schema, its types and constant, and the delivery of the four event types from `complete` (both paths) and `completeRequest`, in order and before each attempt is handed over.",
+      "reason": "Request: \"A typed observer for the events of a call and its provider attempts, with timing and no content.\""
+    },
+    {
+      "name": "final-outcome",
+      "description": "Give every attempt a result and every call one final outcome, `unknown` included, from what llm knows.",
+      "reason": "Request sentence: Exactly one final outcome per call, which can be \"unknown\"."
+    },
+    {
+      "name": "no-content",
+      "description": "Keep every prompt, message, parameter value, output, credential and error message out of the events.",
+      "reason": "Request: \"no content\" and \"Marked secrets never appear in an event.\""
+    },
+    {
+      "name": "operation-id",
+      "description": "Add the `operationId` option, pass it to every event and attempt and into the run record, through the new run-record/v5 that the run store and run-export/v1 accept.",
+      "reason": "Request: \"The caller's operation ID is passed through and stays the same across retries. Existing run records and tags stay.\""
+    },
+    {
+      "name": "provider-recovery",
+      "description": "Add the root export `PROVIDER_RECOVERY` and the README statement per registered provider.",
+      "reason": "Request: \"State truthfully, per provider, whether a past call can be looked up and whether a repeat is safe.\""
+    },
+    {
+      "name": "cancellation",
+      "description": "Stop `complete`'s ordinary path and `completeRequest` at cancellation as the tool-capable path stops, and pass a caller's signal through the agent loop to its completion calls and tool invocations.",
+      "reason": "Request: \"Pass on cancellation\"."
+    },
+    {
+      "name": "remaining-budget",
+      "description": "Pass the remaining token and cost budget to every provider request, leave a missing cost missing there and in the events, and cap the claude CLI by the remaining cost.",
+      "reason": "Request: \"Pass on ... the remaining budget. Missing cost stays missing\"."
+    },
+    {
+      "name": "charging-once",
+      "description": "Mark the agent run's own record with `aggregatesChildRuns` and leave its tokens and cost out of budget spend.",
+      "reason": "Request: \"a parent and its child rounds are not both charged for the same tokens\"."
+    },
+    {
+      "name": "tests-and-docs",
+      "description": "Add tests/call-lifecycle.test.ts with the marked tests of the test strategy, re-pin the pinned root exports and the agent record version of WI-0049, and describe the events, the outcome, the operation ID, run-record/v5, the provider statement, cancellation, the remaining budget and the charging rule in README.md and SKILL.md.",
+      "reason": "Request: \"Tests use the scripted provider\"; README.md and SKILL.md describe behavior as implemented (.docs/vision.md)."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-exactly-once",
+      "description": "Do not promise or implement that a provider call happens exactly once: no idempotency key, no deduplication, no provider-side lookup of a past call, and no automatic repeat of a call whose outcome is unknown beyond the retries `complete` already makes.",
+      "reason": "Request scope limit: \"no promise that a provider call happens exactly once.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-background-service",
+      "description": "Add no daemon, background process, timer or event log that llm writes: events go only to the caller's observer, and the run record is still appended once at the end of the call.",
+      "reason": "Request scope limit: \"no background service\".",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-consumer-logic",
+      "description": "Put no Vector, langgraph-exec or other consumer logic, prompt or schema in llm, and ship no request for it.",
+      "reason": "Request scope limit: \"No consumer-specific logic\".",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "formats-and-testing-module-unchanged",
+      "description": "Do not change the request or response format (request/v1, response/v3), the scripted provider or the `llm/testing` subpath, whose fixtures WI-0054 plans; the tests use the scripted provider as it is.",
+      "reason": "The request asks for events and run records, not for a request or response change; keeping the response unchanged keeps WI-0054's fixtures and compatibility table valid.",
+      "forbiddenFileWrites": [
+        "schemas/request/",
+        "schemas/response/",
+        "src/testing.ts",
+        "tests/scripted-provider.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "summaries-unchanged",
+      "description": "Do not change `llm runs summary` or `summarizeRuns`: the charging rule applies to budget spend, not to reporting.",
+      "reason": "Request: \"not both charged\"; charging is the budgets of WI-0042.",
+      "forbiddenFileWrites": [
+        "src/run-summary.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or read or write configuration, run records or sessions in the user's HOME; do not change the test guards, the fake claude CLI or the live tests.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md, \"Provider-free tests\").",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/fixtures/fake-claude.mjs",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0055_REQ_001",
+        "name": "call-observer",
+        "description": "`complete` and `completeRequest` must take the new option `observer` of `CompletionOptions` (and so of `CompleteRequestOptions`): a function that llm calls with each event of the call, in order, and, when it returns a promise, waits for that promise to settle before it continues. An event is a closed object of the new schema schemas/call-event/v1/call-event.schema.json (`$id` `https://schemas.handschuh.dev/llm/call-event/v1`), exported from the package root as the identifier `CALL_EVENT_SCHEMA` and the TypeScript types `CallEvent` (a union discriminated by `type`) and `CallObserver`. Every event has `schema` (that identifier), `type`, `runId` (the run ID that the call's response or result and its run record carry), `operationId` (WI-0055_REQ_004, or null) and `at` (an RFC 3339 timestamp). The four types are: `call-started`, the first event of a call; `attempt-started`, delivered before llm hands a provider attempt to the provider, with `attempt` (1 for the first provider call of the run, counting every provider call: retries after a failure, correction retries and tool rounds); `attempt-ended`, delivered when that provider call settles and before the next `attempt-started`, with `attempt`, `result` (WI-0055_REQ_002), `durationMs` (from its `attempt-started`) and the `usage` and `cost` that attempt reported (WI-0055_REQ_007); and `call-ended`, the last event of a call, delivered exactly once, before `complete` returns and before `completeRequest` resolves or rejects, with `outcome` (WI-0055_REQ_002), `status`, `attempts` (the number of `attempt-started` events of the call), `durationMs`, `usage`, `cost` and `errorCodes`, the five members other than `outcome` and `attempts` being equal to the members of the same names of the call's run record. An observer that throws or rejects never changes the call: its result or rejection, its run record and the events delivered after the failure are those of the same call with an observer that does not fail. A call without an observer behaves as it does today.",
+        "reason": "Request: \"A typed observer for the events of a call and its provider attempts, with timing and no content.\" and the observed need \"A consumer that stops during a call must know whether the provider may have received it.\" Waiting for a returned promise lets a consumer store an `attempt-started` before the attempt is handed over (see the decisions of the planning commit). The repository's rule that every emitted shape has a versioned schema (.docs/vision.md, \"Contracts first\") gives the event its schema.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_001_AC_001",
+            "description": "schemas/call-event/v1/call-event.schema.json compiles with Ajv 2020 and ajv-formats, its `$id` equals `CALL_EVENT_SCHEMA` (`https://schemas.handschuh.dev/llm/call-event/v1`), every entry of its `examples` (at least one event of each of the four types) validates and every entry of its `x-negativeExamples` fails; it rejects an event with a member it does not define (`content`, `message`, `prompt`), an `attempt-started` without `attempt`, an `attempt-ended` whose `result` is not `answered`, `failed` or `unknown`, and a `call-ended` whose `outcome` is not `succeeded`, `failed`, `cancelled` or `unknown`."
+          },
+          {
+            "id": "WI-0055_REQ_001_AC_002",
+            "description": "A successful `complete` on its ordinary path, a successful `complete` on its tool-capable path with one tool round, and a successful `completeRequest`, each with a scripted provider (WI-0052) and an observer, deliver in this order `call-started`, then for each provider call an `attempt-started` and an `attempt-ended` with `result` `answered` and `attempt` 1, 2, ... in turn, then exactly one `call-ended` with `outcome` `succeeded`; every event validates against call-event/v1 and carries the `runId` of the call's response or result; no event has an `at` earlier than the event before it; the `call-ended` has `attempts` equal to the number of `attempt-started` events and `status`, `usage`, `cost`, `errorCodes` and `durationMs` equal to those of the call's run record."
+          },
+          {
+            "id": "WI-0055_REQ_001_AC_003",
+            "description": "With an observer that returns a promise which settles 30 ms after the call and only then records the event, the scripted provider's script, when it runs for an attempt of `complete` and of `completeRequest`, already finds the `attempt-started` event of that attempt recorded."
+          },
+          {
+            "id": "WI-0055_REQ_001_AC_004",
+            "description": "A `complete` that ends before any provider call (a request that fails the request schema, and a call refused by a budget) and a `completeRequest` that rejects before any provider call (an unknown request name) each deliver `call-started` and exactly one `call-ended` with `outcome` `failed` and no attempt event; for `completeRequest` the `call-ended` is delivered before the promise rejects; and no event follows a `call-ended`."
+          },
+          {
+            "id": "WI-0055_REQ_001_AC_005",
+            "description": "With an observer that throws on every event, and with one that returns a rejected promise for every event, a `complete` and a `completeRequest` return the same status, output, counters and errors, and append a record with the same members apart from `runId`, `startedAt` and `durationMs`, as the same calls with an observer that does not fail; the failing observer is still called with the `call-started`, `attempt-started`, `attempt-ended` and `call-ended` events of each call."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_002",
+        "name": "one-final-outcome",
+        "description": "Each `attempt-ended` must state the attempt's `result`, and each `call-ended` the call's one final `outcome`, from what llm knows. `result` is `answered` when the provider's `complete` resolved. `unknown` when it rejected while the call's signal was aborted, with an error that is not an `LlmFailure`, or with an `LlmFailure` of code `PROVIDER_REQUEST_FAILED`, the code both registered providers use for a transport failure, an error status, a timeout, a CLI failure and an answer they could not read: llm cannot rule out that the provider received and performed the attempt, and the caller has no answer from it. `failed` when it rejected with any other `LlmFailure` while the signal was not aborted, such as `CONFIGURATION_INVALID`, which the providers throw before they send anything, or `TOOL_CALL_INVALID`, which they throw on an answer that arrived and is invalid. `outcome` is `succeeded` when the call succeeded (`complete` returns status `success`, `completeRequest` resolves); otherwise `unknown` when the call's last attempt has the result `unknown`; otherwise `cancelled` when the call ends with status `cancelled`; otherwise `failed`, which includes every call that ended before its first attempt. A call that ends without an `attempt-started` handed nothing to the provider; from an `attempt-started` on, the provider may have received that attempt.",
+        "reason": "Request sentences: Exactly one final outcome per call, which can be \"unknown\". And: Tests use the scripted provider: cancellation, and an answer lost before it was stored. The rule uses only what llm knows: whether the provider call resolved, whether the caller cancelled, and the error the provider adapter threw; src/provider.ts and src/claude-provider.ts throw `PROVIDER_REQUEST_FAILED` both where nothing was sent and where an answer was lost, so llm reports every such attempt as unknown rather than claim a failure it cannot prove.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_002_AC_001",
+            "description": "When the caller aborts the signal while the scripted provider's script waits for that signal and then rejects with an `AbortError`, `complete` on its ordinary path and on its tool-capable path returns status `cancelled` after exactly one provider request, with an `attempt-ended` of `result` `unknown` and a `call-ended` of `outcome` `unknown`; `completeRequest` in the same situation rejects and delivers a `call-ended` of `outcome` `unknown`."
+          },
+          {
+            "id": "WI-0055_REQ_002_AC_002",
+            "description": "When the scripted provider's script records the request and then throws an `Error` that is not an `LlmFailure` (an answer lost after the request reached the provider and before llm could store or return it), `complete` with `maxFailedAttempts` 1 returns `attempts_exhausted` with an `attempt-ended` of `result` `unknown` and a `call-ended` of `outcome` `unknown`, and `completeRequest` rejects after a `call-ended` of `outcome` `unknown`; the same holds when the script throws an `LlmFailure` of code `PROVIDER_REQUEST_FAILED`; when it throws an `LlmFailure` of code `CONFIGURATION_INVALID` instead, the `attempt-ended` has `result` `failed` and the `call-ended` `outcome` `failed`."
+          },
+          {
+            "id": "WI-0055_REQ_002_AC_003",
+            "description": "A `complete` on its tool-capable path whose signal is aborted after the provider answered and before the answer is used (WI-0007_REQ_001) returns `cancelled` with an `attempt-ended` of `result` `answered` and a `call-ended` of `outcome` `cancelled`; and a call whose first attempt has the `result` `unknown` and whose retry is answered ends with `outcome` `succeeded`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_003",
+        "name": "no-content-in-events",
+        "description": "Events must hold no content: no prompt, system prompt, task, message, parameter value, file content, output, tool call argument or result, credential or error message, only the members WI-0055_REQ_001 names. A failure appears in events by its error code only. In particular a marked secret, that is the value of `credentials.apiKey` or `credentials.accessToken` or of a parameter that the request's data policy names in `redact` (WI-0043_REQ_004), never appears in an event.",
+        "reason": "Request: \"with timing and no content\", \"connect calls to its own operations without storing prompts or answers\" and \"Marked secrets never appear in an event.\" The marks llm has are the credentials of a request and the `redact` list of a data policy (WI-0043).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_003_AC_001",
+            "description": "Distinct marker strings are placed in `credentials.apiKey` and in the task of a `complete` request, in the scripted answer, and in the message of an `LlmFailure` of code `PROVIDER_REQUEST_FAILED` that the call's first provider attempt throws before its retry answers, and in the value of a parameter `token` that the bundle's data policy names in `redact` and the value of an unredacted parameter of a `completeRequest`; no event of either call, serialized as JSON, contains any of the markers, and the failed attempt appears only as an `attempt-ended` with `result` `unknown`, without its message."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_004",
+        "name": "operation-id-and-run-record-v5",
+        "description": "`complete` and `completeRequest` must take the new option `operationId` of `CompletionOptions`, the caller's ID of its own operation, a non-empty string, and pass it through unchanged: every event of the call carries it (null without one), it is the same for every attempt of the call, retries after a failure and correction retries included, and the call's run record carries it as `operationId`. A record that carries `operationId` is a record of the new schema schemas/run-record/v5/run-record.schema.json (`$id` `https://schemas.handschuh.dev/llm/run-record/v5`, exported from the package root as `RUN_RECORD_V5_SCHEMA`): every member of run-record/v3 (WI-0043_REQ_001) and of the run-record version that WI-0049 adds for `toolCallDetails`, with the same rules, `schema` the v5 identifier, and the optional members `operationId` (a non-empty string) and `aggregatesChildRuns` (WI-0055_REQ_008, only the value true). The `jsonl` run store appends and reads run-record/v5 records beside the earlier versions, and run-export/v1 (WI-0044) accepts a run-record/v5 record as the `run` of an envelope. Existing run records and tags stay: a call without `operationId` appends exactly the record it appends today, of the same schema version, and `operationId` is never written into `tags`. An `operationId` that is not a non-empty string makes `complete` return `input_invalid` with one `REQUEST_INVALID` error and `completeRequest` reject with an `LlmFailure` of code `REQUEST_INVALID`, before any provider call.",
+        "reason": "Request: \"The caller's operation ID is passed through and stays the same across retries. Existing run records and tags stay.\", the need to \"connect calls to its own operations\", \"Extends existing events and run records.\" and \"Coordinate with WI-0042, WI-0044 and WI-0049\". A new record member is a new schema version (.docs/vision.md, \"Contracts first\"); the version is written only for records that carry a new member, as run-record/v2 and v3 are, so every existing record shape stays.",
+        "amends": [
+          {
+            "ref": "WI-0043_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0043_REQ_003 (with its amendment of WI-0049_REQ_007) states which run-record version the records of `complete`, chat turns and `completeRequest` are; the record of such a call given `operationId` is a run-record/v5 record with the members it has without it and `operationId`, and a call without it is recorded as WI-0043_REQ_003 states."
+          },
+          {
+            "ref": "WI-0043_REQ_001",
+            "kind": "amends",
+            "reason": "The `jsonl` store, which WI-0043_REQ_001 has accept run-record/v1, v2 and v3 records, also appends and reads run-record/v5 records under the same rules."
+          },
+          {
+            "ref": "WI-0044_REQ_001",
+            "kind": "amends",
+            "reason": "run-export/v1 references run-record/v5 beside the earlier run-record versions, so that an exported record of a call with `operationId`, or of an agent run, still validates as the `run` of an envelope."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_004_AC_001",
+            "description": "A `complete` and a `completeRequest` given `operationId` `op-42` and `tags` `{ team: 'a' }` deliver every event with `operationId` `op-42` and append one record that validates against run-record/v5, names it in `schema`, has `operationId` `op-42`, `tags` exactly `{ team: 'a' }` and otherwise the members the same call appends without `operationId`; the same calls without `operationId` deliver every event with `operationId` null and append a run-record/v1 record without an `operationId` member, as they do today."
+          },
+          {
+            "id": "WI-0055_REQ_004_AC_002",
+            "description": "A `complete` given `operationId` `op-42` and `maxFailedAttempts` 2, whose first provider call throws an `Error` that is not an `LlmFailure` and whose second answers, delivers `attempt-started` and `attempt-ended` for `attempt` 1 (`result` `unknown`) and for `attempt` 2 (`result` `answered`), every event with `operationId` `op-42`, then a `call-ended` with `outcome` `succeeded`, and appends exactly one record, with `operationId` `op-42`, `attempts` 2 and `failedAttempts` 1."
+          },
+          {
+            "id": "WI-0055_REQ_004_AC_003",
+            "description": "`operationId` `''` and `operationId` 42 each make `complete` return `input_invalid` with one `REQUEST_INVALID` error and `completeRequest` reject with an `LlmFailure` of code `REQUEST_INVALID`, without a provider request, and no appended record has an `operationId` member."
+          },
+          {
+            "id": "WI-0055_REQ_004_AC_004",
+            "description": "schemas/run-record/v5/run-record.schema.json compiles beside the earlier run-record schemas, its `$id` equals `RUN_RECORD_V5_SCHEMA`, its examples validate, and a record with `operationId`, `aggregatesChildRuns` true, `variant.selection`, `content` and `toolCallDetails` validates, while it rejects an empty `operationId`, `aggregatesChildRuns` false and a member it does not define; a `jsonl` store in a temporary root appends a run-record/v5 record and a run-record/v1 record and returns each from `read` and `iterate` deep-equal to the appended one; and an envelope of kind `run` holding a valid run-record/v5 record validates against run-export/v1."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_005",
+        "name": "provider-recovery-statement",
+        "description": "llm must state truthfully, for each registered provider (`REGISTERED_PROVIDERS`: `claude` and `openrouter`), whether llm can look up a past call at the provider and whether repeating a call is safe, as the new root export `PROVIDER_RECOVERY`: an object with one member per registered provider name and no other, each `{ lookup, repeatSafe, reason }` with two booleans and a non-empty reason, and its type `ProviderRecovery`. Both providers state `lookup` false (llm keeps no provider-side identifier of a call and has no lookup code; the claude provider runs the CLI with `--no-session-persistence`) and `repeatSafe` false (llm sends a repeat as a new provider request without an idempotency key, which the provider may perform and charge again). README.md, in its section \"Providers\", states the same in a table with one row per registered provider, and says that llm makes no such statement for a provider the caller injects, the scripted provider included.",
+        "reason": "Request: \"State truthfully, per provider, whether a past call can be looked up and whether a repeat is safe.\" The values are what llm's provider code can do: src/provider.ts and src/claude-provider.ts have no lookup and send no idempotency key.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_005_AC_001",
+            "description": "`PROVIDER_RECOVERY` from the package root has exactly the member names of `REGISTERED_PROVIDERS`, each with `lookup` false, `repeatSafe` false and a non-empty `reason`; README.md, in its section \"Providers\", has a table with one row for `claude` and one for `openrouter`, each stating that llm cannot look up a past call and that a repeat is not safe, and a sentence saying that llm states nothing for an injected provider."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_006",
+        "name": "cancellation-passed-on",
+        "description": "Cancellation must be passed on. `complete` on its ordinary path (a request without `toolOptions`) must, as its tool-capable path does (WI-0005_REQ_002), hand no attempt to the provider once its signal is aborted, and end the call with status `cancelled` and one `CANCELLED` error of phase `cancellation` also when a provider attempt rejects while the signal is aborted, without a further attempt. A `completeRequest` whose signal is aborted before its provider call must make no provider call and reject with an `LlmFailure` of code `CANCELLED` and phase `cancellation`, and its run record has the status `cancelled`. The agent loop (`runAgentSession` and `runAgent`) must take a `signal` option and pass it to every round's completion call and to the context of every tool invocation, instead of a signal that never aborts, so that an aborted run makes no further provider call.",
+        "reason": "Request: \"Pass on cancellation\". Today `complete`'s ordinary path neither checks the signal nor stops retrying after an aborted attempt, `completeRequest` hands an aborted call to the provider, and `runAgentSession` builds its own `AbortController` whose signal never aborts and passes no signal to its completion calls (src/complete.ts, src/request.ts, src/agent.ts).",
+        "amends": [
+          {
+            "ref": "WI-0043_REQ_003",
+            "kind": "amends",
+            "reason": "The record of a `completeRequest` call that rejects with `CANCELLED` has the status `cancelled`, which `complete` gives a cancelled call, instead of `provider_error`, the status WI-0033_REQ_005 gives every code it does not list and that the records WI-0043_REQ_003 (the requirement in force for completeRequest records) describes keep."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_006_AC_001",
+            "description": "With a signal aborted before the call, `complete` on its ordinary path and on its tool-capable path returns `cancelled` with one `CANCELLED` error of phase `cancellation`, and `completeRequest` rejects with an `LlmFailure` of code `CANCELLED` and phase `cancellation`; the scripted provider receives no request, no `attempt-started` is delivered, the `call-ended` has `outcome` `cancelled`, and the `completeRequest` record has status `cancelled` and `errorCodes` [`CANCELLED`]."
+          },
+          {
+            "id": "WI-0055_REQ_006_AC_002",
+            "description": "In the cancellation during an attempt of WI-0055_REQ_002_AC_001, `complete` on its ordinary path with `maxFailedAttempts` 3 makes exactly one provider request and returns `cancelled` with one `CANCELLED` error, not a retry and not `attempts_exhausted`."
+          },
+          {
+            "id": "WI-0055_REQ_006_AC_003",
+            "description": "A `runAgentSession` given a `signal`, whose scripted provider returns a tool call in the first round: the first round's provider request carries that signal, the tool invocation's context signal is aborted when the caller aborts during the tool call, no provider request follows the abort, and the run ends with `stopReason` `error` and an error of code `CANCELLED`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_007",
+        "name": "remaining-budget-and-missing-cost",
+        "description": "The remaining budget must be passed on, and a missing cost must stay missing. Every provider request of a call to which budgets (WI-0042) with `maxCostUsd` or `maxTokens` apply must carry the new member `remainingBudget` of `ProviderCompletionRequest`, with `tokens`, the smallest value of `maxTokens` minus the token spend of each such budget that sets `maxTokens`, and `costUsd`, the smallest value of `maxCostUsd` minus the cost spend of each such budget that sets `maxCostUsd`, both from the spend the budget check computes (WI-0042_REQ_003, as WI-0055_REQ_008 changes it). `costUsd` is left out when a run counted toward one of those cost budgets has a cost that is not a reported USD amount, because its cost is missing, and a call to which no such budget applies has no `remainingBudget`. The claude provider passes `--max-budget-usd` with the smaller of `maxCallCostUsd` and `remainingBudget.costUsd`, of those that are present, and no `--max-budget-usd` when neither is. In events, an attempt or a call whose cost is missing has the `unknown` cost (`amount` and `currency` null), never an amount of 0, and `usage` holds only the token counts that were reported.",
+        "reason": "Request: \"Pass on cancellation and the remaining budget. Missing cost stays missing\". Today only `maxCallCostUsd` reaches the provider request (src/budgets.ts `BudgetAllowance`), and nothing computes what the period budgets leave.",
+        "amends": [
+          {
+            "ref": "WI-0042_REQ_006",
+            "kind": "amends",
+            "reason": "The claude provider caps a call at the smaller of the smallest applicable `maxCallCostUsd` and the remaining cost of the applicable `maxCostUsd` budgets, and passes `--max-budget-usd` when either is present, instead of only when a `maxCallCostUsd` applies."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_007_AC_001",
+            "description": "Under a global budget with `period` `1d`, `maxCostUsd` 1 and `maxTokens` 100 and a second global budget with `period` `1d` and `maxCostUsd` 0.5, with a run store whose records of the last day report 0.25 USD and 30 tokens in all, the provider request of a `complete` and of a `completeRequest` carries `remainingBudget` equal to `{ costUsd: 0.25, tokens: 70 }`; with one more record of the last day that holds 10 tokens and an `unknown` cost it carries `{ tokens: 60 }` without `costUsd`; and without any budget, and under a budget that sets only `maxRuns`, the provider request has no `remainingBudget` member."
+          },
+          {
+            "id": "WI-0055_REQ_007_AC_002",
+            "description": "With the fake claude CLI logging its arguments, a `complete` through the claude provider whose remaining cost is 0.25 passes `--max-budget-usd 0.25` under a budget with `maxCallCostUsd` 0.5 and `--max-budget-usd 0.2` under one with `maxCallCostUsd` 0.2, passes `0.25` without any `maxCallCostUsd`, and passes no `--max-budget-usd` when the remaining cost is missing and no `maxCallCostUsd` applies."
+          },
+          {
+            "id": "WI-0055_REQ_007_AC_003",
+            "description": "A `complete` whose first provider call throws an `LlmFailure` without a report and whose second answers with usage `{ inputTokens: 5 }` and a cost of 0.1 USD delivers an `attempt-ended` for attempt 1 with `usage` `{}` and the `unknown` cost with null `amount` and `currency`, one for attempt 2 with `usage` `{ inputTokens: 5 }` and the `reported` cost 0.1 USD, and a `call-ended` with `usage` `{ inputTokens: 5 }` and the `unknown` cost; no event has a cost `amount` of 0."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_008",
+        "name": "parent-and-child-rounds-charged-once",
+        "description": "A parent and its child rounds must not both be charged for the same tokens. The run record that an `llm agent` run appends for itself (WI-0049_REQ_003), whose `usage` and `cost` sum those of its round records, must be a run-record/v5 record with `aggregatesChildRuns` true and otherwise the members WI-0049_REQ_003 gives it. The spend of every budget (WI-0042_REQ_003) must leave out the tokens and the cost of a record with `aggregatesChildRuns` true, while it still counts that record as a run, so the rounds' tokens and cost are counted once. Every other record, a record with `parentRunId` that is not an agent round (such as an evaluator run) included, is counted as before.",
+        "reason": "Request: \"a parent and its child rounds are not both charged for the same tokens\" and \"Coordinate with WI-0042, WI-0044 and WI-0049\". With WI-0049 the agent run's own record sums its rounds' usage and cost, and the budget spend of WI-0042 (`spendOf` in src/budgets.ts) counts every record, so without a mark the rounds' tokens are charged twice; `parentRunId` alone cannot mark it, because an evaluator run also has one and spends its own tokens.",
+        "amends": [
+          {
+            "ref": "WI-0042_REQ_003",
+            "kind": "amends",
+            "reason": "Token and cost spend leave out the records marked `aggregatesChildRuns`, whose usage and cost are the sums of other records in the store; such a record still counts toward `maxRuns`."
+          },
+          {
+            "ref": "WI-0049_REQ_003",
+            "kind": "amends",
+            "reason": "The agent run's own record is a run-record/v5 record with `aggregatesChildRuns` true instead of a run-record/v1 record, so that budgets can leave out the sums it repeats; its other members are those WI-0049_REQ_003 gives."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_008_AC_001",
+            "description": "Over a run store of the last day holding an agent run's own record (run-record/v5, `aggregatesChildRuns` true, 60 tokens, 0.6 USD), its two round records (`parentRunId` the agent run, 30 tokens and 0.3 USD each), an evaluated run and an evaluator run whose `parentRunId` names it (10 tokens and 0.1 USD each), a global budget with `period` `1d` refuses a `complete` with `maxTokens` 80 and lets it start with 81, refuses it with `maxCostUsd` 0.8 and lets it start with 0.81, and refuses it with `maxRuns` 5 and lets it start with 6."
+          },
+          {
+            "id": "WI-0055_REQ_008_AC_002",
+            "description": "After an `llm agent` run of three rounds with the fake claude CLI and a temporary run store, the agent run's own record validates against run-record/v5, has `aggregatesChildRuns` true and the members WI-0049_REQ_003 gives it, and the round records are those WI-0049_REQ_002 gives; a global budget with `period` `1d` whose `maxTokens` equals the sum of the round records' tokens then refuses a `complete` against that store, and one whose `maxTokens` is that sum plus one lets it start."
+          }
+        ]
+      },
+      {
+        "id": "WI-0055_REQ_009",
+        "name": "otherwise-unchanged",
+        "description": "Apart from WI-0055_REQ_001 to WI-0055_REQ_008, `complete`, `completeRequest`, chat sessions, the agent loop, the CLI, the run store and the budgets must keep their results, output, records and exit statuses; the request and response formats (request/v1, response/v3) do not change; and the existing test suite passes with only the test changes the implementation task names.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged; the request says the work \"Extends existing events and run records\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0055_REQ_009_AC_001",
+            "description": "`npm run typecheck`, `npm run build` and `npm test` exit 0 and schema-validate accepts every schema under schemas/; the diff of the context branch changes no file under schemas/request/ or schemas/response/ and no existing test file other than those the implementation task names, in the ways it names; and every executable case of the WI-0055 test strategy has exactly one `SDLC-TEST-CASE` marker."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0055/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the observer and operationId options, the call-event/v1 and run-record/v5 schemas, three root exports and a provider request member; makes `complete`'s ordinary path and `completeRequest` stop at cancellation, passes the agent loop a signal, and leaves the aggregate agent record out of budget spend. Existing records, the request and the response formats are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

@@ -1,0 +1,125 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0055
+taskUid: WI-0055-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0055-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the call lifecycle events, the operation ID and the cancellation and budget changes
+objective: Independently review the WI-0055 implementation before merge, against its requirements, non-goals and test strategy, and against the requirements of WI-0042, WI-0043, WI-0044 and WI-0049 it amends.
+references:
+  required:
+  - .docs/work-items/WI-0055/work-item.json
+  - .docs/work-items/WI-0055/steps/WI-0055-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0055/steps/WI-0055-20000000-implementation.yaml
+  - src/complete.ts
+  - src/request.ts
+  - src/budgets.ts
+  - src/agent.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0033/work-item.json
+  - .docs/work-items/WI-0042/work-item.json
+  - .docs/work-items/WI-0044/work-item.json
+  - .docs/work-items/WI-0049/work-item.json
+  - .docs/vision.md
+dependsOn:
+- WI-0055-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0055/steps/WI-0055-30000000-review.yaml
+  commitSubject: 'WI-0055: review(calls): inspect the call lifecycle events'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0055
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the events and their schema, the outcome rule, the absence of content, the operation ID and run-record/v5, the provider statement, cancellation, the remaining budget, the charging rule,
+      the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0055-20000000
+      result:
+        ref: WI-0055-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0055_REQ_001 to WI-0055_REQ_003 hold: every call of complete and completeRequest delivers the four events in order, attempt-started before the handover and after the observer settled,
+        exactly one call-ended equal to the record, the result and outcome rule as stated, and no content in any event; a failing observer changes nothing.'
+      purpose: Verify the events.
+      required: true
+      evidenceRefs:
+      - WI-0055-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0055_REQ_004 and WI-0055_REQ_005 hold: the operationId reaches every event, attempt and a run-record/v5 record, records without a new member are unchanged, run-record/v5 is accepted
+        by the store and run-export/v1, and PROVIDER_RECOVERY and the README table are accurate about the provider code.'
+      purpose: Verify the operation ID, the record version and the provider statement.
+      required: true
+      evidenceRefs:
+      - WI-0055-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0055_REQ_006 to WI-0055_REQ_008 hold: cancellation stops both paths of complete and completeRequest before the provider and reaches the agent rounds and tools; remainingBudget, the
+        missing-cost rule and the claude cap are as stated; the agent record is marked and budget spend counts the rounds once; the amendments of WI-0042_REQ_003, WI-0042_REQ_006, WI-0043_REQ_001, WI-0043_REQ_003,
+        WI-0044_REQ_001 and WI-0049_REQ_003 are the only changes to those requirements.'
+      purpose: Verify cancellation, the remaining budget and charging.
+      required: true
+      evidenceRefs:
+      - WI-0055-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0055_REQ_009 holds: the diff stays in ownedPaths and outside every forbiddenFileWrites entry, the only existing tests changed are the named re-pins and fixture setup without a new marker,
+        the documentation describes the behavior as implemented, and the gates pass.'
+      purpose: Verify scope and gates.
+      required: true
+      evidenceRefs:
+      - WI-0055-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0055-20000000#result/implementation
+      purpose: Inspect the source, schema and documentation changes, the tests, and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve publication, consumption by Vector, the behavior or charges of a real provider, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0055/steps/WI-0055-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
