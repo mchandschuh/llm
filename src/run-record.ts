@@ -121,6 +121,8 @@ export interface RunRecordInput {
   readonly variantDigest?: string;
   /** The evaluation the run belongs to; set only for the case runs of `llm eval`. */
   readonly evaluationId?: string;
+  /** The run this run evaluates; set only for the evaluator runs of `llm eval`. */
+  readonly parentRunId?: string;
 }
 
 /** Build the record of one run from its run fields and counters. */
@@ -132,6 +134,7 @@ export function buildRunRecord(input: RunRecordInput): RunRecord {
     ...(input.requestName === undefined ? {} : { requestName: input.requestName }),
     ...(input.requestDirectory === undefined ? {} : { requestDirectory: input.requestDirectory }),
     ...(input.variantDigest === undefined ? {} : { variant: { digest: input.variantDigest } }),
+    ...(input.parentRunId === undefined ? {} : { parentRunId: input.parentRunId }),
     ...(input.evaluationId === undefined ? {} : { evaluationId: input.evaluationId }),
     tags: { ...(input.tags ?? {}) },
     inputDigest: input.trace.inputDigest,

@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/eval-case/v2",
+  "title": "LLM Evaluation Case v2",
+  "description": "One evaluation case of a request: the request parameters of the case and one grader. It has every member and the three deterministic graders of eval-case/v1 (`equals`, `subset` and `schema`, with the same rules) and a fourth grader, `evaluator`, which names a request of the configured request directories, an LLM judge, and maps its parameters from the case's `parameters` and from the output of the evaluated case run. A request bundle holds its cases as the files `<case-id>.json` directly in the directory `<request-name>.eval/`; `llm eval` validates each file against the eval-case version its `schema` member names, v1 or v2. The score the evaluator returns is recorded as the signal `eval.score` of the evaluated run, and a case graded by an evaluator counts as not passed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "parameters",
+    "grader"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "description": "Version identity of this document."
+    },
+    "parameters": {
+      "type": "object",
+      "description": "The request parameters of the case, as `llm req --parameters` gives them: the parameters of the one completeRequest call that runs the case.",
+      "examples": [
+        {
+          "topic": "release notes"
+        }
+      ]
+    },
+    "grader": {
+      "description": "The one grader of the case, selected by `type`: one of the three deterministic graders of eval-case/v1, or an evaluator.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "expected"
+          ],
+          "properties": {
+            "type": {
+              "const": "equals"
+            },
+            "expected": {
+              "description": "Any JSON value. The output, parsed as JSON, must equal it: objects with the same member names, in any order, and equal members; arrays with equal elements in the same order; equal strings, numbers, booleans or null."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "expected"
+          ],
+          "properties": {
+            "type": {
+              "const": "subset"
+            },
+            "expected": {
+              "description": "Any JSON value. When it is an object, the output must be an object that holds every member of it with a value that is a subset of that member; any other value must be equal to the output as for `equals`."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "schema"
+          ],
+          "properties": {
+            "type": {
+              "const": "schema"
+            },
+            "schema": {
+              "type": "object",
+              "description": "A JSON Schema (draft 2020-12, validated with Ajv) that the output, parsed as JSON, must satisfy."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "request",
+            "parameters"
+          ],
+          "properties": {
+            "type": {
+              "const": "evaluator"
+            },
+            "request": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the evaluator request: a request bundle of one of the configured request directories whose output schema declares a required numeric `score` and at most a string `rationale`."
+            },
+            "parameters": {
+              "type": "object",
+              "description": "The parameters of the evaluator request: each member name is a parameter name of the evaluator request, each value says where its value comes from.",
+              "additionalProperties": {
+                "description": "Where the value of one evaluator parameter comes from: a member of the case's `parameters` (`from` `case`), or the content the evaluated case run returned (`from` `output`).",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "from",
+                      "parameter"
+                    ],
+                    "properties": {
+                      "from": {
+                        "const": "case"
+                      },
+                      "parameter": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The name of the member of the case's `parameters` whose value the evaluator parameter takes."
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "from"
+                    ],
+                    "properties": {
+                      "from": {
+                        "const": "output"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "equals",
+        "expected": {
+          "title": "Release notes",
+          "items": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {},
+      "grader": {
+        "type": "subset",
+        "expected": {
+          "title": "Release notes"
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "schema",
+        "schema": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {
+          "subject": {
+            "from": "case",
+            "parameter": "topic"
+          },
+          "answer": {
+            "from": "output"
+          }
+        }
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "parameters": {
+          "subject": {
+            "from": "case",
+            "parameter": "topic"
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "",
+        "parameters": {
+          "subject": {
+            "from": "case",
+            "parameter": "topic"
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {
+          "answer": {
+            "from": "input"
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {
+          "subject": {
+            "from": "case"
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {
+          "answer": {
+            "from": "output",
+            "parameter": "topic"
+          }
+        }
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {
+          "subject": {
+            "from": "case",
+            "parameter": "topic"
+          }
+        },
+        "threshold": 0.5
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "contains",
+        "expected": "x"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      },
+      "grader": {
+        "type": "equals"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v2",
+      "parameters": {
+        "topic": "release notes"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "evaluator",
+        "request": "judge",
+        "parameters": {}
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/eval-case/v1",
+      "parameters": {},
+      "grader": {
+        "type": "equals",
+        "expected": 1
+      }
+    }
+  ]
+}

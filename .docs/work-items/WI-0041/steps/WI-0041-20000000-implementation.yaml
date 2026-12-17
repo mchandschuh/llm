@@ -84,7 +84,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -203,4 +203,124 @@ task:
     - 'Tests. Add tests/evaluator-requests.test.ts, following tests/evaluation-sets.test.ts of WI-0040 and its helpers (withFake and withTemp of tests/agent-command.test.ts, WI-0047; withRequests of tests/variant-digest.test.ts, WI-0032), extended to two configured request directories; keep helpers only this file uses in it. Write one test per executable case, each with exactly one `// SDLC-TEST-CASE: <canonical id>` line directly above it and the id at the start of its title: WI-0041-10000000_TC-EVAL-CASE-V2-SCHEMA, WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE, WI-0041-10000000_TC-EVALUATOR-NO-SCORE, WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS, WI-0041-10000000_TC-DOCUMENTATION. The operational case WI-0041-10000000_TC-SCOPE-AND-GATES gets no marker. The evaluator bundles exist only as fixtures this file writes into temporary directories; add none under requests/. Restore every environment variable and console capture and remove every temporary directory, also when a test fails.'
     - 'Existing tests. No existing test changes, tests/evaluation-sets.test.ts of WI-0040 included. Run the whole suite before changing any existing assertion; an existing test that must change is not changed silently: request the wording change of WI-0041_REQ_006_AC_001 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
     - Record fail-before evidence for WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE, WI-0041-10000000_TC-EVALUATOR-NO-SCORE and WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS against master. Run the gates after the final edit and record verification.tests entries for WI-0041-10000000_TC-SCOPE-AND-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Added eval-case/v2 with the evaluator grader and its parameter mapping, the validation of each case file against the version it names, the pre-run check of each evaluator request (located in any configured request directory, output schema yields a numeric score), the recorded evaluator run with parentRunId after each evaluator-graded case run and its eval.score signal, the documentation and the marked tests; eval-case/v1, the contracts and the library API are unchanged.'
+      changes:
+      - id: WI-0041-20000000_CHANGE-001
+        type: schema
+        objectiveRefs:
+        - WI-0041-20000000_OBJ-001
+        summary: Added schemas/eval-case/v2/eval-case.schema.json ($id https://schemas.handschuh.dev/llm/eval-case/v2), derived from eval-case/v1 with the same members and three graders, schema the v2 const, and the fourth closed grader evaluator (request a non-empty string, parameters an object of closed mapping values from case with a non-empty parameter, or from output), with an example of every grader type and twelve x-negativeExamples (among them the v1 identifier).
+        paths:
+        - schemas/eval-case/v2/eval-case.schema.json
+      - id: WI-0041-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0041-20000000_OBJ-001
+        - WI-0041-20000000_OBJ-002
+        summary: 'In src/eval.ts the loader validates each case file against the version its schema member names (the v2 schema compiled in src/eval.ts with Ajv 2020, because src/schema.ts is not owned; anything else against eval-case/v1 through evalCaseProblems, so v1 messages are unchanged) and keeps the case file name. checkEvaluators runs after the case files and --case names are validated and before the first provider call: for the evaluator of every case it locates the request in the configured request directories as completeRequest does (the option requestsDirectory counting as the one configured directory), loads the output schema of its default variant (the variants file default, or the bundle), and requires an object schema with score in required, properties.score of type number or integer and, if declared, properties.rationale of type string. A failure is a harness error (CONFIGURATION_INVALID) naming the case file and the evaluator request.'
+        paths:
+        - src/eval.ts
+      - id: WI-0041-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0041-20000000_OBJ-003
+        summary: 'runEvaluation: after a case run with an evaluator grader that returns non-null content, runEvaluator builds the parameters from the mapping (from case: that member of the case parameters, left out when the case has none; from output: the returned content) and makes one completeRequest call of the evaluator request, in the located directory, with its default variant passed by name and the same run store, through the new internal completeEvaluatorRequest. It records the signal eval.score (value the number, source evaluator, sourceId the evaluator runId, no note) on the evaluated run when the content parses to a JSON object with a finite numeric score; a rejected call or other content records nothing and the evaluation goes on, while a run record or signal that cannot be written is a harness error as for case runs. An evaluator-graded case records no eval.pass, gradeContent returns 0 for the evaluator grader (counted as not passed), and the table is computed from the case runs only. src/cli/eval-command.ts needed no change.'
+        paths:
+        - src/eval.ts
+      - id: WI-0041-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0041-20000000_OBJ-003
+        summary: parentRunId reaches the run record on an internal path, as evaluationId does since WI-0040. src/request.ts has the internal completeEvaluatorRequest(options, parentRunId) (not exported from src/index.ts; CompleteRequestOptions and completeRequest unchanged), completeRequestOf takes an identity of evaluationId and parentRunId, and the record of a call, a rejected call included, carries parentRunId. src/run-record.ts adds the optional parentRunId to RunRecordInput and writes it in buildRunRecord.
+        paths:
+        - src/request.ts
+        - src/run-record.ts
+      - id: WI-0041-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0041-20000000_OBJ-005
+        summary: README.md and SKILL.md have a section The evaluator grader (schema path, example case with from case and from output, version-based validation, where the evaluator is looked up, the score and rationale output-schema rule and its configuration_error, the evaluator run with parentRunId, eval.score with source evaluator and sourceId, no stored rationale, not passed in the table, no shipped evaluator) and name eval.score among the metrics llm defines and parentRunId among the members llm fills. requests/ is unchanged.
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0041-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs: &id001
+        - WI-0041-20000000_OBJ-001
+        - WI-0041-20000000_OBJ-002
+        - WI-0041-20000000_OBJ-003
+        - WI-0041-20000000_OBJ-004
+        - WI-0041-20000000_OBJ-005
+        - WI-0041-20000000_OBJ-006
+        summary: Added the six marked tests of tests/evaluator-requests.test.ts, run through main with the fake claude CLI, two temporary request directories (requestDirectories of a config.json under LLM_CONFIG) and temporary run-store roots. The evaluator bundles are fixtures this file writes into temporary directories; none is added under requests/. No existing test changed.
+        paths:
+        - tests/evaluator-requests.test.ts
+      testImplementations:
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-EVAL-CASE-V2-SCHEMA
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-EVAL-CASE-V2-SCHEMA eval-case/v2 accepts its examples, the evaluator grader among them, and rejects its negative examples
+        traceMarker: WI-0041-10000000_TC-EVAL-CASE-V2-SCHEMA
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE an evaluator-graded case run is followed by one recorded evaluator run with parentRunId, whose score becomes the eval.score signal of the evaluated run
+        traceMarker: WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-NO-SCORE
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-EVALUATOR-NO-SCORE an evaluator that returns no numeric score or fails records no eval.score and does not stop the evaluation, and a failed case run gets no evaluator run
+        traceMarker: WI-0041-10000000_TC-EVALUATOR-NO-SCORE
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS an evaluator that cannot be found, has no output schema or yields no numeric score, and a case file that does not validate against the version it names, are configuration_errors before any run
+        traceMarker: WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT an evaluator with a variants file is checked and run with its default variant, whatever the policy selects
+        traceMarker: WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+      - testCaseRef: WI-0041-10000000#test-case/WI-0041-10000000_TC-DOCUMENTATION
+        path: tests/evaluator-requests.test.ts
+        selector: WI-0041-10000000_TC-DOCUMENTATION README.md and SKILL.md describe the evaluator grader
+        traceMarker: WI-0041-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs: *id001
+      tests:
+      - id: WI-0041-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-NO-SCORE
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+        command: node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/evaluator-requests.test.ts (src/eval.ts, src/request.ts and src/run-record.ts restored from master), through STATE gate-run
+        status: passed
+        result: 'Fail-without-change proof: with the three production files as on master (the new schema and the documentation kept, because they are the change itself) TC-EVALUATOR-RUN-AND-SCORE, TC-EVALUATOR-NO-SCORE and TC-EVALUATOR-CONFIG-ERRORS fail on their own assertions and TC-EVAL-CASE-V2-SCHEMA and TC-DOCUMENTATION pass either way, because they read only the new schema file and the documentation, which are not production code behind a switch (.claude/.scratch/WI-0041/implementer-failbefore.txt). For TC-EVALUATOR-DEFAULT-VARIANT, which was added later, the one line that passes the default variant by name was removed from src/eval.ts: only that test fails, on the assertion that the judge prompt is the one of the default variant (.claude/.scratch/WI-0041/implementer-failbefore-variant.txt); with the line restored 6 of 6 pass.'
+      - id: WI-0041-20000000_EXEC-GREEN
+        type: cli-audit
+        testCaseRefs:
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVAL-CASE-V2-SCHEMA
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-RUN-AND-SCORE
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-NO-SCORE
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-CONFIG-ERRORS
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-EVALUATOR-DEFAULT-VARIANT
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-DOCUMENTATION
+        command: node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/evaluator-requests.test.ts
+        status: passed
+        result: '6 tests, 6 pass, 0 fail with the change, through STATE gate-run; the six also pass inside the full suite of EXEC-GATES.'
+      - id: WI-0041-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0041-10000000#test-case/WI-0041-10000000_TC-SCOPE-AND-GATES
+        target: The WI-0041 context branch
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test'
+        status: passed
+        result: 'After the final edit of code, tests and documentation, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0 (node_modules is an untracked symbolic link to the main checkout, never staged); `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 405 tests, 405 pass, 0 fail (.claude/.scratch/WI-0041/implementer-final-suite.txt), tests/evaluation-sets.test.ts included; on master the suite has 399 tests, and the 6 added are the marked tests of tests/evaluator-requests.test.ts. Scope commands run on the working tree before the commit (.claude/.scratch/WI-0041/implementer-scope-names.txt): `git diff master --name-status` lists README.md, SKILL.md, schemas/eval-case/v2/eval-case.schema.json (A), src/eval.ts, src/request.ts, src/run-record.ts and tests/evaluator-requests.test.ts (A) besides the task records under .docs/work-items/WI-0041/; the diff of requests/, schemas/eval-case/v1/, schemas/run-record/, schemas/signal/, schemas/request-variants/, schemas/variant/, schemas/request/, schemas/response/, src/index.ts, tests/library-api.test.ts and the provider modules is empty (0 bytes); the only test file added is tests/evaluator-requests.test.ts and no existing test file changed.'
+    limitations:
+    - 'The evaluator runs with its default variant passed by name (the variants file default), not with no variant choice: a no-choice call lets a split or fixed policy select another variant than the one whose output schema was checked (the problem of WI-0040 FIND-004 for the evaluated request). The default is the same variant the requirement calls the evaluator''s default.'
+    - 'The evaluator of every case of the request is checked, also of a case a --case selection does not choose, like the case files are validated: an invalid evaluator is a harness error whatever --case names.'
+    - A from case mapping whose parameter the case does not hold is left out of the evaluator's parameters instead of being a harness error, because the requirements list no such error; the evaluator request then rejects the call (parameters schema) and no score is recorded.
+    - The eval-case/v2 schema is compiled in src/eval.ts and not in src/schema.ts, which this task does not own, so evalCaseProblems of src/schema.ts still describes eval-case/v1 only.
+    - A rejected evaluator call, content that is not a JSON object with a numeric score, and a case run with null content record no eval.score and are not reported; the table does not show them.
+    - All evidence is local and provider-free (the fake claude CLI, temporary request directories and run stores); no real LLM judge was run.
