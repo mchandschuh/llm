@@ -1,0 +1,34 @@
+{
+  "workItemId": "WI-0039",
+  "round": 1,
+  "commit": "8ea312d80d6c4189df9f5afcba6b3b3f98c18d80",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0039-10000000_TC-PROMOTE (WI-0039_REQ_004_AC_001, request-variants/v1 half)",
+      "problem": "The fixture FIX-POLICY-BUNDLES and the step of TC-POLICY-SELECTION define `report-v1` as a request-variants/v1 file with `default` `alt` (strategy line 432 and line 606: `report-v1` (request-variants/v1, `default` `alt`)). TC-PROMOTE step 3 runs `llm variant promote report-v1 alt` and says the bundle's `default` 'is another variant' (line 511), which contradicts the fixture. With `default` already `alt`, the promotion to `alt` is a no-op, so an implementation that never rewrites a v1 file, or that rewrites it without setting `default`, passes the pass criteria (`default` `alt`, schema v1, no `policy`, `variants` deep-equal). Criterion WI-0039_REQ_004_AC_001 ('sets `default` to `alt`') therefore could pass while violated, and the case cannot be written as specified because the bundle cannot both select `alt` without a choice (TC-POLICY-SELECTION) and have another default (TC-PROMOTE).",
+      "fix": "Add a separate fixture bundle to FIX-POLICY-BUNDLES, for example `report-v1-promote` (request-variants/v1, `default` `base`, variants `base` and `alt`), and make TC-PROMOTE step 3 run `llm variant promote report-v1-promote alt`. Make the pass criteria assert that `default` was `base` before and is `alt` after, and, for the v1 run, that the printed `before` is `base` and `after` is `alt` with the dry-run digests of those variants. Leave `report-v1` as it is for TC-POLICY-SELECTION and TC-RECORD-SELECTION."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "Code of WI-0033 (src/run-store.ts, src/run-record.ts, RunStoreFactory, the LLM_RUN_STORE_ROOT variables) and WI-0038 (src/request-variants.ts, tests/request-variants.test.ts, variant/v2, the requests/README.md variants section) does not exist on master yet; the plan marks them as added by those work items and I checked their names against the WI-0033 and WI-0038 work-item.json requirements only.",
+    "The distribution bounds (8800..9200 for 90/10, within 0.02 for 1/1/2 over seeds 0 to 9999) depend on the hash or generator the implementer chooses; I judged them satisfiable by any reasonable seeded generator but did not run one.",
+    "The name and signature of the selection function in src/variant-selection.ts are not fixed by the plan; the implementer who writes the test also writes the function, so I raised no finding."
+  ]
+}

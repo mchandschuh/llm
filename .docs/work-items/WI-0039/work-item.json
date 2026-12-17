@@ -1,0 +1,291 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0039",
+  "status": "planned",
+  "title": "Variant selection policies and promotion",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Let a variants file declare a selection policy and let a request promote a variant, keeping every variant's identity. A new variants-file schema, request-variants/v2, adds `policy`: `fixed` (the default variant) or `split` (integer weights per variant). The policy selects the variant when the caller names none, through a seedable, deterministic function tested for distribution and edge weights, and an explicit `--variant` or `CompleteRequestOptions.variant` always wins. The run record of a bundle with a variants file becomes a run-record/v2 document that notes the selection (`explicit`, `fixed`, `split`), and the jsonl store accepts both record versions. `llm variant promote <request-name> <variant>` makes a variant the default, resets a split policy to fixed and prints the before and after variant digests as a variant-promotion/v1 document, without touching the run store. README.md, SKILL.md, requests/README.md and `llm --help` describe it.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0039-variant-policies",
+      "created": false,
+      "rationale": "Isolates the request-variants/v2 policy, the selection function, the run-record/v2 selection, the jsonl store change, the promote command, the documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Evolve\": selection policies (fixed, champion/challenger split, explicit choice per call) and promotion,\nkeeping every earlier variant's identity so history stays comparable.\n\n- The variants file declares a policy: `fixed` (the default variant) or `split` (weights per variant, e.g. champion\n  90 / challenger 10). Selection is deterministic plain code: seedable, and tested for distribution and edge\n  weights. An explicit `--variant` always wins.\n- The run record notes how the variant was chosen (`explicit`, `fixed`, `split`).\n- `llm variant promote <request> <variant>` rewrites the variants file so that variant becomes the default (and\n  the split policy, if any, is reset to fixed), printing the before/after digests. Earlier records keep their\n  digests; nothing in the run store changes.\n\nDepends on: WI-0038 (adds policy and promotion to its variants file).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "70e5e05ef02a326255bd5be262a59c928bab5abe43e04dab0f47e8028f2535ef"
+  },
+  "dependsOn": [
+    "WI-0038",
+    "WI-0033",
+    "WI-0032"
+  ],
+  "scope": [
+    {
+      "name": "variants-file-policy",
+      "description": "The new schema schemas/request-variants/v2/request-variants.schema.json with `policy`, loading request-variants/v1 and v2 files, and the configuration_error of a split policy that cannot select.",
+      "reason": "Request, bullet 1."
+    },
+    {
+      "name": "policy-selection",
+      "description": "The selection function of the new module src/variant-selection.ts and its use wherever WI-0038 chooses the variant: completeRequest, `llm req` and its `--dry-run`.",
+      "reason": "Request, bullet 1."
+    },
+    {
+      "name": "run-record-selection",
+      "description": "The new schema schemas/run-record/v2/run-record.schema.json with `variant.selection`, the run-record/v2 record of a bundle with a variants file, and the jsonl store validating run-record/v1 and run-record/v2 records.",
+      "reason": "Request, bullet 2."
+    },
+    {
+      "name": "variant-promotion",
+      "description": "`llm variant promote <request-name> <variant>`, the rewrite of the variants file and the new schema schemas/variant-promotion/v1/variant-promotion.schema.json of its output.",
+      "reason": "Request, bullet 3."
+    },
+    {
+      "name": "documentation",
+      "description": "README.md, SKILL.md, the variants passages of requests/README.md and the usage line of `llm --help`.",
+      "reason": "Request constraint on documentation."
+    },
+    {
+      "name": "tests",
+      "description": "Marked tests in the new file tests/variant-policies.test.ts, the re-pins this plan names, and one recorded operational run of the gates.",
+      "reason": "The repository adds one test file per work item."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "later-and-unrequested-features",
+      "description": "Do not add evaluation sets, `llm runs` filtering or display of the selection, budgets, data policies, export, a seed option of `llm req` or `CompleteRequestOptions`, any other `llm variant` subcommand or help, a library function for promotion, or a migration or rewrite of stored run records.",
+      "reason": "The request asks for the policy, the selection, the recorded selection and `llm variant promote` only; \"Earlier records keep their digests; nothing in the run store changes.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Do not change request-variants/v1, run-record/v1, variant/v1, variant/v2, request/v1 or the response schemas; request-variants/v2, run-record/v2 and variant-promotion/v1 are new files. Do not add root exports: `RUN_RECORD_SCHEMA` stays the run-record/v1 identifier, and the v2 identifiers and the selection function stay internal.",
+      "reason": "Constraint: \"a changed shape is a new schema version\". The root export list is pinned by tests/library-api.test.ts (WI-0051), and the request asks for no new export.",
+      "forbiddenFileWrites": [
+        "schemas/request-variants/v1/",
+        "schemas/run-record/v1/",
+        "schemas/variant/",
+        "schemas/request/",
+        "schemas/response/",
+        "src/index.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "completion-providers-and-other-commands",
+      "description": "Do not change `complete`, the providers, provider selection or the OpenRouter projection, `llm summarize`, the `llm req` usage lines, the request listing or the per-request help.",
+      "reason": "The request names the variants file, selection, the run record and `llm variant promote` only. Constraint: \"No new providers.\" The `llm req` usage and per-request help are pinned by WI-0028 and WI-0038 tests.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/provider-defaults.ts",
+        "src/cli/summarize-command.ts",
+        "src/cli/request-help.ts",
+        "tests/request-help.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-records",
+      "description": "requests/README.md changes only in the variant passages WI-0039_REQ_005 names; requests/decisions.md and the bundled request assets do not change. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The owner-committed request requires README.md, SKILL.md and requests/README.md to describe behavior as implemented and to be updated in the same item when user-visible behavior changes, which confirms exactly the variant passages named in WI-0039_REQ_005 and nothing beyond them, as for WI-0031, WI-0032, WI-0033 and WI-0038.",
+      "reason": "requests/README.md, \"Authority and operator edit gate\", and requests/decisions.md D12; the policy, the selection and promotion are user-visible behavior of the request bundle contract.",
+      "forbiddenFileWrites": [
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real `claude` CLI or call a provider or the network, and never read or write configuration or run records in the user's HOME; they use injected providers and stores, tests/fixtures/fake-claude.mjs under the guard of tests/support/claude-guard.ts, and temporary directories.",
+      "reason": "Request constraint: \"`npm test` never starts the real `claude` CLI or calls a provider\".",
+      "forbiddenFileWrites": [
+        "tests/support/claude-guard.ts",
+        "tests/live/",
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0039_REQ_001",
+        "name": "variants-file-policy",
+        "description": "A variants file may declare a selection policy. The new schema schemas/request-variants/v2/request-variants.schema.json (`$id` `https://schemas.handschuh.dev/llm/request-variants/v2`) is request-variants/v1 (WI-0038) with `schema` the v2 identifier and the required member `policy`, a closed object that is either `{ \"type\": \"fixed\" }` or `{ \"type\": \"split\", \"weights\": { <variant name>: <weight> } }`, where `weights` has at least one member and every weight is a non-negative integer. A variants file is validated against the version its `schema` names; a request-variants/v1 file stays valid and selects as the `fixed` policy does. A `split` policy whose `weights` name a variant the file does not declare, or whose weights sum to 0, fails the request with a configuration_error (an LlmFailure of code `CONFIGURATION_INVALID`) before any provider call, as WI-0038 fails a variants file that is not valid.",
+        "reason": "Request, bullet 1: \"The variants file declares a policy: `fixed` (the default variant) or `split` (weights per variant, e.g. champion 90 / challenger 10).\" request-variants/v1 is closed, so the policy is a new schema version, by the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\"",
+        "amends": [
+          {
+            "ref": "WI-0038_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0038_REQ_001 defines the variants file as a request-variants/v1 document. A variants file may now also be a request-variants/v2 document, request-variants/v1 with the required `policy`; a v1 file stays valid, and every other rule of the file and its variants is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_001_AC_001",
+            "description": "schemas/request-variants/v2/request-variants.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/request-variants/v2`, requires `policy` besides the members request-variants/v1 requires and allows no other member at the file and the `policy` level; its `examples`, among them a `fixed` file and a `split` file with weights 90 and 10, validate, and its `x-negativeExamples`, among them a file without `policy`, a `split` policy without `weights`, a negative weight, a weight that is not an integer, a `fixed` policy with `weights`, a `policy.type` other than `fixed` and `split` and a file whose `schema` is the request-variants/v1 identifier, fail."
+          },
+          {
+            "id": "WI-0039_REQ_001_AC_002",
+            "description": "A request-variants/v2 file whose `split` weights name a variant the file does not declare, one whose weights are all 0, and one without `policy` each make `completeRequest` reject with an LlmFailure of code `CONFIGURATION_INVALID` and `llm req <name>` exit 1 with a `configuration_error` JSON error on stderr and nothing on stdout, and the provider's `complete` is called zero times."
+          }
+        ]
+      },
+      {
+        "id": "WI-0039_REQ_002",
+        "name": "policy-selection",
+        "description": "Without an explicit choice the policy selects the variant: `fixed` selects `default`; `split` selects one of the variants its `weights` name, each with a probability proportional to its weight, so a variant of weight 0, or one `weights` does not name, is never selected by the policy. An explicit choice (`llm req <name> --variant <variant>`, `CompleteRequestOptions.variant`) always wins over the policy, for a variant of weight 0 too. The selection is plain code in the new module src/variant-selection.ts: a function of the file's policy, its `default`, the explicit choice and an integer seed that returns the same variant for the same arguments. A call that selects by `split` (`completeRequest`, `llm req` and its `--dry-run`) draws a new random seed. The selection applies wherever WI-0038 chooses the variant, so the run and the dry-run use the variant it returns.",
+        "reason": "Request, bullet 1: \"Selection is deterministic plain code: seedable, and tested for distribution and edge weights. An explicit `--variant` always wins.\" and \"`fixed` (the default variant) or `split` (weights per variant, e.g. champion 90 / challenger 10)\".",
+        "amends": [
+          {
+            "ref": "WI-0038_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0038_REQ_002 uses the bundle's `default` variant without a choice. Without a choice the file's policy now selects the variant: `default` for `fixed` and for every request-variants/v1 file, a weighted draw for `split`. The explicit choice, the unknown-name configuration_error and the usage error are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_002_AC_001",
+            "description": "For a `split` policy with weights `champion` 90 and `challenger` 10, the selection function returns the same variant for the same seed in two calls and, over the seeds 0 to 9999, returns `champion` at least 8800 and at most 9200 times and `challenger` the other times; for weights `a` 1, `b` 1 and `c` 2 over the same seeds the shares of `a`, `b` and `c` each lie within 0.02 of 0.25, 0.25 and 0.5; for weights `a` 0 and `b` 5 it returns `b` for every seed, and a declared variant that `weights` does not name is never returned; for a `fixed` policy it returns `default` for every seed; and with an explicit choice it returns that variant for every seed, also under a `split` policy that gives it weight 0."
+          },
+          {
+            "id": "WI-0039_REQ_002_AC_002",
+            "description": "For a bundle whose request-variants/v2 file declares `base` and `alt` with `default` `base` and the `split` weights `base` 0 and `alt` 100, `completeRequest` without `variant` asks the provider with alt's model and `llm req <name> --dry-run` without `--variant` prints `name` `alt`, while `completeRequest` with variant `base` and `llm req <name> --dry-run --variant base` resolve `base`; for a request-variants/v2 file with the policy `fixed` and `default` `alt`, and for a request-variants/v1 file with `default` `alt`, `completeRequest` without `variant` and `llm req <name> --dry-run` without `--variant` resolve `alt`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0039_REQ_003",
+        "name": "run-record-selection",
+        "description": "The run record notes how the variant was chosen. The new schema schemas/run-record/v2/run-record.schema.json (`$id` `https://schemas.handschuh.dev/llm/run-record/v2`) is run-record/v1 (WI-0033) with `schema` the v2 identifier and the optional member `selection` of `variant`, one of `explicit`, `fixed` and `split`, which `variant` holds exactly when it holds `name`. A record that `completeRequest`, and so `llm req`, appends whose `variant` holds the name of the chosen variant (WI-0038_REQ_004) is a run-record/v2 document whose `variant` is `{ digest, name, selection }`: `selection` is `explicit` when the caller chose the variant, and otherwise the `type` of the policy that selected it (`fixed` for a request-variants/v1 file). Every other record, the records of calls that fail before a variant is chosen included, stays a run-record/v1 document as before. The exported type `RunRecord` describes both versions. The `jsonl` store validates each record it appends, reads or iterates against the version its `schema` names, run-record/v1 or run-record/v2, with the rules of WI-0033_REQ_003 for each.",
+        "reason": "Request, bullet 2: \"The run record notes how the variant was chosen (`explicit`, `fixed`, `split`).\" run-record/v1 and its `variant` are closed, so the new member is a new schema version, by the constraint \"a changed shape is a new schema version\".",
+        "amends": [
+          {
+            "ref": "WI-0038_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0038_REQ_004 records `variant` `{ digest, name }` in a run-record/v1 document for a bundle with a variants file. Such a record is now a run-record/v2 document whose `variant` also holds `selection`; its digest and name are unchanged, and a bundle without a variants file is still recorded as run-record/v1 without `name`."
+          },
+          {
+            "ref": "WI-0033_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_001 defines run-record/v1 and exports `RUN_RECORD_SCHEMA` and the record type `RunRecord`. run-record/v1 and `RUN_RECORD_SCHEMA` (its identifier) are unchanged, and the new run-record/v2 adds `variant.selection`; the exported type `RunRecord` now describes a run-record/v1 or run-record/v2 record, under the same name."
+          },
+          {
+            "ref": "WI-0033_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_003 has the `jsonl` store validate records against run-record/v1. It now validates each record against the version its `schema` names, run-record/v1 or run-record/v2, so the records of bundles with a variants file are appended, read and iterated; every other rule of the store is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_003_AC_001",
+            "description": "schemas/run-record/v2/run-record.schema.json compiles with Ajv 2020 and ajv-formats, has `$id` `https://schemas.handschuh.dev/llm/run-record/v2`, requires the members run-record/v1 requires and allows no other member at the record and the `variant` level than run-record/v1 and `variant.selection`; its `examples`, among them a record whose `variant` holds `digest`, `name` and `selection`, validate, and its `x-negativeExamples`, among them a `selection` other than `explicit`, `fixed` and `split`, a `variant` with `name` and without `selection`, a `variant` with `selection` and without `name`, a member run-record/v1 does not define and a record whose `schema` is the run-record/v1 identifier, fail."
+          },
+          {
+            "id": "WI-0039_REQ_003_AC_002",
+            "description": "Through an injected provider and recording run store, each `completeRequest` call appends exactly one record: with variant `alt`, a record that validates against run-record/v2 whose `variant` is `{ digest: <dry-run digest of alt>, name: 'alt', selection: 'explicit' }`; without `variant`, a run-record/v2 record with `selection` `fixed` for a request-variants/v1 file and for a request-variants/v2 file with the policy `fixed`, and with `name` `alt` and `selection` `split` for the bundle of WI-0039_REQ_002_AC_002 whose weights are `base` 0 and `alt` 100; for a bundle without a variants file a record that validates against run-record/v1 whose `variant` has neither `name` nor `selection`; and with variant `missing`, a call that rejects, a record that validates against run-record/v1. `llm req <name> --variant brief` with the fake claude CLI and a temporary run-store root adds exactly one record, which validates against run-record/v2 and has `variant.name` `brief` and `variant.selection` `explicit`."
+          },
+          {
+            "id": "WI-0039_REQ_003_AC_003",
+            "description": "A `jsonl` store under a temporary root to which one run-record/v1 and one run-record/v2 record are appended returns each from `read` by its run ID, deep-equal to the appended record, and yields both from `iterate` without an invalid-line entry; appending a run-record/v2 record whose `variant.selection` is `random`, and a run-record/v1 record whose `variant` holds `selection`, each rejects and leaves every file under the root byte for byte unchanged; and a line holding a run-record/v2 record without `usage`, added to a file the store wrote, is yielded by `iterate` as an invalid-line entry that names that file and its line number."
+          }
+        ]
+      },
+      {
+        "id": "WI-0039_REQ_004",
+        "name": "variant-promotion",
+        "description": "`llm variant promote <request-name> <variant>` rewrites the variants file of the request bundle that `llm req <request-name>` loads so that `<variant>` becomes the default: `default` becomes `<variant>`, the `policy` of a request-variants/v2 file becomes `{ \"type\": \"fixed\" }`, a request-variants/v1 file stays a request-variants/v1 document, and every other member keeps its value. It prints on stdout one JSON document of the new schema schemas/variant-promotion/v1/variant-promotion.schema.json (`$id` `https://schemas.handschuh.dev/llm/variant-promotion/v1`), a closed object with `schema`, `request` (the request name), `before` and `after`, each a closed `{ name, digest }`, and exits 0: `before` is the variant `default` named before the rewrite, `after` is the promoted variant, and each `digest` is that variant's variant digest (WI-0032), the digest `llm req <request-name> --dry-run --variant <name>` prints with valid parameters. The digests are resolved without parameter values, so the command takes none and promotes a bundle whose parameters are required. The command neither reads nor writes the run store and appends no run record, so earlier records keep their digests, and a promotion changes no variant's digest. A request no configured request directory holds, a bundle without a variants file, a variants file that is not valid or whose variants cannot be resolved, and a variant the file does not declare each exit 1 with a `configuration_error` JSON error on stderr whose message names the cause (for an undeclared variant, the name and every declared variant), print nothing on stdout and leave the variants file unchanged; a missing or extra argument is a usage error (exit 2). `variant` as the first argument selects this command.",
+        "reason": "Request, bullet 3: \"`llm variant promote <request> <variant>` rewrites the variants file so that variant becomes the default (and the split policy, if any, is reset to fixed), printing the before/after digests. Earlier records keep their digests; nothing in the run store changes.\" The printed document is a new emitted shape and gets its own schema, by the constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\".",
+        "amends": [
+          {
+            "ref": "WI-0047_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0047_REQ_001, in force for WI-0010_REQ_003_AC_002 and WI-0010_REQ_005_AC_002, keeps the bare-prompt continuation for every first argument other than `agent`, `summarize` and `req`. The first argument `variant` now names the variant command, so `llm variant ...` promotes a variant (or is a usage error) instead of continuing the session with the bare prompt \"variant\" or failing with the bare-continuation error. Continuation with every other bare prompt is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_004_AC_001",
+            "description": "For a bundle with a required parameter whose request-variants/v2 file declares `champion` and `challenger` with `default` `champion` and the `split` weights `champion` 90 and `challenger` 10, and a run-store root that already holds records, `llm variant promote <name> challenger`, given no parameter, exits 0 and prints one JSON document that validates against variant-promotion/v1 with `request` `<name>`, `before` `{ name: 'champion', digest: <digest of llm req <name> --dry-run --variant champion> }` and `after` `{ name: 'challenger', digest: <digest of llm req <name> --dry-run --variant challenger> }`, both dry-runs taken before the promotion with a valid parameter value; afterwards the variants file validates against request-variants/v2 with `default` `challenger`, `policy` `{ \"type\": \"fixed\" }` and `variants` deep-equal to those before, `llm req <name> --dry-run` without `--variant` prints `name` `challenger` and the `after` digest, `llm req <name> --dry-run --variant champion` prints the `before` digest, and every file under the run-store root is byte for byte unchanged and no file is added. For a bundle whose request-variants/v1 file declares `base` and `alt` with `default` `base`, `llm variant promote <name> alt` exits 0 and prints a variant-promotion/v1 document with `before` `{ name: 'base', digest: <digest of llm req <name> --dry-run --variant base> }` and `after` `{ name: 'alt', digest: <digest of llm req <name> --dry-run --variant alt> }`, and afterwards the file keeps `schema` the request-variants/v1 identifier, has `default` `alt`, has no `policy` and keeps `variants` deep-equal."
+          },
+          {
+            "id": "WI-0039_REQ_004_AC_002",
+            "description": "`llm variant promote <name> missing` for a bundle that declares `champion` and `challenger` exits 1 with a `configuration_error` JSON error on stderr whose message contains `missing`, `champion` and `challenger`; `llm variant promote` of a bundle without a variants file, of a request no configured directory holds, and of a bundle whose variants file does not validate each exit 1 with a `configuration_error` JSON error on stderr; each of these prints nothing on stdout and leaves every variants file byte for byte unchanged; and `llm variant promote <name>` and `llm variant` each exit 2."
+          },
+          {
+            "id": "WI-0039_REQ_004_AC_003",
+            "description": "schemas/variant-promotion/v1/variant-promotion.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/variant-promotion/v1`, requires `schema`, `request`, `before` and `after`, each of `before` and `after` requiring `name` and `digest` (64 lowercase hexadecimal characters), and allows no other member at any level; its `examples` validate and its `x-negativeExamples`, among them a document without `after`, one with a member the schema does not define and one whose `before.digest` is not 64 lowercase hexadecimal characters, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0039_REQ_005",
+        "name": "documentation",
+        "description": "README.md, SKILL.md and requests/README.md describe as implemented: the `policy` of the variants file (`fixed`, `split` and its `weights`) and the schema schemas/request-variants/v2/request-variants.schema.json; that an explicit `--variant` always wins; that the run record notes how the variant was chosen in `variant.selection` (`explicit`, `fixed`, `split`) of run-record/v2 (schemas/run-record/v2/run-record.schema.json); and `llm variant promote <request-name> <variant>`, its variant-promotion/v1 document (schemas/variant-promotion/v1/variant-promotion.schema.json), that it resets a `split` policy to `fixed`, and that it leaves the run store and every variant digest unchanged. requests/README.md changes only in its section on variants and the variants-file row of its asset table, both added by WI-0038; requests/decisions.md stays unchanged. `llm --help` prints the usage line `llm variant promote <request-name> <variant>`.",
+        "reason": "Constraint: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The policy, the recorded selection and the promote command are user-visible behavior of the variants file, the run record and the CLI.",
+        "amends": [
+          {
+            "ref": "WI-0038_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0038_REQ_005 keeps every requests/README.md passage other than its variant passages unchanged and fixes the content of its section on variants. That section and the variants-file row of the asset table now also describe the policy, the recorded selection and `llm variant promote`, which the request requires; requests/decisions.md stays unchanged and the `llm req` usage lines are not changed."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_005_AC_001",
+            "description": "README.md and SKILL.md each contain `schemas/request-variants/v2/request-variants.schema.json`, `split`, `weights`, `variant.selection`, `schemas/run-record/v2/run-record.schema.json`, `llm variant promote` and `schemas/variant-promotion/v1/variant-promotion.schema.json`; and the `## ` section of requests/README.md whose heading contains `variant` contains `policy`, `fixed`, `split`, `weights`, `explicit`, `variant.selection` and `llm variant promote`."
+          },
+          {
+            "id": "WI-0039_REQ_005_AC_002",
+            "description": "`llm --help` exits 0 and prints a line whose text, after its leading spaces or `Usage: `, starts with `llm variant promote <request-name> <variant>`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0039_REQ_006",
+        "name": "existing-behavior",
+        "description": "A bundle without a variants file behaves as before, and a bundle with a request-variants/v1 file behaves as WI-0038 defines except that the record of a run with a chosen variant is the run-record/v2 document of WI-0039_REQ_003; every record whose `variant` holds no name stays run-record/v1. Apart from `variant` as the first argument, which now selects `llm variant`, the CLI keeps its behavior. request-variants/v1, run-record/v1, variant/v1, variant/v2, `variantDigest`, `RUN_RECORD_SCHEMA`, the root exports, `llm summarize`, the `llm req` usage lines and the bundled requests are unchanged, and the existing test suite passes with only the re-pins this plan names.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged; the request's constraints \"a changed shape is a new schema version\" and \"Storage is local by default\" keep the earlier contracts and stored records as they are.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0039_REQ_006_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0039/; schemas/request-variants/v1/, schemas/run-record/v1/, schemas/variant/, schemas/request/, schemas/response/, src/index.ts, tests/library-api.test.ts, src/complete.ts, the provider modules, src/cli/summarize-command.ts, src/cli/request-help.ts, tests/request-help.test.ts, requests/decisions.md and requests/summarize/ are unchanged, and `variantDigest` of src/variant.ts is unchanged; and no assertion of an existing test changes except the confirmed requests/README.md line ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts and the run-record version and the expected `variant` objects of the named-variant records in WI-0038-10000000_TC-RUN-RECORD-VARIANT-NAME of tests/request-variants.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0039/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a variants-file schema version with a selection policy, a run-record schema version used only for runs of bundles with a variants file, a new command `llm variant promote` with its output schema, and a jsonl store that also accepts the new record version. Bundles without a variants file and their records are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
