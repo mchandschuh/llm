@@ -92,7 +92,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -203,4 +203,173 @@ task:
     - Documentation (WI-0037_REQ_006). Add `--metric <name>[<op><value>]` with its operators to the `llm runs -h` text (where WI-0034 put it, src/cli/help.ts by its plan), keeping every other line. In README.md and SKILL.md replace the statements that `llm runs show` prints only the record and that the summary is run-summary/v1, and describe every point of WI-0037_REQ_006, including that values with `<`, `>` or `!` need shell quoting; add `RunMetricFilter` and `RunSummaryMetric` to the experimental tier of README.md "Library API". Do not change requests/README.md or src/cli/request-help.ts.
     - 'Existing tests (no marker, no title change). tests/library-api.test.ts: add `RunMetricFilter` and `RunSummaryMetric` to PINNED_ROOT_EXPORTS (pinned-list entries). tests/runs-command.test.ts (WI-0034, WI-0049): `llm runs show` of a run without signals still prints its record (and the child runs WI-0049 adds), so its tests are expected to pass unchanged; only where a test compares the exact bytes of that output (for example pretty-printed JSON) does each such test get the one-line bytes as its expected value (a re-pin), keeping its marker and title. WI-0037-10000000_TC-SHOW-SIGNALS proves the signal lines. tests/runs-summary.test.ts (WI-0035): wherever a test expects the run-summary/v1 identifier from RUN_SUMMARY_SCHEMA or a summarizeRuns or CLI document, or validates such a document against schemas/run-summary/v1, change only the expected values (the identifier, the schema file schemas/run-summary/v2/run-summary.schema.json and `metrics: {}` in each expected group; an assertion that the v1 file''s `$id` equals RUN_SUMMARY_SCHEMA expects the v1 identifier literally) and, where the table is compared whole, the last `metrics` column with `-`; each test keeps its marker and title. Run the whole suite before changing any other existing assertion; a further existing test that must change is not changed silently: request the wording change of WI-0037_REQ_007_AC_001 and WI-0037-10000000_TC-SCOPE-AND-GATES with `STATE amend-request`, and the path with `STATE scope-request` when it is outside ownedPaths.'
     - Record fail-before evidence for WI-0037-10000000_TC-SHOW-SIGNALS, WI-0037-10000000_TC-SELECT-METRIC and WI-0037-10000000_TC-SUMMARIZE-METRICS against master. Run the gates after the final edit and record verification.tests entries for WI-0037-10000000_TC-SCOPE-AND-GATES and for the inspection of WI-0037-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: Added the `metric` member and the exported RunMetricFilter type to src/run-filter.ts (selectRuns), the `--metric <name>[<op><value>]` option to `llm runs`, the signal lines of `llm runs show`, the per-metric `metrics` of summarizeRuns and `llm runs summary` as the new closed schema schemas/run-summary/v2/run-summary.schema.json (RunSummaryMetric exported, RUN_SUMMARY_SCHEMA names v2, v1 untouched), the configuration error for a signal that cannot be read, the `llm runs -h` text, README.md and SKILL.md, and the ten marked tests of the strategy in the new tests/run-quality.test.ts.
+      changes:
+      - id: WI-0037-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-002
+        - WI-0037-20000000_OBJ-005
+        summary: 'src/run-filter.ts: added RunMetricFilter ({ name, op?, value? }), the operator list and the `metric` member of RunFilter. selectRuns applies it with the other members and before `limit`: a run is kept when one of the signals the store''s `readSignals` resolves for it has the metric and, with `op`, satisfies `signal.value <op> value`; `readSignals` is called only with `metric` (and only for runs the other members keep), a store without it selects no run, a rejection of `readSignals` rejects selectRuns, and an inconsistent metric (name missing, op without value or the reverse, unknown op, non-finite value) is a REQUEST_INVALID failure. src/index.ts exports RunMetricFilter and RunSummaryMetric.'
+        paths:
+        - src/run-filter.ts
+        - src/index.ts
+      - id: WI-0037-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-002
+        summary: 'src/cli/arguments.ts: `--metric` is an option of `llm runs` only (RUNS_OPTIONS adds it to the filter options; `llm runs summary` keeps its own list, so `--metric` there is the unknown-option usage error). The value is read as the next argument or after `=`; the name is the longest prefix of metric characters and must match the signal/v1 metric pattern, the rest is empty or an operator (`<=`, `>=`, `!=` tried before `=`, `<`, `>`) followed by a JSON number literal; anything else, an empty value and a repeated --metric are usage errors. RUNS_USAGE names the option. src/cli/runs-command.ts maps it into the filter in filterOf.'
+        paths:
+        - src/cli/arguments.ts
+        - src/cli/runs-command.ts
+      - id: WI-0037-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-001
+        - WI-0037-20000000_OBJ-005
+        summary: 'src/cli/runs-command.ts: `llm runs show` reads the record and, only when it exists and the store has `readSignals`, the run''s signals before printing anything; it prints the record and then each signal, each as one line of JSON (the record was pretty-printed before, so it is now one line), and a rejection of `readSignals` is the SOURCE_RESOLUTION_FAILED configuration envelope with nothing on stdout, as an unreadable record line already was.'
+        paths:
+        - src/cli/runs-command.ts
+      - id: WI-0037-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-003
+        - WI-0037-20000000_OBJ-004
+        summary: 'schemas/run-summary/v2/run-summary.schema.json (new, closed, draft 2020-12): v1 with `$id` and the `schema` const changed to v2 and the required group member `metrics` (propertyNames of the signal/v1 metric pattern, closed entries requiring count >= 1, mean, min, max and runShare in (0, 1]), with examples. src/run-summary.ts: RUN_SUMMARY_SCHEMA names v2, RunSummaryMetric is added, summarizeRuns takes the optional `signals` and gives every group `metrics` (count, mean, min, max of the signals of the group''s runs and the share of the group''s runs with such a signal, names in ascending code-unit order, signals of runs outside the records ignored, `{}` without signals). src/cli/runs-summary-command.ts reads the signals of the summarized runs (after --limit) with `readSignals`, passes them on, prints v2 and adds the last table column `metrics` (`<name>:count=<n>,mean=<n>,min=<n>,max=<n>,runShare=<n>` entries joined by semicolons, `-` without metrics); a rejection of `readSignals` is the configuration envelope.'
+        paths:
+        - schemas/run-summary/v2/run-summary.schema.json
+        - src/run-summary.ts
+        - src/cli/runs-summary-command.ts
+      - id: WI-0037-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-006
+        summary: 'src/cli/help.ts: `llm runs -h` names `--metric <name>[<op><value>]` with its operators and the show output. README.md and SKILL.md: the signal lines of `llm runs show`, `--metric` with its operators, the one-signal match and `--limit` after it, the `metrics` values and the `metrics` column, run-summary/v2 with v1 kept for history, stores without `readSignals`, the signal-read configuration error, and RunMetricFilter and RunSummaryMetric in the experimental tier of README.md "Library API".'
+        paths:
+        - src/cli/help.ts
+        - README.md
+        - SKILL.md
+      - id: WI-0037-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs:
+        - WI-0037-20000000_OBJ-001
+        - WI-0037-20000000_OBJ-002
+        - WI-0037-20000000_OBJ-003
+        - WI-0037-20000000_OBJ-004
+        - WI-0037-20000000_OBJ-005
+        - WI-0037-20000000_OBJ-006
+        - WI-0037-20000000_OBJ-007
+        summary: 'Added tests/run-quality.test.ts with the ten marked tests of the executable cases, over temporary jsonl roots (temporary HOME, LLM_CONFIG unset, LLM_RUN_STORE and LLM_RUN_STORE_ROOT overridden and restored) and one test-registered store type without signal methods. Re-pinned tests/runs-summary.test.ts (expected identifier, schema file, `metrics: {}` and the `metrics` header and `-` cell, no marker or title change) and added the two new names to PINNED_ROOT_EXPORTS of tests/library-api.test.ts (pinned-list entries, no marker). Set the strategy task status to awaiting-review; no test case was added.'
+        paths:
+        - tests/run-quality.test.ts
+        - tests/runs-summary.test.ts
+        - tests/library-api.test.ts
+        - .docs/work-items/WI-0037/steps/WI-0037-10000000-test-strategy.yaml
+      testImplementations:
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SHOW-SIGNALS
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SHOW-SIGNALS llm runs show prints the record and then the run's signals, one JSON line each, in recorded order
+        traceMarker: WI-0037-10000000_TC-SHOW-SIGNALS
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SELECT-METRIC
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SELECT-METRIC selectRuns keeps the runs with a signal of the metric that satisfies the comparison, before limit
+        traceMarker: WI-0037-10000000_TC-SELECT-METRIC
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-LIST-METRIC
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-LIST-METRIC llm runs --metric lists the runs selectRuns selects with that metric
+        traceMarker: WI-0037-10000000_TC-LIST-METRIC
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-METRIC-USAGE-ERRORS
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-METRIC-USAGE-ERRORS malformed or repeated --metric values, and --metric on llm runs summary, are usage errors
+        traceMarker: WI-0037-10000000_TC-METRIC-USAGE-ERRORS
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARIZE-METRICS
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SUMMARIZE-METRICS summarizeRuns adds per-group metric count, mean, min, max and run share as run-summary/v2
+        traceMarker: WI-0037-10000000_TC-SUMMARIZE-METRICS
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-V2-SCHEMA
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SUMMARY-V2-SCHEMA run-summary/v2 is closed, matches the summarizeRuns documents and rejects malformed metric entries
+        traceMarker: WI-0037-10000000_TC-SUMMARY-V2-SCHEMA
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-CLI-METRICS
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SUMMARY-CLI-METRICS llm runs summary prints the per-metric values in json and in the table
+        traceMarker: WI-0037-10000000_TC-SUMMARY-CLI-METRICS
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-STORE-WITHOUT-SIGNALS
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-STORE-WITHOUT-SIGNALS a store without readSignals has no signals in show, the metric filter and the summary
+        traceMarker: WI-0037-10000000_TC-STORE-WITHOUT-SIGNALS
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-SIGNAL-READ-FAILURE
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-SIGNAL-READ-FAILURE a signal line that cannot be read is a configuration error of each command, and llm runs without --metric is unaffected
+        traceMarker: WI-0037-10000000_TC-SIGNAL-READ-FAILURE
+      - testCaseRef: WI-0037-10000000#test-case/WI-0037-10000000_TC-HELP
+        path: tests/run-quality.test.ts
+        selector: WI-0037-10000000_TC-HELP llm runs -h documents --metric with its form and operators
+        traceMarker: WI-0037-10000000_TC-HELP
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0037-20000000_OBJ-001
+      - WI-0037-20000000_OBJ-002
+      - WI-0037-20000000_OBJ-003
+      - WI-0037-20000000_OBJ-004
+      - WI-0037-20000000_OBJ-005
+      - WI-0037-20000000_OBJ-006
+      - WI-0037-20000000_OBJ-007
+      tests:
+      - id: WI-0037-20000000_EXEC-RED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/run-quality.test.ts (before the production change)
+        status: passed
+        testCaseRefs:
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SHOW-SIGNALS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SELECT-METRIC
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-LIST-METRIC
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-METRIC-USAGE-ERRORS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARIZE-METRICS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-V2-SCHEMA
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-CLI-METRICS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-STORE-WITHOUT-SIGNALS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SIGNAL-READ-FAILURE
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-HELP
+        result: 'Fail-without-change proof: tests/run-quality.test.ts run against the unchanged source (output .claude/.scratch/WI-0037/implementer-failbefore.txt): 10 tests, 9 failed, 1 passed. TC-SHOW-SIGNALS failed (the record was pretty-printed over several lines and no signal line was printed), TC-SELECT-METRIC (selectRuns ignored `metric` and selected every run), TC-LIST-METRIC (`--metric` was an unknown option, exit 2), TC-SUMMARIZE-METRICS (summarizeRuns returned the v1 identifier and groups without `metrics`), TC-SUMMARY-V2-SCHEMA and TC-SUMMARY-CLI-METRICS (schemas/run-summary/v2/run-summary.schema.json does not exist, ENOENT), TC-STORE-WITHOUT-SIGNALS (`runs show` printed the record over several lines, and `--metric` was a usage error), TC-SIGNAL-READ-FAILURE (`runs show` printed the record and exited 0 instead of the envelope) and TC-HELP (the help does not name --metric). TC-METRIC-USAGE-ERRORS passed either way: `--metric` was an unknown option of both commands, so every argument list of the case already was an exit-2 REQUEST_INVALID usage error with empty stdout and no store root created; the case keeps its value after the change because `--metric` is now a known option whose malformed values, repeats and use on `llm runs summary` must stay usage errors, and the valid forms are proven by TC-LIST-METRIC.'
+      - id: WI-0037-20000000_EXEC-FOCUSED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --test tests/run-quality.test.ts
+        status: passed
+        testCaseRefs:
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SHOW-SIGNALS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SELECT-METRIC
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-LIST-METRIC
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-METRIC-USAGE-ERRORS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARIZE-METRICS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-V2-SCHEMA
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SUMMARY-CLI-METRICS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-STORE-WITHOUT-SIGNALS
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SIGNAL-READ-FAILURE
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-HELP
+        result: 'After the change: tests 10, pass 10, fail 0. The full suite (EXEC-GATES) also passes, including the existing WI-0034 and WI-0035 tests.'
+      - id: WI-0037-20000000_EXEC-DOCUMENTATION
+        type: inspection
+        command: Read README.md and SKILL.md on the context branch after the final edit and check each point; run tests/library-api.test.ts (part of npm test).
+        status: passed
+        testCaseRefs:
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-DOCUMENTATION
+        result: 'Both documents were read after the last edit; sentences are quoted with line wraps joined. (1) llm runs show prints the record and then the signals: README.md "`llm runs show <run-id>` prints the record with that run ID as one line of JSON and then each signal recorded for the run, one signal/v1 document per line, in the order they were recorded (a run without signals prints its record alone; the stored documents are printed, so every line names its own `schema`)."; SKILL.md "`llm runs show <run-id>` prints the record as one line of JSON and then each signal recorded for the run (signal/v1 documents, one JSON line each, in the order they were recorded); a run without signals prints its record alone, as does a store without `readSignals`." (2) --metric, its six operators, the one-signal match and --limit: README.md "`<op>` is one of `=`, `!=`, `<`, `<=`, `>` and `>=`, and `<value>` is a JSON number" and "A run matches when one of its signals of the metric satisfies the comparison, whichever of them was recorded first or last" and "`--limit` applies after `--metric` and the other options, to the runs they leave."; SKILL.md "`<op>` is one of `=`, `!=`, `<`, `<=`, `>` and `>=`, and `<value>` is a JSON number" and "A run matches when one of its signals of the metric satisfies the comparison, and `--limit` applies after `--metric`, to the runs it leaves." (3) the summary metrics, the table column, the v2 schema and v1 kept for history: README.md "`metrics`: one entry for each metric of which a signal was recorded for a run of the group, keyed by the metric name in ascending code-unit order, each `{ count, mean, min, max, runShare }`: `count` is the number of those signals (a run can have several), `mean`, `min` and `max` the arithmetic mean, the smallest and the largest of their values, and `runShare` the number of runs of the group with at least one such signal divided by the `runs` of the group.", "`--format=json` prints the run-summary/v2 document (`schema`, `by` and `groups`; its closed schema is `schemas/run-summary/v2/run-summary.schema.json`, and `schemas/run-summary/v1/run-summary.schema.json`, the version without `metrics`, stays in the repository for history and is no longer emitted)" and the header list ending "`P99_MS`, `metrics`" with "`metrics` holds, for each entry of the group''s `metrics` in the order of the document, `<name>:count=<n>,mean=<n>,min=<n>,max=<n>,runShare=<n>`, the entries separated by semicolons (`-` for a group without metrics)."; SKILL.md "`--format=json` prints the run-summary/v2 document (`schemas/run-summary/v2/run-summary.schema.json`; run-summary/v1, without `metrics`, stays in `schemas/run-summary/v1/` for history and is no longer emitted); `--format=table` (default) prints a header line (the last column is `metrics`)" after the same `metrics` description. (4) a store without readSignals: README.md "A store that does not implement `readSignals` has no signals, so `--metric` keeps no run." and "a store without `readSignals` has no signals, so every group has `metrics: {}`."; SKILL.md "A store that does not implement `readSignals` has no signals, so `--metric` keeps no run." and "a store without it has no signals." (5) the signal-read configuration error: README.md "when a signal of the run that `show` or `--metric` reads cannot be read (a line of the signal file that holds the run''s ID and is not a valid signal: the same envelope, a message that names the file and the line, nothing on stdout, not even the record)" and for the summary "or when a signal of a summarized run cannot be read (the envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, a message that names the file and the line, and nothing on stdout)"; SKILL.md the same two statements. (6) the experimental tier: README.md "Library API" Experimental exports "- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunMetricFilter`, `RunSelection`" and "- Run summaries: ... `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`, `RunSummaryMetric`"; SKILL.md''s library list names `RunMetricFilter` and `RunSummaryMetric`. No statement that `llm runs show` prints only the record or that the summary is run-summary/v1 is left (grep for `run-summary/v1` finds only the sentences that say v1 stays for history). tests/library-api.test.ts (WI-0051-10000000_TC-LIBRARY-API-DOCS) asserts that the names listed in the experimental subsection of README.md "Library API" equal PINNED_ROOT_EXPORTS; it passes in the full suite (355 of 355) with the two names pinned and listed. Statements were checked against the code and the tests: the table cell format is that of src/cli/runs-summary-command.ts and tests/run-quality.test.ts.'
+      - id: WI-0037-20000000_EXEC-GATES
+        type: cli-audit
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-only <merge base>; git diff <merge base> -- requests/ src/types.ts src/cli/request-help.ts tests/request-help.test.ts; git diff --name-status <merge base> -- schemas/; git diff <merge base> -- tests/'
+        status: passed
+        testCaseRefs:
+        - WI-0037-10000000#test-case/WI-0037-10000000_TC-SCOPE-AND-GATES
+        result: 'After the final source, test and documentation edit, each through STATE gate-run: `[ -L node_modules ] || npm ci` exit 0 (node_modules is a symbolic link to the main checkout''s, which is untracked and not staged); `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 (tests 355, pass 355, fail 0; output .claude/.scratch/WI-0037/implementer-suite-3.txt). Against the merge base with master (f4c9c51): the changed paths are README.md, SKILL.md, schemas/run-summary/v2/run-summary.schema.json (added), src/cli/arguments.ts, src/cli/help.ts, src/cli/runs-command.ts, src/cli/runs-summary-command.ts, src/index.ts, src/run-filter.ts, src/run-summary.ts, tests/library-api.test.ts, tests/run-quality.test.ts (added) and tests/runs-summary.test.ts, all ownedPaths, plus the two task records under .docs/work-items/WI-0037/; no path of requests/, src/types.ts, src/cli/request-help.ts or tests/request-help.test.ts changes; the only schema change is the added schemas/run-summary/v2/run-summary.schema.json (schemas/run-summary/v1/ is untouched). The test diff removes no test or marker; its changes to existing assertions are the two pinned export entries (RunMetricFilter, RunSummaryMetric) of tests/library-api.test.ts and, in tests/runs-summary.test.ts, the expected identifier (RUN_SUMMARY_ID now v2), the schema file loaded (schemas/run-summary/v2/run-summary.schema.json), `metrics: {}` in the expected group and the `metrics` header and `-` cell of the table. tests/runs-command.test.ts needed no change: its `llm runs show` tests parse the printed JSON and pass unchanged. STATE validate --work-item WI-0037 and sdlc hook precommit testCase report no findings.'
+    limitations:
+    - The two cases without a marker are proven by inspection (WI-0037-10000000_TC-DOCUMENTATION) and by the recorded gate run (WI-0037-10000000_TC-SCOPE-AND-GATES).
+    - WI-0049 (child runs) has not landed on master, so `llm runs show` prints the signals right after the record; when it lands, its child-run lines go between the record and the signals (WI-0037_REQ_001).
+    - The metrics cell format of the table (`<name>:count=<n>,mean=<n>,min=<n>,max=<n>,runShare=<n>`, entries joined by semicolons) is the implementer's choice where WI-0037_REQ_004 says only the metric name followed by the five numbers.
+    - selectRuns rejects an inconsistent `metric` (no name, an operator without a value or the reverse, an unknown operator, a non-finite value) with REQUEST_INVALID, enforcing the rule of WI-0037_REQ_002 that `op` and `value` are given together; the strategy has no case for this check, so no test proves it.
+    - The name of the re-pinned WI-0035 schema test still says run-summary/v1 (a re-pin renames nothing); it now loads and checks the v2 schema file.
+    - All evidence is local and provider-free, over jsonl stores in temporary roots and one test-registered store type.

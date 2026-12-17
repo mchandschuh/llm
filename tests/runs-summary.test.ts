@@ -15,7 +15,7 @@ import { RunStoreFactory, type RunStore } from '../src/run-store.js';
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RUN_RECORD_ID = 'https://schemas.handschuh.dev/llm/run-record/v1';
-const RUN_SUMMARY_ID = 'https://schemas.handschuh.dev/llm/run-summary/v1';
+const RUN_SUMMARY_ID = 'https://schemas.handschuh.dev/llm/run-summary/v2';
 const DIGEST_1 = '1'.repeat(64);
 const DIGEST_2 = '2'.repeat(64);
 const DIGEST_3 = '3'.repeat(64);
@@ -142,7 +142,7 @@ async function appendRaw(root: string, day: string, rawLines: readonly string[])
 
 /** FIX-RUN-SUMMARY-SCHEMA */
 async function loadSchema(): Promise<Record<string, unknown>> {
-  return JSON.parse(await readFile(join(repositoryRoot, 'schemas/run-summary/v1/run-summary.schema.json'), 'utf8')) as Record<string, unknown>;
+  return JSON.parse(await readFile(join(repositoryRoot, 'schemas/run-summary/v2/run-summary.schema.json'), 'utf8')) as Record<string, unknown>;
 }
 
 async function compileSchema(): Promise<(value: unknown) => boolean> {
@@ -217,6 +217,7 @@ test('WI-0035-10000000_TC-SUMMARIZE-METRICS summarizeRuns computes counts, failu
     },
     cost: { sums: { USD: 0.75, EUR: 0.5 }, unknownRuns: 2 },
     latencyMs: { p50: 30, p90: 50, p99: 50 },
+    metrics: {},
   });
 });
 
@@ -286,7 +287,7 @@ test('WI-0035-10000000_TC-SCHEMA run-summary/v1 is closed, its examples and ever
 });
 
 /** The header of the table: one name for each column, and the values of one group in the same order. */
-const TABLE_HEADER = ['KEY', 'RUNS', 'FAILURES', 'FAILURE_RATE', 'INPUT_SUM', 'INPUT_MEAN', 'OUTPUT_SUM', 'OUTPUT_MEAN', 'CACHE_READ_SUM', 'CACHE_READ_MEAN', 'CACHE_WRITE_SUM', 'CACHE_WRITE_MEAN', 'COST', 'UNKNOWN_COST_RUNS', 'P50_MS', 'P90_MS', 'P99_MS'];
+const TABLE_HEADER = ['KEY', 'RUNS', 'FAILURES', 'FAILURE_RATE', 'INPUT_SUM', 'INPUT_MEAN', 'OUTPUT_SUM', 'OUTPUT_MEAN', 'CACHE_READ_SUM', 'CACHE_READ_MEAN', 'CACHE_WRITE_SUM', 'CACHE_WRITE_MEAN', 'COST', 'UNKNOWN_COST_RUNS', 'P50_MS', 'P90_MS', 'P99_MS', 'metrics'];
 
 function expectedRow(group: Record_): string[] {
   const cell = (value: unknown): string => (value === null || value === undefined ? '-' : String(value));
@@ -294,7 +295,7 @@ function expectedRow(group: Record_): string[] {
   return [
     cell(group.key), cell(group.runs), cell(group.failures), cell(group.failureRate),
     ...(['input', 'output', 'cacheRead', 'cacheWrite'] as const).flatMap((kind) => [cell(group.tokens[kind].sum), cell(group.tokens[kind].mean)]),
-    cost, cell(group.cost.unknownRuns), cell(group.latencyMs.p50), cell(group.latencyMs.p90), cell(group.latencyMs.p99),
+    cost, cell(group.cost.unknownRuns), cell(group.latencyMs.p50), cell(group.latencyMs.p90), cell(group.latencyMs.p99), '-',
   ];
 }
 
