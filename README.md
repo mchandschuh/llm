@@ -64,10 +64,15 @@ llm <prompt> [--format=full|raw]  # continue the active LLM_CHAT_ID session
 ```
 
 Successful completions use `raw` by default. `--format=raw` prints exactly the
-model's completion text; `--format=full` prints the versioned response envelope
-with status, output, counters, and errors. Both formats print
+model's completion text; `--format=full` prints the versioned response/v2
+envelope (`schemas/response/v2/response.schema.json`) with status, output,
+counters, errors, and the run fields: `runId`, `provider`, `model`, `startedAt`,
+`durationMs`, `usage` (input, output, cache-read, and cache-write tokens summed
+over every provider call of the run), and `cost` (only what the provider
+reports, `reported` or `unknown`; there is no price table). Both formats print
 errors as JSON, so error output is always deserializable. The legacy `--json`
-selector is not supported.
+selector is not supported. response/v1 stays in `schemas/response/v1/` for
+history; nothing emits it any more.
 
 `-p/--prompt` performs exactly one completion. It never reads, writes, resumes,
 or depends on chat-session state or `LLM_CHAT_ID`, so it can be interspersed
@@ -249,6 +254,11 @@ const result = await completeRequest({
 });
 console.log(result.content);
 ```
+
+`completeRequest` returns the provider result (`content`, `toolCalls`, `decision`)
+together with the run fields of the call: a new `runId`, `provider`, `model`,
+`startedAt`, `durationMs`, `usage`, and `cost`, as in a response/v2 envelope. A
+call that fails still rejects with its error and returns no run fields.
 
 [`requests/README.md`](requests/README.md) is the authoritative contract for
 request bundles, parameters, placeholder substitution, and file bindings.

@@ -5,6 +5,11 @@
 // when that variable is set. Replies come from the JSON array file named by
 // FAKE_CLAUDE_RESPONSES, one entry per invocation in order:
 //   { "stdout": "<text>" | <json value>, "stderr": "<text>", "exitCode": 0, "delayMs": 0 }
+// A stdout object may carry the reporting fields of the real CLI's JSON result
+// envelope, which the claude provider reads: `usage` (`input_tokens`,
+// `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`),
+// `total_cost_usd` and `modelUsage` (an object keyed by model name). Tests set
+// them in the configured stdout; the fake does not add them.
 // Without configured responses the fake refuses: tests must never reach a
 // real or default claude invocation by accident.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';

@@ -517,13 +517,15 @@ interface CompleteRequestOptions {
   files?: readonly ReferenceFile[]; // explicit additional files
 }
 
-completeRequest(options: CompleteRequestOptions): Promise<ProviderCompletionResponse>
+completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult>
 ```
 
 The function resolves `requestName` beneath the configured requests directory,
 loads assets, applies the processing order, materializes schema-declared files,
 merges explicit `files`, constructs a `ProviderCompletionRequest`, invokes
-`provider.complete`, and returns that provider result. `files` are explicit
+`provider.complete`, and returns that provider result together with the run fields
+of the call (`runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage` and
+`cost`, as in the `llm/response/v2` schema). `files` are explicit
 additional files resolved from application current working directory and are not
 repository-contained. The CLI resolves the request directory and schema first,
 parses dynamic parameters, then invokes

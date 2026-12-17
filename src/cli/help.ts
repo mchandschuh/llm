@@ -37,9 +37,10 @@ export function printHelp(): number {
   console.log('  "toolOptions": { "tools": [], "autoInvoke": false, "maxRounds": 3, "maxCalls": 128 }');
   console.log('}');
   console.log(`\nTool-capable responses use ${responseSchemaPath} with tool counters and results.`);
+  console.log('Every response also carries the run fields: runId, provider, model, startedAt, durationMs, usage (token counts summed over every provider call) and cost (provider-reported or unknown).');
   console.log(`\nSuccessful raw-text response (${responseSchemaPath}):`);
   console.log('{');
-  console.log('  "schema": "https://schemas.handschuh.dev/llm/response/v1",');
+  console.log('  "schema": "https://schemas.handschuh.dev/llm/response/v2",');
   console.log('  "status": "success",');
   console.log('  "output": {');
   console.log('    "$type": "string",');
@@ -48,7 +49,14 @@ export function printHelp(): number {
   console.log('  },');
   console.log('  "failedAttempts": 0,');
   console.log('  "iterations": 1,');
-  console.log('  "errors": []');
+  console.log('  "errors": [],');
+  console.log('  "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",');
+  console.log('  "provider": "claude",');
+  console.log('  "model": "claude-sonnet-4-5-20250929",');
+  console.log('  "startedAt": "2026-12-17T10:00:00.000Z",');
+  console.log('  "durationMs": 1840,');
+  console.log('  "usage": { "inputTokens": 1200, "outputTokens": 310 },');
+  console.log('  "cost": { "amount": 0.0123, "currency": "USD", "source": "reported" }');
   console.log('}');
   return 0;
 }

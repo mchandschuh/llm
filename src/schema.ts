@@ -8,7 +8,7 @@ import type { InlineJsonSchema, LlmResponse } from './types.js';
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
 const requestSchemaPath = fileURLToPath(new URL('../schemas/request/v1/request.schema.json', import.meta.url));
-const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v1/response.schema.json', import.meta.url));
+const responseSchemaPathValue = fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
 
@@ -86,7 +86,7 @@ export function assertMatchesSchema(value: unknown, loaded: LoadedSchema, code: 
 }
 
 export function responseSchemaPath(): string {
-  return fileURLToPath(new URL('../schemas/response/v1/response.schema.json', import.meta.url));
+  return fileURLToPath(new URL('../schemas/response/v2/response.schema.json', import.meta.url));
 }
 
 export function loadResponseSchema(): Record<string, unknown> {

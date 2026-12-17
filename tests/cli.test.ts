@@ -285,7 +285,11 @@ test('default, raw, and full formats serialize provider errors identically as JS
       const rawOutput = await capture(({ write, writeError }) => runPromptCommand({ prompt: 'failure', debug: false, format: 'raw', provider: {
         async complete() { throw new Error('provider unavailable'); },
       }, write, writeError }));
-      assert.equal(output.stderr, rawOutput.stderr);
+      const withoutRunFields = (text: string): Record<string, unknown> => {
+        const { runId: _runId, startedAt: _startedAt, durationMs: _durationMs, ...rest } = assertJson(text);
+        return rest;
+      };
+      assert.deepEqual(withoutRunFields(output.stderr), withoutRunFields(rawOutput.stderr));
     }
   }
 });

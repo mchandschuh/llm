@@ -63,7 +63,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -131,4 +131,207 @@ task:
         ref: .docs/work-items/WI-0031/steps/WI-0031-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 2 review of branch tip ae277f8ae51dfc2d86fd77763d1984b95a88bed8 (merge base 5f4034f; the branch is not rebased
+      and `git merge-tree --write-tree master HEAD` merges cleanly). Decision accepted: no high finding remains. master has no
+      .docs/repository-guidelines.md, so there is no escalation area and no escalation. Round 2 changed, over the round 1 tip
+      972b41f, only src/complete.ts (RunContext.record now applies sanitizeReport to every report before summing), tests/response-v2.test.ts
+      (five invalid returned reports added to TC-COST-UNKNOWN, no new marker or test case) and the implementation record (EXEC-FIELD-NAMES
+      re-recorded as passed with local sources, the round 2 note on the fail-before proof, the limitation reworded). Gates reproduced
+      through STATE gate-run on the tip: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test`
+      each exit 0 (npm test: 236 tests, 236 passed, 0 failed; .claude/.scratch/WI-0031/reviewer-r2-npm-test.log and the other
+      reviewer-r2-gate-*.log files); these are the four commands of `STATE gates --work-item WI-0031`. `STATE validate --work-item
+      WI-0031` reports valid. `sdlc work-item trace --work-item WI-0031` exits 0 with 33 rows, 0 gaps and 0 unresolved references.
+      `sdlc work-item merge-check` is not registered in this build ("Unknown arguments: work-item, workItem, merge-check"). The
+      14 marked tests of tests/response-v2.test.ts keep one marker each and all pass; the diff against master changes only ownedPaths
+      and .docs/work-items/WI-0031/, as in round 1. Mutation check of the round 2 change on a copy outside the worktree (git archive
+      of the tip, node_modules linked): replacing `const report = sanitizeReport(reported)` by `const report = reported` fails
+      TC-COST-UNKNOWN with the contract failure FIND-002 described and passes the other 13. The recorded field-name sources were
+      re-read (OpenRouter provider source lines named above); the claude names rest on the installed binary text and the Anthropic
+      usage names, as the limitations say. The round 1 evaluations of CRIT-001 and CRIT-003 stand, since no file they cover changed.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: response/v2 is closed (additionalProperties false), keeps every response/v1 property, constraint and example slot,
+        and adds runId, provider, model, startedAt, durationMs, usage and cost with the stated shapes; schemas/response/v1 is
+        byte-identical to master. RESPONSE_SCHEMA, validateResponse (both path uses in src/schema.ts) and responseSchemaPath in
+        src/cli/paths.ts name v2. RunContext is created once per complete call (randomUUID run ID, ISO start, monotonic duration),
+        identify() runs right after normalization, so provider and model are null only before it, and every response builder reads
+        it. TC-SCHEMA-ACCEPTS, TC-SCHEMA-REJECTS, TC-COMPLETE-RUN-FIELDS and TC-COMPLETE-FAILURE-RUN-FIELDS fail without the change.
+      evidenceRefs:
+      - WI-0031-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'Aggregation holds for a returned or thrown report: usage sums only reported members, cost is reported only when
+        every call of the run, failed ones included, reported one currency, and nothing is estimated. The claude reader maps usage,
+        total_cost_usd and a single-key modelUsage, and the openrouter reader maps the usage block and model on both paths, each
+        through sanitizeReport; every failure after a parsed reply keeps its code and message and carries the report (error envelope,
+        unreadable success envelope, rejected body on both paths), and failures before a reply carry none. Round 2: both reasons
+        are resolved. The result records where each field name was confirmed (EXEC-FIELD-NAMES passed, trace 0 gaps), and RunContext.record
+        sanitizes the report of every returned or thrown provider call before summing, so an invalid member is left out and never
+        fails the call (TC-COST-UNKNOWN covers it and fails without the change).'
+      evidenceRefs:
+      - WI-0031-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: completeRequest returns the raw provider result with the run fields and rejects as before; the blocked chat turn
+        builds its own RunContext fields (null provider and model, empty usage, unknown cost) and every other turn goes through
+        complete. The CLI builds the llm req envelope from the run fields, --format=raw of a successful run and the stderr error
+        objects of llm req are unchanged (TC-CLI-RAW-UNCHANGED). README.md, SKILL.md, llm --help and the completeRequest signature
+        and return sentence of requests/README.md describe response/v2; requests/decisions.md, requests/summarize and src/index.ts
+        are unchanged. The only changes to existing tests are the named ones (identifier and help-path re-pins in tests/llm.test.ts,
+        the completeRequest result assertion in tests/request.test.ts, the declaration regex in tests/request-integration.test.ts,
+        the two confirmed line ranges in tests/request-directories.test.ts, and the amended comparison in tests/cli.test.ts under
+        scope grant 733796c and amendment d7c11e6), with no new marker on them. Tests use the fake claude CLI under the guard,
+        injected providers, a stubbed fetch restored in finally, and temporary HOME, LLM_CONFIG and session roots.
+      evidenceRefs:
+      - WI-0031-20000000#result/implementation
+      findingRefs: []
+    findings:
+    - id: WI-0031-30000000_FIND-001
+      severity: required
+      status: resolved
+      message: 'High. `sdlc work-item trace --work-item WI-0031` exits 1 with 6 gaps, all EXECUTION_NOT_PASSED: the recorded inspection
+        execution WI-0031-20000000_EXEC-FIELD-NAMES has status inconclusive and names TC-CLAUDE-ENVELOPE-REPORT and TC-OPENROUTER-REPORT,
+        which cover WI-0031_REQ_004_AC_001, _AC_002 and _AC_003. Plan step 2 required the provider field names to be confirmed
+        against documentation without a paid call and the source of each confirmation to be recorded; the result says the OpenRouter
+        names were ''NOT confirmed in this environment (no network, no local copy of the documentation)''. A local source exists:
+        /usr/lib/node_modules/cline/node_modules/@openrouter/ai-sdk-provider/dist/index.js, whose response schema (lines 4062
+        to 4077) declares `model`, `usage.prompt_tokens`, `usage.prompt_tokens_details.cached_tokens`, `usage.completion_tokens`
+        and `usage.cost`, and whose usage reader (lines 3344 to 3348 and 4653 to 4668) reads the same names. For claude, the installed
+        binary (~/.local/share/claude/versions/2.1.346) states that a result carries `total_cost_usd`, `duration_api_ms`, `modelUsage`
+        and `usage`, and describes modelUsage as per-model usage keyed by model name; /usr/lib/node_modules/cline/node_modules/@ai-sdk/anthropic/dist/index.js
+        names `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens` of the Anthropic usage
+        object. The nesting of `usage` under the CLI result envelope is stated only by the binary text, not by a documented example;
+        I did not confirm it by a call (my own recollection of the documented envelope matches the mapping, but it is a recollection,
+        not a source). Round 2: resolved. EXEC-FIELD-NAMES is passed with the local sources recorded, and `sdlc work-item trace
+        --work-item WI-0031` reports 33 rows, 0 gaps, 0 unresolved references (.claude/.scratch/WI-0031/reviewer-r2-trace.json).
+        I re-read the OpenRouter source lines 4062 to 4077 and 3344 to 3348 and 4653 to 4668 in /usr/lib/node_modules/cline/node_modules/@openrouter/ai-sdk-provider/dist/index.js
+        and they declare and read model, usage.prompt_tokens, prompt_tokens_details.cached_tokens, completion_tokens and cost.'
+      requestedChange: Re-record EXEC-FIELD-NAMES in the implementation result with these sources, each name with where it was
+        confirmed. Set its status to passed when every name is confirmed, or, when a name stays unconfirmed, state which one and
+        keep it out of the testCaseRefs of the two executable cases (for example record it as a limitation) so the trace shows
+        no EXECUTION_NOT_PASSED gap. Run `sdlc work-item trace --work-item WI-0031` and confirm 0 gaps.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0031_REQ_004_AC_001
+      - WI-0031_REQ_004_AC_002
+      - WI-0031_REQ_004_AC_003
+      - WI-0031-10000000_TC-CLAUDE-ENVELOPE-REPORT
+      - WI-0031-10000000_TC-OPENROUTER-REPORT
+      evidenceRefs:
+      - WI-0031-20000000#result/verification
+    - id: WI-0031-30000000_FIND-002
+      severity: required
+      status: resolved
+      message: 'High. The report of a returned provider result is not validated. src/complete.ts calls `run.record(providerResult.report)`
+        in the ordinary path (line 430), the tool-capable path (line 285) and src/request.ts calls `run.record(result.report)`,
+        while only a report carried by a thrown error goes through `reportOfError`/`sanitizeReport`. RunContext.record sums the
+        members as given, so an injected provider whose success result carries `{ usage: { inputTokens: -1 } }`, `{ usage: { inputTokens:
+        1.5 } }`, `{ cost: { amount: ''x'', currency: ''USD'' } }` or `{ model: '''' }` makes validateResponse throw `Internal
+        response contract failure: /usage/inputTokens must be >= 0` (and the like) out of `complete`, which rejects instead of
+        returning a response (probe: .claude/.scratch/WI-0031/reviewer-probe-invalid-report.ts, run on a copy of the tip; all
+        four cases throw). This breaks WI-0031_REQ_002 (`complete` must return a valid response/v2 for every outcome), REQ_004
+        (''an invalid or missing value never fails the call'') and what SKILL.md now documents for injected providers (''A value
+        that is not valid (a negative or non-integer count, a negative or non-numeric cost) is left out and never fails the call'').
+        The built-in providers already sanitize, so only a custom provider is affected, but the report type is the contract custom
+        providers write to and the thrown-error path already tolerates the same input. Round 2: resolved. RunContext.record in
+        src/complete.ts calls sanitizeReport before summing, so the ordinary path, the tool path, the thrown-error path and completeRequest
+        share one rule; TC-COST-UNKNOWN now proves five returned invalid reports (negative count, non-integer count, non-numeric
+        cost, negative cost, empty model). On a copy outside the worktree with only that call removed, TC-COST-UNKNOWN fails with
+        "Internal response contract failure: /usage/inputTokens must be >= 0" (13 pass, 1 fails), so the test can fail.'
+      requestedChange: 'Apply the validity rule of WI-0031_REQ_004 to the report of every returned provider result before it is
+        summed: for example call `sanitizeReport` inside RunContext.record (so the ordinary path, the tool path, the thrown-error
+        path and completeRequest share one rule). Prove it in an existing marked test of this work item (for example TC-COST-UNKNOWN)
+        with returned reports holding a negative count, a non-integer count, a non-numeric cost and an empty model: complete returns
+        a valid response/v2 whose usage and cost leave the invalid members out. Add no test case or marker.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0031_REQ_002
+      - WI-0031_REQ_004
+      - src/complete.ts
+      - src/request.ts
+      evidenceRefs:
+      - WI-0031-20000000#result/implementation
+    - id: WI-0031-30000000_FIND-003
+      severity: advisory
+      status: waived
+      message: 'Lesser, not pursued. Two mutations of the copy fail no test. (a) A fixed runId for the blocked chat turn (the
+        blocked turn''s run fields replaced by a constant runId) passes all 14 tests, because TC-CHAT-TURN-RUN-IDS sends one blocked
+        turn, so its runId only has to differ from the three other turns''; WI-0031_REQ_005_AC_002 asks for exactly that and is
+        met, and src/chat.ts builds a new RunContext with randomUUID for each blocked turn (read, not only tested). (b) Removing
+        `run.record(reportOfError(error))` from the catch of the tool-capable path fails no test: TC-USAGE-COST-SUMMED proves
+        a failed attempt that carries a report on the ordinary path only, and its tool-capable half has no failed call. The acceptance
+        criteria ask for the failed-call case on the ordinary path and for one tool round with two returned calls, so they are
+        met, and the tool-capable code is the same line as the ordinary one. Not pursued: low value and low risk; the implementer
+        may add a failed call to the tool-capable half of TC-USAGE-COST-SUMMED while fixing FIND-002. Round 2: unchanged, still
+        not pursued, no draft filed: the criteria are met and the code is the same line as the tested one.'
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0031_REQ_003_AC_001
+      - WI-0031-10000000_TC-USAGE-COST-SUMMED
+      evidenceRefs:
+      - WI-0031-20000000#result/implementation
+    - id: WI-0031-30000000_FIND-004
+      severity: informational
+      status: open
+      message: 'Informational. The branch is behind master (WI-0045 and WI-0046 landed and changed README.md, SKILL.md, src/index.ts,
+        tests/library-api.test.ts and tests/claude-provider.test.ts). `git merge-tree --write-tree master HEAD` produces a tree
+        without conflicts, so the rebase should finish without stopping; the gates run again after it. Round 2: `git merge-tree
+        --write-tree master HEAD` still produces a tree without conflicts (master is now a19d527; the commits since round 1 are
+        request and planning records); the integrator rebases and runs the gates.'
+      requestedChange: None.
+      criterionRefs: []
+      affectedRefs: []
+      evidenceRefs: []
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0031-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: git diff master...HEAD at ae277f8 changes only the implementation task's ownedPaths and .docs/work-items/WI-0031/;
+        round 2 changed only src/complete.ts, tests/response-v2.test.ts and the records; schemas/response/v1, schemas/request,
+        src/index.ts, src/providers.ts, src/normalize.ts, src/openrouter-projection.ts, requests/decisions.md, tests/support and
+        tests/live are untouched.
+    - id: EVID-002
+      kind: validation
+      ref: WI-0031-20000000#result/verification
+      source: host
+      tier: cli-audit
+      claim: 'Reproduced through STATE gate-run on the tip: [ -L node_modules ] || npm ci, npm run typecheck, npm run build and
+        npm test each exit 0; npm test 236 passed, 0 failed. STATE validate --work-item WI-0031 is valid. sdlc work-item trace
+        exits 0 with 33 rows and 0 gaps.'
+    - id: EVID-003
+      kind: command
+      ref: WI-0031-20000000#result/implementation
+      source: host
+      tier: cli-audit
+      claim: 'Mutation of the round 2 change on a copy outside the worktree (sanitizeReport call removed from RunContext.record):
+        TC-COST-UNKNOWN fails with ''Internal response contract failure: /usage/inputTokens must be >= 0'', the other 13 tests
+        pass.'
+    limitations:
+    - All evidence is local and provider-free; no real claude or OpenRouter call was made, and the field names were not confirmed
+      by a live call (review NON-001).
+    - The claude `usage` nesting under the CLI result envelope is confirmed only by the text of the installed binary and the Anthropic
+      usage names, not by a captured envelope; the implementation record states it.
+    - The review ran on the branch before its rebase onto the current master; the integrator rebases and every gate runs again.
+    - sdlc work-item merge-check is not registered in this build.
+    nonClaims:
+    - This review does not approve deployment, remote publication, or production readiness, and did not verify the field names
+      of the real claude CLI or openrouter by a live call.
+    executionReceipt:
+      executionId: WI-0031-30000000_EXEC-REVIEW-R2
+      status: succeeded
