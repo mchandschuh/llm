@@ -100,61 +100,54 @@ task:
         required: true
   result:
     status: complete
-    decision: accepted
+    decision: changes_requested
     summary: >-
-      Round 1 review of 800c9cb. Every requirement and acceptance criterion of WI-0050 is met by the code and no
-      high finding remains. The trace gate passes: sdlc work-item trace reports 29 rows, 0 gaps and 0 unresolved
-      references; each of the 10 executable cases has one testImplementations entry and one marker on a passing
-      test whose title holds its id, and TC-SCOPE-AND-GATES is operational and was reproduced. The gates in force
-      (npm ci guard, typecheck, build, npm test: 284 of 284, 0 skipped), state validate and sdlc work-item
-      validate ran through gate-run and passed. This build registers no work-item merge-check command, so there is
-      no merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
-      escalation. One lesser finding is recorded and not pursued.
+      Round 1, re-review of the rebased branch tip 7d09715 (the rebase onto master 5d8bfcf stopped on a conflict in
+      src/cli.ts, src/cli/chat-command.ts and src/cli/help.ts; the primary branch and this work item both changed
+      README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/chat-command.ts and src/cli/help.ts). The
+      primary branch changed those files in 2871089 (WI-0033, run records, complete on master). The merged content
+      serves WI-0033 everywhere except one place: the new refusal in `llm <prompt>` of an agent session (chat-command.ts)
+      prints a configuration_error and exits 1 without appending the run record that WI-0033_REQ_008 requires of every
+      `llm <prompt>` invocation that fails before running a turn. This is one high finding (FIND-002). Everything
+      else of round 1 still holds. The trace gate passes (sdlc work-item trace: 29 rows, 0 gaps, 0 unresolved
+      references). The gates in force (npm ci guard, typecheck, build, npm test: 302 of 302 on the second run, 0
+      skipped), state validate and sdlc work-item validate pass through gate-run; the first npm test run failed
+      two older tests (WI-0023 TC-PIPELINE-ORDER, WI-0025 TC-STRUCTURED-FAILURE) that compare the temporary
+      directories of the shared system temporary directory, while other worktrees ran their suites, and a rerun
+      passed. No merge-check command is registered in this sdlc build. master has no
+      .docs/repository-guidelines.md, so there is no escalation area and no escalation.
     actor:
       id: sdlc-reviewer
       role: code-reviewer
       authorityRef: repository-local-review-policy
     criteriaEvaluations:
       - criterionRef: "#criterion/CRIT-001"
-        status: satisfied
+        status: unsatisfied
         summary: >-
-          runAgentSession pushes the assistant message (with its tool calls) and then one tool message per call
-          into the history in every round, and the final answer, so the last round is kept for final_answer,
-          max_rounds and error stops; reachedProvider is false only for configuration_error and input_invalid
-          completions, so every run that called the provider is saved. `-c` creates a chat ID with newChatId, saves a
-          chat-session/v2 document after the run and, with --print-chat-id, prints only the export line on stdout
-          after the save and sends the run output to stderr. `--continue` loads the session of LLM_CHAT_ID (unset,
-          unknown, and chat-session/v1 are configuration_error, exit 1, before any provider call), builds the tools
-          from the stored workspace, tool names and allowlist, appends the prompt as a user message and saves the
-          extended history under the same chat ID. The parser makes -c with --continue, --print-chat-id without -c,
-          -c without a prompt, and --workspace, --tools, --allow-command and --system with --continue usage errors
-          (exit 2) before any command code runs. llm <prompt> refuses an agent session with a message that names
-          `llm agent --continue`. chat-session/v2 is a closed schema; the store validates it with Ajv 2020 on save
-          and on load (compiled lazily), and llm -c keeps writing chat-session/v1. The amendment of WI-0047_REQ_003
-          is applied only to `-c --print-chat-id`; every other output is unchanged. Mutation on a temporary copy
-          (the tool messages not appended to the history, and the agent-session refusal removed from chat-command)
-          failed 5 of the 10 marked tests (HISTORY-TOOL-CALLS, CONTINUE-HISTORY, RESUME-AFTER-MAX-ROUNDS,
-          STORED-SETTINGS, KIND-MISMATCH).
+          The session behavior of WI-0050_REQ_001 to WI-0050_REQ_006 is unchanged from round 1 and still met (runAgentSession,
+          the handoff, the replayed history, the stored settings, the cross-kind refusal in both directions, chat-session/v2).
+          The criterion also asks that the work respect the requirements in force of other work items, and the
+          rebased branch breaks WI-0033_REQ_008: in src/cli/chat-command.ts the branch `if (isAgentSession(persisted))`
+          writes a configuration_error and returns 1 without calling failBeforeTurn, which every other failure of
+          `llm <prompt>` before its turn calls (unset LLM_CHAT_ID, unknown chat ID). Reproduced with a scratch program
+          (.claude/.scratch/WI-0050/reviewer-probe.ts): with an injected recording run store, `llm <prompt>` on an agent
+          session exits 1 and the store holds 0 records, while on an unknown chat ID it exits 1 and holds 1 record.
         evidenceRefs:
           - WI-0050-20000000#result/implementation
         findingRefs:
           - "#finding/WI-0050-90000000_FIND-001"
+          - "#finding/WI-0050-90000000_FIND-002"
       - criterionRef: "#criterion/CRIT-002"
         status: satisfied
         summary: >-
-          `llm agent -h` names -c, --print-chat-id, --continue and LLM_CHAT_ID, and README.md and SKILL.md describe the
-          handoff, the continuation, the stored and reused settings, the refused options, the rejection of the other
-          kind of session and chat-session/v2; TC-HELP-AND-DOCUMENTATION asserts it. Every changed path is inside the
-          implementation task's ownedPaths, the strategy record (status awaiting-review) or the implementation
-          record; none of the non-goal forbiddenFileWrites (src/complete.ts, src/normalize.ts, src/chat.ts,
-          src/types.ts, the providers, workspace-tools, schemas/request, response and agent-run, the fake claude
-          CLI, src/index.ts) is touched. The only test change is the new tests/agent-session.test.ts, so no
-          assertion of an existing test changes. The tests drive main in process with the fake claude CLI, a
-          temporary store root and HOME, and restore the current directory and environment; the guard recorded no
-          claude invocation.
+          Unchanged from round 1 and rechecked on the rebased tip: `llm agent -h`, README.md and SKILL.md describe
+          agent sessions; every changed path is inside the implementation task's ownedPaths or its task records and
+          none of the forbiddenFileWrites is touched; the only test change is the new tests/agent-session.test.ts; the
+          gates pass. The README sentence "its rounds are not recorded" is recorded as FIND-003 (informational).
         evidenceRefs:
           - WI-0050-20000000#result/implementation
-        findingRefs: []
+        findingRefs:
+          - "#finding/WI-0050-90000000_FIND-003"
     findings:
       - id: WI-0050-90000000_FIND-001
         severity: informational
@@ -175,36 +168,90 @@ task:
           - WI-0050-20000000#result/implementation
         evidenceRefs:
           - WI-0050-20000000#result/implementation
+      - id: WI-0050-90000000_FIND-002
+        severity: blocker
+        status: open
+        message: >-
+          High. WI-0050 conflicts with WI-0033_REQ_008 (WI-0033, complete on master, which declares no amends toward
+          WI-0050 and is not amended by it): "Every invocation of ... `llm <prompt>` (which continues the
+          `LLM_CHAT_ID` session) ... that passes argument parsing must append exactly one run record, whatever its
+          outcome: ... a command that fails before running one appends it itself, with the `status` and error codes of
+          the JSON error object it prints". The refusal that WI-0050_REQ_005 adds to `llm <prompt>` for a chat ID that
+          names an agent session (src/cli/chat-command.ts, branch `if (isAgentSession(persisted))`) prints a
+          `configuration_error` object with code CONFIGURATION_INVALID, returns 1 and appends no run record; the two
+          neighbouring failures of the same function call `await failBeforeTurn('configuration_error',
+          'CONFIGURATION_INVALID')` first. The rebase conflict in this file was resolved by keeping both sides but the
+          new branch was not given the WI-0033 call. Evidence: .claude/.scratch/WI-0050/reviewer-probe.ts printed
+          `exit 1 records 0` for the agent-session refusal and `unknown exit 1 records 1` for an unknown chat ID.
+          No test of this work item checks it (TC-KIND-MISMATCH asserts the exit status, the message, no provider call
+          and the unchanged session file, not the run store).
+        requestedChange: >-
+          In src/cli/chat-command.ts call `await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID')` before
+          writing the refusal of an agent session, as the two failures above it do. Extend the marked test
+          WI-0050-10000000_TC-KIND-MISMATCH in tests/agent-session.test.ts (its own test of this work item) to run the
+          `llm <prompt>` refusal with a recording run store (or the run-store root of the test run) and assert exactly
+          one record with status configuration_error and errorCodes [CONFIGURATION_INVALID]; no amendment of a
+          WI-0050 requirement is needed, because none asks for the refusal to leave no record. `llm agent --continue`
+          needs no change: WI-0033_REQ_008 does not list `llm agent`. Rerun the gates after the edit.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
+      - id: WI-0050-90000000_FIND-003
+        severity: informational
+        status: open
+        message: >-
+          Lesser, predates this work item. README.md says an agent run without -c or --continue "reads and writes no chat
+          session and prints no chat ID, and its rounds are not recorded". Since WI-0033 every provider call of the loop
+          goes through `complete`, which appends one run record per call (WI-0033_REQ_004), so the last clause is
+          misleading unless it means chat sessions. The sentence existed on master before this branch (README.md line 717);
+          this work item reworded the first half and kept the clause.
+        requestedChange: >-
+          Not pursued in this work item: the clause is not part of WI-0050's requirements and its meaning is ambiguous;
+          a later documentation pass of the agent section can say that agent rounds are recorded by the run store.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0050-20000000#result/implementation
+        evidenceRefs:
+          - WI-0050-20000000#result/implementation
     evidence:
       - id: EVID-001
         kind: diff
         ref: WI-0050-20000000#result/implementation
         claim: >-
-          git diff master...HEAD adds runAgentSession, the chat-session/v2 schema and the store support for it, the
-          -c, --print-chat-id and --continue options, the cross-kind refusal in llm <prompt>, the help text, the
-          documentation and 10 marked tests, and changes no existing test.
+          git diff master...HEAD (tip 7d09715, base 5d8bfcf) adds runAgentSession, the chat-session/v2 schema and the
+          store support for it, the -c, --print-chat-id and --continue options, the cross-kind refusal in llm
+          <prompt>, the help text, the documentation and 10 marked tests, and changes no existing test. The merged
+          chat-command.ts keeps WI-0033's failBeforeTurn on its earlier failures and lacks it on the new refusal.
         tier: inspection
         source: repository
       - id: EVID-002
         kind: test
         ref: WI-0050-20000000#result/implementation
         claim: >-
-          npm test passed 284 of 284 through gate-run, with typecheck and build (output
-          .claude/.scratch/WI-0050/reviewer-gates.txt).
+          npm test passed 302 of 302 on the second run through gate-run, after typecheck and build; the first run
+          failed WI-0023 TC-PIPELINE-ORDER and WI-0025 TC-STRUCTURED-FAILURE through other worktrees' temporary
+          directories (outputs .claude/.scratch/WI-0050/reviewer-gate-test.txt and reviewer-gate-test-2.txt).
         tier: integration
         source: host
       - id: EVID-003
         kind: validation
         ref: WI-0050-20000000#result/verification
         claim: >-
-          TC-SCOPE-AND-GATES reproduced: the gates exit 0 through gate-run, state validate and sdlc work-item
-          validate report no finding, and the changed paths are inside ownedPaths.
+          The probe .claude/.scratch/WI-0050/reviewer-probe.ts, run with tsx against the rebased tip, printed
+          `exit 1 records 0` for `llm <prompt>` on an agent session and `unknown exit 1 records 1` for an unknown chat
+          ID. sdlc work-item trace reports 29 rows, 0 gaps, 0 unresolved references; state validate and sdlc work-item
+          validate report no finding.
         tier: cli-audit
         source: host
     limitations:
       - All evidence is local and provider-free; no live claude or provider run was made.
       - No merge-check command is registered in this sdlc build.
       - Only the tempFile store was exercised, on Linux.
+      - The flaky first npm test run was not reproduced on master; the cause (shared system temporary directory) is inferred from the assertions.
     nonClaims:
       - This review does not approve deployment, remote publication, or production readiness.
     executionReceipt:
