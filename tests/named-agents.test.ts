@@ -251,12 +251,17 @@ async function compileSchema(path: string): Promise<ReturnType<Ajv2020['compile'
   return ajv.compile(JSON.parse(await readFile(join(repositoryRoot, path), 'utf8')) as Record<string, unknown>);
 }
 
-/** The records of a run-store root, each validated against run-record/v1 and as the store reads it. */
+/** The records of a run-store root, each validated against the run-record version it names (run-record/v1 or run-record/v4) and as the store reads it. */
 async function recordsOf(root: string): Promise<Record<string, unknown>[]> {
-  const validate = await compileSchema('schemas/run-record/v1/run-record.schema.json');
+  const validators = new Map<string, Awaited<ReturnType<typeof compileSchema>>>([
+    ['https://schemas.handschuh.dev/llm/run-record/v1', await compileSchema('schemas/run-record/v1/run-record.schema.json')],
+    ['https://schemas.handschuh.dev/llm/run-record/v4', await compileSchema('schemas/run-record/v4/run-record.schema.json')],
+  ]);
   const records: Record<string, unknown>[] = [];
   for await (const entry of RunStoreFactory.createRunStore({ type: 'jsonl', rootDirectory: root }).iterate()) {
     assert.ok('record' in entry, `a valid record: ${JSON.stringify(entry)}`);
+    const validate = validators.get((entry.record as unknown as { schema: string }).schema);
+    assert.ok(validate, `a record of run-record/v1 or run-record/v4: ${JSON.stringify(entry.record)}`);
     assert.equal(validate(entry.record), true, JSON.stringify(validate.errors));
     records.push(entry.record as unknown as Record<string, unknown>);
   }

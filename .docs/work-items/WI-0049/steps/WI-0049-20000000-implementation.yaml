@@ -95,7 +95,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -242,9 +242,9 @@ task:
     - Record fail-before evidence for WI-0049-10000000_TC-ROUND-RECORDS, WI-0049-10000000_TC-AGENT-RECORD-SUMS and WI-0049-10000000_TC-SHOW-CHILDREN against master. Run the gates after the final edit and
       record verification.tests entries for WI-0049-10000000_TC-SCOPE-AND-GATES and for the inspection of WI-0049-10000000_TC-DOCUMENTATION.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: "Each provider round of `llm agent` appends one run-record/v4 child record (run-record/v2 plus `toolCallDetails`) with `parentRunId` set to the agent run, and the run appends one run-record/v1 record of its own under the printed runId with the summed usage and cost; `llm runs show` prints the record and then its child runs, `llm runs --parent <run-id>` and the RunFilter member `parentRunId` select them, and README.md, SKILL.md and `llm runs -h` describe it. The work is not finished: the one remaining `npm test` failure is the WI-0048 test `WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME` in tests/named-agents.test.ts, whose helper validates every stored record against run-record/v1 and so rejects the v4 round records; fixing it needs a scope request for that file and an amendment of WI-0049_REQ_007_AC_002 and TC-SCOPE-AND-GATES, both filed with this commit."
+      summary: "Each provider round of `llm agent` appends one run-record/v4 child record (run-record/v2 plus `toolCallDetails`) with `parentRunId` set to the agent run, and the run appends one run-record/v1 record of its own under the printed runId with the summed usage and cost; `llm runs show` prints the record and then its child runs, `llm runs --parent <run-id>` and the RunFilter member `parentRunId` select them, and README.md, SKILL.md and `llm runs -h` describe it. The re-pinned helper of tests/named-agents.test.ts (scope request and amendment of WI-0049_REQ_007_AC_002 and TC-SCOPE-AND-GATES approved) validates each stored record against the run-record version it names (v1 or v4), so the full suite passes."
       changes:
         - id: WI-0049-20000000_CHANGE-001
           type: schema
@@ -308,6 +308,13 @@ task:
           summary: "New tests/agent-child-runs.test.ts with one marked test per executable case (12), using the fake claude CLI, injected providers and invokers, and temporary store roots and workspaces; HOME, LLM_RUN_STORE, LLM_RUN_STORE_ROOT, the current directory and the fake variables are restored and every directory removed after each test. tests/runs-command.test.ts needed no re-pin: its `llm runs show` test parses the printed record and still passes. No existing test file is changed in this commit."
           paths:
             - tests/agent-child-runs.test.ts
+        - id: WI-0049-20000000_CHANGE-008
+          type: test-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: "tests/named-agents.test.ts: the recordsOf helper of WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME now validates each stored record against the run-record schema it names (run-record/v1 or run-record/v4) instead of run-record/v1 for every record, because the round records of llm agent are run-record/v4 (WI-0049_REQ_002). A re-pin under the amended WI-0049_REQ_007_AC_002: the test keeps its marker, title and every other assertion (the requestName assertions are unchanged). Before the change that test failed (implementer-npm-test-3.txt: 459 tests, 458 passed, 1 failed)."
+          paths:
+            - tests/named-agents.test.ts
       testImplementations:
         - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-SCHEMA-V2
           path: tests/agent-child-runs.test.ts
@@ -358,7 +365,7 @@ task:
           selector: WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED llm agent output and exit status survive a failing run store, and other calls keep v1 records
           traceMarker: WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED
     verification:
-      status: partial
+      status: passed
       objectiveRefs:
         - WI-0049-20000000_OBJ-001
         - WI-0049-20000000_OBJ-002
@@ -415,12 +422,12 @@ task:
           type: cli-audit
           testCaseRefs:
             - WI-0049-10000000#test-case/WI-0049-10000000_TC-SCOPE-AND-GATES
-          status: failed
+          status: passed
           target: The WI-0049 context branch, each gate through STATE gate-run
           command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test"
-          result: "Not final. The first three exited 0; npm test: 459 tests, 458 passed, 1 failed (output .claude/.scratch/WI-0049/implementer-npm-test-3.txt, after the final edit): WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME in tests/named-agents.test.ts, because its `recordsOf` helper validates every stored record against run-record/v1 and the round records of an agent run are run-record/v4 (WI-0049_REQ_002). The gates are rerun after the scope request and the amendment request are decided."
+          result: "After the final edit, each through STATE gate-run (outputs .claude/.scratch/WI-0049/implementer-final-gate-*.txt): `[ -L node_modules ] || npm ci` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 459 tests, 459 passed, 0 failed, 0 skipped (including the 12 tests of tests/agent-child-runs.test.ts and WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME). STATE validate and `sdlc hook precommit testCase` are run before the commit."
     limitations:
-      - The scope request names tests/named-agents.test.ts (the validator of its `recordsOf` helper must accept the version a record names) and the amendment request names WI-0049_REQ_007_AC_002 and the passCriteria of TC-SCOPE-AND-GATES, which allow only the `llm runs show` re-pin in an existing test. WI-0048_REQ_005_AC_001 ("at least one run record that validates against run-record/v1") still holds, because the agent record is run-record/v1; only the helper's check of every record conflicts.
+      - "tests/named-agents.test.ts (outside the original ownedPaths) was changed after an approved scope request, and the amendment of WI-0049_REQ_007_AC_002 and TC-SCOPE-AND-GATES allows exactly this change: the recordsOf helper validates against the version a record names. WI-0048_REQ_005_AC_001 (at least one record that validates against run-record/v1) still holds, because the agent record is run-record/v1."
       - "The RUNS_USAGE line of `llm runs` (and so `llm -h`) does not list `--parent`, although the plan step says to add it when that line lists the options: WI-0043_REQ_007_AC_001 requires `llm --help` to keep every usage line it printed before and tests/data-policies.test.ts (outside ownedPaths) pins the line, so the option is documented in the option list of `llm runs -h` (WI-0049_REQ_006_AC_002) instead."
       - The lines of `llm runs -h` that tests/data-policies.test.ts pins are kept unchanged; the child listing is described in two added lines after them.
       - "Provider-free evidence only (fake claude CLI and injected providers): nothing here proves a live provider run."
