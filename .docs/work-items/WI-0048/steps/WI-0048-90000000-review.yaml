@@ -1,0 +1,101 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0048
+taskUid: WI-0048-90000000
+orderKey: '90000000'
+parentTaskUid: WI-0048-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the named agent definitions
+objective: Independently review the WI-0048 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0048/work-item.json
+  - .docs/work-items/WI-0048/steps/WI-0048-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0048/steps/WI-0048-20000000-implementation.yaml
+  - README.md
+  - SKILL.md
+  informational:
+  - src/requests-config.ts
+  - .docs/work-items/WI-0047/work-item.json
+  - .docs/work-items/WI-0033/work-item.json
+dependsOn:
+- WI-0048-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  ownedPaths:
+  - .docs/work-items/WI-0048/steps/WI-0048-90000000-review.yaml
+  commitSubject: 'WI-0048: review(agent): inspect the named agent definitions'
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0048
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the agent-definition loader and schema, the --agent option with its overrides, the help listing, the request name of the run records, the documentation, tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0048-20000000
+      result:
+        ref: WI-0048-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0048_REQ_001 to WI-0048_REQ_005 hold: agentDirectories is resolved as request directories are; a name in more than one directory, in none, a missing or relative configuration and an invalid definition fail with a configuration_error before any provider call; agent-definition/v1 is closed and published; the definition supplies tools, allowlist, round limit, system prompt and provider settings, and the four command-line options override them; llm agent -h lists the available agents; every run record of a named run carries the agent name as requestName.'
+      purpose: Verify the loader, the schema, the option, the help and the records.
+      required: true
+      evidenceRefs:
+      - WI-0048-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0048_REQ_006 holds: README.md and SKILL.md describe named agents as implemented; the diff stays in ownedPaths and outside every forbiddenFileWrites; existing tests change only by the re-pins the plan names; tests are provider-free and restore the current directory and environment; llm agent without --agent behaves as before; and the gates pass.'
+      purpose: Verify documentation, scope, isolation and unchanged behavior.
+      required: true
+      evidenceRefs:
+      - WI-0048-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0048-20000000#result/implementation
+      purpose: Inspect the loader, the schema, the command, the documentation, the tests and the recorded gate run.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness, and does not run the live claude suite.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0048/steps/WI-0048-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

@@ -1,0 +1,276 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0048",
+  "status": "planned",
+  "title": "Named agent definitions from configured directories",
+  "type": "feature",
+  "priority": "low",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Let `llm agent --agent <name> <prompt>` run a named agent whose definition `<dir>/<name>/agent.md` is found in the directories of `agentDirectories` (an array of absolute paths) in the layered config.json, resolved as request directories are. A definition is YAML front matter (`description`, `tools`, `allowCommands`, `maxRounds`, optional `provider`, `model`, `thinking`) followed by the system prompt; the front matter is described by the new published schema agent-definition/v1. The definition supplies the options of `llm agent` (WI-0047) and the provider settings of its run, and command-line options override definition values. A name in more than one directory, a name in none and an invalid definition fail with a configuration_error before any provider call. `llm agent -h` lists the available agents with their descriptions, and every run record a named agent run appends (WI-0033) has the agent name as its request name. README.md and SKILL.md describe it.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0048-named-agent-definitions",
+      "created": false,
+      "rationale": "Isolates the agent-definition loader, its schema, the `--agent` option of `llm agent`, the documentation and the new tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\nVision \"Run\": `llm agent --agent` for named agents, so consumers (e.g. sdlc) keep agent definitions in their own repository.\n\nLet `llm agent --agent <name> <prompt>` load a definition, resolved like request directories:\n`agentDirectories` (array of absolute paths) in the layered config.json.\n- A definition is `<dir>/<name>/agent.md`: YAML front matter (`description`, `tools`, `allowCommands`,\n  `maxRounds`, optional `provider`/`model`/`thinking`) followed by the system prompt. Its schema is published.\n- Command-line options override definition values. A name found in more than one directory fails with a\n  configuration_error naming every match. An invalid definition fails with a configuration_error.\n- `llm agent -h` lists available agents with their descriptions. The run record's request name is the agent name.\n\nDepends on: WI-0047 (definitions supply its options).\nUnblocks: none.\n\nCommon non-goals and constraints (all items in the vision series):\n- `npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\n- No new providers. No optimizer and no consumer domain logic (sdlc, finance, personal) in llm.\n- Every new persisted or emitted shape gets a versioned JSON Schema under schemas/; a changed shape is a new schema version.\n- Storage is local by default; nothing is sent anywhere except to the chosen provider. Run records store digests, not content, unless a data policy says otherwise. No daemon: one process per call.\n- README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\n- Source: .docs/vision.md. Dependencies below are code dependencies; copy them into `dependsOn` exactly. Shared files (src/types.ts, src/index.ts, README.md, src/cli/help.ts) are merge concerns, not dependencies.\n",
+    "sha256": "5c2483fc34f7ccdf950955b5842f41328b4a3fd65781b05ec35e2fc09345edc5"
+  },
+  "dependsOn": [
+    "WI-0047",
+    "WI-0033"
+  ],
+  "scope": [
+    {
+      "name": "agent-definition-loader",
+      "description": "New module src/agent-definition.ts: resolve `agentDirectories` from the layered config.json as src/requests-config.ts resolves `requestDirectories`, locate `<dir>/<name>/agent.md` in exactly one of them, parse its YAML front matter and system prompt, validate the front matter against agent-definition/v1, and list the available agents for the help.",
+      "reason": "Request: \"Let `llm agent --agent <name> <prompt>` load a definition, resolved like request directories: `agentDirectories` (array of absolute paths) in the layered config.json.\" and \"A definition is `<dir>/<name>/agent.md`: YAML front matter (...) followed by the system prompt.\""
+    },
+    {
+      "name": "agent-definition-schema",
+      "description": "New closed schema schemas/agent-definition/v1/agent-definition.schema.json (`https://schemas.handschuh.dev/llm/agent-definition/v1`) for the front matter of a definition.",
+      "reason": "Request: \"Its schema is published.\" and the common constraint \"Every new persisted or emitted shape gets a versioned JSON Schema under schemas/\"."
+    },
+    {
+      "name": "agent-option",
+      "description": "The `--agent <name>` option of `llm agent` (src/cli/arguments.ts, src/cli/agent-command.ts, src/cli.ts): the definition supplies the tools, the allowlist, the round limit, the system prompt and the provider, model and thinking of the run (src/agent.ts), and `--tools`, `--allow-command`, `--max-rounds` and `--system` given on the command line replace the definition's values; the listing of the available agents in `llm agent -h`.",
+      "reason": "Request: \"Command-line options override definition values.\", \"`llm agent -h` lists available agents with their descriptions.\" and \"Depends on: WI-0047 (definitions supply its options).\""
+    },
+    {
+      "name": "run-record-request-name",
+      "description": "Every run record that an `llm agent --agent <name>` run appends to the run store of WI-0033 carries `requestName` `<name>`.",
+      "reason": "Request: \"The run record's request name is the agent name.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe named agents in README.md and SKILL.md.",
+      "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\""
+    },
+    {
+      "name": "tests",
+      "description": "Marked provider-free tests in the new file tests/named-agents.test.ts that drive `main` of src/cli.ts with the fake claude CLI on temporary directories, a temporary configuration and a temporary run-store root.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts.\" Repository test policy: every work item adds its own test file, and `npm test` runs tests/*.test.ts."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "contracts-unchanged",
+      "description": "Add no command-line option for the provider, model or thinking of `llm agent`, and change neither the agent-run/v1 document, the run-record/v1 schema, the request and response contracts, the providers, the fake claude CLI nor the root exports of src/index.ts.",
+      "reason": "The request lists `provider`, `model` and `thinking` only as definition members, and `llm agent` (WI-0047) has no option for them, so there is no command-line value that would override them. run-record/v1 already has the optional `requestName` (WI-0033_REQ_001), and the request names no library entry point.",
+      "forbiddenFileWrites": [
+        "schemas/agent-run/",
+        "schemas/run-record/",
+        "schemas/request/",
+        "schemas/response/",
+        "src/providers.ts",
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/index.ts",
+        "tests/fixtures/fake-claude.mjs"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-dependency",
+      "description": "Add no package dependency: the front matter is parsed without a YAML library.",
+      "reason": "package.json has no YAML parser, and some context worktrees link node_modules of the main checkout (the WI-0031 worktree does; the WI-0047 worktree has its own directory), so the first gate `[ -L node_modules ] || npm ci` skips `npm ci` there and a dependency added on the context branch would be missing where the gates run.",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-bundles-unchanged",
+      "description": "Request bundles, `requestDirectories` and `llm req` keep their behavior; requests/README.md and requests/decisions.md do not change.",
+      "reason": "An agent definition is not a request bundle: it is only resolved like request directories. requests/README.md describes request bundles, which this item does not change, and its changes need the operator confirmation of requests/decisions.md D12.",
+      "forbiddenFileWrites": [
+        "requests/README.md",
+        "requests/decisions.md",
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-child-runs-or-sessions",
+      "description": "Do not record rounds as child runs or set `parentRunId` (WI-0049), add no `llm runs` filter, and persist no agent session (WI-0050).",
+      "reason": "Request: \"Unblocks: none.\" Those features belong to WI-0049 and WI-0050.",
+      "forbiddenFileWrites": [
+        "src/chat-session-store.ts",
+        "src/chat-session-config.ts",
+        "src/cli/chat-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "npm test never starts the real `claude` CLI or calls a provider; the live suite is not run as evidence. Tests use temporary directories, configuration and run-store roots only, never this repository's .docs data or the user's HOME or configuration.",
+      "reason": "Request, common constraints: \"`npm test` never starts the real `claude` CLI or calls a provider; tests use tests/fixtures/fake-claude.mjs and the guard in tests/support/claude-guard.ts. Live checks stay behind `npm run test:live:*`.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*",
+        "tests/support/claude-guard.ts",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Delivery is a local branch merge into master.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0048_REQ_001",
+        "name": "agent-directory-resolution",
+        "description": "`llm agent --agent <name> <prompt>` must load the definition `<dir>/<name>/agent.md` from the directories that `agentDirectories`, an array of absolute directory paths in the layered config.json that `requestDirectories` is read from, lists, resolved as request directories are: every entry must be an existing absolute directory. A name found in more than one directory fails with a configuration_error naming every matching directory; a name found in none, a missing `agentDirectories` and an entry that is not an absolute directory fail with a configuration_error. A configuration_error is the JSON error object `{ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message }] }` on stderr with exit status 1, as `llm req` prints one, and no provider call is made.",
+        "reason": "Request: \"Let `llm agent --agent <name> <prompt>` load a definition, resolved like request directories: `agentDirectories` (array of absolute paths) in the layered config.json.\" and \"A name found in more than one directory fails with a configuration_error naming every match.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_001_AC_001",
+            "description": "With `agentDirectories` listing two directories D1 and D2, `llm agent --agent a <prompt>` for an agent `a` defined only in D1 and `llm agent --agent b <prompt>` for an agent `b` defined only in D2 each run with the system prompt of that agent's own definition."
+          },
+          {
+            "id": "WI-0048_REQ_001_AC_002",
+            "description": "An agent name defined in both D1 and D2 exits 1 with a configuration_error whose message names D1 and D2, and no provider call is made."
+          },
+          {
+            "id": "WI-0048_REQ_001_AC_003",
+            "description": "A name defined in no configured directory, a configuration without `agentDirectories`, and an `agentDirectories` entry that is a relative path each exit 1 with a configuration_error, and no provider call is made."
+          }
+        ]
+      },
+      {
+        "id": "WI-0048_REQ_002",
+        "name": "agent-definition-format",
+        "description": "A definition must be YAML front matter, between a first line `---` and a closing `---` line, followed by the system prompt. The front matter has the members `description` (a non-empty string), `tools` (a list of the tool names `read`, `write`, `list`, `edit` and `run` that `llm agent --tools` accepts), `allowCommands` (a list of executable names, the allowlist of `run`, with at least one entry when `tools` includes `run`) and `maxRounds` (a positive integer), the optional members `provider` and `model` (non-empty strings) and `thinking` (`minimal`, `low`, `medium`, `high` or `xhigh`), and no other member. The new closed schema schemas/agent-definition/v1/agent-definition.schema.json (`https://schemas.handschuh.dev/llm/agent-definition/v1`) describes the front matter and is published with the package's schemas. A definition that has no front matter or whose front matter cannot be parsed or does not satisfy the schema fails with a configuration_error, and no provider call is made.",
+        "reason": "Request: \"A definition is `<dir>/<name>/agent.md`: YAML front matter (`description`, `tools`, `allowCommands`, `maxRounds`, optional `provider`/`model`/`thinking`) followed by the system prompt. Its schema is published.\" and \"An invalid definition fails with a configuration_error.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_002_AC_001",
+            "description": "Every example of schemas/agent-definition/v1/agent-definition.schema.json and the front matter of every definition the tests run validate against it with Ajv 2020, and it rejects a front matter that lacks `description`, one with a member it does not define, one with a tool name outside the five, one with `maxRounds` 0, and one whose `tools` include `run` with an empty `allowCommands`."
+          },
+          {
+            "id": "WI-0048_REQ_002_AC_002",
+            "description": "`llm agent --agent <name> <prompt>` for a definition without front matter, for one whose front matter lacks `maxRounds`, and for one whose front matter has a member the schema does not define each exits 1 with a configuration_error, and no provider call is made."
+          }
+        ]
+      },
+      {
+        "id": "WI-0048_REQ_003",
+        "name": "definition-supplies-options",
+        "description": "With `--agent <name>`, the definition must supply the options of `llm agent`: its `tools` are the tools offered, its `allowCommands` the allowlist of `run_command`, its `maxRounds` the round limit and its system prompt the system prompt of every provider call; its `provider`, `model` and `thinking`, when present, are those of every provider call of the run, and when absent the values a run without `--agent` uses apply. `--tools`, `--allow-command`, `--max-rounds` and `--system` given on the command line override the definition's value: the command-line value is used in its place, and a given `--allow-command` list replaces the definition's whole list.",
+        "reason": "Request: \"Command-line options override definition values.\", the definition members \"`description`, `tools`, `allowCommands`, `maxRounds`, optional `provider`/`model`/`thinking`) followed by the system prompt\" and \"Depends on: WI-0047 (definitions supply its options).\"",
+        "amends": [
+          {
+            "ref": "WI-0047_REQ_001",
+            "kind": "amends",
+            "reason": "With `--agent`, the definition's `tools` replace the `read,list` default of `--tools` and the definition's system prompt applies when `--system` is not given; without `--agent`, the defaults and `--system` are unchanged."
+          },
+          {
+            "ref": "WI-0047_REQ_002",
+            "kind": "amends",
+            "reason": "With `--agent`, the definition's `allowCommands` are the allowlist of `run` when no `--allow-command` is given, so `run` from the definition, or from `--tools`, needs no `--allow-command` on the command line; without `--agent`, `run` still requires at least one `--allow-command`."
+          },
+          {
+            "ref": "WI-0047_REQ_003",
+            "kind": "amends",
+            "reason": "With `--agent`, the definition's `maxRounds` replaces the default of 20 rounds when `--max-rounds` is not given; without `--agent`, the default is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_003_AC_001",
+            "description": "For a definition with `tools` `read`, `list` and `run`, `allowCommands` holding one executable X, `maxRounds` 2 and system prompt S, `llm agent --agent <name> <prompt>` without other options offers exactly `read_file`, `list_directory` and `run_command` in every provider call with S as the system prompt, runs a `run_command` call of X and does not run one of an executable that is not in `allowCommands`, and with a model that never gives a final answer makes exactly 2 provider calls and ends with `stopReason` `max_rounds`."
+          },
+          {
+            "id": "WI-0048_REQ_003_AC_002",
+            "description": "A definition with `model` M and `thinking` `low` makes every provider call with model M and the effort the claude provider derives from `low`, and a definition whose `provider` names no registered provider makes the run fail with a non-zero exit status, an error naming that provider and no call of the claude CLI."
+          },
+          {
+            "id": "WI-0048_REQ_003_AC_003",
+            "description": "For the definition of WI-0048_REQ_003_AC_001, `--tools read,run --allow-command Y --max-rounds 1 --system <file>` makes exactly one provider call, which offers exactly `read_file` and `run_command` and has the file's content as its system prompt, and in it a `run_command` call of Y runs while one of X is not run."
+          }
+        ]
+      },
+      {
+        "id": "WI-0048_REQ_004",
+        "name": "agent-help-listing",
+        "description": "`llm agent -h` (and `--help`) must document `--agent <name>` and list the available agents of the configured `agentDirectories`, one line per agent with its name and its `description`, without a provider call; an agent whose name is defined in more than one directory, or whose definition is invalid, is not listed among the available agents. Whatever the state of the configuration (no config.json, no `agentDirectories`, an invalid entry), the help prints the usage and exits 0.",
+        "reason": "Request: \"`llm agent -h` lists available agents with their descriptions.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_004_AC_001",
+            "description": "With `agentDirectories` listing D1 holding agents `a` and `c` and D2 holding agents `b` and `c`, and D1 also holding an agent `d` whose front matter lacks `maxRounds`, `llm agent -h` and `llm agent --help` exit 0 without a provider call, name `--agent`, print a line with `a` and its description and a line with `b` and its description, and print neither description of `c` nor the description of `d`."
+          },
+          {
+            "id": "WI-0048_REQ_004_AC_002",
+            "description": "With no config.json in any layer, with a config.json without `agentDirectories`, and with an `agentDirectories` entry that is a relative path, `llm agent -h` exits 0 without a provider call and prints the usage line of `llm agent`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0048_REQ_005",
+        "name": "run-record-request-name",
+        "description": "Every run record that an `llm agent --agent <name>` run appends to the run store (WI-0033) must have `requestName` `<name>`; a run without `--agent` appends no record with a `requestName`.",
+        "reason": "Request: \"The run record's request name is the agent name.\"",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_004",
+            "kind": "amends",
+            "reason": "The records of the `complete` calls that an `llm agent --agent <name>` run makes carry `requestName` `<name>`; the records of every other `complete` call keep no `requestName`."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_005_AC_001",
+            "description": "With the run store's root a temporary directory, `llm agent --agent <name> <prompt>` that ends with a final answer adds at least one run record that validates against run-record/v1, and every record it adds has `requestName` `<name>`; the same prompt run without `--agent` adds no record that has a `requestName`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0048_REQ_006",
+        "name": "documentation-and-unchanged-behavior",
+        "description": "README.md and SKILL.md must describe named agents as implemented, and all other behavior stays unchanged.",
+        "reason": "Request, common constraints: \"README.md, SKILL.md and requests/README.md describe behavior as implemented; update them in the same item when user-visible behavior changes.\" The unchanged-behavior criterion is the one allowed beyond the request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0048_REQ_006_AC_001",
+            "description": "README.md and SKILL.md each describe `llm agent --agent <name>`: `agentDirectories`, the definition path `<dir>/<name>/agent.md`, its front-matter members, the schema path schemas/agent-definition/v1/agent-definition.schema.json, that command-line options override definition values, the configuration_error for a name in more than one directory and for an invalid definition, the agent listing of `llm agent -h`, and that the run record's request name is the agent name."
+          },
+          {
+            "id": "WI-0048_REQ_006_AC_002",
+            "description": "The diff changes only the implementation task's ownedPaths and .docs/work-items/WI-0048/; no assertion of an existing test changes except the re-pinned expected output of `llm agent -h` and parse results in tests/agent-command.test.ts that this item extends; and `npm run typecheck`, `npm test` and `npm run build` exit 0 with no `claude` invocation recorded by the test guard."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0048/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the `--agent` option of `llm agent`, the `agentDirectories` configuration member and a new published schema; behavior without `--agent` is unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
