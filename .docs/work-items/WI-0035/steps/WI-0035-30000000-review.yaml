@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -107,4 +107,234 @@ task:
         ref: .docs/work-items/WI-0035/steps/WI-0035-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Re-review of the branch rebased onto master 36208c1 (branch tip 2d7fb54), the same round 1. The rebase stopped
+      on a conflict, and master changed README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/index.ts and
+      tests/library-api.test.ts, which this work item also changes. Those changes are WI-0036 (quality signals, merge
+      36208c1): the `llm feedback` command (FEEDBACK_USAGE and the 'feedback' command in arguments.ts, its routing
+      in cli.ts), the recordSignal and SIGNAL_SCHEMA exports and their pinned entries, and the README.md and SKILL.md
+      sections on quality signals. WI-0036 states no requirement about `llm runs summary`, selectRuns or the
+      run-summary shape, and its `amends` name only WI-0010, WI-0033 requirements, so the two work items make no
+      competing demand. The merged content serves both: arguments.ts holds FEEDBACK_USAGE, the 'feedback' command,
+      RunsFilterArguments, RunsSummaryArguments and parseRunsSummaryArguments together; cli.ts routes both
+      runs-summary and feedback; index.ts and PINNED_ROOT_EXPORTS list both sets of names; README.md and SKILL.md
+      keep both sections and both Library API bullets; no conflict marker remains. I reran the whole trace gate and
+      the criteria on the rebased tip: npm ci guard, typecheck, build and npm test pass through gate-run (336 of 336,
+      0 failed, the nine marked tests of this work item among them; outputs
+      .claude/.scratch/WI-0035/reviewer-gates-1.txt and reviewer-test-1.txt), sdlc work-item validate passes, and
+      sdlc work-item trace reports 33 rows, 0 gaps, 0 unresolved references. A CLI smoke run of `llm runs summary
+      --by model` on an empty temporary store prints the header and exits 0 and creates nothing in the store;
+      `--by` missing exits 2; `llm feedback` still parses. master has no .docs/repository-guidelines.md, so there is no
+      escalation area. No high finding. One new lesser finding (FIND-005) is not pursued. The round 1 result follows
+      unchanged: round 1 review of 240850c. Every requirement and acceptance criterion of WI-0035 is met by the code and no
+      high finding remains. The trace gate passes: sdlc work-item trace reports 33 rows, 0 gaps and 0 unresolved
+      references; each of the 9 executable cases has one testImplementations entry and one marker on a passing
+      test whose title holds its id, and the two non-executable cases (TC-DOCUMENTATION by inspection,
+      TC-SCOPE-AND-GATES operational) carry verification.tests entries that I reproduced. The configured gates
+      (npm ci guard, typecheck, build, npm test) and state validate ran through gate-run or the state script and
+      passed. The first npm test run through gate-run failed one test, WI-0023-10000000_TC-PIPELINE-ORDER of
+      tests/request-parameter-validation.test.ts, which compares the shared system temporary directory before and
+      after and saw one `llm-request-parameter-files-*` directory less (actual [] against expected one entry);
+      I infer, without having observed it, that a suite run in another worktree (gateConcurrency is 2) removed that
+      directory in between; the repeat run through gate-run passed 314 of 314 with 0
+      skipped (outputs .claude/.scratch/WI-0035/reviewer-gate-npm-test.txt and reviewer-gate-npm-test-2.txt). This
+      sdlc build registers no work-item merge-check command (sdlc answers "Unknown arguments"), so there is no
+      merge-check result. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation. sdlc work-item amendments shows only WI-0035_REQ_004 amending WI-0034_REQ_002 (WI-0034 complete),
+      which the code follows: `summary` directly after `runs` selects the new command and every other further
+      argument stays a usage error. Three lesser findings are recorded and none is pursued here.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          percentile sorts a copy and returns the value at rank ceil(p * n / 100), clamped to 1..n, and null for an
+          empty list; rate is null for a zero total. summarizeRuns keys by requestName, variant.digest, model,
+          provider or an own-property tag, orders named keys by code unit with the null-key group last, counts a
+          failure as a status other than `success`, sums each token member only over the records that report it
+          (mean null when none does), sums reported costs per currency in sorted currency order and counts
+          `unknown` costs, and takes the three latency percentiles of durationMs. The schema is closed at every
+          object level, its by pattern, nullable key and mean, integer bounds and per-currency sums match the
+          document, and the integer types agree with run-record/v1 (durationMs and the token members are
+          integers). The seven names are exported from src/index.ts and pinned in tests/library-api.test.ts. By
+          reasoning, changing the rank to a floor makes the 99th percentile of ten values 90 instead of 100 and
+          fails TC-PERCENTILE-RATE, and counting a missing token member as 0 changes the cacheWrite mean and the
+          output mean of TC-SUMMARIZE-METRICS, so the tests would fail if the behavior broke.
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0035-30000000_FIND-001"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          src/cli/arguments.ts reads `summary` directly after `runs` before the common flags, shares one option
+          parser (parseRunsOptions, the same messages and checks) with `llm runs`, requires --by, accepts only
+          request, variant, model, provider and tag:<non-empty key>, and takes --format table or json; every
+          failure is the usage-error envelope (input_invalid, REQUEST_INVALID, exit 2) with nothing on stdout.
+          src/cli/runs-summary-command.ts selects with selectRuns and the filter of `llm runs`, prints the document
+          or the table (header line, one line per group, null as `-`, cost as <currency>=<sum>), reports each
+          invalid line as `Invalid run record line <file>:<line>` on stderr with exit 1 while still printing the
+          summary, and maps a store that cannot be resolved to the configuration_error envelope with exit 1. The
+          command only calls selectRuns on the store, so an absent root stays absent and no file changes (asserted
+          by TC-CLI-EMPTY-AND-STORE and TC-CLI-OUTPUT). The only change to src/cli/runs-command.ts is exporting its
+          helpers and moving the invalid-line report into reportInvalidLines, with no behavior change; the 13
+          WI-0034 tests pass unchanged. A non-summary further argument (`llm runs extra`) still exits 2 and is
+          asserted to carry the `llm runs` usage line.
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0035-30000000_FIND-002"
+          - "#finding/WI-0035-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: >-
+          README.md (a section "Summarizing runs: `llm runs summary`" and the experimental-tier bullet) and SKILL.md
+          (a section "Summarizing runs" and the library bullet) describe the groupings, the null-key group, the
+          filters, both formats, the schema path, every per-group computation, the exit statuses and the seven
+          names as implemented; tests/library-api.test.ts passes with them listed. git diff master...HEAD --name-only
+          lists only the implementation task's ownedPaths, the two task records of the work item and nothing in
+          requests/, src/types.ts, src/cli/help.ts, src/cli/request-help.ts, tests/request-help.test.ts, the
+          other schemas or the forbiddenFileWrites; the test diff removes no line and its only change to an
+          existing test is the seven pinned export entries of tests/library-api.test.ts. The new tests use
+          temporary run store roots, a temporary HOME and the claude and run-store guards, and start no provider.
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0035-30000000_FIND-004"
+          - "#finding/WI-0035-30000000_FIND-005"
+    findings:
+      - id: WI-0035-30000000_FIND-005
+        severity: informational
+        status: open
+        message: >-
+          Lesser, from the conflict resolution. A blank line stands between the recordSignal bullet and the
+          summarizeRuns bullet in SKILL.md "Library API" and between the quality-signals bullet and the "Run summaries"
+          bullet in README.md "Library API", which makes those two markdown lists loose around the new item.
+        requestedChange: >-
+          Not pursued: the text renders correctly and states the same behavior; the blank lines can be removed by
+          whoever next edits those lists.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - README.md
+          - SKILL.md
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+      - id: WI-0035-30000000_FIND-001
+        severity: informational
+        status: open
+        message: >-
+          Lesser. Cost sums and means are plain floating-point arithmetic, so a sum such as 0.1 + 0.2 is printed as
+          0.30000000000000004 in the table and the document. It is schema-valid, the requirements fix the values as
+          sums and means without a rounding rule, and no required test pins a decimal.
+        requestedChange: >-
+          Not pursued: no requirement asks for rounding, the unrounded value is the exact arithmetic of the
+          recorded amounts, and a rounding rule would be a new decision of the Monitor series (WI-0037, WI-0053)
+          rather than a defect here.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0035-20000000#result/implementation
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+      - id: WI-0035-30000000_FIND-002
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The table separates columns with two spaces and prints a key as it is (control characters become
+          spaces), so the table of a key that contains a space does not split on whitespace. The implementer
+          recorded this limitation, and `--format=json` is the machine-readable form.
+        requestedChange: >-
+          Not pursued: the requirements fix the values and their order, not the layout, and `llm runs` prints its
+          table the same way.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0035-20000000#result/implementation
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+      - id: WI-0035-30000000_FIND-003
+        severity: informational
+        status: open
+        message: >-
+          Lesser. The table writes an empty string as `-`, as it writes a null value, so a group whose key is an empty
+          string looks like the null-key group in the table. run-record/v1 allows an empty tag value (tags values are
+          strings with no minimum length), so `--by tag:<key>` can produce such a group; the requirements and tests
+          use no empty value. `--format=json` keeps the two apart (`""` against null). The grouping and the document
+          follow the requirement; only the table cell is ambiguous.
+        requestedChange: >-
+          Not pursued: the requirements fix the table cell of a null key as `-` and fix no rendering for an empty
+          string, the JSON document is exact, and an empty tag value is rare.
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - WI-0035-20000000#result/implementation
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+      - id: WI-0035-30000000_FIND-004
+        severity: informational
+        status: open
+        message: >-
+          Lesser, predates this work item. tests/request-parameter-validation.test.ts compares the shared system
+          temporary directory before and after (temporaryContentDirectories); WI-0023-10000000_TC-PIPELINE-ORDER
+          failed once in my first npm test run (output .claude/.scratch/WI-0035/reviewer-gate-npm-test.txt) and passed
+          in the repeat run (reviewer-gate-npm-test-2.txt).
+        requestedChange: >-
+          Not drafted: the draft WI-0051-reviewer-shared-tmpdir-flake in requires-approval/ of the main checkout
+          already asks for isolating these tests from other test runs; this is a second occurrence, on another test
+          of the same file, that the approver of that draft may take into account.
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - tests/request-parameter-validation.test.ts
+        evidenceRefs:
+          - WI-0035-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0035-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds src/run-summary.ts, the run-summary/v1 schema, the command module and its
+          routing, the shared option parser, the documentation and nine marked tests, and changes one existing test
+          only by the seven pinned export entries.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0035-20000000#result/implementation
+        claim: >-
+          npm test passed 314 of 314 through gate-run on the second run (output
+          .claude/.scratch/WI-0035/reviewer-gate-npm-test-2.txt); the first run failed only the shared-temporary-
+          directory test WI-0023-10000000_TC-PIPELINE-ORDER, which another worktree's concurrent run disturbed. sdlc
+          work-item trace reports 33 rows, 0 gaps.
+          Re-review of the rebased tip 2d7fb54: npm test passed 336 of 336 through gate-run (output
+          .claude/.scratch/WI-0035/reviewer-test-1.txt), typecheck and build passed (reviewer-gates-1.txt), and the
+          trace again reports 33 rows, 0 gaps.
+        tier: integration
+        source: host
+      - id: EVID-003
+        kind: validation
+        ref: WI-0035-20000000#result/verification
+        claim: >-
+          TC-SCOPE-AND-GATES reproduced: the npm ci guard, typecheck, build and npm test exit 0 through gate-run,
+          state validate and sdlc work-item validate report no finding, and the changed paths are inside
+          ownedPaths. TC-DOCUMENTATION re-inspected against src/cli/runs-summary-command.ts and the tests.
+        tier: cli-audit
+        source: host
+    limitations:
+      - All evidence is local and provider-free; no live provider run was made.
+      - No merge-check command is registered in this sdlc build.
+      - The branch was rebased onto master 36208c1 after the first review; the re-review covers the rebased tip 2d7fb54 and the files master and this branch both changed.
+      - The mutation checks were made by reasoning, not by running a mutated copy.
+      - The shared-tmpdir failure of WI-0023-10000000_TC-PIPELINE-ORDER is not a defect of this work item; it was not reproduced on the repeat run and its cause is inferred, not observed.
+    nonClaims:
+      - This review does not approve deployment, remote publication, or production readiness.
+    executionReceipt:
+      executionId: WI-0035-30000000_EXEC-REVIEW
+      status: succeeded

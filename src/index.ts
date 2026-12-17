@@ -17,6 +17,8 @@ export { RunStoreFactory } from './run-store.js';
 export type { InvalidRunRecordLine, RunStore, RunStoreConfig, RunStoreEntry, RunStoreFactoryFunction, RunStoreTimeRange } from './run-store.js';
 export { selectRuns, parseRunTime } from './run-filter.js';
 export type { RunFilter, RunSelection } from './run-filter.js';
+export { percentile, rate, summarizeRuns, RUN_SUMMARY_SCHEMA } from './run-summary.js';
+export type { RunSummary, RunSummaryGroup, RunSummaryGrouping } from './run-summary.js';
 export { resolveRunStoreConfig } from './run-store-config.js';
 export type { RunStoreConfigResolutionOptions } from './run-store-config.js';
 export { recordSignal, SIGNAL_SCHEMA } from './signal.js';

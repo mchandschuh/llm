@@ -1,0 +1,64 @@
+import { selectRuns } from '../run-filter.js';
+import { summarizeRuns, type RunSummary, type RunSummaryGroup } from '../run-summary.js';
+import type { RunsSummaryArguments } from './arguments.js';
+import type { OutputWriter } from './output.js';
+import { failureOf, filterOf, printFailure, reportInvalidLines, resolveStore, type RunsCommandOptions } from './runs-command.js';
+
+export interface RunsSummaryCommandOptions extends RunsCommandOptions {
+  readonly summary: RunsSummaryArguments;
+}
+
+const stdoutWriter: OutputWriter = (text) => process.stdout.write(text);
+const stderrWriter: OutputWriter = (text) => process.stderr.write(text);
+
+const TABLE_COLUMNS = [
+  'KEY', 'RUNS', 'FAILURES', 'FAILURE_RATE',
+  'INPUT_SUM', 'INPUT_MEAN', 'OUTPUT_SUM', 'OUTPUT_MEAN', 'CACHE_READ_SUM', 'CACHE_READ_MEAN', 'CACHE_WRITE_SUM', 'CACHE_WRITE_MEAN',
+  'COST', 'UNKNOWN_COST_RUNS', 'P50_MS', 'P90_MS', 'P99_MS',
+] as const;
+
+/** A number as the document writes it, a null value as `-`; control characters of a key become spaces. */
+function cell(value: string | number | null): string {
+  if (value === null || value === '') return '-';
+  return String(value).replace(/[\u0000-\u001f\u007f]/gu, ' ');
+}
+
+/** The reported cost of a group as `<currency>=<sum>` entries joined by commas, in the order of the document; `-` when none. */
+function costCell(group: RunSummaryGroup): string {
+  const entries = Object.entries(group.cost.sums).map(([currency, sum]) => `${currency}=${sum}`);
+  return entries.length === 0 ? '-' : entries.join(',');
+}
+
+function row(group: RunSummaryGroup): string[] {
+  const { tokens, latencyMs } = group;
+  return [
+    cell(group.key), cell(group.runs), cell(group.failures), cell(group.failureRate),
+    cell(tokens.input.sum), cell(tokens.input.mean), cell(tokens.output.sum), cell(tokens.output.mean),
+    cell(tokens.cacheRead.sum), cell(tokens.cacheRead.mean), cell(tokens.cacheWrite.sum), cell(tokens.cacheWrite.mean),
+    costCell(group), cell(group.cost.unknownRuns), cell(latencyMs.p50), cell(latencyMs.p90), cell(latencyMs.p99),
+  ];
+}
+
+function table(summary: RunSummary): string {
+  const rows = [[...TABLE_COLUMNS] as string[], ...summary.groups.map(row)];
+  const widths = TABLE_COLUMNS.map((_column, index) => Math.max(...rows.map((entry) => entry[index]!.length)));
+  return rows.map((entry) => entry.map((value, index) => (index === entry.length - 1 ? value : value.padEnd(widths[index]!))).join('  ')).join('\n') + '\n';
+}
+
+/**
+ * `llm runs summary`: summarize the runs of the configured run store that match the filters, by a grouping, as a table or as
+ * the run-summary/v1 document. Reads only.
+ */
+export async function runRunsSummaryCommand(options: RunsSummaryCommandOptions): Promise<number> {
+  const write = options.write ?? stdoutWriter;
+  const writeError = options.writeError ?? stderrWriter;
+  let selection;
+  try {
+    selection = await selectRuns(resolveStore(options), filterOf(options.summary, options.now ?? new Date()));
+  } catch (error) {
+    return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);
+  }
+  const summary = summarizeRuns(selection.runs, options.summary.by);
+  write(options.summary.format === 'json' ? `${JSON.stringify(summary, null, 2)}\n` : table(summary));
+  return reportInvalidLines(selection.invalid, writeError);
+}

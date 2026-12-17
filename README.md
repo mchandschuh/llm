@@ -667,6 +667,77 @@ returns keeps its result and adds one error to `errors`
 signal of the call is appended, and a call never reports more than one store
 failure. A call that rejects keeps its rejection.
 
+### Summarizing runs: `llm runs summary`
+
+`llm runs summary` groups the runs of the configured run store and prints, for each
+group, how many runs it holds, how many failed, their tokens, their reported cost and
+their latency. It selects the runs with the filter of `llm runs` (`selectRuns`) and,
+like `llm runs`, only reads the store that `resolveRunStoreConfig()` selects: it
+appends no record, creates no file or directory (a root that does not exist holds
+no runs and stays absent) and starts no provider.
+
+```text
+llm runs summary --by request|variant|model|provider|tag:<key>
+         [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
+         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
+```
+
+`summary` directly after `runs` selects this command; every other further argument
+of `llm runs` stays a usage error. Each option takes its value as the next argument or
+after `=`, `--by` is required, and every option but `--tag` may be given once. The
+filter options and `--limit` take the values and forms they take for `llm runs`
+(see above), and `--limit` keeps the `n` newest of the matching runs before they are
+grouped.
+
+`--by` names the grouping: `request` (the `requestName` of the run), `variant` (its
+`variant.digest`), `model`, `provider`, or `tag:<key>` (the value of its `tags` entry
+`<key>`; the key is not empty). Runs that have the same value form one group. The
+runs without the value (no `requestName`, no `variant`, a `null` model or provider, no
+such tag) form one more group whose key is `null`, written `-` in the table. The
+groups are ordered by key in ascending code-unit order, the group without a key last.
+
+For each group the summary holds:
+
+- `runs`: the number of runs in the group;
+- `failures` and `failureRate`: the runs whose `status` is not `success`, and their
+  share of `runs`;
+- `tokens.input`, `tokens.output`, `tokens.cacheRead` and `tokens.cacheWrite`, each
+  with `sum` and `mean`: the usage members `inputTokens`, `outputTokens`,
+  `cacheReadTokens` and `cacheWriteTokens` added over the runs that report the member
+  (`0` when none does), and that sum divided by the number of those runs (`null` when
+  none does; a run that does not report a member is not counted as `0`);
+- `cost.sums`: the cost the provider reported, summed per currency over the runs whose
+  cost source is `reported` (the currencies are never added together), and
+  `cost.unknownRuns`: the number of runs whose cost source is `unknown`, whose cost is
+  in no sum;
+- `latencyMs.p50`, `latencyMs.p90` and `latencyMs.p99`: the nearest-rank percentiles of
+  the `durationMs` of the runs, the value at rank `ceil(p * n / 100)` of the `n` sorted
+  durations.
+
+`--format=json` prints the run-summary/v1 document (`schema`, `by` and `groups`; its
+closed schema is `schemas/run-summary/v1/run-summary.schema.json`); with no run it has
+no groups. `--format=table` (the default) prints a header line (`KEY`, `RUNS`,
+`FAILURES`, `FAILURE_RATE`, `INPUT_SUM`, `INPUT_MEAN`, `OUTPUT_SUM`, `OUTPUT_MEAN`,
+`CACHE_READ_SUM`, `CACHE_READ_MEAN`, `CACHE_WRITE_SUM`, `CACHE_WRITE_MEAN`, `COST`,
+`UNKNOWN_COST_RUNS`, `P50_MS`, `P90_MS`, `P99_MS`) and one line per group in the order
+of the document; a number is written as in the document, a null value `-`, and `COST`
+holds the currencies as `<currency>=<sum>` entries separated by commas (`-` when none is
+reported). With no run the table is the header line alone. Exit statuses: `0`
+success; `1` when the store holds a line that is not a valid run record (the summary
+of the valid runs is still printed, and a line on stderr names the file and the line
+number of each invalid line) or when the run store cannot be resolved (the JSON error
+envelope on stderr with status `configuration_error`, code `CONFIGURATION_INVALID`,
+and nothing on stdout); `2` for a usage error (the JSON error envelope with status
+`input_invalid` and code `REQUEST_INVALID` on stderr, nothing on stdout): a missing
+`--by`, a `--by` value that is not listed (`tag:` with an empty key included), an
+unknown option, an option without a value, a repeated option other than `--tag`, a
+`--format` value other than `table` and `json`, a filter or `--limit` value that
+`llm runs` does not accept, and a further argument.
+
+The summary is a library function: `summarizeRuns(records, by)` returns the document
+for a list of run records, with `percentile(values, p)` (nearest rank, `null` for an
+empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
+
 ## Library API
 
 The package root (`import ... from 'llm'`, built as `dist/index.js` and
@@ -734,6 +805,9 @@ carry.
 - Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunSelection`
 - Quality signals: `SIGNAL_SCHEMA`, `Signal`, `SignalSource`, `recordSignal`,
   `RecordSignalInput`, `RecordSignalOptions`
+
+- Run summaries: `percentile`, `rate`, `summarizeRuns`, `RUN_SUMMARY_SCHEMA`,
+  `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

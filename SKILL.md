@@ -208,6 +208,42 @@ ID) on stderr and exits 1; a missing run ID, a missing or repeated `--metric` or
 and `person`, an empty value and an unknown option exit 2. Nothing is written on
 a failure. See "Quality signals" below.
 
+### Summarizing runs
+
+```text
+llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
+```
+
+`llm runs summary` groups the runs that the filter of `llm runs` selects and prints a
+summary of each group. It reads the configured run store only (it writes no record,
+creates no file or directory and starts no provider; a root that does not exist holds
+no runs). `summary` directly after `runs` selects it, `--by` is required, each option
+takes its value as the next argument or after `=`, every option but `--tag` may be
+given once, and the filter options and `--limit` (the `n` newest runs) take the values
+and forms they take for `llm runs`.
+
+`--by` groups by `request` (the `requestName`), `variant` (the `variant.digest`),
+`model`, `provider` or `tag:<key>` (the value of that tag). The runs without the value
+form one group with the key `null` (`-` in the table), listed last; the other groups
+are ordered by key in ascending code-unit order. Each group holds `runs`; `failures`
+(runs whose `status` is not `success`) and `failureRate`; `tokens` `input`, `output`,
+`cacheRead` and `cacheWrite`, each `{ sum, mean }`, added and averaged over the runs
+that report the member (`mean` is `null` when none does); `cost` `{ sums, unknownRuns }`,
+the reported cost summed per currency over the runs whose cost source is `reported`
+and the number of runs of unknown cost; and `latencyMs` `{ p50, p90, p99 }`, nearest-rank
+percentiles of the run durations (the value at rank `ceil(p * n / 100)`).
+
+`--format=json` prints the run-summary/v1 document (`schemas/run-summary/v1/run-summary.schema.json`);
+`--format=table` (default) prints a header line and one line per group in the order of
+the document (a null value as `-`, the cost as `<currency>=<sum>` entries joined by
+commas), and the header line alone when no run is selected. Exit statuses: `0` success;
+`1` when the store holds an invalid line (the summary of the valid runs is still
+printed and stderr names the file and line number of each invalid line) or when the
+store cannot be resolved (`configuration_error`, `CONFIGURATION_INVALID`); `2` for a
+usage error (JSON error envelope on stderr, nothing on stdout): a missing or unlisted
+`--by` value, an unknown or repeated option, an invalid `--format`, filter or `--limit`
+value, or a further argument.
+
 ### Dynamic requests
 
 ```text
@@ -797,6 +833,11 @@ The public exports also include:
   `RunSelection` types;
 - `recordSignal`, `SIGNAL_SCHEMA` and the `Signal`, `SignalSource`, `RecordSignalInput`
   and `RecordSignalOptions` types for quality signals (see "Quality signals");
+
+- `summarizeRuns(records, by)`, which returns the run-summary/v1 document of a list of run records
+  grouped `by` `request`, `variant`, `model`, `provider` or `tag:<key>`, with `percentile(values, p)`
+  and `rate(count, total)`, the `RUN_SUMMARY_SCHEMA` constant and the `RunSummary`, `RunSummaryGroup`
+  and `RunSummaryGrouping` types (the summary behind `llm runs summary`);
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
