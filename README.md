@@ -380,6 +380,8 @@ carry.
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
 - Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
+- Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
+  `WorkspaceTools`
 - Debug output: `stderrDebugSink`
 - Parameter validation functions: `ParameterValidationContext`,
   `ParameterValidationFileSystem`, `ParameterValidationResult`,
