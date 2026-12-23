@@ -64,7 +64,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -108,4 +108,64 @@ task:
       - "Write tests/root-export-values.test.ts with one test per executable case (WI-0062-10000000_TC-RUNTIME-VALUES-PINNED, WI-0062-10000000_TC-VALUE-DRIFT-REPORTED), each carrying exactly one `// SDLC-TEST-CASE: <id>` marker and the case id in its title. Take the pinned list from the root entry as the context branch has it, and state in a comment that adding or removing a root value export changes this list."
       - Do not import tests/library-api.test.ts from the new file; importing a test file runs its tests again. tests/library-api.test.ts shows how temporary entry modules that re-export the root entry are built and removed.
       - Run the operational case WI-0062-10000000_TC-NPM-TEST-FAILS in a copy under the scratch directory and the gates after the final edit, and record both, with the diff inspection of WI-0062-10000000_TC-QUALITY-GATES, in the implementation result.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'The new tests/root-export-values.test.ts pins the 42 names that the root entry src/index.ts has at run time and proves that the comparison reports a lost and a gained value by name. No file under src/, README.md or an existing test changed.'
+      changes:
+        - id: WI-0062-20000000_CHANGE-001
+          type: test-code
+          summary: 'New tests/root-export-values.test.ts: PINNED_ROOT_VALUES written out, with a comment on when it changes; compareRuntimeNames lists added and missing names of an imported entry module; one marked test compares the root namespace with the list for exact equality and one applies the same comparison to two temporary entry modules, one that exports LlmFailure with export type only and one that gives LlmRequest a value. The temporary modules are imported at run time and removed afterwards.'
+          objectiveRefs:
+            - WI-0062-20000000_OBJ-001
+            - WI-0062-20000000_OBJ-002
+          paths:
+            - tests/root-export-values.test.ts
+      testImplementations:
+        - testCaseRef: WI-0062-10000000#test-case/WI-0062-10000000_TC-RUNTIME-VALUES-PINNED
+          path: tests/root-export-values.test.ts
+          selector: WI-0062-10000000_TC-RUNTIME-VALUES-PINNED the root entry has exactly the pinned names at run time
+          traceMarker: WI-0062-10000000_TC-RUNTIME-VALUES-PINNED
+        - testCaseRef: WI-0062-10000000#test-case/WI-0062-10000000_TC-VALUE-DRIFT-REPORTED
+          path: tests/root-export-values.test.ts
+          selector: WI-0062-10000000_TC-VALUE-DRIFT-REPORTED a lost and a gained run-time value are reported by name
+          traceMarker: WI-0062-10000000_TC-VALUE-DRIFT-REPORTED
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0062-20000000_OBJ-001
+        - WI-0062-20000000_OBJ-002
+      tests:
+        - id: WI-0062-20000000_EXEC-NPM-TEST-FAILS
+          type: operational
+          testCaseRefs:
+            - WI-0062-10000000#test-case/WI-0062-10000000_TC-NPM-TEST-FAILS
+          command: 'In a git clone of the context branch at .claude/.scratch/WI-0062/implementer-copy (start commit, with the new test file copied in and node_modules linked): change `export { LlmFailure }` to `export type { LlmFailure }` in src/index.ts; STATE gate-run --command "cd .claude/.scratch/WI-0062/implementer-copy && npm run build && npm test"'
+          status: passed
+          result: 'Unchanged copy: exit 0, 495 tests, 495 passed. With the change: exit 1, 487 tests, 484 passed, 3 failed. WI-0062-10000000_TC-RUNTIME-VALUES-PINNED fails with "added [], missing [LlmFailure]". WI-0062-10000000_TC-VALUE-DRIFT-REPORTED also fails, because its gained-value entry re-exports the changed root and so reports LlmFailure missing as well. The third failure is tests/scripted-provider.test.ts, which cannot load (SyntaxError: no export named LlmFailure; its 9 tests count as one failure). The four tests of tests/library-api.test.ts pass. The same change without the new test file: exit 1, 485 tests, 484 passed, 1 failed (tests/scripted-provider.test.ts only), so for LlmFailure the exit status alone does not show the new pin; the failing pinned-values test naming LlmFailure does. Output in .claude/.scratch/WI-0062/implementer-copy-baseline.txt, implementer-lost-with-pin.txt and implementer-lost-without-pin.txt. src/index.ts of the context worktree is unchanged.'
+        - id: WI-0062-20000000_EXEC-FAIL-WITHOUT-PIN
+          type: operational
+          testCaseRefs:
+            - WI-0062-10000000#test-case/WI-0062-10000000_TC-RUNTIME-VALUES-PINNED
+            - WI-0062-10000000#test-case/WI-0062-10000000_TC-VALUE-DRIFT-REPORTED
+          command: 'In the same copy, npm run build && npm test through STATE gate-run, with and without the new test file, for (a) `export type { stderrDebugSink }` in src/index.ts and (b) a type-only export given a value: `export { ReferenceFile }` in src/index.ts with `export const ReferenceFile = 1` in src/types.ts; (c) the same as (b) for LlmRequest, with the new test file only'
+          status: passed
+          result: '(a) without the new file: exit 0, 493 of 493 passed; with it: exit 1, both new tests fail, the pinned one with "missing [stderrDebugSink]". (b) without: exit 0, 493 of 493 passed; with: exit 1, both new tests fail, the pinned one with "added [ReferenceFile]". (c) exit 1 with "added [LlmRequest]"; the WI-0051 pinned-exports test fails too, because it asserts that LlmRequest has no run-time value. So before this change the suite passed (a) and (b). Both new tests pass on the unchanged src/index.ts, as expected: the change adds no production code. The drift test compares entries built from the root, so it also fails whenever the root differs from the pinned list. Output in .claude/.scratch/WI-0062/implementer-debugsink-*.txt and implementer-gained*.txt.'
+        - id: WI-0062-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0062-10000000#test-case/WI-0062-10000000_TC-QUALITY-GATES
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+          status: passed
+          result: 'After the final edit of the code each configured gate ran through STATE gate-run and exited 0; npm test: 495 tests, 495 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo. git diff --check exited 0. Output in .claude/.scratch/WI-0062/implementer-gate-1.txt to implementer-gate-4.txt.'
+        - id: WI-0062-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0062-10000000#test-case/WI-0062-10000000_TC-QUALITY-GATES
+          command: 'git diff master...HEAD --stat'
+          status: passed
+          result: 'The branch diff holds only tests/root-export-values.test.ts (new) and the strategy and implementation task records of this work item (the work-item.json status change of work-item start is on master, below the branch). No path under src/, not README.md and not tests/library-api.test.ts changed, so the pinned export names and the tiers are unchanged. Each executable case has exactly one SDLC-TEST-CASE marker.'
+    limitations:
+      - 'Only the root entry src/index.ts is covered, as the test run imports it (through tsx), not the built dist/index.js and not the llm/testing entry.'
+      - 'The pin checks which names exist at run time, not what their values are.'
+      - 'npm run typecheck covers src/ only. The new test file was also checked once with tsc --noEmit --strict (exit 0), which is not a gate.'

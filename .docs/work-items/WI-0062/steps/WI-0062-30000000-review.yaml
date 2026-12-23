@@ -49,7 +49,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -95,4 +95,146 @@ task:
         ref: .docs/work-items/WI-0062/steps/WI-0062-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip ccfa848 (merge base 132e109). Accepted: the two requirements and four acceptance
+      criteria of WI-0062 are met and no high finding was found. The four configured gates pass through STATE gate-run,
+      and a further full-suite run with the JUnit reporter has 495 test cases without a failure or a skip. sdlc
+      work-item trace reports 6 rows, 0 gaps and 0 unresolved references; paths-check and evidence-check report no
+      finding. work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build.
+      master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: >-
+          WI-0062_REQ_001_AC_003: the 42 pinned names equal the names of the unchanged source entry (the marked test
+          passes) and of the built dist/index.js (compared by hand after the build). WI-0062_REQ_001_AC_001: on a clone
+          of the tip, `export type { stderrDebugSink }` passes all 493 tests without the new file and fails with it,
+          naming "missing [stderrDebugSink]"; `export type { LlmFailure }` fails the pinned test naming LlmFailure, and
+          the four tests of tests/library-api.test.ts pass in that run. WI-0062_REQ_001_AC_002: giving the type-only
+          name ReferenceFile a run-time value passes all 493 tests without the new file and fails with it, naming "added
+          [ReferenceFile]". With the comparison of the new file changed to report nothing, the drift case fails, so it
+          can fail. Each case has one marker above a test whose title holds its id at the recorded path and selector,
+          and both ran and passed. The test writes only its own temporary directory and reads no HOME, network or
+          provider.
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+        findingRefs:
+          - "#finding/WI-0062-30000000_FIND-001"
+          - "#finding/WI-0062-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: >-
+          WI-0062_REQ_002_AC_001: git diff master...HEAD changes tests/root-export-values.test.ts (added, owned by
+          WI-0062-20000000) and two task records; src/, README.md, tests/library-api.test.ts and every other existing
+          test are unchanged, and no forbiddenFileWrites entry is touched. The npm ci check, npm run typecheck, npm run
+          build, npm test, git diff --check and STATE validate exit 0. sdlc work-item amendments shows the requirements
+          of WI-0062 in force; the active amendments of WI-0065 to WI-0051 change the package name and the README, not
+          which root names have a run-time value.
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+        findingRefs: []
+    findings:
+      - id: WI-0062-30000000_FIND-001
+        severity: advisory
+        status: waived
+        message: >-
+          Lesser. The pass criteria of WI-0062-10000000_TC-NPM-TEST-FAILS say that the passing tests of
+          tests/library-api.test.ts show "that the failure is the new check's". That inference is wrong:
+          tests/scripted-provider.test.ts imports LlmFailure from the root entry and also fails in that run (strategy
+          review SR-1). The stated criteria are still met, because the pinned test fails and names LlmFailure.
+        requestedChange: >-
+          Not pursued: it is wording of a plan that lands as history, the implementation result already states the
+          correct reading, and the gap is proven by the stderrDebugSink and ReferenceFile changes, which the suite
+          without the new file does not notice.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0062-20000000#result/implementation
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+      - id: WI-0062-30000000_FIND-002
+        severity: informational
+        status: waived
+        message: >-
+          Lesser. The drift test builds its two changed entries from the real root entry, so a drift of the root fails
+          both new tests, not only the pinned one. The pinned test also repeats its comparison in a second deepEqual
+          and ends with two assertions about the pinned list itself (LlmFailure in it, LlmRequest not).
+        requestedChange: >-
+          Not pursued: the first failure message still names the export, the redundancy changes no outcome, and the two
+          list assertions are what the pass criteria of WI-0062-10000000_TC-RUNTIME-VALUES-PINNED ask for.
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - WI-0062-20000000#result/implementation
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0062-20000000#result/implementation
+        claim: >-
+          git diff master...HEAD adds tests/root-export-values.test.ts and changes the strategy and implementation task
+          records of WI-0062; nothing else.
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: WI-0062-20000000#result/implementation
+        claim: >-
+          The npm ci check, npm run typecheck, npm run build and npm test (495 of 495) exit 0 through STATE gate-run at
+          ccfa848, and a JUnit-reporter run of the suite has 495 test cases, no failure and no skip
+          (.claude/.scratch/WI-0062/reviewer-gate-1.txt to reviewer-gate-4.txt and reviewer-suite-junit.xml).
+        tier: integration
+        source: agent
+      - id: EVID-003
+        kind: test
+        ref: WI-0062-20000000#result/implementation
+        claim: >-
+          Mutations of a scratch clone, each built and run with the whole suite: unchanged 495 of 495; stderrDebugSink
+          type-only fails 2 with the new file and 0 of 493 without; ReferenceFile with a value fails 2 with and 0 of 493
+          without; LlmFailure type-only fails the two new tests and tests/scripted-provider.test.ts; a comparison that
+          reports nothing fails the drift test (.claude/.scratch/WI-0062/reviewer-mutate.sh and
+          reviewer-mutation-*.txt).
+        tier: unit
+        source: agent
+      - id: EVID-004
+        kind: test
+        ref: WI-0062-20000000#result/implementation
+        claim: >-
+          A clone of master at 2355a6a, which holds WI-0063, with only the new test file added passes 523 of 523
+          (.claude/.scratch/WI-0062/reviewer-mutation-master-plus-new-test.txt).
+        tier: integration
+        source: agent
+      - id: EVID-005
+        kind: validation
+        ref: WI-0062-20000000#result/implementation
+        claim: >-
+          STATE validate passes, sdlc work-item trace has no gap, paths-check and evidence-check report no finding, and
+          git diff --check exits 0.
+        tier: static
+        source: agent
+    limitations:
+      - All runs were on Linux; Node 22, the lowest version package.json allows, was not exercised.
+      - >-
+        The pin covers the source entry src/index.ts as the test run imports it, not the built dist/index.js in the
+        suite, and checks which names exist, not what their values are. The llm/testing entry is outside this work item;
+        tests/scripted-provider.test.ts and tests/response-fixtures.test.ts already compare its run-time names.
+      - >-
+        The branch is not rebased: master gained WI-0063 after the merge base. git merge-tree reports no conflict and
+        src/index.ts is the same on both; the configured gates were not run on a rebased tree.
+      - >-
+        A work item that adds or removes a root value export has to update the pinned list of this test once WI-0062
+        is on master.
+      - work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build.
+    nonClaims:
+      - This decision does not merge the branch or claim anything about a hosted remote, deployment or production readiness.
+    executionReceipt:
+      executionId: WI-0062-30000000_EXEC-REVIEW-001
+      status: succeeded
