@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chmod, copyFile, cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, sep } from 'node:path';
@@ -19,8 +19,15 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url)).replace(/[/
 const PACKAGE_NAME = '@mchandschuh/llm';
 const REGISTRY = 'https://npm.pkg.github.com';
 const UNREACHABLE_REGISTRY = 'http://127.0.0.1:9/';
-/** Not the version of package.json, so that a build that ignores its `--version` is seen. */
-const VERSION = '9.8.7';
+/**
+ * The versions the cases build are derived from the major version of package.json, so that none of them
+ * equals it and every `X.Y.Z` can be released: the release workflow runs this file before it publishes.
+ */
+const SOURCE_MAJOR = Number((JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as { version: string }).version.split('.')[0]);
+/** A higher version, so that a build that ignores its `--version` is seen and installing it is an upgrade. */
+const VERSION = `${SOURCE_MAJOR + 2}.8.7`;
+/** The release tag of the publishing cases. */
+const TAG = `${SOURCE_MAJOR + 1}.2.3`;
 /** What a build of the package needs from the checkout; the installed dependencies are linked. */
 const BUILD_INPUTS = ['package.json', 'package-lock.json', 'tsconfig.json', 'README.md', 'bin', 'src', 'schemas', 'requests', 'scripts'];
 
@@ -424,7 +431,7 @@ test('WI-0065-10000000_TC-PACKAGE-NAME the new name is in the manifests and ever
   const section = readme.slice(start, readme.indexOf('\n## ', start + 1)).replace(/\s+/gu, ' ');
   assert.match(section, /registered with npm under the old name `llm`/u);
   assert.match(section, /npm uninstall --global --prefix "\$HOME\/\.local" llm\b/u);
-  assert.match(section, /`@mchandschuh\/llm` package/u);
+  assert.ok(section.includes('`<prefix>/lib/node_modules/@mchandschuh/llm`'), 'the section names the package path the installer guards');
 });
 
 interface Call {
@@ -479,24 +486,23 @@ async function publish(release: Built, args: readonly string[], env: NodeJS.Proc
 // SDLC-TEST-CASE: WI-0065-10000000_TC-PUBLISH
 test('WI-0065-10000000_TC-PUBLISH a version tag publishes the release assets and the package', async () => {
   const release = await builtRelease();
-  const tag = '1.2.3';
-  assert.notEqual(release.sourceVersion, tag);
+  assert.notEqual(release.sourceVersion, TAG);
   const tools = await standIns();
 
-  const published = await publish(release, [tag], tools.env);
+  const published = await publish(release, [TAG], tools.env);
   assert.equal(published.code, 0, published.stderr);
 
   const calls = await tools.calls();
   assert.deepEqual(calls.map((call) => call.tool), ['gh', 'npm']);
   const [releaseCall, publishCall] = calls as [Call, Call];
-  assert.deepEqual(releaseCall.args.slice(0, 3), ['release', 'create', tag]);
+  assert.deepEqual(releaseCall.args.slice(0, 3), ['release', 'create', TAG]);
   assert.ok(releaseCall.args.includes('--verify-tag'), 'gh is told to fail for a tag that is not on the remote');
-  assert.deepEqual(releaseCall.files.map((file) => basename(file)).sort(), ['install_llm.mjs', `mchandschuh-llm-${tag}.tgz`]);
+  assert.deepEqual(releaseCall.files.map((file) => basename(file)).sort(), ['install_llm.mjs', `mchandschuh-llm-${TAG}.tgz`]);
   assert.equal(publishCall.args[0], 'publish');
   assert.ok(publishCall.args.includes(`--registry=${REGISTRY}`), publishCall.args.join(' '));
   assert.deepEqual(publishCall.files, releaseCall.files.filter((file) => file.endsWith('.tgz')), 'the published file is the release asset');
-  const manifest = await packageManifest(join(tools.kept, `npm-mchandschuh-llm-${tag}.tgz`));
-  assert.equal(manifest.version, tag);
+  const manifest = await packageManifest(join(tools.kept, `npm-mchandschuh-llm-${TAG}.tgz`));
+  assert.equal(manifest.version, TAG);
   assert.deepEqual(manifest.publishConfig, { registry: REGISTRY });
   assert.deepEqual(await snapshot(release.copy, skipInCopy), release.before);
 });
@@ -513,11 +519,11 @@ test('WI-0065-10000000_TC-PUBLISH-REFUSES a wrong tag publishes nothing and a fa
   }
 
   const failingRelease = await standIns({ gh: 1 });
-  assert.notEqual((await publish(release, ['1.2.3'], failingRelease.env)).code, 0);
+  assert.notEqual((await publish(release, [TAG], failingRelease.env)).code, 0);
   assert.deepEqual((await failingRelease.calls()).map((call) => call.tool), ['gh'], 'nothing is published after a failed release');
 
   const failingPublish = await standIns({ npm: 1 });
-  assert.notEqual((await publish(release, ['1.2.3'], failingPublish.env)).code, 0);
+  assert.notEqual((await publish(release, [TAG], failingPublish.env)).code, 0);
   assert.deepEqual((await failingPublish.calls()).map((call) => call.tool), ['gh', 'npm']);
 });
 
