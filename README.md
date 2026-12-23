@@ -27,12 +27,17 @@ two links back to the checkout containing the installer:
 
 Both links are siblings under the installed `llm` directory so relative schema
 references such as `./schemas/request/v1/request.schema.json` continue to work
-when an agent loads the linked `SKILL.md`. The installer is safe to rerun when
-the expected links already exist. At `<agent-skills>/llm/` it refuses to
-overwrite unexpected files, directories, or links to another source. That check
-runs after the npm steps and does not cover the npm prefix, where registration
-repoints an existing `llm` package link to this checkout and replaces an
-existing `llm` package directory.
+when an agent loads the linked `SKILL.md`.
+
+The installer is safe to rerun when the expected links already exist. Before any
+npm step, and so before `npm link` changes the prefix, it refuses when the
+package or command path under the prefix (`<prefix>/lib/node_modules/llm` and
+`<prefix>/bin/llm`), or a link under `<agent-skills>/llm/`, belongs to something
+other than this checkout: another `llm` package, a link to another checkout, a
+link left dangling by a removed checkout, or a file or directory of your own. It
+also refuses when `<agent-skills>/llm` exists and is not a directory. The error
+names each such path, and a refused run changes nothing under the prefix. To
+install from this checkout, move or remove those paths and rerun.
 
 ## Development
 

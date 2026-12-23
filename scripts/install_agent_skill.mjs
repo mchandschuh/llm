@@ -66,6 +66,25 @@ async function assertGitCheckout() {
   if (resolve(stdout.trim()) !== repositoryRoot) throw new Error(`The Git checkout root does not match the installer repository: ${stdout.trim()}`);
 }
 
+async function lstatIfPresent(path) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (isCode(error, 'ENOENT')) return undefined;
+    throw error;
+  }
+}
+
+// Whether the symbolic link at path leads to source, directly or by another path. A dangling or circular link does not.
+async function leadsTo(path, source) {
+  try {
+    return await realpath(path) === await realpath(source);
+  } catch (error) {
+    if (isCode(error, 'ENOENT') || isCode(error, 'ENOTDIR') || isCode(error, 'ELOOP')) return false;
+    throw error;
+  }
+}
+
 async function ensureDirectory(path) {
   try {
     const info = await lstat(path);
@@ -81,7 +100,7 @@ async function ensureLink(source, target, description, type) {
     const info = await lstat(target);
     if (!info.isSymbolicLink()) throw new Error(`Refusing to overwrite existing ${description}: ${target}`);
     const existingSource = resolve(dirname(target), await readlink(target));
-    if (existingSource !== source) throw new Error(`Refusing to replace ${description} symlink pointing to ${existingSource}: ${target}`);
+    if (!await leadsTo(target, source)) throw new Error(`Refusing to replace ${description} symlink pointing to ${existingSource}: ${target}`);
     return;
   } catch (error) {
     if (!isCode(error, 'ENOENT')) throw error;
@@ -101,25 +120,55 @@ function npmPrefix() {
   return resolve(process.env.AGENT_NPM_PREFIX ?? process.env.npm_config_prefix ?? process.env.NPM_CONFIG_PREFIX ?? join(homedir(), '.local'));
 }
 
+function linkedPackagePath(packageJson, prefix) {
+  return join(prefix, 'lib', 'node_modules', packageJson.name);
+}
+
+// The command path under the prefix and the checkout file it must lead to, for every bin entry.
+function commandLinks(packageJson, prefix) {
+  const binEntries = typeof packageJson.bin === 'string' ? { [packageJson.name]: packageJson.bin } : packageJson.bin;
+  return Object.entries(binEntries).map(([name, relativeSource]) => [join(prefix, 'bin', name), resolve(repositoryRoot, relativeSource)]);
+}
+
+function skillDirectoryIn(destination) {
+  return join(resolve(process.cwd(), destination), 'llm');
+}
+
+// Refuses, before any npm step, when a path the installer would create holds something that is not this checkout's.
+async function assertNoForeignPath(packageJson, prefix, skillDirectory) {
+  const links = [[linkedPackagePath(packageJson, prefix), repositoryRoot], ...commandLinks(packageJson, prefix)];
+  const foreign = [];
+  const directory = await lstatIfPresent(skillDirectory);
+  if (directory && !directory.isDirectory()) foreign.push(skillDirectory);
+  else links.push([join(skillDirectory, 'SKILL.md'), sourceSkill], [join(skillDirectory, 'schemas'), sourceSchemas]);
+  for (const [path, source] of links) {
+    const info = await lstatIfPresent(path);
+    if (info && !(info.isSymbolicLink() && await leadsTo(path, source))) foreign.push(path);
+  }
+  if (foreign.length === 0) return;
+  throw new Error([
+    `Refusing to install: these paths do not belong to this checkout (${repositoryRoot}):`,
+    ...foreign.map((path) => `  ${path}`),
+    'Nothing under the npm prefix was changed. Move or remove these paths, then run the installer again.',
+  ].join('\n'));
+}
+
 async function verifyNpmLink(packageJson, prefix) {
-  const linkedPackage = join(prefix, 'lib', 'node_modules', packageJson.name);
+  const linkedPackage = linkedPackagePath(packageJson, prefix);
   const packageInfo = await lstat(linkedPackage);
   if (!packageInfo.isSymbolicLink()) throw new Error(`npm link did not create a package symlink: ${linkedPackage}`);
   const linkedSource = resolve(dirname(linkedPackage), await readlink(linkedPackage));
-  if (linkedSource !== repositoryRoot) throw new Error(`npm link points to ${linkedSource}, not ${repositoryRoot}.`);
+  if (!await leadsTo(linkedPackage, repositoryRoot)) throw new Error(`npm link points to ${linkedSource}, not ${repositoryRoot}.`);
 
-  const binEntries = typeof packageJson.bin === 'string' ? { [packageJson.name]: packageJson.bin } : packageJson.bin;
-  for (const [name, relativeSource] of Object.entries(binEntries)) {
-    const commandPath = join(prefix, 'bin', name);
+  for (const [commandPath, expectedSource] of commandLinks(packageJson, prefix)) {
     const info = await lstat(commandPath);
     if (!info.isSymbolicLink()) throw new Error(`npm link did not create a terminal command symlink: ${commandPath}`);
     const commandSource = await realpath(commandPath);
-    const expectedSource = resolve(repositoryRoot, relativeSource);
     if (commandSource !== expectedSource) throw new Error(`Terminal command ${commandPath} points to ${commandSource}, not ${expectedSource}.`);
   }
 }
 
-async function installPackage(packageJson) {
+async function installPackage(packageJson, prefix) {
   const lockfile = join(repositoryRoot, 'package-lock.json');
   const hasLockfile = await lstat(lockfile).then(() => true).catch((error) => {
     if (isCode(error, 'ENOENT')) return false;
@@ -129,16 +178,14 @@ async function installPackage(packageJson) {
   await run(npmCommand, ['run', 'build'], 'Building dist/');
   await assertDirectory(join(repositoryRoot, 'dist'), 'dist/');
 
-  const prefix = npmPrefix();
   await run(npmCommand, ['link', '--no-save'], `Registering ${packageJson.name} with npm at ${prefix}`, { ...process.env, npm_config_prefix: prefix });
   await verifyNpmLink(packageJson, prefix);
-  return prefix;
 }
 
 async function installSkill(destination) {
   await assertFile(sourceSkill, 'SKILL.md');
   await assertDirectory(sourceSchemas, 'schemas/');
-  const skillDirectory = join(resolve(process.cwd(), destination), 'llm');
+  const skillDirectory = skillDirectoryIn(destination);
   await ensureDirectory(skillDirectory);
   await ensureLink(sourceSkill, join(skillDirectory, 'SKILL.md'), 'SKILL.md', 'file');
   await ensureLink(sourceSchemas, join(skillDirectory, 'schemas'), 'schemas/', 'dir');
@@ -155,7 +202,9 @@ async function main() {
 
   await assertGitCheckout();
   const packageJson = await readPackage();
-  const prefix = await installPackage(packageJson);
+  const prefix = npmPrefix();
+  await assertNoForeignPath(packageJson, prefix, skillDirectoryIn(destination));
+  await installPackage(packageJson, prefix);
   const skillDirectory = await installSkill(destination);
   console.log(`Installed llm agent skill in ${skillDirectory}`);
   console.log(`  SKILL.md -> ${sourceSkill}`);

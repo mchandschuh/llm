@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -97,4 +97,175 @@ task:
         ref: .docs/work-items/WI-0056/steps/WI-0056-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 92cde20 (merge base 9cd84e1). Accepted: no high finding. All 7 acceptance criteria are
+      met. The four configured gates pass through STATE gate-run, npm test with 498 of 498 tests, and STATE validate passes.
+      sdlc work-item trace reports 12 rows and no gap, evidence-check before this record no finding and paths-check no finding.
+      One nit draft for a lesser finding waits in requires-approval/: WI-0056-reviewer-symlinked-skill-directory-test. master
+      has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        assertNoForeignPath runs before any npm step and checks the package path, every bin command path, <skills>/llm and
+        the two skill links; an absent path or a symbolic link with the same real path as its source is accepted and every
+        other path is named in one error. Met: WI-0056_REQ_001_AC_001 (TC-FOREIGN-PACKAGE, TC-DANGLING-LINK), WI-0056_REQ_001_AC_002
+        (TC-FOREIGN-COMMAND, TC-DANGLING-LINK), WI-0056_REQ_001_AC_003 (TC-FOREIGN-SKILL-PATH; the symlinked <skills>/llm
+        case was probed by hand, FIND-001) and WI-0056_REQ_001_AC_004 (TC-RERUN, TC-ALIAS-LINK). Non-goal links-and-argument
+        and invariant INV-002: the argument check and the symlink(source, target) calls are unchanged, so the names and
+        targets of the links the installer creates are the same. ensureLink and verifyNpmLink now compare resolved paths
+        instead of link text, so a link that reaches this checkout by another path is accepted and kept, as the implementation
+        task states; this is not a change to the two skill links.
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0056-30000000_FIND-001'
+      - '#finding/WI-0056-30000000_FIND-002'
+      - '#finding/WI-0056-30000000_FIND-003'
+      - '#finding/WI-0056-30000000_FIND-004'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        Met: WI-0056_REQ_002_AC_001 (TC-FOREIGN-PACKAGE, TC-SECOND-CHECKOUT, run by npm test), WI-0056_REQ_002_AC_002 (TC-TEST-ISOLATION,
+        reread: inherited npm_, GIT_, AGENT_NPM_PREFIX and INIT_CWD variables removed; HOME, npm cache, user and global
+        configuration, prefix and skills directory below one temporary directory; a copy of the script in a temporary checkout
+        without dependencies; npm offline; no provider; the user's llm links under ~/.local kept their targets and times)
+        and WI-0056_REQ_003_AC_001 (TC-DOCS, reread against the script: README.md and SKILL.md state the refusal and the
+        unchanged prefix, and the two old sentences are gone). WI-0030 (complete, in force) still holds for the README section:
+        the command and the two link lines appear once, the npm steps are described once in script order (the second mention
+        of npm link only says when the check runs), and one passage says the installer is safe to rerun and refuses paths
+        that are not its own, which covers files, directories and links to another source. paths-check: 6 changed paths,
+        each owned or a lifecycle file, no finding; no forbiddenFileWrites entry is touched; no existing test changes.
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0056-30000000_FIND-005'
+    findings:
+    - id: WI-0056-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Priority lesser, drafted. No test depends on the branch that refuses a <skills>/llm that is not a directory: with
+        it removed all 7 tests pass. The planned regular-file case then still fails before npm with a raw ENOTDIR for <skills>/llm/SKILL.md,
+        which the substring check for the foreign path matches, so AC_003 holds for the planned input. A symbolic link to
+        a directory at <skills>/llm would then reach npm link and change the prefix. The code as written refuses it before
+        npm.
+      requestedChange: Draft WI-0056-reviewer-symlinked-skill-directory-test in requires-approval/.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - tests/install-agent-skill.test.ts
+      - scripts/install_agent_skill.mjs
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+    - id: WI-0056-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Priority lesser, not pursued. A command link made by hand directly to the bin/cli.js of this checkout, without the
+        package link, passes the check and npm link then fails with EEXIST. It belongs to this checkout as WI-0056_REQ_001_AC_002
+        defines it, AC_004 covers only links the installer created, npm leaves the link in place, names it and leaves nothing
+        else under the prefix. After the package rename of WI-0065 an installation under the old name has the same shape,
+        and WI-0065_REQ_004_AC_003 states that it is unregistered once.
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - scripts/install_agent_skill.mjs
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+    - id: WI-0056-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Priority lesser, not pursued. The check runs once, before npm ci and npm run build, so a path another process creates
+        during those steps is not refused. The implementation records this limitation. The two reported cases are states
+        that exist before the run, and a second check before npm link would only narrow the window.
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - scripts/install_agent_skill.mjs
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+    - id: WI-0056-30000000_FIND-004
+      severity: informational
+      status: waived
+      message: >-
+        Priority lesser, not pursued. When the skills directory argument is a regular file the installer prints Node's raw
+        ENOTDIR message. It exits before npm and names the path; before this work item the same input failed only after
+        npm link.
+      requestedChange: None.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - scripts/install_agent_skill.mjs
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+    - id: WI-0056-30000000_FIND-005
+      severity: informational
+      status: waived
+      message: >-
+        Priority lesser, not pursued. WI-0065 (active) renames the package, which moves the package path this check and
+        its tests name. Neither work item is complete, so the one that lands second resolves it; the WI-0065 implementation
+        task already says how.
+      requestedChange: None here; WI-0065 carries it.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - scripts/install_agent_skill.mjs
+      evidenceRefs:
+      - WI-0056-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0056-20000000#result/implementation
+      source: repository
+      tier: inspection
+      claim: >-
+        git diff master...HEAD at 92cde20 (merge base 9cd84e1): the installer, one new test file, README.md, SKILL.md and
+        two task records. git diff --check master...HEAD exits 0. git merge-tree of master and the tip merges without a
+        conflict; master changed README.md and SKILL.md since the merge base outside the installer passages.
+    - id: EVID-002
+      kind: test
+      ref: WI-0056-20000000#result/verification
+      source: host
+      tier: integration
+      claim: >-
+        [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run on 92cde20
+        (npm test was given TAP reporter arguments after its file list, which had no effect); a further run of the same
+        test files with the TAP reporter gives 498 tests, 498 passed, 0 failed, 0 skipped, the seven WI-0056 tests ok (.claude/.scratch/WI-0056/reviewer-tests.tap).
+        With the installer of master the new tests give 1 pass and 6 failures, as recorded.
+    - id: EVID-003
+      kind: command
+      ref: WI-0056-20000000#result/implementation
+      source: agent
+      tier: cli-audit
+      claim: >-
+        Eleven variants of the installer (unchanged copy and ten mutations) and six isolated probes, summarized in .claude/.scratch/WI-0056/reviewer-mutation-and-probes.txt.
+        Eight mutations fail at least one test. Of the two that survive, one is FIND-001; the other accepts a non-link that
+        resolves to its own source, which no planned path is.
+    limitations:
+    - >-
+      All runs used npm 11.19.0 and Node v24.21.0 on Linux; other npm versions and Windows were not exercised.
+    - >-
+      The new tests use a fixture package without dependencies or a committed lockfile: a first run in a fixture checkout
+      runs npm install and a later run there, after npm wrote package-lock.json, runs npm ci. Neither shows npm link with
+      the file: dependencies of this repository.
+    - >-
+      This sdlc build has no work-item merge-check and no work-item plan-currency command, so neither was run; what landed
+      on master since the merge base was read from Git.
+    nonClaims:
+    - >-
+      This review does not approve publication, packaging, behavior on Windows or with other npm versions, or production
+      readiness.
+    executionReceipt:
+      executionId: WI-0056-30000000_EXEC-REVIEW-1
+      status: succeeded

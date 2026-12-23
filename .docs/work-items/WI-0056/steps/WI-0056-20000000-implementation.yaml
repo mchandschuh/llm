@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -135,4 +135,112 @@ task:
       - "Update README.md \"Agent skill installation\": state the refusal and remove the sentences saying that the check runs after the npm steps and does not cover the npm prefix. Keep what WI-0030 requires of that section: the command, the two links and the rerun-and-refusal statement once each, the npm steps in the script's order, and no `.cline/skills` path. Add the same behavior to the installer passage of SKILL.md. Search tests/ for README and SKILL.md text before editing."
       - If a work item that edits README.md or SKILL.md landed first, rebase onto the primary branch and keep its additions. If landed code moved or replaced the installer, follow it and ask for the changed wording with `STATE amend-request` and for any further path with `STATE scope-request`; do not flag the work item for either.
       - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit and record them, with `git diff master...HEAD --stat`, as the evidence of WI-0056-10000000_TC-GATES; record the two inspections for TC-TEST-ISOLATION and TC-DOCS.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'scripts/install_agent_skill.mjs now checks, before any npm step, the package path and every bin command path under the npm prefix, <skills>/llm, and <skills>/llm/SKILL.md and schemas. An absent path or a symbolic link that leads to this checkout is accepted; anything else is refused with one error that names every such path, so npm is never started in a refused run. New tests/install-agent-skill.test.ts with seven marked tests; README.md and SKILL.md describe the refusal. Two test cases were added to the strategy during implementation: TC-DANGLING-LINK (coverage COV-008), because the planned cases did not cover a link left dangling by a removed checkout, which a check of the link target alone would treat as absent; and TC-ALIAS-LINK (coverage COV-009), because the planned cases did not cover a link that leads to this checkout by another path, which the task accepts and which failed after npm link before the change.'
+      changes:
+        - id: WI-0056-20000000_CHANGE-001
+          type: production-code
+          summary: 'scripts/install_agent_skill.mjs: new assertNoForeignPath, run in main before installPackage. One predicate (leadsTo: both paths resolve to the same real path) is used by that check, by ensureLink and for the package link in verifyNpmLink, so the three agree. ensureLink and verifyNpmLink compared link text before: a skill link that leads to this checkout by another path is now accepted and kept, and a package link npm leaves in place no longer fails verification. The installer argument and the names and targets of the two skill links are unchanged.'
+          objectiveRefs:
+            - WI-0056-20000000_OBJ-001
+          paths:
+            - scripts/install_agent_skill.mjs
+        - id: WI-0056-20000000_CHANGE-002
+          type: test-code
+          summary: 'New tests/install-agent-skill.test.ts. Each test runs a copy of the installer in temporary Git checkouts with HOME, npm prefix, cache, user and global configuration and skills directory below one temporary directory, every inherited npm_ and GIT_ variable removed, npm offline, and an npm wrapper on PATH that logs the npm commands of each run.'
+          objectiveRefs:
+            - WI-0056-20000000_OBJ-001
+            - WI-0056-20000000_OBJ-002
+          paths:
+            - tests/install-agent-skill.test.ts
+        - id: WI-0056-20000000_CHANGE-003
+          type: documentation
+          summary: 'README.md "Agent skill installation" and the installer passage of SKILL.md state the refusal and what a refused run leaves unchanged; the sentences saying that the check runs after the npm steps and that registration replaces another llm package are removed from README.md.'
+          objectiveRefs:
+            - WI-0056-20000000_OBJ-003
+          paths:
+            - README.md
+            - SKILL.md
+      testImplementations:
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-PACKAGE
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-FOREIGN-PACKAGE the installer refuses a package path of another package or another checkout
+          traceMarker: WI-0056-10000000_TC-FOREIGN-PACKAGE
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-SECOND-CHECKOUT
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-SECOND-CHECKOUT a run from a second checkout is refused and everything still leads to the first
+          traceMarker: WI-0056-10000000_TC-SECOND-CHECKOUT
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-COMMAND
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-FOREIGN-COMMAND the installer refuses a command path that does not lead to this checkout
+          traceMarker: WI-0056-10000000_TC-FOREIGN-COMMAND
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-SKILL-PATH
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-FOREIGN-SKILL-PATH the installer refuses a foreign path under the skills directory before npm link
+          traceMarker: WI-0056-10000000_TC-FOREIGN-SKILL-PATH
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-RERUN
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-RERUN the installer installs into empty paths and reruns over its own links
+          traceMarker: WI-0056-10000000_TC-RERUN
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-DANGLING-LINK
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-DANGLING-LINK the installer refuses links left dangling by a removed checkout
+          traceMarker: WI-0056-10000000_TC-DANGLING-LINK
+        - testCaseRef: WI-0056-10000000#test-case/WI-0056-10000000_TC-ALIAS-LINK
+          path: tests/install-agent-skill.test.ts
+          selector: WI-0056-10000000_TC-ALIAS-LINK the installer accepts links that lead to this checkout by another path
+          traceMarker: WI-0056-10000000_TC-ALIAS-LINK
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0056-20000000_OBJ-001
+        - WI-0056-20000000_OBJ-002
+        - WI-0056-20000000_OBJ-003
+      tests:
+        - id: WI-0056-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-PACKAGE
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-SECOND-CHECKOUT
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-COMMAND
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-FOREIGN-SKILL-PATH
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-RERUN
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-DANGLING-LINK
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-ALIAS-LINK
+          command: 'npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/install-agent-skill.test.ts'
+          status: passed
+          result: 'Run with the unchanged installer: 7 tests, 1 passed, 6 failed (.claude/.scratch/WI-0056/implementer-tests-before-fix.txt). TC-FOREIGN-PACKAGE and TC-DANGLING-LINK: the installer accepted the foreign path. TC-SECOND-CHECKOUT: the refusal named only the SKILL.md link and came after npm link. TC-FOREIGN-COMMAND and TC-FOREIGN-SKILL-PATH: npm link ran. TC-ALIAS-LINK: verification failed after npm link. TC-RERUN passes either way, because it is the positive case of behavior that must not change. After the change: 7 passed.'
+        - id: WI-0056-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-GATES
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+          status: passed
+          result: 'After the final edit of code and documents each configured gate ran through STATE gate-run and exited 0; npm test: 498 tests, 498 passed, 0 failed, 0 skipped, with the TC-FOREIGN-PACKAGE and TC-SECOND-CHECKOUT tests named as passed (.claude/.scratch/WI-0056/implementer-gate-4.txt). git diff --check exited 0.'
+        - id: WI-0056-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-GATES
+          command: 'git diff master...HEAD --stat'
+          status: passed
+          result: 'Besides the two WI-0056 task records (test strategy and implementation) the branch changes only README.md, SKILL.md, scripts/install_agent_skill.mjs and tests/install-agent-skill.test.ts. src/, schemas/, bin/, package.json and package-lock.json are unchanged.'
+        - id: WI-0056-20000000_EXEC-TEST-ISOLATION
+          type: inspection
+          testCaseRefs:
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-TEST-ISOLATION
+          command: 'Read tests/install-agent-skill.test.ts: withSandbox, createCheckout and install.'
+          status: passed
+          result: 'Every installer child process gets the sandbox environment plus its own AGENT_NPM_PREFIX: inherited npm_, GIT_, AGENT_NPM_PREFIX and INIT_CWD variables are removed, and HOME, npm_config_cache, npm_config_userconfig and npm_config_globalconfig are below the temporary directory, as are each prefix and skills directory. It runs the copy of the script in a temporary checkout without dependencies, with npm offline; no test starts a provider. A probe (.claude/.scratch/WI-0056/implementer-isolation-probe.mjs) under npm exec with inherited npm_config_cache and npm_config_userconfig in the user HOME and the same variable filter showed npm config get reporting only paths below the sandbox. The user llm package and command links under ~/.local had the same targets and modification times before the fail-before run, after it and after the gates (implementer-user-prefix-before.txt, implementer-user-prefix-after-before-run.txt and implementer-user-prefix-after-gates.txt in .claude/.scratch/WI-0056).'
+        - id: WI-0056-20000000_EXEC-DOCS
+          type: inspection
+          testCaseRefs:
+            - WI-0056-10000000#test-case/WI-0056-10000000_TC-DOCS
+          command: 'git diff master...HEAD -- README.md SKILL.md, compared with assertNoForeignPath in scripts/install_agent_skill.mjs'
+          status: passed
+          result: 'Both documents state that before npm link changes the prefix the installer refuses when the package or command path under the prefix, or a link under <agent-skills>/llm/, belongs to something other than this checkout (and when <agent-skills>/llm is not a directory), and that a refused run changes nothing under the prefix. Neither says that the check does not cover the npm prefix or that registration replaces another llm package.'
+    limitations:
+      - 'A package or command link left dangling by a removed checkout, such as a deleted worktree, is now refused; the user removes it by hand. An installation made from another checkout is refused likewise until its paths are removed.'
+      - 'The check runs once, before npm ci; a path another process creates during the npm steps is not covered.'
+      - 'The tests use the npm on PATH (11.19.0 here) and a fixture package without dependencies; they do not establish behavior of other npm versions or of Windows.'
