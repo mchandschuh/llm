@@ -1,0 +1,98 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0062
+taskUid: WI-0062-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0062-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the root export value pin
+objective: Independently review the WI-0062 implementation before merge, against its requirements, non-goal and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0062/work-item.json
+    - .docs/work-items/WI-0062/steps/WI-0062-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0062/steps/WI-0062-20000000-implementation.yaml
+    - src/index.ts
+  informational:
+    - tests/library-api.test.ts
+dependsOn:
+  - WI-0062-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0062/steps/WI-0062-30000000-review.yaml
+  commitSubject: "WI-0062: review(api): inspect the root export value pin"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0062
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the new test file, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0062-20000000
+      result:
+        ref: WI-0062-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0062_REQ_001 holds: npm test passes on the root entry and fails, naming the export, when a root export loses or gains a run-time value."
+        purpose: Verify the pin in both directions.
+        required: true
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0062_REQ_002 holds: neither src/ nor README.md changed, the pinned export names are unchanged, the diff stays in ownedPaths, and the gates pass."
+        purpose: Verify that the change is test-only.
+        required: true
+        evidenceRefs:
+          - WI-0062-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0062-20000000#result/implementation
+        purpose: Inspect the new test and the recorded run on the changed copy.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not claim anything about the built dist entry or the llm/testing entry.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0062/steps/WI-0062-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null

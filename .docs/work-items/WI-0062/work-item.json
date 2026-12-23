@@ -1,0 +1,99 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0062",
+  "status": "planned",
+  "title": "Root export pin does not notice a value export that becomes type-only",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0051",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make `npm test` fail when a root export that has a run-time value stops having one, or a type-only root export gains one. Today tests/library-api.test.ts pins only the names the root entry src/index.ts exports, as the TypeScript compiler lists them, so changing `export { LlmFailure }` to `export type { LlmFailure }` passes all four of its tests (reproduced during planning). The root export list and the stability tiers do not change.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0062-root-export-value-pin",
+      "created": false,
+      "rationale": "Isolates the test-only change from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nRepository llm, work item WI-0051 (branch `WI-0051-curate-public-library-api`, commit eb9c381).\n`tests/library-api.test.ts` pins the names the root entry exports, as the TypeScript compiler lists them. It does\nnot pin which of them exist at run time.\n\nOn a temporary copy of the branch, the reviewer changed `export { LlmFailure } from './errors.js';` to\n`export type { LlmFailure } from './errors.js';` in `src/index.ts`. All four tests of `tests/library-api.test.ts`\nstill passed. A consumer that imports `LlmFailure` as a value would then break, although README \"Library API\" lists\nit as stable. The rest of the suite was not run on that copy; the tests that use `LlmFailure` import it from\n`src/errors.js`, not from the root entry.\n\nWI-0051 meets its own acceptance criterion, which is stated in terms of names.\n\n## Required behavior\n\n`npm test` fails when a root export that has a run-time value stops having one, or a type-only export gains one.\n\n## Scope limits\n\n- No change to the root export list or to the tiers.\n",
+    "sha256": "bf78a0ce3bc1782be842cd2d76e09cfe2698b1a0125003e8c21e37365fa220db"
+  },
+  "dependsOn": [
+    "WI-0051"
+  ],
+  "scope": [
+    {
+      "name": "pin-root-export-run-time-values",
+      "description": "Add a test that pins which names of the root entry src/index.ts have a run-time value, so that `npm test` fails when that set changes.",
+      "reason": "Request: \"`npm test` fails when a root export that has a run-time value stops having one, or a type-only export gains one.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-export-or-tier-change",
+      "description": "Do not change the root export list, any export of the library, or the stability tiers documented in README.md \"Library API\".",
+      "reason": "Request scope limit: \"No change to the root export list or to the tiers.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "README.md"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0062_REQ_001",
+        "name": "run-time-values-of-root-exports-pinned",
+        "description": "`npm test` fails when a root export that has a run-time value stops having one, or a type-only root export gains one.",
+        "reason": "Request: \"`npm test` fails when a root export that has a run-time value stops having one, or a type-only export gains one.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0062_REQ_001_AC_001",
+            "description": "`npm test` fails, naming the export, when a name the root entry src/index.ts has at run time becomes type-only, for example when `export { LlmFailure }` becomes `export type { LlmFailure }`."
+          },
+          {
+            "id": "WI-0062_REQ_001_AC_002",
+            "description": "`npm test` fails, naming the export, when a type-only root export gains a run-time value."
+          },
+          {
+            "id": "WI-0062_REQ_001_AC_003",
+            "description": "`npm test` passes on the root entry as it is."
+          }
+        ]
+      },
+      {
+        "id": "WI-0062_REQ_002",
+        "name": "export-list-and-tiers-unchanged",
+        "description": "The root export list and the stability tiers do not change.",
+        "reason": "Request: \"No change to the root export list or to the tiers.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0062_REQ_002_AC_001",
+            "description": "The change touches neither src/ nor README.md, and the root export names that tests/library-api.test.ts pins are unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0062/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "A test-only change; no export, option, schema or behavior of the package changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change alters anything a consumer of the package can observe."
+  }
+}
