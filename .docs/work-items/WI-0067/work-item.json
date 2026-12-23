@@ -1,0 +1,134 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0067",
+  "status": "planned",
+  "title": "Type-check the test files in the typecheck gate",
+  "type": "maintenance",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0060",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "Make `npm run typecheck` type-check the TypeScript files under tests/ as well as src/, and fix the type errors this reveals (51 errors in 10 test files, measured during planning), without changing what the tests assert about the library or what the package builds into dist/.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0067-typecheck-test-files",
+      "created": false,
+      "rationale": "Keeps the stricter typecheck gate and the test-file type fixes off master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nRepository llm, seen in the review of WI-0060. `tsconfig.json` has `\"include\": [\"src/**/*.ts\"]`, so\n`npm run typecheck` and `npm run build` check nothing under `tests/`, and `npm test` runs the tests with `tsx`,\nwhich does not type-check. A type error in a test file passes every configured gate.\n\nMeasured on branch `WI-0060-parameter-files-test-isolation` at commit 3d7a47d, with a temporary configuration that\nextends `tsconfig.json` with `rootDir` at the repository root, `noEmit`, and `src/**/*.ts` and `tests/**/*.ts`\nincluded: `tsc` exits 2 with 51 errors in 10 test files (`tests/chat.test.ts` 15, `tests/quality-signals.test.ts` 14,\n`tests/llm.test.ts` 11, and seven files with 1 to 3 each). Example:\n`tests/agent-session.test.ts(477,84): error TS2339: Property 'record' does not exist on type 'RunStoreEntry'.`\nThe three test files WI-0060 changes have no error.\n\n## Required behavior\n\nA gate of the repository type-checks the files under `tests/`, and it passes on the primary branch.\n\n## Scope limits\n\n- What the tests assert about the library does not change.\n- No change to what the package builds into `dist/`.\n\nThe repository has no guidelines file, so no scope clause is named.\n",
+    "sha256": "fe8e4534d069b0ee2d78cdfe0c17535297abc7f5cbea3f8114322e0f88984161"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "type-check-test-files",
+      "description": "Extend the typecheck script of package.json to type-check the TypeScript files under tests/.",
+      "reason": "Request: \"A gate of the repository type-checks the files under `tests/`\"."
+    },
+    {
+      "name": "fix-test-type-errors",
+      "description": "Fix the type errors that the check reports in existing test files, and re-pin the two tests that pin the value of the typecheck script.",
+      "reason": "Request: \"and it passes on the primary branch.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-build-output-change",
+      "description": "Do not change what the package builds into dist/: no library source, build configuration, build script or dependency change. A type error whose cause looks like a library typing defect is fixed in the test.",
+      "reason": "Request scope limit: \"No change to what the package builds into `dist/`.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "tsconfig.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-assertion-change",
+      "description": "Do not add, remove, weaken or strengthen what an existing test asserts about the library.",
+      "reason": "Request scope limit: \"What the tests assert about the library does not change.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0067_REQ_001",
+        "name": "typecheck-gate-checks-test-files",
+        "description": "The typecheck gate, `npm run typecheck`, type-checks every TypeScript (.ts) file under tests/, subdirectories included, with the strictness of tsconfig.json, and fails on a type error.",
+        "reason": "Request: \"A gate of the repository type-checks the files under `tests/`\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0067_REQ_001_AC_001",
+            "description": "With a type error in a TypeScript file under tests/, `npm run typecheck` exits non-zero and reports the error with the path of that file. This holds for every .ts file under tests/, subdirectories included."
+          },
+          {
+            "id": "WI-0067_REQ_001_AC_002",
+            "description": "With a type error in a file under src/, `npm run typecheck` still exits non-zero and reports the error with the path of that file."
+          }
+        ]
+      },
+      {
+        "id": "WI-0067_REQ_002",
+        "name": "typecheck-gate-passes",
+        "description": "The gate that type-checks the test files passes on the primary branch once this work item has landed.",
+        "reason": "Request: \"and it passes on the primary branch.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0067_REQ_002_AC_001",
+            "description": "On the sources and tests of the change, `npm run typecheck` exits 0."
+          }
+        ]
+      },
+      {
+        "id": "WI-0067_REQ_003",
+        "name": "library-assertions-unchanged",
+        "description": "What the tests assert about the library does not change.",
+        "reason": "Request: \"What the tests assert about the library does not change.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0067_REQ_003_AC_001",
+            "description": "No existing test is removed or skipped, every existing test keeps its title and SDLC-TEST-CASE marker and asserts the same things about the library, and `npm test` passes. The only expected values that change are those of the two tests that pin the value of the typecheck script."
+          }
+        ]
+      },
+      {
+        "id": "WI-0067_REQ_004",
+        "name": "build-output-unchanged",
+        "description": "What the package builds into dist/ does not change.",
+        "reason": "Request: \"No change to what the package builds into `dist/`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0067_REQ_004_AC_001",
+            "description": "The change modifies no file under src/, not tsconfig.json, not package-lock.json, and in package.json neither the build script, the dependencies, the devDependencies nor the files list."
+          },
+          {
+            "id": "WI-0067_REQ_004_AC_002",
+            "description": "`npm run typecheck` creates and modifies no file, so it adds nothing to dist/ and writes no compiled file beside a source or test file."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0067/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Only the development type check and test code change; no export, option, schema or behavior of the package changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change alters anything a consumer of the package can observe."
+  }
+}

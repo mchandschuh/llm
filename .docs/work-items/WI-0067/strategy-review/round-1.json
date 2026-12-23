@@ -1,0 +1,43 @@
+{
+  "workItemId": "WI-0067",
+  "round": 1,
+  "commit": "2cc9134e7da9b73a1e259be504e3959a787c5b91",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 8,
+      "subject": "WI-0067-10000000_INV-001, WI-0067-10000000_TC-CLEAN-PASSES, WI-0067-10000000_TC-TEST-FILE-ERRORS, WI-0067-10000000_TC-SOURCE-ERROR",
+      "problem": "The three cases run `npm run typecheck` from inside `npm test`, isolated only by 'a temporary HOME' and npm_config_update_notifier=false, and the strategy summary says no case touches the user's HOME or configuration. That is not so: npm hands its own configuration to the processes it starts as npm_config_* variables. Observed here inside an npm-started process: npm_config_userconfig=/home/michael/.npmrc and npm_config_cache=/home/michael/.npm, and a nested `npm config get userconfig` with a temporary HOME still answered /home/michael/.npmrc (without an outer npm it answered the temporary HOME's .npmrc). So the nested run reads the user's npm configuration and its result follows it: with script-shell=/nonexistent-shell in the inherited user configuration the planned call exits 254, and with the inherited npm_config_* variables removed it exits 0 (.claude/.scratch/WI-0067/strategy-reviewer-npm-inheritance.txt, script strategy-reviewer-outer/depend.cjs). npm also writes its log under the inherited cache, in the user's HOME. The practical effect is limited to unusual settings, because the outer `npm test` reads the same file, but the isolation the plan states does not hold as specified.",
+      "fix": "In WI-0067-10000000_INV-001, and in the summary if it is reworded, say that each npm process a test starts gets an environment without the inherited npm_config_* variables, with HOME set to a temporary directory and npm_config_update_notifier=false. The implementation task of WI-0065 states the same rule. No case is added or removed."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 9,
+      "subject": "complexity.implementation",
+      "problem": "implementation is rated routine, but the planning commit rates the work item moderate because 'a gate command and more than ten files change', and those are the changes the implementation task makes: the typecheck gate, a new TypeScript configuration and type fixes in ten test files without suppression comments.",
+      "fix": "Set complexity.implementation in work-item.json to moderate."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": ["SR-1"],
+    "9": ["SR-2"],
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "That `npm run typecheck` exits 0 after the fixes: no fix was made. A scratch copy of src/, tests/, package.json and tsconfig.json with the planned second configuration reports the same 51 errors in the same 10 files at aaae5f2 and at master 840b6eb.",
+    "The planner's probe run with 53 added errors was not rerun.",
+    "The test files that open work-item branches add were not type-checked.",
+    "No test suite or build was run."
+  ]
+}
