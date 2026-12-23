@@ -294,7 +294,7 @@ test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in READM
   const start = readme.indexOf(heading[0]);
   const next = readme.indexOf('\n## ', start + 1);
   const guide = readme.slice(start, next === -1 ? undefined : next).replace(/\s+/gu, ' ');
-  assert.match(guide, /import \{ createScriptedProvider \} from 'llm\/testing'/u, 'shows the import');
+  assert.match(guide, /import \{ createScriptedProvider \} from '@mchandschuh\/llm\/testing'/u, 'shows the import');
   assert.match(guide, /array/u, 'states the list form');
   assert.match(guide, /function of the request/u, 'states the function form');
   for (const member of ['content', 'toolCalls', 'decision', 'usage', 'cost', 'model']) assert.match(guide, new RegExp(`\`${member}\``, 'u'), `names the member ${member}`);

@@ -329,7 +329,7 @@ test('WI-0054-10000000_TC-DOCS-FIXTURES documents the fixtures and links the sam
   assert.match(prose, /\[`samples\/response-fixtures-adapter\.mjs`\]\(samples\/response-fixtures-adapter\.mjs\)/u, 'links the sample');
   assert.match(prose, /adapter test against both versions/u, 'says the sample is the adapter test against both versions');
 
-  const scripted = readme.slice(readme.indexOf('\n## Scripted provider for tests: `llm/testing`\n'), readme.indexOf('\n## Consumer fixtures'));
+  const scripted = readme.slice(readme.indexOf('\n## Scripted provider for tests: `@mchandschuh/llm/testing`\n'), readme.indexOf('\n## Consumer fixtures'));
   assert.doesNotMatch(scripted.replace(/\s+/gu, ' '), /exports one value/u, 'the one-value sentence is gone');
 
   const api = readmeSection(readme, '## Library API');

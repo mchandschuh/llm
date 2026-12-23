@@ -214,7 +214,7 @@ function compareExports(actual: readonly string[], pinned: readonly string[]): {
   };
 }
 
-const ROOT_SPECIFIER = /^(?:llm|(?:\.\.?\/)+(?:src|dist)\/index(?:\.js|\.ts)?)$/u;
+const ROOT_SPECIFIER = /^(?:@mchandschuh\/llm|(?:\.\.?\/)+(?:src|dist)\/index(?:\.js|\.ts)?)$/u;
 
 /** Returns the internal names a source text takes from the root entry. */
 function internalImportsFromRoot(fileName: string, text: string): string[] {
@@ -312,7 +312,7 @@ test('WI-0051-10000000_TC-INTERNAL-OUTSIDE-ROOT keeps the internal symbols in th
   }
 
   assert.deepEqual(internalImportsFromRoot('named.mjs', "import { normalizeRequest } from '../dist/index.js';"), ['normalizeRequest']);
-  assert.deepEqual(internalImportsFromRoot('type.ts', "import type { NormalizedRequest } from 'llm';"), ['NormalizedRequest']);
+  assert.deepEqual(internalImportsFromRoot('type.ts', "import type { NormalizedRequest } from '@mchandschuh/llm';"), ['NormalizedRequest']);
   assert.deepEqual(internalImportsFromRoot('namespace.ts', "import * as llm from '../src/index.js';\nllm.composePrompt;"), ['composePrompt']);
   assert.deepEqual(internalImportsFromRoot('dynamic.mjs', "const { composeRequestPrompt } = await import('../../dist/index.js');"), ['composeRequestPrompt']);
 
@@ -350,7 +350,6 @@ test('WI-0051-10000000_TC-LIBRARY-API-DOCS documents the stability tiers consist
   assert.deepEqual(compareExports(classified, PINNED_ROOT_EXPORTS), { added: [], removed: [] });
   assert.deepEqual([...internal].sort(), [...INTERNAL_NAMES].sort());
 
-  assert.match(prose, /not yet installable outside sibling checkouts/u);
   assert.match(prose, /whether sdlc uses the library or only the CLI is undecided/u);
 
   const skill = await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8');

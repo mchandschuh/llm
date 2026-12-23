@@ -81,7 +81,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -200,4 +200,210 @@ task:
       - "If WI-0056 has landed first, rebase onto master and keep its changes. Its criteria and test name `<prefix>/lib/node_modules/llm`, which after the rename is `<prefix>/lib/node_modules/@mchandschuh/llm`: request scripts/install_agent_skill.mjs and its test with `STATE scope-request`, re-pin them to the new path, and if WI-0065_REQ_004_AC_003 or WI-0065_TC-PACKAGE-NAME no longer holds, request their wording with `STATE amend-request`, naming the WI-0056 criterion with `--conflicts-with`."
       - "If WI-0061 or WI-0062 has landed first, rebase onto master and keep its changes to tests/library-api.test.ts. WI-0057, WI-0059 and WI-0064 also edit README.md and SKILL.md: keep their text and rename any import path it adds."
       - Run the gates after the final edit, inspect the workflow, and record both in the implementation result.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: The package is renamed to @mchandschuh/llm. `npm run package` (scripts/build_package.mjs) builds one package file from the sources that holds llm, requests/ and the whole run-time dependency closure as bundled dependencies. scripts/install_llm.mjs installs a downloaded package file under ~/.local or --prefix without overwriting another program. scripts/publish_release.mjs, run by .github/workflows/release.yml for a pushed X.Y.Z tag, creates the GitHub Release with both files and publishes the package file to GitHub Packages. RELEASE.md explains releasing and installing; README.md and SKILL.md use the new import paths. No file under src/, bin/, schemas/, requests/, samples/ or .sdlc/ changed.
+      changes:
+      - id: WI-0065-20000000_CHANGE-001
+        type: production-code
+        summary: 'scripts/build_package.mjs (new): arguments --version <X.Y.Z> and --out <directory> (default release/). Compiles from the sources into a temporary staging directory (no source maps; dist/ of the checkout is neither read nor written), copies the files of package.json `files` and the dependency closure (a linked sibling checkout contributes exactly the files `npm pack` would publish, and a dependency without its entry file is refused as not built), writes a staged manifest (no private, devDependencies or scripts; publishConfig.registry; repository; the four direct dependencies by exact version, all in bundleDependencies) and runs `npm pack --offline`. Observed with 9.8.7: the package file holds ajv, ajv-formats, fast-deep-equal, fast-uri, json-schema-traverse, nodejs-common, require-from-string, schema-validate and yaml.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-001
+        paths:
+        - scripts/build_package.mjs
+      - id: WI-0065-20000000_CHANGE-002
+        type: dependency
+        summary: 'package.json: name @mchandschuh/llm, requests/ added to files, script `package`. package-lock.json: the two name fields. private: true stays in the checkout, so `npm publish` from the checkout is still refused; only the staged manifest drops it. .gitignore: /release/.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-001
+        - WI-0065-20000000_OBJ-004
+        paths:
+        - package.json
+        - package-lock.json
+        - .gitignore
+      - id: WI-0065-20000000_CHANGE-003
+        type: production-code
+        summary: 'scripts/install_llm.mjs (new, node: imports only): --prefix (default ~/.local) and --help; takes the one mchandschuh-llm-*.tgz beside it (none, or more than one, is refused); refuses, before npm runs, a <prefix>/lib/node_modules/@mchandschuh/llm whose package.json does not name the package and a <prefix>/bin/llm that is not a link into that directory; installs with `npm install --global --offline`; exits 0 only when the installed `llm --version` runs. Refuses Windows, where npm lays a global installation out differently.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-003
+        paths:
+        - scripts/install_llm.mjs
+      - id: WI-0065-20000000_CHANGE-004
+        type: infrastructure
+        summary: 'scripts/publish_release.mjs (new): accepts one X.Y.Z tag, builds with scripts/build_package.mjs for that version, `gh release create <tag> <package file> scripts/install_llm.mjs --verify-tag`, then `npm publish <package file>` naming https://npm.pkg.github.com. .github/workflows/release.yml (new): push of X.Y.Z tags only; contents and packages write; the two siblings checked out beside llm and built first; release test before publish.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-002
+        paths:
+        - scripts/publish_release.mjs
+        - .github/workflows/release.yml
+      - id: WI-0065-20000000_CHANGE-005
+        type: documentation
+        summary: 'RELEASE.md (new). README.md: link to RELEASE.md, scoped import paths and testing-section heading, the one-time `npm uninstall --global --prefix "$HOME/.local" llm` in "Agent skill installation", and "Open consumption questions" no longer says the package cannot be installed. SKILL.md: scoped import paths.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-004
+        - WI-0065-20000000_OBJ-005
+        paths:
+        - RELEASE.md
+        - README.md
+        - SKILL.md
+      - id: WI-0065-20000000_CHANGE-006
+        type: test-code
+        summary: 'tests/release.test.ts (new): ten marked tests; one package file is built from a copy of the checkout and shared. Re-pins without markers: the README import assertions in tests/request-integration.test.ts and tests/scripted-provider.test.ts, the README heading that tests/response-fixtures.test.ts looks up, and the root specifier and its sample input in tests/library-api.test.ts, from which the assertion `not yet installable outside sibling checkouts` is removed (WI-0065_REQ_006 amends WI-0051_REQ_004_AC_002).'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-005
+        paths:
+        - tests/release.test.ts
+        - tests/library-api.test.ts
+        - tests/request-integration.test.ts
+        - tests/scripted-provider.test.ts
+        - tests/response-fixtures.test.ts
+      - id: WI-0065-20000000_CHANGE-007
+        type: documentation
+        summary: 'Rework of review round 1, FIND-001: rebased onto master, where WI-0056 is complete (old tip 4a50fc2, one conflict, in README.md "Agent skill installation"). README.md keeps the refusal paragraph of WI-0056 with the package path <prefix>/lib/node_modules/@mchandschuh/llm and the one-time unregistration of the old name, now saying that the installer refuses bin/llm for a registration of another checkout and npm stops with EEXIST for one of this checkout. SKILL.md merged without a conflict and kept <prefix>/lib/node_modules/llm; the path is changed by hand. scripts/install_agent_skill.mjs and its test are unchanged: the installer takes the path from package.json name, and the test uses a fixture package of its own.'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-004
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0065-20000000_CHANGE-008
+        type: test-code
+        summary: 'tests/release.test.ts. Review round 1, FIND-002: the two built versions are derived from the major version of package.json (major + 2 for the build cases, major + 1 for the release tag, also in TC-PUBLISH-REFUSES), so that no release version can equal them. FIND-001: TC-PACKAGE-NAME asserts that the "Agent skill installation" section names <prefix>/lib/node_modules/@mchandschuh/llm, in place of the assertion on the sentence about what registration replaces, which WI-0056 removed. That assertion follows the amended wording of WI-0065_REQ_004_AC_003 and WI-0065_TC-PACKAGE-NAME (approved, commit e856f66).'
+        objectiveRefs:
+        - WI-0065-20000000_OBJ-005
+        paths:
+        - tests/release.test.ts
+      testImplementations:
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-FILE
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-PACKAGE-FILE the build command writes one complete package file from the sources
+        traceMarker: WI-0065-10000000_TC-PACKAGE-FILE
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-INSTALL
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-RELEASE-INSTALL the downloaded files install into an empty home and give a working llm
+        traceMarker: WI-0065-10000000_TC-RELEASE-INSTALL
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-LIBRARY-CONSUMER
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-LIBRARY-CONSUMER a new project imports the library from the package file
+        traceMarker: WI-0065-10000000_TC-LIBRARY-CONSUMER
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-ARGUMENTS
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-INSTALL-ARGUMENTS the install script takes a prefix, prints help and refuses wrong input
+        traceMarker: WI-0065-10000000_TC-INSTALL-ARGUMENTS
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-REFUSES-FOREIGN
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-INSTALL-REFUSES-FOREIGN the install script does not overwrite another program
+        traceMarker: WI-0065-10000000_TC-INSTALL-REFUSES-FOREIGN
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-RERUN
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-INSTALL-RERUN the install script upgrades its own installation
+        traceMarker: WI-0065-10000000_TC-INSTALL-RERUN
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-NAME
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-PACKAGE-NAME the new name is in the manifests and every import path, and nothing else of the API moves
+        traceMarker: WI-0065-10000000_TC-PACKAGE-NAME
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-PUBLISH a version tag publishes the release assets and the package
+        traceMarker: WI-0065-10000000_TC-PUBLISH
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH-REFUSES
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-PUBLISH-REFUSES a wrong tag publishes nothing and a failed publish is reported
+        traceMarker: WI-0065-10000000_TC-PUBLISH-REFUSES
+      - testCaseRef: WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-DOCUMENT
+        path: tests/release.test.ts
+        selector: WI-0065-10000000_TC-RELEASE-DOCUMENT the release document covers releasing and installing
+        traceMarker: WI-0065-10000000_TC-RELEASE-DOCUMENT
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0065-20000000_OBJ-001
+      - WI-0065-20000000_OBJ-002
+      - WI-0065-20000000_OBJ-003
+      - WI-0065-20000000_OBJ-004
+      - WI-0065-20000000_OBJ-005
+      tests:
+      - id: WI-0065-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-FILE
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-INSTALL
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-LIBRARY-CONSUMER
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-ARGUMENTS
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-REFUSES-FOREIGN
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-RERUN
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-NAME
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH-REFUSES
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-DOCUMENT
+        command: STATE gate-run --command "npx --no-install tsx --test tests/release.test.ts"
+        status: passed
+        result: 'Run with tests/release.test.ts present and no production change: 10 tests, 0 passed, 10 failed (the build-dependent cases on `npm error Missing script: "package"`, PACKAGE-NAME on the old name, RELEASE-DOCUMENT on the missing RELEASE.md link). No new test passes without the production change. Output: .claude/.scratch/WI-0065/implementer-red-run.log.'
+      - id: WI-0065-20000000_EXEC-GREEN
+        type: cli-audit
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-FILE
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-INSTALL
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-LIBRARY-CONSUMER
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-ARGUMENTS
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-REFUSES-FOREIGN
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-RERUN
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-NAME
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH-REFUSES
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-DOCUMENT
+        command: npm test
+        status: passed
+        result: 'Run through STATE gate-run after the final edit of the rework, on the branch rebased onto master: all ten marked tests of tests/release.test.ts passed, within 515 of 515 tests. Run again after the rebase onto master b20f5bd (old tip d04685a, no conflict): within 539 of 539 tests. Output: .claude/.scratch/WI-0065/implementer-r2-gate-4.log and implementer-r4-gate-4.log.'
+      - id: WI-0065-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-QUALITY-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+        status: passed
+        result: 'After the final edit of code, tests and documents each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test (515 tests, 515 passed, 0 failed, 0 skipped, the existing export pins and the installer tests of WI-0056 included). git diff --check exited 0. Each of the ten executable cases has exactly one marker in tests/release.test.ts. Run again on the branch rebased onto master b20f5bd, the amendment applied and WI-0061 and WI-0062 included: the four gates and git diff --check exit 0 and npm test reports 539 tests, 539 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0065/implementer-r4-gate-1.log to implementer-r4-gate-4.log).'
+      - id: WI-0065-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-QUALITY-GATES
+        command: git diff master...HEAD --stat
+        status: passed
+        result: 'Changed: .github/workflows/release.yml, .gitignore, README.md, RELEASE.md, SKILL.md, package-lock.json, package.json, scripts/build_package.mjs, scripts/install_llm.mjs, scripts/publish_release.mjs, tests/library-api.test.ts, tests/release.test.ts, tests/request-integration.test.ts, tests/response-fixtures.test.ts, tests/scripted-provider.test.ts and this work item''s records. Nothing under src/, bin/, schemas/, requests/, samples/ or .sdlc/.'
+      - id: WI-0065-20000000_EXEC-WORKFLOW
+        type: inspection
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-WORKFLOW
+        command: cat -n .github/workflows/release.yml; grep -nE "run\(|git|tag|commit|push" scripts/publish_release.mjs; grep -nE "run\(" scripts/build_package.mjs
+        status: passed
+        result: 'Every statement of the pass criteria holds in the text. Trigger: lines 5-8 are the only `on` entry, a push of tags matching ''[0-9]+.[0-9]+.[0-9]+'' (0.7.0 matches, v0.7.0 does not, by GitHub''s filter pattern syntax as understood; not checked against GitHub''s documentation, which was unreachable); no branches, pull_request, schedule or workflow_dispatch. Siblings: lines 19-38 check out llm, nodejs-common and json-schema-authoring into sibling paths; lines 45-50 install and build both before lines 51-53 install and build llm. Order: the release test (lines 55-57) precedes the publish step (lines 58-64); neither has `if` or `continue-on-error`, so a failed test stops the job. Permissions: lines 10-12, contents: write and packages: write. Tokens: line 63 GH_TOKEN for gh; line 64 NODE_AUTH_TOKEN for npm, read by the npm configuration setup-node writes for registry-url (lines 43-44). No tag, commit or push: the `run` lines 47, 50, 53, 57 and 60 hold none; scripts/publish_release.mjs runs only the build (line 29), `gh release create` (line 33) with --verify-tag and `npm publish` (line 35); scripts/build_package.mjs runs only npm pack and tsc (lines 74, 131, 172); no script calls git.'
+      - id: WI-0065-20000000_EXEC-RENAME-MIGRATION
+        type: cli-audit
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-NAME
+        command: sh .claude/.scratch/WI-0065/implementer-installer-rename.sh
+        status: passed
+        result: 'The installer of WI-0056 with package.json named @mchandschuh/llm, in a temporary HOME and npm prefix, over a registration made under the old name llm. Registration of the same checkout: the installer passes its own check, npm link fails with EEXIST on <prefix>/bin/llm, exit 1, the prefix is unchanged and no skill link is made. Registration of another checkout: the installer refuses before any npm step, naming <prefix>/bin/llm, exit 1, the prefix unchanged. In both, npm uninstall --global --prefix <prefix> llm removes the registration and the command link and the installer then exits 0. Output: .claude/.scratch/WI-0065/implementer-installer-rename.log. In round 1 the install script (scripts/install_llm.mjs, unchanged since) refused a prefix with the old registration naming bin/llm, and over a checkout link of the new name it replaced the link with the installed package, leaving the checkout unchanged.'
+      - id: WI-0065-20000000_EXEC-VERSIONS
+        type: cli-audit
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-FILE
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-INSTALL-ARGUMENTS
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PUBLISH
+        command: sh .claude/.scratch/WI-0065/implementer-versions.sh
+        status: passed
+        result: 'Run through STATE gate-run in a clone whose package.json has the given version, with tests/release.test.ts as at the rebased tip and then as fixed. Version 1.2.3: old file 10 tests, 8 passed, 2 failed (TC-PUBLISH, on the version; TC-PACKAGE-NAME, on the replaced assertion); fixed file 10 passed. Version 9.8.7: old file 7 passed, 3 failed (TC-PACKAGE-FILE and TC-INSTALL-ARGUMENTS on the version, TC-PACKAGE-NAME on the replaced assertion); fixed file 10 passed. TC-PACKAGE-NAME with the old assertion fails at every version since the README resolution. Output: .claude/.scratch/WI-0065/implementer-version-<version>-<old|new>.log.'
+      - id: WI-0065-20000000_EXEC-DOC-PATHS
+        type: inspection
+        testCaseRefs:
+        - WI-0065-10000000#test-case/WI-0065-10000000_TC-PACKAGE-NAME
+        command: grep -nE "(from|import\(|require\()\s*['\"]llm(/[a-z-]+)?['\"]|lib/node_modules/llm" README.md SKILL.md RELEASE.md
+        status: passed
+        result: No match after the resolution, so neither document names the old package path or imports by the old name.
+    limitations:
+    - 'No GitHub behavior is verified: docs.github.com and cli.github.com did not resolve from this environment and gh is not installed. Unverified: the tag filter pattern, gh release create --verify-tag and --generate-notes, a publish to GitHub Packages with the workflow token, an install from GitHub Packages with bundled dependencies, and the token scopes RELEASE.md names. RELEASE.md says so.'
+    - The workflow has never run; the first tag the owner pushes is the first run.
+    - The workflow builds the siblings from their default branches on GitHub. By the local remote-tracking refs at implementation time, nodejs-common master was 77 commits and json-schema-authoring master 1 commit ahead of origin/master.
+    - The build bundles the dependency versions installed locally (in llm and in the sibling checkouts). The placement of two versions of one dependency (nested under the dependent) has no test, because the present closure has one version of each name.
+    - 'The install script adds two refusals the strategy states no case for: more than one package file beside it (asserted inside TC-INSTALL-ARGUMENTS) and Windows (not tested). TC-INSTALL-ARGUMENTS also asserts that a package whose llm fails makes the script exit non-zero (strategy review finding SR-2).'
+    - 'WI-0056 is complete on master and names <prefix>/lib/node_modules/llm (WI-0056_REQ_001_AC_001). After the rename the installer guards <prefix>/lib/node_modules/@mchandschuh/llm instead and no longer inspects <prefix>/lib/node_modules/llm, which registering the renamed package does not use. The wording of WI-0065_REQ_004_AC_003 and WI-0065_TC-PACKAGE-NAME was changed by an approved amendment (commit e856f66; review finding FIND-001, strategy review finding SR-1). No amends link records the changed path, which an amendment cannot add, and the copy of the criterion in the intent of the test strategy keeps the old wording.'
+    - README.md says that the installer refuses a release installed with install_llm.mjs at the package path; that follows from its code (a directory there is not a link to the checkout) and has no test of its own.
