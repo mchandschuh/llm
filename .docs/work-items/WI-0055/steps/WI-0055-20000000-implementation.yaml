@@ -72,6 +72,7 @@ governance:
   - tests/runs-export.test.ts
   - README.md
   - SKILL.md
+  - tests/named-agents.test.ts
   commitSubject: 'WI-0055: feat(calls): report call lifecycle events without content'
   commitBody:
     requiredSections:
@@ -112,7 +113,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -288,4 +289,293 @@ task:
       the cancellation scenario that runs `complete`''s ordinary path with an aborted signal, its expected output changes with WI-0055_REQ_006: re-pin it and request the path.'
     - Run npm run typecheck, npm run build, npm test, the schema-validate gate of SKILL.md section 8 and git diff --check after the final edit, and record the run in the implementation result as the evidence
       of WI-0055-10000000_TC-QUALITY-GATES, together with the `git diff master...HEAD --stat` scope inspection that the case names.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'complete and completeRequest report every call and provider attempt to an observer as content-free call-event/v1 events with one final outcome; operationId reaches every event and a run-record/v5
+        record; PROVIDER_RECOVERY states what llm can do about a lost answer; cancellation is passed on in complete, completeRequest and the agent loop; provider requests carry the remaining budget; and budgets
+        count an agent run and its rounds once.'
+      changes:
+      - id: WI-0055-20000000_CHANGE-001
+        type: schema
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-001
+        summary: New closed schema call-event/v1 for the four event types; it passes schema-validate.
+        paths:
+        - schemas/call-event/v1/call-event.schema.json
+      - id: WI-0055-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-001
+        summary: CALL_EVENT_SCHEMA, CallEvent, CallObserver and a reporter that delivers the events, waits for a returned promise, swallows observer failures and states the results and the one outcome; CompletionOptions
+          gains observer.
+        paths:
+        - src/call-events.ts
+        - src/complete.ts
+        - src/request.ts
+        - src/types.ts
+        - src/index.ts
+      - id: WI-0055-20000000_CHANGE-003
+        type: schema
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-002
+        summary: New run-record/v5 (every member of v3 and v4 plus operationId and aggregatesChildRuns; passes schema-validate); run-export/v1 references it beside v1 to v4 and names it in its two descriptions.
+        paths:
+        - schemas/run-record/v5/run-record.schema.json
+        - schemas/run-export/v1/run-export.schema.json
+      - id: WI-0055-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-002
+        summary: operationId option, checked before any provider call, carried by events and stored as run-record/v5, applied after the members that make a record v2 or v3; RUN_RECORD_V5_SCHEMA exported;
+          the store validates v5.
+        paths:
+        - src/run-record.ts
+        - src/schema.ts
+        - src/run-store.ts
+        - src/complete.ts
+        - src/request.ts
+        - src/types.ts
+        - src/index.ts
+      - id: WI-0055-20000000_CHANGE-005
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-003
+        summary: PROVIDER_RECOVERY with lookup false, repeatSafe false and a reason per registered provider, and the type ProviderRecovery.
+        paths:
+        - src/providers.ts
+        - src/index.ts
+      - id: WI-0055-20000000_CHANGE-006
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-004
+        summary: complete's ordinary path hands no attempt once aborted and does not retry; completeRequest aborted before its provider call rejects CANCELLED and records status cancelled; runAgentSession
+          and runAgent take signal.
+        paths:
+        - src/complete.ts
+        - src/request.ts
+        - src/agent.ts
+      - id: WI-0055-20000000_CHANGE-007
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-005
+        summary: checkBudgets returns remainingBudget, costUsd left out when a counted run has no reported USD cost; the claude CLI is capped by the smaller of maxCallCostUsd and the remaining cost.
+        paths:
+        - src/budgets.ts
+        - src/claude-provider.ts
+        - src/types.ts
+      - id: WI-0055-20000000_CHANGE-008
+        type: production-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-006
+        summary: The agent run's own record is run-record/v5 with aggregatesChildRuns true; budget spend counts it as a run and leaves its tokens and cost out.
+        paths:
+        - src/budgets.ts
+        - src/agent.ts
+      - id: WI-0055-20000000_CHANGE-009
+        type: test-code
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-007
+        summary: '24 marked tests in the new file (21 planned, 3 added during implementation). Re-pins without a marker: six root export names; in agent-child-runs the expected schema of the agent run''s
+          own record (TC-AGENT-RECORD-SUMS, its local validator variable renamed from v1 to v5, and the schema filter of TC-SCHEMA-V2). Loader lists without a marker: run-record/v5 added in runs-export
+          (named by the task), in compiledExport of agent-child-runs and in recordsOf of named-agents (both named by the amended WI-0055_REQ_009).'
+        paths:
+        - tests/call-lifecycle.test.ts
+        - tests/library-api.test.ts
+        - tests/agent-child-runs.test.ts
+        - tests/runs-export.test.ts
+        - tests/named-agents.test.ts
+      - id: WI-0055-20000000_CHANGE-010
+        type: documentation
+        objectiveRefs:
+        - WI-0055-20000000_OBJ-003
+        - WI-0055-20000000_OBJ-007
+        summary: Events, outcome, operationId, run-record/v5, the provider table, cancellation, remainingBudget, the claude cap, the charging rule and the new root exports (experimental).
+        paths:
+        - README.md
+        - SKILL.md
+      testImplementations:
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-SCHEMA
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-EVENT-SCHEMA call-event/v1 accepts the four event types and rejects content, a missing attempt and unknown results and outcomes
+        traceMarker: WI-0055-10000000_TC-EVENT-SCHEMA
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-SEQUENCE
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-EVENT-SEQUENCE a successful call delivers call-started, one attempt pair per provider call and a call-ended equal to its record
+        traceMarker: WI-0055-10000000_TC-EVENT-SEQUENCE
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-BEFORE-HANDOVER
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-EVENT-BEFORE-HANDOVER the observer of attempt-started has settled before the attempt reaches the provider
+        traceMarker: WI-0055-10000000_TC-EVENT-BEFORE-HANDOVER
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-EARLY-END
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-EARLY-END a call that ends before the provider delivers call-started and one failed call-ended and no attempt event
+        traceMarker: WI-0055-10000000_TC-EARLY-END
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-OBSERVER-FAILURE
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-OBSERVER-FAILURE an observer that throws or rejects changes neither the result nor the record and receives every event
+        traceMarker: WI-0055-10000000_TC-OBSERVER-FAILURE
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-CANCEL-IN-FLIGHT
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-CANCEL-IN-FLIGHT an attempt cancelled in flight is unknown, ends the call as unknown and is not retried
+        traceMarker: WI-0055-10000000_TC-CANCEL-IN-FLIGHT
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-ANSWER-LOST
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-ANSWER-LOST a lost answer and a provider request failure are unknown, a failure before sending is failed
+        traceMarker: WI-0055-10000000_TC-ANSWER-LOST
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-ANSWERED-THEN-CANCELLED
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-ANSWERED-THEN-CANCELLED a cancellation after the answer arrived is cancelled with an answered attempt
+        traceMarker: WI-0055-10000000_TC-ANSWERED-THEN-CANCELLED
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-NO-CONTENT
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-NO-CONTENT no event holds a credential, a parameter value, a prompt, an answer or an error message
+        traceMarker: WI-0055-10000000_TC-NO-CONTENT
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-RECORD
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-OPERATION-RECORD operationId is in every event and a run-record/v5 record, and a call without it is recorded as before
+        traceMarker: WI-0055-10000000_TC-OPERATION-RECORD
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-RETRY
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-OPERATION-RETRY operationId stays on every attempt of a retried call, which ends succeeded
+        traceMarker: WI-0055-10000000_TC-OPERATION-RETRY
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-INVALID
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-OPERATION-INVALID an operationId that is not a non-empty string is refused before the provider and never stored
+        traceMarker: WI-0055-10000000_TC-OPERATION-INVALID
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-RECORD-V5
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-RECORD-V5 run-record/v5 holds every member, is stored beside run-record/v1 and is accepted by run-export/v1
+        traceMarker: WI-0055-10000000_TC-RECORD-V5
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-PROVIDER-RECOVERY
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-PROVIDER-RECOVERY PROVIDER_RECOVERY and README.md state per registered provider that llm cannot look up a past call and that a repeat is not safe
+        traceMarker: WI-0055-10000000_TC-PROVIDER-RECOVERY
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-CANCEL-BEFORE-SEND
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-CANCEL-BEFORE-SEND nothing is handed to the provider when the signal is aborted before the call
+        traceMarker: WI-0055-10000000_TC-CANCEL-BEFORE-SEND
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-AGENT-CANCEL
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-AGENT-CANCEL the agent loop passes the caller signal to its rounds and tools and makes no provider call after an abort
+        traceMarker: WI-0055-10000000_TC-AGENT-CANCEL
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-REMAINING-BUDGET
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-REMAINING-BUDGET each provider request carries the smallest remaining tokens and cost, and no cost when one is missing
+        traceMarker: WI-0055-10000000_TC-REMAINING-BUDGET
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-CLAUDE-REMAINING-CAP
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-CLAUDE-REMAINING-CAP the claude CLI is capped by the smaller of maxCallCostUsd and the remaining cost
+        traceMarker: WI-0055-10000000_TC-CLAUDE-REMAINING-CAP
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-MISSING-COST-EVENTS
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-MISSING-COST-EVENTS a missing cost is unknown in the events, never 0
+        traceMarker: WI-0055-10000000_TC-MISSING-COST-EVENTS
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-PARENT-CHILD-SPEND
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-PARENT-CHILD-SPEND budget spend counts the agent rounds once, keeps the agent record as a run and charges an evaluator run
+        traceMarker: WI-0055-10000000_TC-PARENT-CHILD-SPEND
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-AGENT-AGGREGATE-RECORD
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-AGENT-AGGREGATE-RECORD the agent run record is marked aggregatesChildRuns and a later budget counts its rounds once
+        traceMarker: WI-0055-10000000_TC-AGENT-AGGREGATE-RECORD
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-CORRECTION-RETRY
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-CORRECTION-RETRY a correction retry is its own attempt with the same operationId on both paths
+        traceMarker: WI-0055-10000000_TC-CORRECTION-RETRY
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER an abort while the observer holds attempt-started hands nothing to the provider
+        traceMarker: WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER
+      - testCaseRef: WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-POLICY-RECORD
+        path: tests/call-lifecycle.test.ts
+        selector: WI-0055-10000000_TC-OPERATION-POLICY-RECORD a record with a chosen variant and stored content stays run-record/v5 with operationId
+        traceMarker: WI-0055-10000000_TC-OPERATION-POLICY-RECORD
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0055-20000000_OBJ-001
+      - WI-0055-20000000_OBJ-002
+      - WI-0055-20000000_OBJ-003
+      - WI-0055-20000000_OBJ-004
+      - WI-0055-20000000_OBJ-005
+      - WI-0055-20000000_OBJ-006
+      - WI-0055-20000000_OBJ-007
+      tests:
+      - id: WI-0055-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-SCHEMA
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-SEQUENCE
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-EVENT-BEFORE-HANDOVER
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-EARLY-END
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-OBSERVER-FAILURE
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-CANCEL-IN-FLIGHT
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-ANSWER-LOST
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-ANSWERED-THEN-CANCELLED
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-NO-CONTENT
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-RECORD
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-RETRY
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-INVALID
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-RECORD-V5
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-PROVIDER-RECOVERY
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-CANCEL-BEFORE-SEND
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-AGENT-CANCEL
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-REMAINING-BUDGET
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-CLAUDE-REMAINING-CAP
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-MISSING-COST-EVENTS
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-PARENT-CHILD-SPEND
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-AGENT-AGGREGATE-RECORD
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-CORRECTION-RETRY
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-OPERATION-POLICY-RECORD
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/call-lifecycle.test.ts, through STATE gate-run,
+          before any production change
+        status: passed
+        result: 'Fail-without-change proof, output in .claude/.scratch/WI-0055/implementer-fail-before.txt: 24 tests, 0 passed, 24 failed, each on a missing schema file, export or behavior. None passes either
+          way.'
+      - id: WI-0055-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --check'
+        status: passed
+        result: 'Run after the final source and test edit: npm ci gate exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 with 491 tests, 491 passed, 0 failed, 0 skipped; git diff --check
+          exit 0. All 24 WI-0055 tests are among the passing ones. Output in .claude/.scratch/WI-0055/implementer-resume-gate-1.txt to implementer-resume-gate-4.txt.'
+      - id: WI-0055-20000000_EXEC-SCHEMA-CHECK
+        type: static
+        testCaseRefs:
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
+        command: HOME="$PWD/.claude/.scratch/WI-0055/implementer-resume-schema-home" env -u SDLC_CONFIG schema-validate --root schemas $(find schemas -type f -name '*.schema.json' -print | sort), on the
+          branch and on git archive d16faea schemas, the commit the branch started from
+        status: passed
+        result: 'schema-validate 1.0.0 exits 1 on both runs: at d16faea 5 schemas pass and 22 fail, on the branch 7 pass and the same 22 fail. Apart from the lines about the ignored date-time format, the two
+          outputs differ only by the PASS lines of the two added schemas, call-event/v1 and run-record/v5. The findings of run-export/v1, the one existing schema the branch changes, are therefore the same
+          at both. Outputs in .claude/.scratch/WI-0055/implementer-resume-schema-branch.txt and implementer-resume-schema-base.txt.'
+      - id: WI-0055-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
+        command: git diff master --name-status and --stat, and git diff master of tests/agent-child-runs.test.ts, tests/library-api.test.ts, tests/named-agents.test.ts and tests/runs-export.test.ts, with master
+          at d16faea
+        status: passed
+        result: 'Nothing changed under schemas/request/, schemas/response/, requests/, tests/support/, tests/fixtures/ or tests/live/, and src/testing.ts, src/run-summary.ts and tests/scripted-provider.test.ts
+          are unchanged. The existing test files that changed are the four named: six export names in library-api; the run-record/v5 loader entry in runs-export, in compiledExport of agent-child-runs and
+          in recordsOf of named-agents; and the two re-pins of the agent record version in agent-child-runs. No marker of an existing test was added, removed or moved. tests/call-lifecycle.test.ts holds
+          24 SDLC-TEST-CASE markers, none twice, one per executable case.'
+    limitations:
+    - A complete call with autoInvoke false that returns tool_calls_pending has the outcome failed, because WI-0055_REQ_002 makes succeeded depend on status success (strategy review finding SR-1). Implemented
+      as worded and documented; no test pins it.
+    - When the signal aborts while the observer holds attempt-started, no provider call is made and attempt-ended states failed. WI-0055_REQ_002 names no result for an attempt that was announced and never
+      handed over, and call-ended then counts one attempt while the record has attempts 0.
+    - remainingBudget.costUsd is left out, and so the claude cap from it, for a whole period once any counted run has no reported USD cost, a run that ended before any provider call included. This is what
+      WI-0055_REQ_007 says.
+    - remainingBudget is taken once when the call is checked; later attempts of the same call see the same values.
+    - CompletionOptions, a stable export, now refers to CallObserver and CallEvent, which the implementation task places in the experimental tier. It already refers to the experimental RunStore; README.md
+      "Library API" says the message types, ParameterValidationIssue, DebugSink and DebugEvent are stable because stable types refer to them.
+    - A call that rejects without a run record (only a defect of an injected provider or tool can do that) still delivers call-ended, with the members a record would have held.
+    - A completeRequest aborted during its provider call keeps the record status it had before (provider_error) and its outcome is unknown; one aborted before a failure that precedes the provider call rejects
+      with that failure, not CANCELLED.
+    - run-export/v1 now needs run-record/v5 to compile, which WI-0044_REQ_001_AC_001 does not list; WI-0055 declares that it amends WI-0044_REQ_001.
+    - Some texts of earlier tests still name the old versions and are left as they are, because re-pins and loader entries change no title or assertion. The title of WI-0049-10000000_TC-AGENT-RECORD-SUMS
+      says "one v1 record", and the doc comment and failure message of recordsOf in tests/named-agents.test.ts say "run-record/v1 or run-record/v4".

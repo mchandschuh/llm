@@ -187,6 +187,12 @@ export interface ProviderCompletionRequest extends ProviderCompletionRequestBase
    * the run. Only the claude provider uses it (`--max-budget-usd`); it is absent when no such budget applies.
    */
   readonly maxCallCostUsd?: number;
+  /**
+   * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run, taken when the call was
+   * checked: the smallest of each. `costUsd` is absent when a run counted toward a cost budget has no reported USD
+   * cost, so what is left is not known; the member is absent when no such budget applies.
+   */
+  readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
 }
 
 export type ProviderCompletionDecision = 'continue' | 'stop';
@@ -439,6 +445,16 @@ export interface CompletionOptions {
   readonly runStore?: import('./run-store.js').RunStore;
   /** Tags written to the run record of the call: string keys to string values. */
   readonly tags?: Readonly<Record<string, string>>;
+  /**
+   * Receives each event of the call, in order: its start, each provider attempt and its one final outcome, without
+   * content. `complete` and `completeRequest` wait for a returned promise; an observer that fails changes nothing.
+   */
+  readonly observer?: import('./call-events.js').CallObserver;
+  /**
+   * The caller's identifier of the operation this call belongs to, a non-empty string. Every event carries it and
+   * the run record stores it as a run-record/v5 document. Anything else refuses the call before the provider.
+   */
+  readonly operationId?: string;
 }
 
 export type RequestSettingsOverrides = Partial<Pick<LlmRequest, 'provider' | 'model' | 'thinking' | 'maxFailedAttempts' | 'maxIterations'>>;

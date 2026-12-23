@@ -45,6 +45,12 @@ export interface BudgetCheckOptions extends BudgetResolutionOptions {
 export interface BudgetAllowance {
   /** The smallest `maxCallCostUsd` of the budgets that apply to the run; absent when none sets one. */
   readonly maxCallCostUsd?: number;
+  /**
+   * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run: the smallest of each.
+   * `costUsd` is absent when a run counted toward a cost budget has no reported USD cost; the member is absent
+   * when no such budget applies.
+   */
+  readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
 }
 
 function invalid(message: string): LlmFailure {
@@ -152,6 +158,8 @@ interface Spend {
   runs: number;
   tokens: number;
   cost: number;
+  /** Whether a run counted toward `cost` has no reported USD cost, so what was spent is not known. */
+  costUnknown: boolean;
 }
 
 function tokensOf(usage: Record<string, unknown> | undefined): number {
@@ -189,7 +197,7 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
   const nowMs = now.getTime();
   const windows = new Map(budgets.map((budget) => [budget, new Date(Math.max(nowMs - budget.period!.milliseconds, MIN_TIME_MS)).getTime()] as const));
   const from = new Date(Math.min(...windows.values()));
-  const spend = new Map<Budget, Spend>(budgets.map((budget) => [budget, { runs: 0, tokens: 0, cost: 0 }]));
+  const spend = new Map<Budget, Spend>(budgets.map((budget) => [budget, { runs: 0, tokens: 0, cost: 0, costUnknown: false }]));
   try {
     for await (const entry of store.iterate({ from, to: now })) {
       if (!('record' in entry)) continue;
@@ -202,8 +210,11 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
         if (startedAt < windows.get(budget)! || startedAt > nowMs) continue;
         const total = spend.get(budget)!;
         total.runs += 1;
+        // Its tokens and cost are those of its child runs, which are counted on their own.
+        if (record.aggregatesChildRuns === true) continue;
         total.tokens += tokensOf(record.usage as Record<string, unknown> | undefined);
         if (record.cost.source === 'reported' && record.cost.currency === 'USD') total.cost += record.cost.amount;
+        else total.costUnknown = true;
       }
     }
   } catch (error) {
@@ -214,11 +225,24 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
   return spend;
 }
 
+/** What is left of the token and cost limits of `budgets`, the smallest of each; undefined when none has either limit. */
+function remainingOf(budgets: readonly Budget[], spend: ReadonlyMap<Budget, Spend>): BudgetAllowance['remainingBudget'] {
+  const tokenLimited = budgets.filter((budget) => budget.maxTokens !== undefined);
+  const costLimited = budgets.filter((budget) => budget.maxCostUsd !== undefined);
+  if (tokenLimited.length === 0 && costLimited.length === 0) return undefined;
+  const costKnown = costLimited.length > 0 && costLimited.every((budget) => !spend.get(budget)!.costUnknown);
+  return {
+    ...(tokenLimited.length === 0 ? {} : { tokens: Math.min(...tokenLimited.map((budget) => budget.maxTokens! - spend.get(budget)!.tokens)) }),
+    ...(costKnown ? { costUsd: Number(Math.min(...costLimited.map((budget) => budget.maxCostUsd! - spend.get(budget)!.cost)).toFixed(12)) } : {}),
+  };
+}
+
 /**
  * Check the budgets that apply to one run before it validates or calls the provider. A global budget applies to
  * every run; a budget with `request` applies to a `completeRequest` call of that request name only. Spend is
  * counted from the run store over the period ending now, leaving out refused runs: runs, the sum of the four
- * token counts, and the sum of the reported USD costs (a run of unknown cost adds nothing to cost).
+ * token counts, and the sum of the reported USD costs (a run of unknown cost adds nothing to cost). A record with
+ * `aggregatesChildRuns` counts as a run and adds no tokens and no cost, which its child runs add.
  *
  * Throws BUDGET_EXCEEDED naming the budget, its period, the limit and the current spend for the first limit
  * that is reached (`maxRuns`, `maxTokens`, `maxCostUsd`; spend at or over the limit); CONFIGURATION_INVALID when
@@ -228,6 +252,7 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
 export async function checkBudgets(options: BudgetCheckOptions = {}): Promise<BudgetAllowance> {
   const applicable = resolveBudgets(options).filter((budget) => appliesTo(budget, options.requestName));
   const limited = applicable.filter(hasSpendLimit);
+  let remainingBudget: BudgetAllowance['remainingBudget'];
   if (limited.length > 0) {
     const spend = await spendOf(limited, options.runStore, options.now ?? new Date());
     for (const budget of limited) {
@@ -236,7 +261,11 @@ export async function checkBudgets(options: BudgetCheckOptions = {}): Promise<Bu
         throw new LlmFailure('BUDGET_EXCEEDED', 'budget', boundedMessage(`Budget '${budget.name}' (period ${budget.period!.text}) refuses the run: ${hit.limit} ${hit.value} is reached; current spend ${hit.spent}.`));
       }
     }
+    remainingBudget = remainingOf(limited, spend);
   }
   const caps = applicable.flatMap((budget) => (budget.maxCallCostUsd === undefined ? [] : [budget.maxCallCostUsd]));
-  return caps.length === 0 ? {} : { maxCallCostUsd: Math.min(...caps) };
+  return {
+    ...(caps.length === 0 ? {} : { maxCallCostUsd: Math.min(...caps) }),
+    ...(remainingBudget === undefined ? {} : { remainingBudget }),
+  };
 }

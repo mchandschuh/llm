@@ -256,6 +256,7 @@ async function recordsOf(root: string): Promise<Record<string, unknown>[]> {
   const validators = new Map<string, Awaited<ReturnType<typeof compileSchema>>>([
     ['https://schemas.handschuh.dev/llm/run-record/v1', await compileSchema('schemas/run-record/v1/run-record.schema.json')],
     ['https://schemas.handschuh.dev/llm/run-record/v4', await compileSchema('schemas/run-record/v4/run-record.schema.json')],
+    ['https://schemas.handschuh.dev/llm/run-record/v5', await compileSchema('schemas/run-record/v5/run-record.schema.json')],
   ]);
   const records: Record<string, unknown>[] = [];
   for await (const entry of RunStoreFactory.createRunStore({ type: 'jsonl', rootDirectory: root }).iterate()) {

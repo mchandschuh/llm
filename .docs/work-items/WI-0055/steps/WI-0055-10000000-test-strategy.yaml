@@ -67,7 +67,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/result
@@ -734,21 +734,85 @@ task:
       title: Pass the gates and keep the diff in scope
       type: operational
       requirementLevel: required
-      purpose: 'Positive: covers WI-0055_REQ_009_AC_001. Prove the whole suite, the type check, the build and the schema check pass, and that only the named files and tests changed.'
+      purpose: 'Positive: covers WI-0055_REQ_009_AC_001. Prove the whole suite, the type check and the build pass, that the schema check reports nothing new,
+        and that only the named files and tests changed.'
       procedure:
         executionMode: operational
         target: The repository quality gates and the diff of the context branch
         steps:
-        - Run npm run typecheck, npm run build, npm test, the schema-validate gate of SKILL.md section 8 and git diff --check, and record the run in the implementation result.
-        - Run git diff master...HEAD --stat and record that nothing under schemas/request/ or schemas/response/, src/testing.ts, src/run-summary.ts or tests/scripted-provider.test.ts changed, and that the
-          existing test files that changed are only those the implementation task names, in the ways it names.
+        - Run npm run typecheck, npm run build, npm test and git diff --check, and record the run in the implementation result.
+        - Run the schema-validate gate of section 8 of the sdlc guide over the schemas of the context branch and over those of the commit the branch started from,
+          and record that it accepts every added schema and reports for each changed schema the findings it reports for it at that commit.
+        - Run git diff master...HEAD --stat and record that nothing under schemas/request/ or schemas/response/, src/testing.ts, src/run-summary.ts or tests/scripted-provider.test.ts
+          changed, and that the existing test files that changed are only those the implementation task names, in the ways it names, with the run-record/v5 entry
+          added to the list of schemas that `compiledExport` in tests/agent-child-runs.test.ts loads and the run-record/v5 validator added to `recordsOf` in tests/named-agents.test.ts.
         command: npm run typecheck && npm run build && npm test && git diff --check
-      expectedOutcome: Every command exits 0 and the diff matches the scope above.
-      passCriteria: Exit code 0 for every command, the diff inspection recorded in the implementation result, and exactly one SDLC-TEST-CASE marker for each executable WI-0055 case.
+      expectedOutcome: npm run typecheck, npm run build, npm test and git diff --check exit 0, the schema check reports nothing for an added schema and nothing
+        new for a changed one, and the diff matches the scope above.
+      passCriteria: Exit code 0 for npm run typecheck, npm run build, npm test and git diff --check, the two schema-validate runs compared, the diff inspection
+        recorded in the implementation result, and exactly one SDLC-TEST-CASE marker for each executable WI-0055 case.
       evidenceTier: operational
       fixtureRefs: []
       limitations:
       - Local gates do not prove the behavior of a real provider or of a consumer such as Vector.
+    - id: WI-0055-10000000_TC-CORRECTION-RETRY
+      title: Count a correction retry as its own attempt with the same operationId on both paths
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: positive, covers WI-0055_REQ_001_AC_002 and WI-0055_REQ_004_AC_002. Prove a correction retry is its own attempt-started and attempt-ended pair with the next attempt
+        number, on the ordinary and the tool-capable path (finding SR-2 of the strategy review).'
+      procedure:
+        executionMode: executable
+        target: complete with an outputSchema and maxIterations 2, without and with toolOptions, with a script whose first answer is not JSON and whose second is valid (tests/call-lifecycle.test.ts)
+        steps:
+        - Run both calls with operationId op-42 and an observer.
+        - Read the event sequence, call-ended attempts and the record's correctionRetries.
+        command: npm test -- --test-name-pattern=WI-0055-10000000_TC-CORRECTION-RETRY
+      expectedOutcome: Two attempt pairs numbered 1 and 2, both answered, every event with op-42, call-ended attempts 2 and a record with correctionRetries 1.
+      passCriteria: Exact event sequence and values on both paths.
+      evidenceTier: integration
+      fixtureRefs:
+      - '#result/fixtures/FIX-RECORDING-STORE'
+      limitations: []
+    - id: WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER
+      title: Hand nothing to the provider when the signal aborts while the observer holds attempt-started
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: negative, covers WI-0055_REQ_006_AC_001 and WI-0055_REQ_006_AC_002. The observer of attempt-started can abort the signal before the attempt is handed over; prove
+        no provider call is made then. WI-0055_REQ_002 names no result for an attempt that was announced and never handed over; the implementation states failed, because llm knows the provider did not get it.'
+      procedure:
+        executionMode: executable
+        target: complete on both paths and completeRequest, each with an observer that aborts the signal on attempt-started (tests/call-lifecycle.test.ts)
+        steps:
+        - Run each call with a scripted provider and a recording store.
+        - Read the provider requests, the events and the record.
+        command: npm test -- --test-name-pattern=WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER
+      expectedOutcome: No provider request; call-started, attempt-started, attempt-ended with result failed and call-ended with outcome cancelled, status cancelled, attempts 1 and errorCodes [CANCELLED]; a
+        record with status cancelled, attempts 0 and correctionRetries 0.
+      passCriteria: Exact values for all three calls. A provider request after the abort fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - '#result/fixtures/FIX-RECORDING-STORE'
+      limitations: []
+    - id: WI-0055-10000000_TC-OPERATION-POLICY-RECORD
+      title: Keep run-record/v5 and operationId on a record with a chosen variant and stored content
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: positive and regression, covers WI-0055_REQ_004_AC_004. A record with a variant choice or stored content takes another version identifier before operationId is
+        added; prove it still ends as run-record/v5 for a successful and a rejected completeRequest, and that the jsonl store takes it.'
+      procedure:
+        executionMode: executable
+        target: completeRequest with a bundle that has a variants file and a data policy that stores content, once answered and once throwing (tests/call-lifecycle.test.ts)
+        steps:
+        - Run both calls with operationId op-42 and a recording store.
+        - Validate both records against run-record/v5 and append them to a jsonl store.
+        command: npm test -- --test-name-pattern=WI-0055-10000000_TC-OPERATION-POLICY-RECORD
+      expectedOutcome: Two run-record/v5 records with operationId op-42, the variant name and selection and the content the policy stores, both accepted by the jsonl store.
+      passCriteria: Exact values for both records.
+      evidenceTier: integration
+      fixtureRefs:
+      - '#result/fixtures/FIX-RECORDING-STORE'
+      limitations: []
     fixtures:
     - id: FIX-RECORDING-STORE
       name: recording-run-store
@@ -788,6 +852,7 @@ task:
       - '#result/testCases/WI-0055-10000000_TC-EVENT-BEFORE-HANDOVER'
       - '#result/testCases/WI-0055-10000000_TC-EARLY-END'
       - '#result/testCases/WI-0055-10000000_TC-OBSERVER-FAILURE'
+      - '#result/testCases/WI-0055-10000000_TC-CORRECTION-RETRY'
       rationale: One case for the schema, one for the order and the equality with the record, one for the timing before the handover, one for the early ends and one for a failing observer.
       acceptanceCriterionRefs:
       - WI-0055_REQ_001_AC_001
@@ -837,6 +902,8 @@ task:
       - '#result/testCases/WI-0055-10000000_TC-OPERATION-RETRY'
       - '#result/testCases/WI-0055-10000000_TC-OPERATION-INVALID'
       - '#result/testCases/WI-0055-10000000_TC-RECORD-V5'
+      - '#result/testCases/WI-0055-10000000_TC-CORRECTION-RETRY'
+      - '#result/testCases/WI-0055-10000000_TC-OPERATION-POLICY-RECORD'
       rationale: The record with and without the ID, the ID across a retry, an invalid ID, and the new record version in the schema, the store and the export.
       acceptanceCriterionRefs:
       - WI-0055_REQ_004_AC_001
@@ -866,6 +933,7 @@ task:
       - '#result/testCases/WI-0055-10000000_TC-CANCEL-BEFORE-SEND'
       - '#result/testCases/WI-0055-10000000_TC-CANCEL-IN-FLIGHT'
       - '#result/testCases/WI-0055-10000000_TC-AGENT-CANCEL'
+      - '#result/testCases/WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER'
       rationale: Cancellation before the call, during an attempt without a retry, and through the agent loop.
       acceptanceCriterionRefs:
       - WI-0055_REQ_006_AC_001
@@ -935,6 +1003,9 @@ task:
     - '#result/testCases/WI-0055-10000000_TC-MISSING-COST-EVENTS'
     - '#result/testCases/WI-0055-10000000_TC-PARENT-CHILD-SPEND'
     - '#result/testCases/WI-0055-10000000_TC-AGENT-AGGREGATE-RECORD'
+    - '#result/testCases/WI-0055-10000000_TC-CORRECTION-RETRY'
+    - '#result/testCases/WI-0055-10000000_TC-ABORT-BEFORE-HANDOVER'
+    - '#result/testCases/WI-0055-10000000_TC-OPERATION-POLICY-RECORD'
     - '#result/testCases/WI-0055-10000000_TC-QUALITY-GATES'
     recommendedTestCaseRefs: []
     evidenceLimitations:

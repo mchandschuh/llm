@@ -358,6 +358,12 @@ export function withoutSchemaDialect(value: unknown): unknown {
   return result;
 }
 
+/** The `--max-budget-usd` arguments of a call: the smaller of its per-call cap and its remaining cost budget, of those present. */
+function costCapArguments(request: ProviderCompletionRequest): readonly string[] {
+  const caps = [request.maxCallCostUsd, request.remainingBudget?.costUsd].filter((cap): cap is number => cap !== undefined);
+  return caps.length === 0 ? [] : ['--max-budget-usd', String(Math.min(...caps))];
+}
+
 /** Command-line arguments for one completion. The positional instruction comes first because tool flags are variadic. */
 export function claudeArguments(request: ProviderCompletionRequest, schema?: InlineJsonSchema): readonly string[] {
   return [
@@ -372,7 +378,7 @@ export function claudeArguments(request: ProviderCompletionRequest, schema?: Inl
     '--disallowedTools', 'mcp__*',
     '--no-session-persistence',
     ...(schema === undefined ? [] : ['--json-schema', JSON.stringify(withoutSchemaDialect(schema))]),
-    ...(request.maxCallCostUsd === undefined ? [] : ['--max-budget-usd', String(request.maxCallCostUsd)]),
+    ...costCapArguments(request),
   ];
 }
 
