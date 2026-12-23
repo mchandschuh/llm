@@ -426,7 +426,7 @@ test('WI-0022-10000000_TC-DOCUMENTATION-CONSISTENCY keeps help, public docs, and
   assert.match(readme, /`llm summarize --path <path> \| --content <text>`/u);
 
   assert.match(index, /export \{ completeRequest \} from '\.\/request\.js';/u);
-  assert.match(readme, /import \{ completeRequest \} from 'llm';/u);
+  assert.match(readme, /import \{ completeRequest \} from '@mchandschuh\/llm';/u);
   assert.match(skill, /`completeRequest\(\{ requestName, parameters, assignments, files, settings, provider \}\)`/u);
 
   const headings = new Set([...contract.matchAll(/^#{1,6} (.+)$/gmu)].map((match) => anchor(match[1]!)));

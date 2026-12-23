@@ -2,6 +2,9 @@
 
 Provider-agnostic structured LLM completion CLI and Node.js library.
 
+To install a released version without a checkout, or to add the library to
+another project, see [`RELEASE.md`](RELEASE.md), which also says how to release.
+
 ## Agent skill installation
 
 The repository includes an installer for the agent skill, its local JSON schemas,
@@ -31,13 +34,28 @@ when an agent loads the linked `SKILL.md`.
 
 The installer is safe to rerun when the expected links already exist. Before any
 npm step, and so before `npm link` changes the prefix, it refuses when the
-package or command path under the prefix (`<prefix>/lib/node_modules/llm` and
-`<prefix>/bin/llm`), or a link under `<agent-skills>/llm/`, belongs to something
-other than this checkout: another `llm` package, a link to another checkout, a
-link left dangling by a removed checkout, or a file or directory of your own. It
-also refuses when `<agent-skills>/llm` exists and is not a directory. The error
-names each such path, and a refused run changes nothing under the prefix. To
-install from this checkout, move or remove those paths and rerun.
+package or command path under the prefix
+(`<prefix>/lib/node_modules/@mchandschuh/llm` and `<prefix>/bin/llm`), or a link
+under `<agent-skills>/llm/`, belongs to something other than this checkout:
+another package (a release installed with `install_llm.mjs` included), a link to
+another checkout, a link left dangling by a removed checkout, or a file or
+directory of your own. It also refuses when `<agent-skills>/llm` exists and is
+not a directory. The error names each such path, and a refused run changes
+nothing under the prefix. To install from this checkout, move or remove those
+paths and rerun.
+
+The package was renamed from `llm` to `@mchandschuh/llm`. A checkout that was
+registered with npm under the old name `llm` must be unregistered once before
+the skill installer succeeds again, because the old registration still holds
+`bin/llm`: the installer refuses that path when the registration is of another
+checkout, and npm stops with `EEXIST` when it is of this one. Remove it (use
+your npm prefix if it is not `$HOME/.local`), then run the installer:
+
+```bash
+npm uninstall --global --prefix "$HOME/.local" llm
+```
+
+This removes the registration and the command link, not the checkout.
 
 ## Development
 
@@ -167,7 +185,7 @@ it for each registered provider, with the members `lookup`, `repeatSafe` and
 | `openrouter` | No | No | llm keeps no provider-side identifier of the call and has no code that looks one up. A repeat is a new request without an idempotency key, which the provider may perform and charge again. |
 
 llm states nothing about a provider that the caller injects as an `LlmProvider`,
-the scripted provider of `llm/testing` included.
+the scripted provider of `@mchandschuh/llm/testing` included.
 
 ## Following a call: events, outcome and cancellation
 
@@ -175,7 +193,7 @@ the scripted provider of `llm/testing` included.
 receives each event of the call, in order:
 
 ```js
-import { complete } from 'llm';
+import { complete } from '@mchandschuh/llm';
 
 const response = await complete(request, {
   operationId: 'op-42',
@@ -353,7 +371,7 @@ Library callers use `completeRequest`, which applies the same loading,
 parameter validation, file materialization, and single provider delegation:
 
 ```ts
-import { completeRequest } from 'llm';
+import { completeRequest } from '@mchandschuh/llm';
 
 const result = await completeRequest({
   requestName: 'summarize',
@@ -460,7 +478,7 @@ counts as `null`, and omitted `tools` as `[]`; an omitted or `null`
 of the printed document and the `VARIANT_SCHEMA` constant:
 
 ```ts
-import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
+import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from '@mchandschuh/llm';
 ```
 
 ### Request variants
@@ -536,7 +554,7 @@ The run record that `completeRequest` appends carries `variant.name` beside
 `variant.digest` for such a bundle, the default variant included.
 
 ```ts
-import { completeRequest } from 'llm';
+import { completeRequest } from '@mchandschuh/llm';
 
 const result = await completeRequest({ requestName: 'report', variant: 'brief' });
 ```
@@ -975,7 +993,7 @@ The library function does the same, with the same refusals as `LlmFailure`
 rejections:
 
 ```ts
-import { recordSignal } from 'llm';
+import { recordSignal } from '@mchandschuh/llm';
 
 const signal = await recordSignal({ runId, metric: 'review.accepted', value: 1, source: 'person', sourceId: 'alice' });
 ```
@@ -1138,7 +1156,7 @@ empty list) and `rate(count, total)` (`null` when `total` is `0`) that it uses.
 [`samples/consumer-measurement.mjs`](samples/consumer-measurement.mjs) is the reference consumer flow: the
 measurement loop a program that uses llm follows, working provider-free. It runs a request of its own request
 directory, `samples/consumer-requests/`, with `completeRequest` and tags under two variants (two `settings.model` values)
-and a scripted provider (`llm/testing`), records a consumer quality signal for the `runId` of each call with
+and a scripted provider (`@mchandschuh/llm/testing`), records a consumer quality signal for the `runId` of each call with
 `recordSignal`, selects the runs by their tag with `selectRuns`, and reads the per-variant summary with
 `summarizeRuns(records, 'variant', signals)`, whose groups hold the `consumer.accepted` metric. It passes a run store
 of its own, in a temporary directory that it removes at its end, to every call, so a standalone run writes nothing to the
@@ -1356,9 +1374,9 @@ the table, whose cells count the case runs only, so the evaluator runs add nothi
 the tokens, cost or latency. llm ships no evaluator request: write the judge as an
 ordinary request bundle of your own.
 
-## Scripted provider for tests: `llm/testing`
+## Scripted provider for tests: `@mchandschuh/llm/testing`
 
-`llm/testing` is a second package subpath (built as `dist/testing.js`) whose main
+`@mchandschuh/llm/testing` is a second package subpath (built as `dist/testing.js`) whose main
 export is `createScriptedProvider`, so that a consumer can test its own code with
 `complete` or `completeRequest` and no real provider. It also exports versioned
 request and response fixtures (see "Consumer fixtures and schema compatibility"). The scripted provider is
@@ -1366,8 +1384,8 @@ a fake: it calls no provider, starts no CLI and uses no network, and it adds no
 usage, cost or model of its own. It is experimental (see "Library API").
 
 ```js
-import { complete } from 'llm';
-import { createScriptedProvider } from 'llm/testing';
+import { complete } from '@mchandschuh/llm';
+import { createScriptedProvider } from '@mchandschuh/llm/testing';
 
 // A RunStore of your own (see "The run store"), so the test writes no record under the home directory.
 const runStore = { async append() {}, async read() { return undefined; }, async *iterate() {} };
@@ -1422,7 +1440,7 @@ credential or a sibling checkout: the same experimental subpath as the scripted 
 request and response fixtures.
 
 ```js
-import { FIXTURE_SCENARIOS, FIXTURE_RESPONSE_VERSIONS, requestFixture, responseFixture } from 'llm/testing';
+import { FIXTURE_SCENARIOS, FIXTURE_RESPONSE_VERSIONS, requestFixture, responseFixture } from '@mchandschuh/llm/testing';
 
 for (const scenario of FIXTURE_SCENARIOS) {
   const request = requestFixture(scenario); // the request/v1 document that the scenario answers
@@ -1597,10 +1615,10 @@ home and removes `LLM_CONFIG`.
 
 ## Library API
 
-The package root (`import ... from 'llm'`, built as `dist/index.js` and
+The package root (`import ... from '@mchandschuh/llm'`, built as `dist/index.js` and
 `dist/index.d.ts`) is the library API. Every name it exports, values and types,
 is in exactly one of two tiers, stable or experimental. A third tier, internal,
-covers symbols that the root does not export. The separate `llm/testing`
+covers symbols that the root does not export. The separate `@mchandschuh/llm/testing`
 subpath has a section of its own (see "Testing exports").
 
 - **Stable (semver-governed):** a stable export is removed or changed
@@ -1691,7 +1709,7 @@ carry.
 
 ### Testing exports
 
-The `llm/testing` subpath (`import ... from 'llm/testing'`, built as
+The `@mchandschuh/llm/testing` subpath (`import ... from '@mchandschuh/llm/testing'`, built as
 `dist/testing.js` and `dist/testing.d.ts`) is separate from the package root. It
 is not part of the stable or experimental root lists above, and every name it
 exports is **experimental**: `createScriptedProvider`, and the types
@@ -1703,7 +1721,7 @@ provider for tests" and "Consumer fixtures and schema compatibility".
 
 ### Internal symbols
 
-Neither the root nor the `llm/testing` subpath exports these. Their source
+Neither the root nor the `@mchandschuh/llm/testing` subpath exports these. Their source
 modules still export them for this repository's own code and tests.
 
 - `normalizeRequest`, `composePrompt`, `composeRequestPrompt`,
@@ -1713,11 +1731,10 @@ modules still export them for this repository's own code and tests.
 
 ### Open consumption questions
 
-The package is not yet installable outside sibling checkouts: `package.json` is
-`private: true` and depends on `file:../nodejs-common` and
-`file:../json-schema-authoring`. Also, whether sdlc uses the library or only the
-CLI is undecided (an open question in `.docs/vision.md`). Both wait for a
-decision by the repository owner in a follow-up work item.
+How a release of the package is built and installed is in
+[`RELEASE.md`](RELEASE.md). One question stays open: whether sdlc uses the
+library or only the CLI is undecided (an open question in `.docs/vision.md`). It
+waits for a decision by the repository owner in a follow-up work item.
 
 ## Chat-session store API
 
@@ -1726,7 +1743,7 @@ The package exposes the complete session-store boundary through
 not exported:
 
 ```js
-import { ChatSessionStoreFactory } from 'llm';
+import { ChatSessionStoreFactory } from '@mchandschuh/llm';
 
 const store = ChatSessionStoreFactory.createChatSessionStore({
   type: 'file',
@@ -1753,7 +1770,7 @@ The package also exposes `chatFactory.createSession(...)` for one independent,
 append-only conversation:
 
 ```js
-import { chatFactory } from 'llm';
+import { chatFactory } from '@mchandschuh/llm';
 
 const session = chatFactory.createSession({
   request: {
@@ -1802,7 +1819,7 @@ returns `{ tools, invoker }`: five tool definitions and a `ToolInvoker` that
 performs them inside one directory, the workspace root. Pass both to a chat session or to `complete`:
 
 ```js
-import { chatFactory, createWorkspaceTools } from 'llm';
+import { chatFactory, createWorkspaceTools } from '@mchandschuh/llm';
 
 const { tools, invoker } = createWorkspaceTools({ root: '/path/to/workspace' });
 

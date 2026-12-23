@@ -96,7 +96,7 @@ cd llm
 
 Before `npm link` changes the npm prefix (`$HOME/.local` by default), the
 installer refuses when the package or command path under the prefix
-(`<prefix>/lib/node_modules/llm` and `<prefix>/bin/llm`), or a link under
+(`<prefix>/lib/node_modules/@mchandschuh/llm` and `<prefix>/bin/llm`), or a link under
 `<agent-skills>/llm/`, belongs to something other than this checkout, or when
 `<agent-skills>/llm` exists and is not a directory. The error names each such
 path, and a refused run changes nothing under the prefix. A rerun from the same
@@ -1127,7 +1127,7 @@ The public package entry point is `dist/index.js`, exposed through the package
 root after `npm run build`:
 
 ```ts
-import { complete } from 'llm';
+import { complete } from '@mchandschuh/llm';
 
 const result = await complete({
   schema: 'https://schemas.handschuh.dev/llm/request/v1',
@@ -1189,7 +1189,7 @@ The public exports also include:
   with the `ProviderRecovery` type and `RUN_RECORD_V5_SCHEMA` (see "Following a call");
 - the request, response, provider, output, and configuration TypeScript types.
 
-The separate `llm/testing` package subpath (experimental, not exported by the
+The separate `@mchandschuh/llm/testing` package subpath (experimental, not exported by the
 root) exports `createScriptedProvider(script)`, a fake `LlmProvider` for
 consumer tests. `script` is an array of scripted responses, answered in order, or
 a function of the `ProviderCompletionRequest`; a response has the optional
@@ -1199,7 +1199,7 @@ call after the last response of an array rejects with an `LlmFailure`
 (`PROVIDER_REQUEST_FAILED`). Passed as the `provider` option of `complete` or
 `completeRequest`, it yields ordinary responses with run IDs and recorded runs
 (pass your own `runStore` in a test). See `README.md` "Scripted provider for
-tests: `llm/testing`" and `samples/scripted-provider.mjs`.
+tests: `@mchandschuh/llm/testing`" and `samples/scripted-provider.mjs`.
 
 The same subpath exports versioned consumer fixtures, so that a consumer can
 test its adapter against every response version without a provider:
@@ -1237,8 +1237,8 @@ For deterministic tests, inject a small provider instead of making a network
 call:
 
 ```ts
-import { complete } from 'llm';
-import type { LlmProvider } from 'llm';
+import { complete } from '@mchandschuh/llm';
+import type { LlmProvider } from '@mchandschuh/llm';
 
 const provider: LlmProvider = {
   async complete() {
@@ -1291,7 +1291,7 @@ directory, the workspace root.
 | `run_command` | `argv`, optional `timeoutMs` | `{ exitCode, stdout, stderr, timedOut, truncated }` |
 
 ```ts
-import { chatFactory, createWorkspaceTools } from 'llm';
+import { chatFactory, createWorkspaceTools } from '@mchandschuh/llm';
 
 const { tools, invoker } = createWorkspaceTools({ root: workspace });
 const session = chatFactory.createSession({

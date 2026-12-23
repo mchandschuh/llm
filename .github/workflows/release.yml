@@ -1,0 +1,64 @@
+# Publishes a release when the owner pushes a version tag X.Y.Z (no "v"); see RELEASE.md.
+# Nothing here creates or pushes a tag or a commit.
+name: release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # llm depends on `file:../nodejs-common` and `file:../json-schema-authoring`, so the three are siblings.
+      - name: Check out llm
+        uses: actions/checkout@v4
+        with:
+          path: llm
+          persist-credentials: false
+      - name: Check out nodejs-common
+        uses: actions/checkout@v4
+        with:
+          repository: mchandschuh/nodejs-common
+          path: nodejs-common
+          # The secret is needed only when that repository is private.
+          token: ${{ secrets.SIBLING_REPOSITORIES_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Check out json-schema-authoring
+        uses: actions/checkout@v4
+        with:
+          repository: mchandschuh/json-schema-authoring
+          path: json-schema-authoring
+          token: ${{ secrets.SIBLING_REPOSITORIES_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@mchandschuh'
+      - name: Install and build nodejs-common
+        working-directory: nodejs-common
+        run: npm ci && npm run build
+      - name: Install and build json-schema-authoring
+        working-directory: json-schema-authoring
+        run: npm ci && npm run build
+      - name: Install and build llm
+        working-directory: llm
+        run: npm ci && npm run build
+      # A failing step stops the job, so a failing release test publishes nothing.
+      - name: Test the release
+        working-directory: llm
+        run: npx --no-install tsx --test tests/release.test.ts
+      - name: Publish the release
+        working-directory: llm
+        run: node scripts/publish_release.mjs "$TAG"
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
