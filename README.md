@@ -1603,7 +1603,10 @@ covers symbols that the root does not export. The separate `llm/testing`
 subpath has a section of its own (see "Testing exports").
 
 - **Stable (semver-governed):** a stable export is removed or changed
-  incompatibly only in a major release.
+  incompatibly only in a major release. The stable promise does not cover the
+  shape of an experimental type that a stable export refers to. For example, the
+  stable `CompletionOptions` refers to the experimental `RunStore` and
+  `CallObserver`.
 - **Experimental:** may change or be removed in any release.
 - **Internal:** not exported from the package entry, with no compatibility
   promise.
@@ -1623,18 +1626,20 @@ updating both.
   `VARIANT_SCHEMA`
 - Requests and options: `LlmRequest`, `AnyLlmRequest`, `CompletionOptions`,
   `AnyCompletionOptions`, `CompleteRequestOptions`, `RequestSettingsOverrides`,
-  `Thinking`, `Credentials`, `ReferenceFile`, `FileEncoding`
+  `Thinking`, `Credentials`, `ReferenceFile`, `FileEncoding`, `TaskValue`,
+  `JsonObject`, `InlineJsonSchema`
 - Messages: `LlmChatMessage`, `LlmSystemMessage`, `LlmUserMessage`,
   `LlmAssistantMessage`, `LlmToolMessage`
 - Responses: `LlmResponse`, `AnyLlmResponse`, `LlmOutput`, `StructuredOutput`,
-  `RawOutput`, `ToolAwareOutput`
+  `RawOutput`, `ToolAwareOutput`, `CompleteRequestResult`, `RunFields`,
+  `ResponseStatus`, `SchemaMetadata`, `TokenUsage`, `RunCost`, `ReportedAmount`
 - Tools: `ToolDefinition`, `ToolOptions`, `NormalizedToolOptions`, `ToolCall`,
   `ParallelToolCallBatch`, `ToolCalls`, `ToolResult`, `ToolInvoker`,
   `ToolInvocationContext`
 - Provider contracts: `ILlmProvider`, `LlmProvider`,
   `ProviderCompletionRequest`, `ProviderCompletionResponse`,
   `ProviderCompletionDecision`, `ProviderValidationResult`,
-  `ProviderValidationError`
+  `ProviderValidationError`, `ProviderCompletionRequestBase`, `ProviderReport`
 - Debug sink types: `DebugSink`, `DebugEvent`
 
 The message types, `ParameterValidationIssue`, `DebugSink` and `DebugEvent` are
@@ -1648,28 +1653,34 @@ carry.
   `CLAUDE_EXECUTABLE_ENV`, `OpenRouterProvider`, `createProvider`,
   `REGISTERED_PROVIDERS`, `PROVIDER_RECOVERY`, `ProviderRecovery`,
   `DEFAULT_PROVIDER`, `DEFAULT_MODELS`
-- Call lifecycle events: `CALL_EVENT_SCHEMA`, `CallEvent`, `CallObserver`
+- Call lifecycle events: `CALL_EVENT_SCHEMA`, `CallEvent`, `CallObserver`,
+  `CallEventBase`, `AttemptResult`, `CallOutcome`
 - Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
   `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
 - Chat-session stores: `ChatSessionStoreFactory`, `DEFAULT_CHAT_SESSION_ROOT`,
   `DEFAULT_CHAT_SESSION_STORE_TYPE`, `ChatSessionStore`,
   `ChatSessionStoreConfig`, `ChatSessionStoreFactoryFunction`,
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
-  `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
+  `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`,
+  `PersistedSession`, `PersistedAgentSession`, `AgentSessionToPersist`,
+  `AgentSessionSettings`, `AgentSessionToolName`
 - Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
 - Run records and run stores: `RUN_RECORD_SCHEMA`, `RUN_RECORD_V3_SCHEMA`,
   `RUN_RECORD_V5_SCHEMA`, `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
   `RunStoreFactoryFunction`, `RunStoreConfig`, `RunStoreTimeRange`,
   `RunStoreEntry`, `InvalidRunRecordLine`, `RunStorePruneOptions`,
   `RunStorePruneResult`, `resolveRunStoreConfig`,
-  `RunStoreConfigResolutionOptions`
-- Data policies: `DataPolicy`
-- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunMetricFilter`, `RunSelection`
+  `RunStoreConfigResolutionOptions`, `RunRecordContent`, `ToolCallDetail`,
+  `VariantSelectionKind`
+- Data policies: `DataPolicy`, `StoreContent`
+- Run listing: `selectRuns`, `parseRunTime`, `RunFilter`, `RunMetricFilter`, `RunSelection`,
+  `RunMetricOperator`
 - Quality signals: `SIGNAL_SCHEMA`, `Signal`, `SignalSource`, `recordSignal`,
   `RecordSignalInput`, `RecordSignalOptions`
 
 - Run summaries: `percentile`, `rate`, `summarizeRuns`, `RUN_SUMMARY_SCHEMA`,
-  `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`, `RunSummaryMetric`
+  `RunSummary`, `RunSummaryGroup`, `RunSummaryGrouping`, `RunSummaryMetric`,
+  `RunSummaryTokenTotal`
 - Workspace file tools: `createWorkspaceTools`, `WorkspaceToolsOptions`,
   `WorkspaceTools`
 - Debug output: `stderrDebugSink`

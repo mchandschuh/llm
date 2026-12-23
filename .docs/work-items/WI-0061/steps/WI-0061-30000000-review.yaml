@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -104,4 +104,146 @@ task:
         ref: .docs/work-items/WI-0061/steps/WI-0061-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip eb4da78 (merge base c038d81). Accepted: no high finding. All four requirements and
+      their five acceptance criteria are met. The four configured gates exit 0 through STATE gate-run (npm test: 503
+      tests, 503 passed, 0 skipped), a further full-suite run with the JUnit reporter has 503 test cases without a
+      failure or skip, sdlc work-item trace reports 9 rows with no gap, evidence-check reports no finding, and
+      paths-check reports no finding. master moved during the review to 2355a6a (WI-0057, WI-0063). git merge-tree of
+      master and eb4da78 reports no conflict; on a scratch copy of that merged tree typecheck, build and npm test ran,
+      and the only failure, a test of request-directories.test.ts that runs git against a baseline commit, passes
+      with its file when git is pointed at the copy. work-item merge-check and plan-currency are not registered in the
+      bound sdlc 0.19.0 build. master has no .docs/repository-guidelines.md, so there is no escalation area and no
+      escalation.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: '#criterion/CRIT-001'
+        status: satisfied
+        summary: >-
+          Met: WI-0061_REQ_001_AC_001, WI-0061_REQ_002_AC_001 and WI-0061_REQ_002_AC_002. An independent walk over
+          every identifier of the built declarations (not the node kinds the new test follows) finds 157 root exports,
+          67 listed stable and 90 experimental, none unlisted or listed twice. The only declarations of llm that are
+          referred to and not exported are the five schema and operator constants reached through typeof. Each of the
+          twelve is referred to by an earlier stable export, directly or through others of the twelve; nothing else
+          that is unlisted as stable is reached from a stable export without passing an experimental one; and the only
+          experimental types a stable export refers to are RunStore and CallObserver, both through CompletionOptions.
+          The declared amends of WI-0051_REQ_001_AC_001 matches the change. All five new tests fail on the merge-base
+          src and README.md, and removing the ProviderReport or CallOutcome export, listing TaskValue in the other
+          tier, or adding a root export whose parameter or import() type is unexported each fails at least one.
+        evidenceRefs:
+          - WI-0061-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0061-30000000_FIND-001'
+      - criterionRef: '#criterion/CRIT-002'
+        status: satisfied
+        summary: >-
+          Met: WI-0061_REQ_003_AC_001. README.md "Library API" holds the required sentence word for word in the
+          definition of the stable tier, and its example (CompletionOptions, RunStore, CallObserver) agrees with the
+          declarations. No name moved between the tiers. Breaking the sentence fails
+          TC-EXPERIMENTAL-SHAPE-STATED. The declared amends of WI-0051_REQ_002_AC_001 matches the change.
+        evidenceRefs:
+          - WI-0061-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0061-30000000_FIND-002'
+      - criterionRef: '#criterion/CRIT-003'
+        status: satisfied
+        summary: >-
+          Met: WI-0061_REQ_004_AC_001 (TC-GATES, reproduced). Under src/ the diff only adds names to export type
+          statements of src/index.ts and the export keyword to AttemptResult, CallOutcome and CallEventBase, so no
+          value export, signature or behavior changes. The pinned root list of tests/library-api.test.ts gains only the
+          26 names, its tests keep their markers, and the nine internal symbols stay off the root. Every changed path
+          is owned or a lifecycle file and no forbiddenFileWrites entry is touched. The gates and STATE validate pass.
+        evidenceRefs:
+          - WI-0061-20000000#result/implementation
+        findingRefs: []
+    findings:
+      - id: WI-0061-30000000_FIND-001
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, not pursued. TC-ROOT-TYPES-CLOSED collects referred type aliases and interfaces only, and
+          does not follow typeof. A later signature that refers to an unexported class or enum, or to a type reached
+          only through typeof of an unexported constant, would not fail it. WI-0061_REQ_002_AC_001 names type aliases
+          and interfaces and excludes constants, and an independent walk that includes classes, enums, functions and
+          constants finds no such gap today.
+        requestedChange: >-
+          None.
+        criterionRefs:
+          - '#criterion/CRIT-001'
+        affectedRefs:
+          - tests/root-type-exports.test.ts
+        evidenceRefs:
+          - WI-0061-20000000#result/implementation
+      - id: WI-0061-30000000_FIND-002
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, not pursued. In README.md "Experimental exports" a blank line before "Run summaries" splits
+          the list. It is already there at the merge base c038d81, changes no statement, and the planned WI-0066
+          rewrites README.md.
+        requestedChange: >-
+          None.
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - README.md
+        evidenceRefs:
+          - WI-0061-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0061-20000000#result/implementation
+        source: repository
+        tier: inspection
+        claim: >-
+          git diff master...HEAD at eb4da78 (merge base c038d81): src/index.ts, src/call-events.ts, README.md,
+          tests/library-api.test.ts, the added tests/root-type-exports.test.ts and the two task records.
+      - id: EVID-002
+        kind: test
+        ref: WI-0061-20000000#result/verification
+        source: host
+        tier: integration
+        claim: >-
+          The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run
+          (.claude/.scratch/WI-0061/reviewer-gate-1.txt to reviewer-gate-4.txt), and the JUnit run has 503 test cases
+          without failure or skip (reviewer-suite.xml). On a scratch copy of the branch tip the five new tests all fail
+          with the merge-base src and README.md, and each of six mutations fails at least one of them
+          (reviewer-mutate.sh, reviewer-mutation.txt).
+      - id: EVID-003
+        kind: command
+        ref: WI-0061-20000000#result/implementation
+        source: agent
+        tier: cli-audit
+        claim: >-
+          The independent type walk (.claude/.scratch/WI-0061/reviewer-probe.cjs); sdlc work-item trace (9 rows, 0
+          gaps, 0 unresolved references), paths-check and evidence-check (no finding), amendments for WI-0061, WI-0051,
+          WI-0033 and WI-0055, and STATE validate (valid).
+      - id: EVID-004
+        kind: test
+        ref: WI-0061-20000000#result/verification
+        source: host
+        tier: integration
+        claim: >-
+          On a scratch copy of the git merge-tree result of master 2355a6a and eb4da78: typecheck and build pass and
+          npm test has 525 of 526 passing (reviewer-combined-2.txt); the file of the one failing test passes 16 of 16
+          with git pointed at the copy (reviewer-combined-reqdirs-2.txt).
+    limitations:
+      - >-
+        All evidence is local and provider-free.
+      - >-
+        No test compiles a consumer project against the built package, and this review did not either; the scratch
+        compile recorded by the implementer was not repeated.
+      - >-
+        The branch was not rebased on master 2355a6a; the merged tree was checked as a scratch copy only, so the gates
+        on the landed tree are left to integration.
+    nonClaims:
+      - This review does not approve deployment, remote publication or production readiness.
+    executionReceipt:
+      executionId: WI-0061-30000000_EXEC-REVIEW-1
+      status: succeeded

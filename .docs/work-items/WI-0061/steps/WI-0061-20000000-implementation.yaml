@@ -75,7 +75,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -181,4 +181,99 @@ task:
       - In README.md "Library API", list the twelve under "Stable exports" and the fourteen under "Experimental exports", each name once, and add the sentence of WI-0061_REQ_003_AC_001. Keep `RunStore` and `CallObserver` experimental.
       - In tests/library-api.test.ts add the added names to PINNED_ROOT_EXPORTS and change nothing else; add no marker and rename no test there.
       - Run the gates after the final edit and record verification.tests entries for WI-0061-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "The package root exports the twelve types that stable exports refer to as stable and the fourteen that only experimental exports refer to as experimental. README.md \"Library API\" lists all of them and says that the stable promise does not cover the shape of an experimental type that a stable export refers to. No behavior, signature or value export changes."
+      changes:
+      - id: "WI-0061-20000000_CHANGE-001"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0061-20000000_OBJ-001"
+        - "WI-0061-20000000_OBJ-002"
+        - "WI-0061-20000000_OBJ-004"
+        summary: "src/index.ts exports the 26 types with export type. src/call-events.ts adds the export keyword to the declarations of AttemptResult, CallOutcome and CallEventBase and changes nothing else."
+        paths:
+        - "src/index.ts"
+        - "src/call-events.ts"
+      - id: "WI-0061-20000000_CHANGE-002"
+        type: "documentation"
+        objectiveRefs:
+        - "WI-0061-20000000_OBJ-001"
+        - "WI-0061-20000000_OBJ-002"
+        - "WI-0061-20000000_OBJ-003"
+        summary: "README.md \"Library API\": the twelve types under \"Stable exports\", the fourteen under \"Experimental exports\", and the required sentence in the definition of the stable tier, with CompletionOptions, RunStore and CallObserver as the example."
+        paths:
+        - "README.md"
+      - id: "WI-0061-20000000_CHANGE-003"
+        type: "test-code"
+        objectiveRefs:
+        - "WI-0061-20000000_OBJ-001"
+        - "WI-0061-20000000_OBJ-002"
+        - "WI-0061-20000000_OBJ-003"
+        summary: "Five marked tests in the new file tests/root-type-exports.test.ts. They emit the type declarations of src/ into a temporary directory and walk what the declarations of the root exports refer to. tests/library-api.test.ts gets the 26 names in PINNED_ROOT_EXPORTS and no other change."
+        paths:
+        - "tests/root-type-exports.test.ts"
+        - "tests/library-api.test.ts"
+      testImplementations:
+      - testCaseRef: "WI-0061-10000000#test-case/WI-0061-10000000_TC-ROOT-TYPES-CLOSED"
+        path: "tests/root-type-exports.test.ts"
+        selector: "WI-0061-10000000_TC-ROOT-TYPES-CLOSED exports every type that a root export refers to"
+        traceMarker: "WI-0061-10000000_TC-ROOT-TYPES-CLOSED"
+      - testCaseRef: "WI-0061-10000000#test-case/WI-0061-10000000_TC-CLOSURE-DETECTS-GAP"
+        path: "tests/root-type-exports.test.ts"
+        selector: "WI-0061-10000000_TC-CLOSURE-DETECTS-GAP reports a referred type that an entry does not export"
+        traceMarker: "WI-0061-10000000_TC-CLOSURE-DETECTS-GAP"
+      - testCaseRef: "WI-0061-10000000#test-case/WI-0061-10000000_TC-STABLE-TIER"
+        path: "tests/root-type-exports.test.ts"
+        selector: "WI-0061-10000000_TC-STABLE-TIER exports the twelve referred types as stable"
+        traceMarker: "WI-0061-10000000_TC-STABLE-TIER"
+      - testCaseRef: "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-TIER"
+        path: "tests/root-type-exports.test.ts"
+        selector: "WI-0061-10000000_TC-EXPERIMENTAL-TIER exports the other referred types as experimental"
+        traceMarker: "WI-0061-10000000_TC-EXPERIMENTAL-TIER"
+      - testCaseRef: "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED"
+        path: "tests/root-type-exports.test.ts"
+        selector: "WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED says that the stable promise does not cover experimental shapes"
+        traceMarker: "WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED"
+    verification:
+      status: "passed"
+      objectiveRefs:
+      - "WI-0061-20000000_OBJ-001"
+      - "WI-0061-20000000_OBJ-002"
+      - "WI-0061-20000000_OBJ-003"
+      - "WI-0061-20000000_OBJ-004"
+      tests:
+      - id: "WI-0061-20000000_EXEC-RED"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-ROOT-TYPES-CLOSED"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-CLOSURE-DETECTS-GAP"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-STABLE-TIER"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-TIER"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED"
+        command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/root-type-exports.test.ts, through STATE gate-run, before the production change"
+        status: "passed"
+        result: "Fail-without-change proof against the src and README.md of the start commit c038d81, output in .claude/.scratch/WI-0061/implementer-fail-before.txt: 5 tests, 0 passed, 5 failed; none passes either way. TC-ROOT-TYPES-CLOSED lists 26 referred types that the root does not export, which are the twelve of WI-0061_REQ_001_AC_001 and the fourteen of WI-0061_REQ_002_AC_002. TC-CLOSURE-DETECTS-GAP reports those 26 where exactly ProviderCompletionRequestBase is expected. TC-STABLE-TIER reports the twelve and TC-EXPERIMENTAL-TIER the fourteen as not exported by the root. TC-EXPERIMENTAL-SHAPE-STATED does not find the sentence."
+      - id: "WI-0061-20000000_EXEC-NEW-TESTS"
+        type: "integration"
+        testCaseRefs:
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-ROOT-TYPES-CLOSED"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-CLOSURE-DETECTS-GAP"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-STABLE-TIER"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-TIER"
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED"
+        command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/root-type-exports.test.ts tests/library-api.test.ts, through STATE gate-run, after the final source, document and test edit"
+        status: "passed"
+        result: "Output in .claude/.scratch/WI-0061/implementer-pass-after-2.txt: 9 tests, 9 passed, 0 failed, 0 skipped."
+      - id: "WI-0061-20000000_EXEC-GATES"
+        type: "operational"
+        testCaseRefs:
+        - "WI-0061-10000000#test-case/WI-0061-10000000_TC-GATES"
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, in one sequence); git diff --cached --name-status c038d81; git diff --cached c038d81 -- src/"
+        status: "passed"
+        result: "All four gates run in one sequence after the final source, document and test edit, output in .claude/.scratch/WI-0061/implementer-final2-gate-1.txt to implementer-final2-gate-4.txt: each exits 0; npm test has 503 tests, 503 passed, 0 failed, 0 skipped, among them the pinned-export tests of tests/library-api.test.ts that keep the nine internal symbols off the root. c038d81 is the merge base with master, so the two diff commands, run on the staged tree before the commit, show what master...HEAD shows after it. The name list holds only README.md, src/call-events.ts, src/index.ts, tests/library-api.test.ts, tests/root-type-exports.test.ts (added) and this record and the test strategy record under .docs/work-items/WI-0061/. The diff under src/ only adds type names to export type statements of src/index.ts and the export keyword before three type declarations of src/call-events.ts; no value export is added."
+    limitations:
+    - "The walk follows type references, heritage clauses and import() types, not typeof. A probe that also follows typeof (.claude/.scratch/WI-0061/implementer-probe.txt) reaches five declarations of llm that the root does not export, all constants: RUN_RECORD_V2_SCHEMA, RUN_RECORD_V4_SCHEMA, RUN_METRIC_OPERATORS, CHAT_SESSION_SCHEMA and AGENT_SESSION_SCHEMA. WI-0061_REQ_002_AC_001 excludes them as values."
+    - "No test compiles a consumer project against the built package (strategy limitation). A scratch file that imports the 26 types from llm (.claude/.scratch/WI-0061/implementer-consumer.mts) compiled with exit 0 against the built dist/ once; this is not part of npm test."
+    - "All evidence is local and provider-free."
