@@ -1,0 +1,50 @@
+{
+  "workItemId": "WI-0065",
+  "round": 1,
+  "commit": "d13e6d299411a3ba81592f906744c1a6fb1d24cf",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "dependsOn (WI-0056), WI-0065_REQ_004_AC_003",
+      "problem": "WI-0056 is now active on the primary branch and its context branch WI-0056-install-link-refusal exists. It owns scripts/install_agent_skill.mjs, tests/install-agent-skill.test.ts, README.md and SKILL.md, its criteria and test name <prefix>/lib/node_modules/llm (WI-0056_REQ_001_AC_001, WI-0056_REQ_002_AC_001), and its WI-0056_REQ_003_AC_001 removes the statement that registration replaces another llm package. The script takes the path from package.json name, so the rename moves it and the WI-0056 test stops matching. WI-0065 does not depend on WI-0056, so if WI-0056 lands first (likely) the implementer needs both a scope request and an amendment request, and the second clause of WI-0065_REQ_004_AC_003 ('where it says what registration replaces') has no sentence left to apply to. No pass criterion of WI-0065-10000000_TC-PACKAGE-NAME checks that clause either.",
+      "fix": "Add WI-0056 to dependsOn with that reason. Add tests/install-agent-skill.test.ts to the implementation task's ownedPaths as a re-pin to lib/node_modules/@mchandschuh/llm, add amends entries for WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001, delete the clause 'and names the new package name where it says what registration replaces' from WI-0065_REQ_004_AC_003 and its copy in the strategy (REQ-004-AC-003), and replace the 'If WI-0056 has landed first' step with the re-pin."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0065_REQ_003_AC_001",
+      "problem": "The criterion says the install script exits 0 only when the installed llm runs. No case makes the installed llm fail: a script that returns npm's exit status and never runs llm passes TC-RELEASE-INSTALL, TC-INSTALL-ARGUMENTS and TC-INSTALL-RERUN. Advisory because the failure path is more precise than the request's 'ends with a working `llm` command'.",
+      "fix": "In WI-0065-10000000_TC-INSTALL-ARGUMENTS add one run into a fresh prefix with a small package file named @mchandschuh/llm whose llm bin exits non-zero, and pass only when the install script exits non-zero. No new test case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 5,
+      "subject": "WI-0065-10000000_TC-PACKAGE-FILE, FIX-BUILT-RELEASE",
+      "problem": "Both build from 'a copy of the checkout'. A copy of the whole checkout copies the repository's own .docs/work-items data (and .git and .claude) into the fixture, and a test must not read or copy that data.",
+      "fix": "In the fixture setup and the TC-PACKAGE-FILE step, say that the copy holds only what the build needs: package.json, package-lock.json, tsconfig.json, bin/, src/, schemas/, requests/, scripts/ and the installed dependencies."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": ["SR-2"],
+    "3": "pass",
+    "4": "pass",
+    "5": ["SR-3"],
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": ["SR-1"],
+    "11": "pass"
+  },
+  "unverified": [
+    "GitHub behavior: the tag filter pattern, what a publish to GitHub Packages with the workflow token needs, and gh release create --verify-tag (not checked against GitHub documentation in this review).",
+    "The planner's packaging trials (npm pack with bundleDependencies, the offline install, npm replacing a foreign package directory) were not rerun.",
+    "No build or test suite was run; only sdlc work-item validate and read-only commands."
+  ]
+}
