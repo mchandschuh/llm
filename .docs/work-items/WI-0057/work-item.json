@@ -1,0 +1,274 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0057",
+  "status": "planned",
+  "title": "Variant digest does not cover all content a run sends to the provider",
+  "type": "bugfix",
+  "priority": "high",
+  "authoredBy": "sdlc-reviewer WI-0032",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Make the variant digest cover what the run of a request bundle sends to the provider, apart from parameter values and input files. The task schema becomes a variant member: `variantDigest` hashes it when a request has one, and `llm req <name> --dry-run` then prints a document of the new schema variant/v3, while the digest and the document of a request without a task schema stay as they are. The prompt text and the system prompt text of a request bundle are no longer treated as a file reference, so the variant holds the text a run sends before parameter substitution. README.md, SKILL.md and requests/README.md describe the result.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0057-variant-digest-coverage",
+      "created": false,
+      "rationale": "Isolates the digest change, the variant/v3 schema, the end of the file-reference treatment of bundle prompt text, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0032 (variant digest and `llm req --dry-run`), during review of branch\n`WI-0032-variant-digest-dry-run` at commit d9637ee. WI-0032 asks for \"a stable identity for one concrete\nconfiguration of a request, so two runs with the same digest were asked the same question in the same way\", and\nlists the inputs to hash. Two things a run sends to the provider are not covered by the digest:\n\n1. `<name>.taskSchema.json`. `composeRequestPrompt` puts the task schema into the prompt, and it is not one of the\n   eight hashed members. Two requests that differ only in it share a digest. This follows the WI-0032 member list;\n   README.md, SKILL.md and the implementation record state the gap.\n2. A `<name>.prompt.md` or `<name>.prompt.system.md` whose whole content is the relative path of a file in the\n   request directory. A run sends the file's content (`normalizeRequest` calls `resolveSource`); the variant holds\n   the path text. Observed for prompt.md with a prompt of `notes.txt` (no trailing newline): the run's task was\n   `\"one\\n\"`, the variant's `promptTemplate` was `\"notes.txt\"`, and changing `notes.txt` from `one` to `two` left\n   the digest unchanged. The prompt.system.md case follows from reading `src/normalize.ts`; it was not run. No\n   bundle in `requests/` does this.\n\nWI-0033 will store this digest in run records and WI-0038 builds named variants on it. Changing what is hashed\nafter digests are stored changes them for unchanged requests, so deciding it before WI-0033 records digests is\ncheaper.\n\n## Required behavior\n\n- Decide whether the task schema is part of a variant. If it is, include it in the hashed members and in the\n  `--dry-run` document, as a new version of the variant schema if variant/v1 has been released by then.\n- Make the variant cover the prompt and system prompt text a run actually sends before parameter substitution, or\n  stop request bundles from treating prompt text as a file reference, and document the choice.\n- README.md, SKILL.md and requests/README.md describe the result.\n\n## Scope limits\n\n- Parameter values and input files stay outside the variant.\n- No run records, named variants or selection policies (WI-0033, WI-0038).\n- requests/README.md changes need the operator confirmation requests/decisions.md D12 requires.\n",
+    "sha256": "0ce7324d83c653d8569280b93b47db9e82218c5ed97920eb2f6a0264e0616c51"
+  },
+  "dependsOn": [
+    "WI-0032",
+    "WI-0033",
+    "WI-0038",
+    "WI-0039"
+  ],
+  "scope": [
+    {
+      "name": "task-schema-in-digest",
+      "description": "Add the optional `taskSchema` to `VariantInputs`, hash it in `variantDigest` when it is an object, and fill it from the bundle's task schema wherever llm computes a variant digest.",
+      "reason": "Request: \"Decide whether the task schema is part of a variant. If it is, include it in the hashed members\"."
+    },
+    {
+      "name": "variant-v3",
+      "description": "Add schemas/variant/v3/variant.schema.json and print it for the dry-run of a bundle that has a task schema.",
+      "reason": "Request: \"and in the `--dry-run` document, as a new version of the variant schema if variant/v1 has been released by then.\""
+    },
+    {
+      "name": "prompt-text",
+      "description": "Stop the run and the dry-run of a request bundle from resolving its prompt text and system prompt text as a file reference.",
+      "reason": "Request: \"or stop request bundles from treating prompt text as a file reference\"."
+    },
+    {
+      "name": "tests-and-docs",
+      "description": "Add tests/variant-coverage.test.ts with the marked tests of the test strategy, describe the result in README.md, SKILL.md and, after the operator's confirmation, requests/README.md, and record the decisions and that confirmation in requests/decisions.md.",
+      "reason": "Request: \"README.md, SKILL.md and requests/README.md describe the result.\" and \"document the choice\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "inputs-outside-the-variant",
+      "description": "Do not add parameter values, the parameters schema or input files to the variant, and do not make a variant depend on a parameter value.",
+      "reason": "Request scope limit: \"Parameter values and input files stay outside the variant.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-run-records-named-variants-or-policies",
+      "description": "Do not change run records, the run store, the variants file, the selection policies or promotion, add no `taskSchemaFile` or other member to a variant declaration, and do not migrate, rewrite or re-digest stored run records.",
+      "reason": "Request scope limit: \"No run records, named variants or selection policies (WI-0033, WI-0038).\"",
+      "forbiddenFileWrites": [
+        "schemas/run-record/",
+        "schemas/request-variants/",
+        "schemas/variant-promotion/",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "src/variant-selection.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "released-variant-schemas-unchanged",
+      "description": "Do not change variant/v1 or variant/v2: both are released (tag 0.5.0), and a bundle without a task schema still prints them.",
+      "reason": "Request: \"as a new version of the variant schema if variant/v1 has been released by then.\"",
+      "forbiddenFileWrites": [
+        "schemas/variant/v1/",
+        "schemas/variant/v2/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "complete-keeps-source-resolution",
+      "description": "Do not change how `complete`, `llm <request.json>` and chat sessions resolve the `task` and `systemPrompt` strings of a request, or the rules of source resolution themselves.",
+      "reason": "Request: \"stop request bundles from treating prompt text as a file reference\"; the request names request bundles only.",
+      "forbiddenFileWrites": [
+        "src/source.ts",
+        "src/complete.ts",
+        "src/chat.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "root-exports-unchanged",
+      "description": "Add no root export and remove none: the variant/v3 identifier and document type stay internal, as those of variant/v2 are.",
+      "reason": "The request asks for the hashed members and the dry-run document, not for a new library export; WI-0038 kept the variant/v2 identifier and type internal.",
+      "forbiddenFileWrites": [
+        "src/index.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "request-contract-edits",
+      "description": "requests/README.md changes only in the three passages WI-0057_REQ_004 names, requests/decisions.md only by the one added entry, and requests/summarize/ not at all. Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12).",
+      "reason": "Request scope limit: \"requests/README.md changes need the operator confirmation requests/decisions.md D12 requires.\"",
+      "forbiddenFileWrites": [
+        "requests/summarize/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or read or write configuration, run records or sessions in the user's HOME; do not change the test guards, the fake claude CLI or the live tests.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/fixtures/fake-claude.mjs",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0057_REQ_001",
+        "name": "task-schema-in-digest",
+        "description": "The task schema is part of a variant. `VariantInputs` gains the optional member `taskSchema`: the parsed object of `<name>.taskSchema.json` before parameter substitution, omitted or null when the request has none. When it is an object, `variantDigest` hashes it as a ninth member, `taskSchema`, of the canonical serialization of WI-0032_REQ_002. When it is omitted or null, `variantDigest` hashes exactly the eight members of WI-0032_REQ_001, so the digest of every input without a task schema is the digest it was before. Every digest llm computes for a request bundle that has a task schema includes it: the digest that `llm req <name> --dry-run` prints, the `variant.digest` of the run record that `completeRequest` appends, and the digests that `llm variant promote` prints. No stored run record is rewritten.",
+        "reason": "Request: \"Decide whether the task schema is part of a variant. If it is, include it in the hashed members and in the `--dry-run` document\", and observed need 1: \"`composeRequestPrompt` puts the task schema into the prompt, and it is not one of the eight hashed members. Two requests that differ only in it share a digest.\" The decision is that it is a member, because a run sends it to the provider. An absent task schema is not hashed because `variantDigest` and `VariantInputs` are stable exports (README.md \"Library API\": a stable export is changed incompatibly only in a major release) and run records already store digests (request: \"Changing what is hashed after digests are stored changes them for unchanged requests\").",
+        "amends": [
+          {
+            "ref": "WI-0032_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_001 defines the variant digest over exactly eight members. For inputs that have a task schema the digest is now taken over nine members, the eight and `taskSchema`; for inputs without one it is taken over the eight, as WI-0032_REQ_001 states."
+          },
+          {
+            "ref": "WI-0032_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0032_REQ_005 describes the exported type `VariantInputs` as the eight members. It also has the optional member `taskSchema`; the root export list is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0057_REQ_001_AC_001",
+            "description": "For a fixed `VariantInputs` whose `taskSchema` is an object, `variantDigest` returns the SHA-256, as 64 lowercase hexadecimal characters, of the UTF-8 bytes of the hand-written canonical text of its nine members (the eight of WI-0032_REQ_001 and `taskSchema`); the same input with the members of `taskSchema` inserted in another order gives the same digest, and the same input with one value inside `taskSchema` changed gives another digest."
+          },
+          {
+            "id": "WI-0057_REQ_001_AC_002",
+            "description": "For the input of WI-0057_REQ_001_AC_001 without `taskSchema`, and for the same input with `taskSchema` null, `variantDigest` returns the SHA-256 of the hand-written canonical text of its eight members, a text that has no `taskSchema` member; that digest differs from the digest of the input with the task schema."
+          },
+          {
+            "id": "WI-0057_REQ_001_AC_003",
+            "description": "Two request bundles that differ only in the content of `<name>.taskSchema.json` print different digests with `llm req <name> --dry-run`. For a bundle with a task schema, the run record that `completeRequest` appends has a `variant.digest` equal to the digest the dry-run prints for the same options. For a bundle with a task schema and a variants file, `llm variant promote` prints as `before.digest` and `after.digest` the digests that `llm req <name> --dry-run --variant <variant>` prints for those two variants."
+          }
+        ]
+      },
+      {
+        "id": "WI-0057_REQ_002",
+        "name": "variant-v3-dry-run-document",
+        "description": "`llm req <name> --dry-run` for a bundle that has a task schema prints one JSON document of the new schema schemas/variant/v3/variant.schema.json (`$id` `https://schemas.handschuh.dev/llm/variant/v3`). A new version is needed because variant/v1 and variant/v2 are released: the tag 0.5.0 holds both. variant/v3 has the members of variant/v2 with `schema` the v3 identifier, the required `taskSchema` (the parsed task schema before parameter substitution, an object), and `name`, which is optional and present exactly when the bundle has a variants file. `digest` is `variantDigest` of the nine printed variant inputs; `name` is not hashed. A bundle without a task schema prints the variant/v1 document, or the variant/v2 document when it has a variants file, exactly as before: without a `taskSchema` member and with its digest unchanged. schemas/variant/v1/ and schemas/variant/v2/ do not change.",
+        "reason": "Request: \"include it in the hashed members and in the `--dry-run` document, as a new version of the variant schema if variant/v1 has been released by then.\" The new version is printed only for a document that carries the new member, as run-record/v2, v3 and v5 are written only for records with a new member, so every existing document and digest stays.",
+        "amends": [
+          {
+            "ref": "WI-0038_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0038_REQ_003 (in force also for WI-0032_REQ_003 and WI-0032_REQ_004) has the dry-run print variant/v2 for a bundle with a variants file and variant/v1 for a bundle without one. A bundle that has a task schema now prints variant/v3 in both cases, with `name` when it has a variants file; a bundle without a task schema prints variant/v1 or variant/v2 as WI-0038_REQ_003 states."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0057_REQ_002_AC_001",
+            "description": "For a `prompt.md` bundle without a variants file whose `taskSchema.json` holds a parameter placeholder, `llm req <name> --dry-run` exits 0, writes nothing to stderr, calls no provider, and prints one JSON document that validates against variant/v3, whose `schema` is the v3 identifier, which has no `name`, whose `taskSchema` equals the parsed file with the placeholder unsubstituted, and whose `digest` equals `variantDigest` of the nine printed inputs; two different parameter values print the same document. For a `task.json` bundle with a variants file, the dry-run prints a document that validates against variant/v3 with `name` the chosen variant's name and `taskSchema` the bundle's task schema."
+          },
+          {
+            "id": "WI-0057_REQ_002_AC_002",
+            "description": "For a `prompt.md` bundle without a task schema, `llm req <name> --dry-run` prints a document that validates against variant/v1 when the bundle has no variants file and one that validates against variant/v2 when it has one; neither document has a `taskSchema` member, and the `digest` of each equals `variantDigest` of its eight printed inputs."
+          },
+          {
+            "id": "WI-0057_REQ_002_AC_003",
+            "description": "schemas/variant/v3/variant.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/variant/v3`, requires `schema`, `digest`, `taskSchema` and the eight members that variant/v1 requires, and allows `name` and no other member; its `examples`, one with and one without `name`, validate, and its `x-negativeExamples`, among them a document without `taskSchema`, one whose `taskSchema` is null, one with an extra member and one whose `schema` is the variant/v2 identifier, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0057_REQ_003",
+        "name": "prompt-text-is-not-a-file-reference",
+        "description": "The prompt text and the system prompt text of a request bundle are never treated as a file reference. For every run of a request bundle (`completeRequest`, and so `llm req` and `llm summarize`, and the case runs and evaluator runs of `llm eval`, which take the same call path) and for `llm req <name> --dry-run`, the task of a run is the text of the bundle's prompt template (`<name>.prompt.md`, or the chosen variant's `promptFile`) after parameter substitution, and its system prompt is the text of `<name>.prompt.system.md` (or the chosen variant's `systemPromptFile`) after substitution, also when that text is the path of a file in the bundle directory and when it is a text that source resolution refuses as a path. The `promptTemplate` and `systemPrompt` of a variant are therefore the text a run sends, before parameter substitution. `complete`, `llm <request.json>` and chat sessions keep resolving the `task` and `systemPrompt` strings of a request as they do today.",
+        "reason": "Request: \"Make the variant cover the prompt and system prompt text a run actually sends before parameter substitution, or stop request bundles from treating prompt text as a file reference, and document the choice.\" The second alternative is chosen: a run resolves the reference after parameter substitution (reproduced: a prompt of one placeholder with the parameter value `notes.txt` sent the content of `notes.txt`), so what such a run sends depends on a parameter value, and the scope limit \"Parameter values and input files stay outside the variant\" keeps a variant from covering it.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0057_REQ_003_AC_001",
+            "description": "For a bundle whose `prompt.md` text is exactly `notes.txt` and whose `prompt.system.md` text is exactly `system.txt`, with files of those names in the bundle directory, `completeRequest` makes one provider call whose `task` is `notes.txt` and whose `systemPrompt` is `system.txt`. For a bundle whose prompt text is one parameter placeholder, a call with the parameter value `notes.txt` sends the task `notes.txt`. Changing the content of `notes.txt` and `system.txt` changes neither what a second call sends nor the digest that `llm req <name> --dry-run` prints."
+          },
+          {
+            "id": "WI-0057_REQ_003_AC_002",
+            "description": "A bundle whose prompt text is `Compare passwords/secrets` and a bundle whose prompt text starts with `/` each complete with one provider call whose `task` is that text, and `llm req <name> --dry-run` exits 0 for each and prints that text as `promptTemplate`. Before this change each of the four fails with the message `The configured source path is not permitted.`"
+          }
+        ]
+      },
+      {
+        "id": "WI-0057_REQ_004",
+        "name": "documentation",
+        "description": "README.md, SKILL.md and requests/README.md describe the result as implemented: that the task schema is a variant member and is hashed when the request has one; the variant/v3 document, its schema path schemas/variant/v3/variant.schema.json and when `--dry-run` prints it; that the digest of a request without a task schema is unchanged, while the digest of a request with one differs from the digest llm computed before this change, so its run records stored before and after carry different digests; and that the prompt text and the system prompt text of a request bundle are sent as text and are never read as a file reference, while a request given to `complete` keeps that resolution. README.md no longer says that the task schema is not a member or that two requests that differ only in `taskSchema.json` have the same digest, and SKILL.md no longer says that the task schema is not part of the variant. requests/README.md changes only in three passages: its `--dry-run` passage, the passage on the dry-run document in its section on variants, and one added statement on prompt text in its section \"Asset mapping and optionality\". Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request states this and does not give the confirmation, so the implementer obtains it from the user for exactly these three passages before it edits the file. requests/decisions.md gains one entry, after its last entry and under the next free decision number (D21 on master today), that cites WI-0057 and records the two decisions (the task schema is a variant member; the prompt text of a request bundle is never a file reference) and the operator's confirmation of the three passages; nothing else in requests/decisions.md changes.",
+        "reason": "Request: \"README.md, SKILL.md and requests/README.md describe the result.\", \"document the choice\", and the scope limit \"requests/README.md changes need the operator confirmation requests/decisions.md D12 requires.\" requests/README.md, \"Authority and operator edit gate\", has a contract change recorded: \"A requested contract change is a separate controlled documentation action and must be recorded in `/home/michael/src/github/llm/requests/decisions.md`.\"",
+        "amends": [
+          {
+            "ref": "WI-0039_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0039_REQ_005 (in force for the chain that starts at WI-0029_REQ_004_AC_003) has requests/README.md change only in its section on variants and the variants-file row of its asset table. The file now also changes in its `--dry-run` passage and gains one statement on prompt text in \"Asset mapping and optionality\", which the request requires; the variants section changes only in its passage on the dry-run document. requests/decisions.md, which WI-0039_REQ_005 keeps unchanged, gains the one entry of WI-0057_REQ_004."
+          },
+          {
+            "ref": "WI-0042_REQ_007",
+            "kind": "amends",
+            "reason": "WI-0042_REQ_007 adds the budgets passage to requests/README.md and keeps its other passages unchanged. The budgets passage stays as it is; the three passages of WI-0057_REQ_004 change, which the request requires, and requests/decisions.md, which WI-0042_REQ_007 keeps unchanged, gains the one entry of WI-0057_REQ_004."
+          },
+          {
+            "ref": "WI-0043_REQ_007",
+            "kind": "amends",
+            "reason": "WI-0043_REQ_007 adds the `dataPolicy` passage to requests/README.md and keeps its other passages unchanged. The `dataPolicy` passage stays as it is; the three passages of WI-0057_REQ_004 change, which the request requires, and requests/decisions.md, which WI-0043_REQ_007 keeps unchanged, gains the one entry of WI-0057_REQ_004."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0057_REQ_004_AC_001",
+            "description": "With runs of whitespace read as one space: README.md and SKILL.md each contain `schemas/variant/v3/variant.schema.json`, `taskSchema` and `never read as a file reference`; README.md contains neither `the task schema, and input files are not members either` nor `have the same digest`, and SKILL.md does not contain `and neither is the task schema`; requests/README.md contains `variant/v3` between its line that starts with `llm req <request-name> ` and the next `## ` heading and again in its `## ` section whose heading contains `variant`, and contains `never read as a file reference` in its section \"Asset mapping and optionality\"; and requests/decisions.md has, after its entry D20, an entry whose heading starts with `## D` and whose text contains `WI-0057`, `taskSchema` and `confirm`."
+          },
+          {
+            "id": "WI-0057_REQ_004_AC_002",
+            "description": "requests/README.md differs from master only in the three passages WI-0057_REQ_004 names, requests/decisions.md differs from master only by the one added entry, and the implementation result records the human operator's explicit confirmation of the requests/README.md edit: who confirmed it, when, and for which passages."
+          }
+        ]
+      },
+      {
+        "id": "WI-0057_REQ_005",
+        "name": "nothing-else-changes",
+        "description": "Apart from WI-0057_REQ_001 to WI-0057_REQ_004 nothing changes: parameter values and input files stay outside the variant; run records, the run store, the variants file, the selection policies and promotion keep their schemas and behavior; the root export list is unchanged; and the existing test suite passes with only the test change this plan names.",
+        "reason": "Request scope limits: \"Parameter values and input files stay outside the variant.\" and \"No run records, named variants or selection policies (WI-0033, WI-0038).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0057_REQ_005_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0057/; no path under a forbiddenFileWrites entry of the non-goals changes; and no assertion of an existing test changes except, when the requests/README.md edit needs it, the confirmed requests/README.md line ranges of WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT in tests/request-directories.test.ts."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0057/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the schema variant/v3 and an optional member of the stable type `VariantInputs`; `variantDigest` returns the same digest for every input without a task schema, and variant/v1 and variant/v2 are unchanged. Two behaviors change for existing bundles: the digest of a bundle that has a task schema, and a bundle whose prompt text names a file, which requests/README.md never documented as a file reference.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract, or if the owner counts either of the two behavior changes as breaking."
+  }
+}

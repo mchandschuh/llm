@@ -1,0 +1,516 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0057
+taskUid: WI-0057-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the variant digest coverage
+objective: Define provider-free evidence that the variant digest includes the task schema of a request that has one and is unchanged otherwise, that the dry-run of such a request prints variant/v3
+  while other requests print variant/v1 or variant/v2 as before, that the prompt text of a request bundle is sent as text and never read as a file reference, that the documentation describes it, and
+  that nothing else changes.
+references:
+  required:
+    - .docs/work-items/WI-0057/work-item.json
+    - .docs/work-items/WI-0057/work-item-request.md
+    - .docs/work-items/WI-0032/work-item.json
+    - .docs/work-items/WI-0038/work-item.json
+    - .docs/work-items/WI-0039/work-item.json
+    - src/variant.ts
+    - src/request.ts
+    - src/normalize.ts
+    - tests/variant-digest.test.ts
+    - tests/request-variants.test.ts
+    - tests/variant-policies.test.ts
+  informational:
+    - .docs/work-items/WI-0033/work-item.json
+    - src/source.ts
+    - src/prompt.ts
+    - schemas/variant/v1/variant.schema.json
+    - schemas/variant/v2/variant.schema.json
+    - tests/llm.test.ts
+    - tests/request-directories.test.ts
+    - README.md
+    - SKILL.md
+    - requests/README.md
+    - requests/decisions.md
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0057/steps/WI-0057-10000000-test-strategy.yaml
+  commitSubject: "WI-0057: docs(planning): plan the variant digest coverage"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0057
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v2#/properties/result
+  intent:
+    summary: Nine marked tests in the new file tests/variant-coverage.test.ts plus one operational case. The tests use variantDigest with in-memory inputs, temporary request bundles selected through
+      LLM_CONFIG, an injected provider and run store, and the repository's documents; none starts the real claude CLI or reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0057-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0057#work-item.json#requirement/WI-0057_REQ_001
+        purpose: Define evidence for WI-0057_REQ_001.
+        required: true
+      - id: WI-0057-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0057#work-item.json#requirement/WI-0057_REQ_002
+        purpose: Define evidence for WI-0057_REQ_002.
+        required: true
+      - id: WI-0057-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0057#work-item.json#requirement/WI-0057_REQ_003
+        purpose: Define evidence for WI-0057_REQ_003.
+        required: true
+      - id: WI-0057-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0057#work-item.json#requirement/WI-0057_REQ_004
+        purpose: Define evidence for WI-0057_REQ_004.
+        required: true
+      - id: WI-0057-10000000_INPUT-REQ-005
+        kind: requirement
+        ref: WI-0057#work-item.json#requirement/WI-0057_REQ_005
+        purpose: Define evidence for WI-0057_REQ_005.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: variantDigest hashes the task schema when an input has one and keeps the eight-member digest otherwise, and the dry-run, the run record and the promotion carry the same digest.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The dry-run of a bundle with a task schema prints variant/v3, and a bundle without one prints variant/v1 or variant/v2 as before.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: The prompt text and the system prompt text of a request bundle are sent as text and never read as a file reference.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: README.md, SKILL.md and requests/README.md describe the result, requests/README.md changes only in the confirmed passages, and requests/decisions.md records the decisions and the
+          confirmation.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-004
+        required: true
+      - id: REQ-005
+        kind: requirement
+        statement: Nothing else changes and the gates pass.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-005
+        required: true
+    invariants:
+      - id: WI-0057-10000000_INV-001
+        statement: npm test never starts the real claude CLI, calls a provider, or reads or writes configuration, run records or sessions in the user's HOME.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-001
+          - WI-0057-10000000_INPUT-REQ-002
+          - WI-0057-10000000_INPUT-REQ-003
+          - WI-0057-10000000_INPUT-REQ-004
+          - WI-0057-10000000_INPUT-REQ-005
+        required: true
+    objectives:
+      - id: WI-0057-10000000_OBJ-001
+        statement: Verify WI-0057_REQ_001.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-001
+        requirementRefs:
+          - WI-0057_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_001_AC_001
+          - WI-0057_REQ_001_AC_002
+          - WI-0057_REQ_001_AC_003
+      - id: WI-0057-10000000_OBJ-002
+        statement: Verify WI-0057_REQ_002.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-002
+        requirementRefs:
+          - WI-0057_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_002_AC_001
+          - WI-0057_REQ_002_AC_002
+          - WI-0057_REQ_002_AC_003
+      - id: WI-0057-10000000_OBJ-003
+        statement: Verify WI-0057_REQ_003.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-003
+        requirementRefs:
+          - WI-0057_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_003_AC_001
+          - WI-0057_REQ_003_AC_002
+      - id: WI-0057-10000000_OBJ-004
+        statement: Verify WI-0057_REQ_004.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-004
+        requirementRefs:
+          - WI-0057_REQ_004
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_004_AC_001
+          - WI-0057_REQ_004_AC_002
+      - id: WI-0057-10000000_OBJ-005
+        statement: Verify WI-0057_REQ_005.
+        inputRefs:
+          - WI-0057-10000000_INPUT-REQ-005
+        requirementRefs:
+          - WI-0057_REQ_005
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_005_AC_001
+    nonGoals:
+      - Do not retest the canonical serialization of the eight members, the variants file, the selection policies, the run store or promotion beyond the digests this work item changes; the cases of
+        WI-0032, WI-0033, WI-0038 and WI-0039 prove them.
+      - "Do not add a case for source resolution in `complete`: tests/llm.test.ts already pins that `normalizeRequest` reads a task that names a file under the configuration root and refuses
+        `../outside`, and those tests must keep passing unchanged."
+      - Do not test a real provider, and do not read git history or the repository .docs data in a test.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+        title: Hash the task schema as a ninth member of the canonical serialization
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0057_REQ_001_AC_001. Prove that `variantDigest` hashes `taskSchema` with the canonicalization of the other members."
+        procedure:
+          executionMode: executable
+          target: variantDigest from src/index.ts (tests/variant-coverage.test.ts, new)
+          steps:
+            - Digest a fixed VariantInputs whose taskSchema is an object, the same input with the members of taskSchema inserted in another order, and the same input with one value inside taskSchema
+              changed.
+            - Compare the first digest with the SHA-256 of the hand-written canonical text of the nine members.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+        expectedOutcome: The first digest is 64 lowercase hexadecimal characters equal to the SHA-256 of the hand-written text; the reordered input gives the same digest and the changed input another one.
+        passCriteria: Exact equality with the hash of the hand-written text, equality for the reordered input and inequality for the changed one. An implementation that ignores taskSchema, or hashes it
+          outside the sorted members, fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+        title: Keep the eight-member digest for an input without a task schema
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0057_REQ_001_AC_002. Prove that an omitted or null taskSchema is not hashed, so existing digests stay."
+        procedure:
+          executionMode: executable
+          target: variantDigest from src/index.ts (tests/variant-coverage.test.ts, new)
+          steps:
+            - Digest the input of DIGEST-TASK-SCHEMA without taskSchema, and with taskSchema null.
+            - Compare both with the SHA-256 of the hand-written canonical text of the eight members, and with the digest of the input that has the task schema.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+        expectedOutcome: Both digests equal the SHA-256 of the eight-member text, which has no taskSchema member, and differ from the digest with the task schema.
+        passCriteria: Exact equality with the hash of the eight-member text for both inputs. An implementation that hashes `"taskSchema":null` for an absent task schema fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0057-10000000_TC-DIGEST-CONSISTENT
+        title: Give the dry-run, the run record and the promotion the same digest for a bundle with a task schema
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0057_REQ_001_AC_003. Prove that the task schema reaches every digest llm computes for a bundle, not only the dry-run document."
+        procedure:
+          executionMode: executable
+          target: llm req --dry-run, completeRequest with an injected provider and run store, and llm variant promote, for temporary bundles (tests/variant-coverage.test.ts, new)
+          steps:
+            - Dry-run two bundles that differ only in the content of their taskSchema.json and compare the digests.
+            - Run completeRequest for a bundle with a task schema and compare the variant.digest of the appended record with the dry-run digest for the same options.
+            - For a bundle with a task schema and a variants file that declares two variants, compare the before.digest and after.digest that llm variant promote prints with the digests of --dry-run
+              --variant for the two variants.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DIGEST-CONSISTENT
+        expectedOutcome: The two bundles print different digests; the record digest equals the dry-run digest; the two promotion digests equal the two dry-run digests.
+        passCriteria: All three comparisons hold. An implementation that adds the task schema to the dry-run document only, so that the run record or the promotion still carries the eight-member digest, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+          - "#result/fixtures/FIX-RECORDING-PROVIDER-AND-STORE"
+        limitations: []
+      - id: WI-0057-10000000_TC-DRY-RUN-V3
+        title: Print variant/v3 with the unsubstituted task schema for a bundle that has one
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0057_REQ_002_AC_001. Prove the document, its version, the optional name and that parameter values stay out of it."
+        procedure:
+          executionMode: executable
+          target: llm req <name> --dry-run for temporary bundles, with a provider that counts its calls (tests/variant-coverage.test.ts, new)
+          steps:
+            - Dry-run a prompt.md bundle without a variants file whose taskSchema.json holds a parameter placeholder, with two different parameter values.
+            - Dry-run a task.json bundle with a variants file.
+            - Validate each document against schemas/variant/v3/variant.schema.json and recompute each digest with variantDigest from the printed inputs.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DRY-RUN-V3
+        expectedOutcome: "Each dry-run exits 0 with nothing on stderr and no provider call. The first bundle prints the same document for both values: schema the v3 identifier, no name, taskSchema equal to
+          the parsed file with the placeholder unsubstituted, digest equal to variantDigest of the nine printed inputs. The second prints a v3 document with the chosen variant's name and the bundle's
+          task schema."
+        passCriteria: All checks hold. A document that prints the substituted task schema, lacks taskSchema, keeps the v1 or v2 identifier, or lacks the name for the bundle with a variants file fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+        limitations: []
+      - id: WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+        title: Keep variant/v1 and variant/v2 for a bundle without a task schema
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0057_REQ_002_AC_002. Prove that the document and the digest of a bundle without a task schema are the ones printed before."
+        procedure:
+          executionMode: executable
+          target: llm req <name> --dry-run for a temporary prompt.md bundle without a task schema, with and without a variants file (tests/variant-coverage.test.ts, new)
+          steps:
+            - Dry-run both bundles.
+            - Validate the documents against schemas/variant/v1/variant.schema.json and schemas/variant/v2/variant.schema.json, which are closed, and recompute each digest with variantDigest from the
+              eight printed inputs.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+        expectedOutcome: The bundle without a variants file prints a valid variant/v1 document and the one with a variants file a valid variant/v2 document; neither has a taskSchema member, and each digest
+          equals variantDigest of the eight printed inputs.
+        passCriteria: "Both validations and both digest comparisons hold. An implementation that prints variant/v3 for every bundle, or adds `taskSchema: null` to a v1 or v2 document, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+        limitations: []
+      - id: WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+        title: Accept variant/v3 documents with and without a name and reject malformed ones
+        type: unit
+        requirementLevel: required
+        purpose: "Positive and negative case: covers WI-0057_REQ_002_AC_003. Prove that variant/v3 is a closed schema that requires the task schema."
+        procedure:
+          executionMode: executable
+          target: schemas/variant/v3/variant.schema.json (tests/variant-coverage.test.ts, new)
+          steps:
+            - Compile the schema with Ajv 2020 and read its $id, required list, examples and x-negativeExamples.
+            - Validate each example and each negative example.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+        expectedOutcome: The schema compiles, its $id is https://schemas.handschuh.dev/llm/variant/v3, it requires schema, digest, taskSchema and the eight members variant/v1 requires and not name; an example
+          with name and one without validate; the negative examples without taskSchema, with taskSchema null, with an extra member and with the variant/v2 identifier fail.
+        passCriteria: All examples pass and all four named negative examples are present and fail. A schema that is open to further members, requires name, or admits a null taskSchema fails.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+        title: Send bundle prompt text that names a file as text
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0057_REQ_003_AC_001. Prove that neither the prompt, nor the system prompt, nor a prompt that names a file only after substitution is read from a file, and that the
+          digest does not depend on such a file."
+        procedure:
+          executionMode: executable
+          target: completeRequest with an injected provider that records its request, and llm req --dry-run, for temporary bundles that hold notes.txt and system.txt (tests/variant-coverage.test.ts, new)
+          steps:
+            - Run a bundle whose prompt.md text is exactly notes.txt and whose prompt.system.md text is exactly system.txt, and a bundle whose prompt text is one parameter placeholder with the
+              parameter value notes.txt; dry-run the first bundle.
+            - Change the content of notes.txt and system.txt, run and dry-run again.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+        expectedOutcome: Each run makes one provider call. The first bundle sends the task notes.txt and the systemPrompt system.txt, the second the task notes.txt, before and after the files change; the
+          dry-run digest is the same before and after.
+        passCriteria: Exact equality of the sent task and system prompt with the text, in every run. An implementation that still resolves the system prompt, or the prompt after substitution, as a file fails,
+          because the file content differs from the text.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+          - "#result/fixtures/FIX-RECORDING-PROVIDER-AND-STORE"
+        limitations: []
+      - id: WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+        title: Run bundles whose prompt text source resolution refuses as a path
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case of the old behavior: covers WI-0057_REQ_003_AC_002. Prove that the path rules no longer apply to bundle prompt text, so a text they refuse is sent and not rejected."
+        procedure:
+          executionMode: executable
+          target: completeRequest with an injected provider that records its request, and llm req --dry-run, for temporary bundles (tests/variant-coverage.test.ts, new)
+          steps:
+            - Run and dry-run a bundle whose prompt text is `Compare passwords/secrets` and a bundle whose prompt text starts with `/`.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+        expectedOutcome: Each run makes one provider call whose task is the prompt text; each dry-run exits 0 with nothing on stderr and prints that text as promptTemplate.
+        passCriteria: Both runs and both dry-runs succeed with the exact text. An implementation that skips reading the file but still applies the path rules fails with `The configured source path is not
+          permitted.`, as master does.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+          - "#result/fixtures/FIX-RECORDING-PROVIDER-AND-STORE"
+        limitations: []
+      - id: WI-0057-10000000_TC-DOCUMENTATION
+        title: Describe the task schema member, variant/v3 and the prompt text rule, and record the decision
+        type: unit
+        requirementLevel: required
+        purpose: "Positive and negative case: covers WI-0057_REQ_004_AC_001. Prove that the documents name the result and no longer state the gap."
+        procedure:
+          executionMode: executable
+          target: README.md, SKILL.md, requests/README.md and requests/decisions.md of the repository (tests/variant-coverage.test.ts, new)
+          steps:
+            - Read the four files and replace every run of whitespace with one space.
+            - Search for the strings and the passages that WI-0057_REQ_004_AC_001 names.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-DOCUMENTATION
+        expectedOutcome: README.md and SKILL.md each contain schemas/variant/v3/variant.schema.json, taskSchema and "never read as a file reference"; README.md contains neither "the task schema, and input
+          files are not members either" nor "have the same digest"; SKILL.md does not contain "and neither is the task schema"; requests/README.md contains variant/v3 in its --dry-run passage and in
+          its section on variants, and "never read as a file reference" in its section "Asset mapping and optionality"; requests/decisions.md has, after its entry D20, a "## D" entry that contains
+          WI-0057, taskSchema and confirm.
+        passCriteria: Every listed string is present where named and every listed old statement is absent. A README.md that still states that the task schema is not a member fails.
+        evidenceTier: static
+        fixtureRefs: []
+        limitations:
+          - A text search proves that the statements are present, not that every sentence of the documents is accurate; the reviewer reads the passages.
+      - id: WI-0057-10000000_TC-QUALITY-GATES
+        title: Pass the gates, keep the diff in scope and record the operator confirmation
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0057_REQ_004_AC_002 and WI-0057_REQ_005_AC_001. Prove that the whole suite, the type check and the build pass, that only the named files and passages changed, and
+          that requests/README.md was edited with the operator's confirmation."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates, the diff of the context branch and the implementation result
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result.
+            - Run git diff master...HEAD --stat and record that every changed path is an ownedPath or under .docs/work-items/WI-0057/, that no path under a forbiddenFileWrites entry changed, and that
+              the only existing test file that changed is tests/request-directories.test.ts, in its confirmed line ranges only.
+            - Run git diff master...HEAD -- requests/README.md requests/decisions.md and record that requests/README.md changes only in the three passages of WI-0057_REQ_004 and that
+              requests/decisions.md only gains the one entry.
+            - Record in the implementation result who confirmed the requests/README.md edit, when, and for which passages.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0, the diff matches the scope above, and the implementation result names the operator's confirmation.
+        passCriteria: Exit code 0 for every command, the two diff inspections and the confirmation recorded in the implementation result, and exactly one SDLC-TEST-CASE marker for each executable WI-0057
+          case. A requests/README.md edit without a recorded confirmation fails the case.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations:
+          - Local gates do not prove the behavior of a real provider.
+    fixtures:
+      - id: FIX-REQUEST-DIRECTORY
+        name: temporary-request-directory
+        purpose: Give each test its own request bundles without touching the operator's configuration or the bundles of the repository.
+        setup: Write the bundles of the test into a temporary directory and select it through a config.json in a temporary LLM_CONFIG and HOME, as tests/variant-digest.test.ts and
+          tests/request-variants.test.ts do.
+        teardown: Restore the environment and remove the directory.
+        sourceRefs:
+          - WI-0057#work-item.json#requirement/WI-0057_REQ_002
+          - WI-0057#work-item.json#requirement/WI-0057_REQ_003
+      - id: FIX-RECORDING-PROVIDER-AND-STORE
+        name: recording-provider-and-run-store
+        purpose: Capture the request a run sends and the record it appends, without a provider and without a run store in the home directory.
+        setup: Pass completeRequest an injected provider that records its request and returns a fixed answer, and an in-memory object that implements the RunStore contract, as tests/variant-policies.test.ts
+          does.
+        teardown: Drop the objects.
+        sourceRefs:
+          - WI-0057#work-item.json#requirement/WI-0057_REQ_001
+          - WI-0057#work-item.json#requirement/WI-0057_REQ_003
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - WI-0057_REQ_001
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0057-10000000_OBJ-001"
+        testCaseRefs:
+          - "#result/testCases/WI-0057-10000000_TC-DIGEST-TASK-SCHEMA"
+          - "#result/testCases/WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA"
+          - "#result/testCases/WI-0057-10000000_TC-DIGEST-CONSISTENT"
+        rationale: One case for the nine-member hash, one for the unchanged eight-member hash, and one that compares the three places where llm computes a digest for a bundle.
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_001_AC_001
+          - WI-0057_REQ_001_AC_002
+          - WI-0057_REQ_001_AC_003
+      - id: COV-002
+        requirementRefs:
+          - WI-0057_REQ_002
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0057-10000000_OBJ-002"
+        testCaseRefs:
+          - "#result/testCases/WI-0057-10000000_TC-DRY-RUN-V3"
+          - "#result/testCases/WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA"
+          - "#result/testCases/WI-0057-10000000_TC-VARIANT-V3-SCHEMA"
+        rationale: One case for the variant/v3 document, one for the unchanged variant/v1 and variant/v2 documents, and one for the schema with its negative examples.
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_002_AC_001
+          - WI-0057_REQ_002_AC_002
+          - WI-0057_REQ_002_AC_003
+      - id: COV-003
+        requirementRefs:
+          - WI-0057_REQ_003
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0057-10000000_OBJ-003"
+        testCaseRefs:
+          - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT"
+          - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE"
+        rationale: One case for text that names a file, before and after substitution and for both prompts, and one for text that the path rules refuse.
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_003_AC_001
+          - WI-0057_REQ_003_AC_002
+      - id: COV-004
+        requirementRefs:
+          - WI-0057_REQ_004
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0057-10000000_OBJ-004"
+        testCaseRefs:
+          - "#result/testCases/WI-0057-10000000_TC-DOCUMENTATION"
+          - "#result/testCases/WI-0057-10000000_TC-QUALITY-GATES"
+        rationale: A text search of the documents and of the decision entry, and the operational case for the scope of the requests/README.md and requests/decisions.md edits and the recorded confirmation.
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_004_AC_001
+          - WI-0057_REQ_004_AC_002
+      - id: COV-005
+        requirementRefs:
+          - WI-0057_REQ_005
+        invariantRefs:
+          - "#intent/invariants/WI-0057-10000000_INV-001"
+        objectiveRefs:
+          - "#objective/WI-0057-10000000_OBJ-005"
+        testCaseRefs:
+          - "#result/testCases/WI-0057-10000000_TC-QUALITY-GATES"
+        rationale: The gates and the diff inspection.
+        acceptanceCriterionRefs:
+          - WI-0057_REQ_005_AC_001
+    minimumRequiredTestCaseRefs:
+      - "#result/testCases/WI-0057-10000000_TC-DIGEST-TASK-SCHEMA"
+      - "#result/testCases/WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA"
+      - "#result/testCases/WI-0057-10000000_TC-DIGEST-CONSISTENT"
+      - "#result/testCases/WI-0057-10000000_TC-DRY-RUN-V3"
+      - "#result/testCases/WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA"
+      - "#result/testCases/WI-0057-10000000_TC-VARIANT-V3-SCHEMA"
+      - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT"
+      - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE"
+      - "#result/testCases/WI-0057-10000000_TC-DOCUMENTATION"
+      - "#result/testCases/WI-0057-10000000_TC-QUALITY-GATES"
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free; they do not establish what a real provider receives or how it treats a task schema.
