@@ -1,0 +1,416 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0064
+taskUid: WI-0064-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for runs without a provider call and cancelled requests
+objective: Define the provider-free cases that prove what the remaining cost and the record's attempts are for runs with and without a provider call, the documentation and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0064/work-item.json
+    - .docs/work-items/WI-0064/work-item-request.md
+    - .docs/work-items/WI-0055/work-item.json
+    - src/budgets.ts
+    - src/complete.ts
+    - tests/call-lifecycle.test.ts
+    - tests/budgets.test.ts
+  informational:
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0042/work-item.json
+    - src/request.ts
+    - src/call-events.ts
+    - src/testing.ts
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0064/steps/WI-0064-10000000-test-strategy.yaml
+  commitSubject: "WI-0064: docs(planning): plan budgets for runs without a provider call"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0064
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Six marked tests in the new file tests/budget-provider-calls.test.ts and one operational case. The tests use createScriptedProvider, recording observers, in-memory run stores and budgets in temporary LLM_CONFIG directories; none reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0064-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0064#work-item.json#requirement/WI-0064_REQ_001
+        purpose: "Requirement: run-without-a-provider-call-costs-nothing."
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_001_AC_001
+        purpose: Trace WI-0064_REQ_001_AC_001.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_001_AC_002
+        purpose: Trace WI-0064_REQ_001_AC_002.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_001_AC_003
+        purpose: Trace WI-0064_REQ_001_AC_003.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0064#work-item.json#requirement/WI-0064_REQ_002
+        purpose: "Requirement: attempts-count-every-request-handed-to-the-provider."
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_002_AC_001
+        purpose: Trace WI-0064_REQ_002_AC_001.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_002_AC_002
+        purpose: Trace WI-0064_REQ_002_AC_002.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0064#work-item.json#requirement/WI-0064_REQ_003
+        purpose: "Requirement: existing-behavior."
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_003_AC_001
+        purpose: Trace WI-0064_REQ_003_AC_001.
+        required: true
+      - id: WI-0064-10000000_INPUT-REQ-003-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0064#work-item.json#acceptance-criterion/WI-0064_REQ_003_AC_002
+        purpose: Trace WI-0064_REQ_003_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: For `remainingBudget.costUsd`, a counted run that made no provider call (its record has `attempts` 0) must count as zero cost, whether or not its record reports a cost. A counted run that made a provider call and has no reported USD cost must still leave `costUsd` out. README.md and SKILL.md must describe this as implemented.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: Under a global budget with `period` `1d` and `maxCostUsd` 1, take the history of one run store that holds, in this order, the records of a `complete` whose provider reports 0.25 USD, of a `complete` whose signal is aborted before its provider call, of a `complete` whose request is invalid and of a `completeRequest` whose parameters fail validation, none of the last three having made a provider call. A `complete` and a `completeRequest` that each start from that history alone each hand the provider a request with `remainingBudget.costUsd` 0.75.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: "Under such a budget, the next provider request carries no `costUsd` when a counted run made a provider call and has no reported USD cost: a `complete` cancelled while its provider call is in flight (on the ordinary and on the tool-capable path), a `complete` whose provider answers without a cost, and a `complete` whose provider call fails without a cost."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: README.md and SKILL.md, where they describe `remainingBudget`, each contain the sentence `A run that made no provider call counts as zero cost.` and state that `costUsd` is absent when a counted run made a provider call and has no reported USD cost, not for every counted run without a reported USD cost.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "The `attempts` of the run record that a `complete` call appends, on its ordinary and its tool-capable path (so also in the records of chat turns and of `llm agent` rounds, which are records of `complete` calls), must be the number of requests llm handed to the provider: a request that is in flight when the call is cancelled counts, and a request llm never hands over does not. `failedAttempts`, the members of response/v3 and the record of `completeRequest`, which already counts a cancelled request, are unchanged."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: A `complete` on its ordinary path cancelled while its provider call is in flight records `attempts` 1 and `failedAttempts` 0; a tool-capable `complete` with one tool round, cancelled while its second provider call is in flight, records `attempts` 2; a tool-capable `complete` whose provider rejects with an `AbortError` while the signal is not aborted records `attempts` 1; and a `completeRequest` cancelled while its provider call is in flight records `attempts` 1.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: On both paths of `complete`, a call whose signal is aborted before it, and one whose signal is aborted while the observer holds `attempt-started`, record `attempts` 0; and a tool-capable `complete` whose signal is aborted during the tool invocation that follows its first answered request records `attempts` 1.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "Apart from WI-0064_REQ_001 and WI-0064_REQ_002, behavior must be unchanged: `maxRuns` counts the same runs, a run that made no provider call keeps its `unknown` cost in its record and llm estimates no cost, and the schemas and existing tests stay as they are."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: Under a global budget with `period` `1d`, `maxRuns` 2 and `maxCostUsd` 1, two `complete` calls aborted before their provider calls each append a record with `attempts` 0 and the `unknown` cost (`amount` and `currency` null), and the next `complete` over that store returns `budget_exceeded` for `maxRuns` without a provider request.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-003-AC-002
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0064/; no existing test file and no file under schemas/ changes.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-003-AC-002
+        required: true
+    invariants:
+      - id: WI-0064-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME.
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001
+          - WI-0064-10000000_INPUT-REQ-002
+          - WI-0064-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0064-10000000_OBJ-001
+        statement: "run-without-a-provider-call-costs-nothing: For `remainingBudget.costUsd`, a counted run that made no provider call (its record has `attempts` 0) must count as zero cost, whether or not its record reports a cost. A counted run that made a provider call and has no reported USD cost must still leave `costUsd` out. README.md and SKILL.md must describe this as implemented."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-001
+          - WI-0064-10000000_INPUT-REQ-001-AC-001
+          - WI-0064-10000000_INPUT-REQ-001-AC-002
+          - WI-0064-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+      - id: WI-0064-10000000_OBJ-002
+        statement: "attempts-count-every-request-handed-to-the-provider: The `attempts` of the run record that a `complete` call appends, on its ordinary and its tool-capable path (so also in the records of chat turns and of `llm agent` rounds, which are records of `complete` calls), must be the number of requests llm handed to the provider: a request that is in flight when the call is cancelled counts, and a request llm never hands over does not. `failedAttempts`, the members of response/v3 and the record of `completeRequest`, which already counts a cancelled request, are unchanged."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-002
+          - WI-0064-10000000_INPUT-REQ-002-AC-001
+          - WI-0064-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+      - id: WI-0064-10000000_OBJ-003
+        statement: "existing-behavior: Apart from WI-0064_REQ_001 and WI-0064_REQ_002, behavior must be unchanged: `maxRuns` counts the same runs, a run that made no provider call keeps its `unknown` cost in its record and llm estimates no cost, and the schemas and existing tests stay as they are."
+        inputRefs:
+          - WI-0064-10000000_INPUT-REQ-003
+          - WI-0064-10000000_INPUT-REQ-003-AC-001
+          - WI-0064-10000000_INPUT-REQ-003-AC-002
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for call events, the claude CLI cap, token limits or llm runs, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+        title: A run that made no provider call leaves the remaining cost as it was
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0064_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, one recording store and a temporary budget (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Run one `complete` that reports 0.25 USD, then the three runs of the criterion that make no provider call, over one store.
+            - For `complete` and for `completeRequest`, each with a store that holds a copy of those four records alone, read `remainingBudget` of the provider request.
+        expectedOutcome: Both requests carry the remaining cost of 0.75 USD.
+        passCriteria: The three runs hand nothing to the provider and append records with `attempts` 0, and both later requests carry `remainingBudget.costUsd` 0.75. Treating only cancelled runs, or only `complete` records, as free fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+        title: A provider call without a reported cost keeps the remaining cost unknown
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0064_REQ_001_AC_002."
+        procedure:
+          executionMode: executable
+          target: complete with scripted providers, recording stores and a temporary budget (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - For each of the four runs of the criterion (the in-flight cancellation once on each path), start from a store of its own that already holds one run of 0.25 USD, make the run, and read `remainingBudget` of the next provider request.
+        expectedOutcome: No later request carries `costUsd`.
+        passCriteria: Each of the runs hands a request to the provider and the later request has no `costUsd` member. Counting cancelled, failed or cost-less runs as zero, or keeping 0.75, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+        limitations: []
+      - id: WI-0064-10000000_TC-DOCUMENTATION
+        title: README.md and SKILL.md state the remaining-cost rule
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0064_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: README.md and SKILL.md, compared with whitespace collapsed (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Read both files and look for the pinned sentence, the replaced wording and the new condition on `costUsd`.
+        expectedOutcome: Both documents state the new rule and no longer the old one.
+        passCriteria: Each file contains `A run that made no provider call counts as zero cost.` and `made a provider call and has no reported USD cost`; README.md no longer contains "when a run counted toward one of those cost budgets has no reported USD cost" and SKILL.md no longer contains "when a counted run has no reported USD cost".
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+        title: A request in flight at the cancellation counts in attempts
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0064_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete on both paths and completeRequest with scripted providers and recording stores (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Make the four calls of the criterion, each with a provider that records the requests it receives.
+        expectedOutcome: Each record counts the requests the provider received.
+        passCriteria: The records have `attempts` 1, 2, 1 and 1 in the order of the criterion, each equal to the number of requests its provider received, and the first has `failedAttempts` 0. Fixing only the ordinary path, or counting only when the signal is aborted, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+        title: A request never handed to the provider does not count in attempts
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0064_REQ_002_AC_002."
+        procedure:
+          executionMode: executable
+          target: complete on both paths with scripted providers, an observer that aborts and a tool invoker that aborts (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Make the calls of the criterion, each with a provider that records the requests it receives.
+        expectedOutcome: Each record counts the requests the provider received, none for a request that was never handed over.
+        passCriteria: The aborted-before and aborted-at-`attempt-started` records have `attempts` 0 on both paths, and the record of the abort during the tool invocation has `attempts` 1. Recording the number of `attempt-started` events, or adding one for every cancelled call, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+        limitations: []
+      - id: WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+        title: Runs without a provider call still count toward maxRuns and keep an unknown cost
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0064_REQ_003_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete with a scripted provider, a recording store and a temporary budget (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Run two `complete` calls aborted before their provider calls, then a third call, over one store.
+        expectedOutcome: The third call is refused for `maxRuns`, and the two records keep an unknown cost.
+        passCriteria: 'The two records have `attempts` 0 and `cost` `{ amount: null, currency: null, source: "unknown" }`; the third response is `budget_exceeded` with a message naming `maxRuns`, and the provider receives no request. Leaving such runs out of the spend, or recording a cost of 0 for them, fails.'
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+        limitations: []
+      - id: WI-0064-10000000_TC-GATES
+        title: The gates pass and only owned paths change
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0064_REQ_003_AC_002."
+        procedure:
+          executionMode: operational
+          target: The WI-0064 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file and no schema changes, and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0064/; the only file under tests/ in it is the added tests/budget-provider-calls.test.ts; no path under schemas/ is in it; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RECORDING-STORE
+        name: recording-run-store
+        purpose: An in-memory run store that keeps the records of the calls and returns them as spend.
+        setup: Created by the test.
+        teardown: Dropped by the test.
+        sourceRefs:
+          - WI-0064#work-item.json#requirement/WI-0064_REQ_001
+      - id: FIX-BUDGET-CONFIG
+        name: temporary-budget-configuration
+        purpose: Budgets for one test without touching the user configuration.
+        setup: A config.json in a temporary directory named by LLM_CONFIG, as tests/call-lifecycle.test.ts does.
+        teardown: LLM_CONFIG restored and the directory removed.
+        sourceRefs:
+          - WI-0064#work-item.json#requirement/WI-0064_REQ_001
+      - id: FIX-REQUEST-BUNDLE
+        name: temporary-request-bundle
+        purpose: A request bundle for completeRequest, with a parameter schema for the failing parameters.
+        setup: Written to a temporary request directory, as tests/call-lifecycle.test.ts does.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0064#work-item.json#requirement/WI-0064_REQ_002
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+        objectiveRefs:
+          - WI-0064-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+          - WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+          - WI-0064-10000000_TC-DOCUMENTATION
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+        objectiveRefs:
+          - WI-0064-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+          - WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0064-10000000_INV-001
+        objectiveRefs:
+          - WI-0064-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+          - WI-0064-10000000_TC-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+      - WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+      - WI-0064-10000000_TC-DOCUMENTATION
+      - WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+      - WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+      - WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+      - WI-0064-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free; they do not establish what a real provider charges for a cancelled call.

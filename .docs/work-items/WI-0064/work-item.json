@@ -1,0 +1,184 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0064",
+  "status": "planned",
+  "title": "budgets: a run that sent nothing to the provider removes the remaining cost, and a cancelled sent request records attempts 0",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0055",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "One run that made no provider call removes `remainingBudget.costUsd`, and with it the claude CLI cap derived from it, for the rest of the budget period, and a `complete` cancelled with its provider call in flight records `attempts` 0. A run without a provider call must count as zero cost for the remaining budget, `attempts` must count every request handed to the provider, and README.md and SKILL.md must describe the result.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0064-budget-unsent-runs",
+      "created": false,
+      "rationale": "Isolates the budget and run-record changes, their documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nRepository llm, work item WI-0055 (branch `WI-0055-call-lifecycle-events`, tip 7135b0b before the review commit). This\nrequest applies once WI-0055 is on master.\n\n1. WI-0055_REQ_007 leaves `remainingBudget.costUsd` out when a counted run has no reported USD cost. A run that made no\n   provider call records an `unknown` cost, so it counts as such a run, although nothing was spent. One cancelled or\n   invalid call therefore removes the remaining cost, and the claude provider's `--max-budget-usd` derived from it, for\n   the rest of the budget period. Probe of 2026-12-23 (`.claude/.scratch/WI-0055/reviewer-probe3.mjs` in the WI-0055\n   worktree, deleted with the worktree), global budget `maxCostUsd` 1:\n   - after one run of 0.25 USD the next provider request carries `{\"costUsd\":0.75}`;\n   - after a further `complete` aborted before the call (status `cancelled`, attempts 0, cost `unknown`) the next\n     provider request carries `{}`.\n\n2. A `complete` cancelled while its provider call is in flight records `attempts` 0 and `failedAttempts` 0, although one\n   request was handed to the provider (`call-ended` says `attempts` 1). README.md describes `attempts` as \"provider\n   calls made\". The tool-capable path did this before WI-0055; the ordinary path now does it too (WI-0055_REQ_006).\n\n## Required behavior\n\n- A run that made no provider call counts as zero cost for `remainingBudget`, or the owner states that it must not.\n  A run whose provider call was made and whose cost is not reported keeps the remaining cost unknown.\n- `attempts` of a run record counts every request handed to the provider, a cancelled one included, or README.md states\n  that it does not.\n\n## Scope limits\n\n- A missing cost of a call that was made stays missing; llm estimates no cost.\n- No change to which runs `maxRuns` counts.\n\nThe repository has no guidelines file (`.docs/repository-guidelines.md` is absent on master), so no scope clause\napplies.\n",
+    "sha256": "51a099d746fc9c22e37702a6893f8e61c2792f40dfa62d137ec1df8f1ece854c"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0042",
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "remaining-cost",
+      "description": "Count a run without a provider call as zero cost for `remainingBudget.costUsd`.",
+      "reason": "Request: \"A run that made no provider call counts as zero cost for `remainingBudget`\"."
+    },
+    {
+      "name": "attempts",
+      "description": "Record every request handed to the provider in the `attempts` of the run record of `complete`.",
+      "reason": "Request: \"`attempts` of a run record counts every request handed to the provider, a cancelled one included\"."
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "Describe the remaining-cost rule in README.md and SKILL.md and add tests/budget-provider-calls.test.ts.",
+      "reason": "README.md and SKILL.md describe behavior as implemented (.docs/vision.md); the behavior is proven by provider-free tests."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "contracts-unchanged",
+      "description": "Change no schema and add no record member or version.",
+      "reason": "Neither required behavior needs a new member, and `attempts` already exists.",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-cost-estimate",
+      "description": "Estimate no cost: the missing cost of a call that was made stays missing, and no record gets an amount of 0 that was not reported.",
+      "reason": "Request scope limit: \"A missing cost of a call that was made stays missing; llm estimates no cost.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "max-runs-unchanged",
+      "description": "Do not change which runs `maxRuns` counts, or what refuses a run.",
+      "reason": "Request scope limit: \"No change to which runs `maxRuns` counts.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "call-events-unchanged",
+      "description": "Do not change call events, their `attempts` count or the call outcome (WI-0063).",
+      "reason": "The request asks about the run record and `remainingBudget`, not the events.",
+      "forbiddenFileWrites": [
+        "src/call-events.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0064_REQ_001",
+        "name": "run-without-a-provider-call-costs-nothing",
+        "description": "For `remainingBudget.costUsd`, a counted run that made no provider call (its record has `attempts` 0) must count as zero cost, whether or not its record reports a cost. A counted run that made a provider call and has no reported USD cost must still leave `costUsd` out. README.md and SKILL.md must describe this as implemented.",
+        "reason": "Request: \"A run that made no provider call counts as zero cost for `remainingBudget`, or the owner states that it must not. A run whose provider call was made and whose cost is not reported keeps the remaining cost unknown.\" The owner has not stated that it must not, so it counts as zero.",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_007",
+            "kind": "amends",
+            "reason": "`remainingBudget.costUsd` is no longer left out because of a counted run that made no provider call; only a counted run that made a provider call and has no reported USD cost leaves it out."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0064_REQ_001_AC_001",
+            "description": "Under a global budget with `period` `1d` and `maxCostUsd` 1, take the history of one run store that holds, in this order, the records of a `complete` whose provider reports 0.25 USD, of a `complete` whose signal is aborted before its provider call, of a `complete` whose request is invalid and of a `completeRequest` whose parameters fail validation, none of the last three having made a provider call. A `complete` and a `completeRequest` that each start from that history alone each hand the provider a request with `remainingBudget.costUsd` 0.75."
+          },
+          {
+            "id": "WI-0064_REQ_001_AC_002",
+            "description": "Under such a budget, the next provider request carries no `costUsd` when a counted run made a provider call and has no reported USD cost: a `complete` cancelled while its provider call is in flight (on the ordinary and on the tool-capable path), a `complete` whose provider answers without a cost, and a `complete` whose provider call fails without a cost."
+          },
+          {
+            "id": "WI-0064_REQ_001_AC_003",
+            "description": "README.md and SKILL.md, where they describe `remainingBudget`, each contain the sentence `A run that made no provider call counts as zero cost.` and state that `costUsd` is absent when a counted run made a provider call and has no reported USD cost, not for every counted run without a reported USD cost."
+          }
+        ]
+      },
+      {
+        "id": "WI-0064_REQ_002",
+        "name": "attempts-count-every-request-handed-to-the-provider",
+        "description": "The `attempts` of the run record that a `complete` call appends, on its ordinary and its tool-capable path (so also in the records of chat turns and of `llm agent` rounds, which are records of `complete` calls), must be the number of requests llm handed to the provider: a request that is in flight when the call is cancelled counts, and a request llm never hands over does not. `failedAttempts`, the members of response/v3 and the record of `completeRequest`, which already counts a cancelled request, are unchanged.",
+        "reason": "Request: \"`attempts` of a run record counts every request handed to the provider, a cancelled one included, or README.md states that it does not.\" The count is corrected, because `attempts` is what tells whether a run made a provider call (WI-0064_REQ_001).",
+        "amends": [
+          {
+            "ref": "WI-0048_REQ_005",
+            "kind": "amends",
+            "reason": "`attempts` of a run record of `complete` is the number of requests handed to the provider, which for a call that ends with a request in flight is one more than the response's `failedAttempts` plus `iterations`, the count WI-0033_REQ_004 states. WI-0048_REQ_005 is the requirement in force for WI-0033_REQ_004; its `requestName` rule is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0064_REQ_002_AC_001",
+            "description": "A `complete` on its ordinary path cancelled while its provider call is in flight records `attempts` 1 and `failedAttempts` 0; a tool-capable `complete` with one tool round, cancelled while its second provider call is in flight, records `attempts` 2; a tool-capable `complete` whose provider rejects with an `AbortError` while the signal is not aborted records `attempts` 1; and a `completeRequest` cancelled while its provider call is in flight records `attempts` 1."
+          },
+          {
+            "id": "WI-0064_REQ_002_AC_002",
+            "description": "On both paths of `complete`, a call whose signal is aborted before it, and one whose signal is aborted while the observer holds `attempt-started`, record `attempts` 0; and a tool-capable `complete` whose signal is aborted during the tool invocation that follows its first answered request records `attempts` 1."
+          }
+        ]
+      },
+      {
+        "id": "WI-0064_REQ_003",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0064_REQ_001 and WI-0064_REQ_002, behavior must be unchanged: `maxRuns` counts the same runs, a run that made no provider call keeps its `unknown` cost in its record and llm estimates no cost, and the schemas and existing tests stay as they are.",
+        "reason": "Request scope limits: \"No change to which runs `maxRuns` counts.\" and \"A missing cost of a call that was made stays missing; llm estimates no cost.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0064_REQ_003_AC_001",
+            "description": "Under a global budget with `period` `1d`, `maxRuns` 2 and `maxCostUsd` 1, two `complete` calls aborted before their provider calls each append a record with `attempts` 0 and the `unknown` cost (`amount` and `currency` null), and the next `complete` over that store returns `budget_exceeded` for `maxRuns` without a provider request."
+          },
+          {
+            "id": "WI-0064_REQ_003_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0064/; no existing test file and no file under schemas/ changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0064/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Corrects the remaining cost that provider requests carry and the `attempts` of a cancelled call's record. No export, option or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
