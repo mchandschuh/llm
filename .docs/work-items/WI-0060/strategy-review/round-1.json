@@ -1,0 +1,42 @@
+{
+  "workItemId": "WI-0060",
+  "round": 1,
+  "commit": "69ee739910b0c406c791784bab0836e415dfba4f",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0060-10000000_TC-CONCURRENT-RUN",
+      "problem": "The command starts the tsx CLI (`npx tsx`), which opens a Unix socket at <TMPDIR>/tsx-<uid>/<pid>.pipe. With a long TMPDIR it exits 1 with `listen EINVAL` before any test runs (observed). A directory below the context worktree's scratch directory, /home/michael/src/github/llm-WI-0060-parameter-files-test-isolation/.claude/.scratch/WI-0060/, gives a socket path of about 116 characters, which is over the limit, so the obvious choice of 'a directory of the run's own' does not run.",
+      "fix": "In the case's command use `TMPDIR=<own directory> node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-parameter-validation.test.ts`. It passed 10 of 10 on the unchanged file, with no other process running, with a TMPDIR for which the tsx CLI form failed."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0060-10000000_TC-QUALITY-GATES",
+      "problem": "The two executable cases test the shared check, not that the two existing tests use it. Every item of the diff inspection (only tests/ and records changed, titles and markers kept, each test still asserts that its action leaves no new parameter-file directory, no assertion changed) is also true of a test left listing the shared temporary directory. Only the timing-dependent concurrent run would show that. It did in 20 of 20 runs of the unchanged file with directories replaced about every 20 ms, so this is not a required finding, but the case sets no churn rate.",
+      "fix": "Add to the second step and to passCriteria of TC-QUALITY-GATES: record that both listing comparisons of tests/request-parameter-validation.test.ts now use the shared check and that the file no longer lists the temporary directory the run inherits."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-2"],
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The shared check does not exist yet and was not prototyped; that a private TMPDIR isolates it rests on reading src/request-parameter-files.ts, which calls os.tmpdir() when it materializes.",
+    "The quality gates (typecheck, build, npm test) were not run.",
+    "The planning commit's statement that the task-test-strategy v2 form leaves trace gaps was not checked."
+  ]
+}
