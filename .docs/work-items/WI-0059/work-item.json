@@ -1,0 +1,176 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0059",
+  "status": "planned",
+  "title": "llm runs summary counts the tokens and cost of an agent run twice",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0049",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "`llm agent` records each round and then the agent run itself, whose `usage` and `cost` are the sums of its rounds, so `llm runs summary` and `summarizeRuns` report the tokens and the cost of an agent run twice. They must count them once, by leaving the record marked `aggregatesChildRuns` out of the token and cost values, while `runs`, `failures`, latency and metrics keep counting every record, and README.md and SKILL.md must describe the result.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0059-summary-agent-spend-once",
+      "created": false,
+      "rationale": "Isolates the summary change, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nWI-0049 (branch `WI-0049-agent-child-runs`, reviewed at 5c299b6, not merged when this was written) records one\nrun record for every round of `llm agent` and one record for the agent run whose `usage` and `cost` are the sums of\nits rounds. Its request asks for both (\"The agent's own record carries the summed usage and cost of its rounds\").\n`llm runs summary` adds up every record it selects (`summarizeRuns`, `src/run-summary.ts`, WI-0035_REQ_002), so\nthe tokens and the cost of an agent run are reported twice.\n\nReproduced with the fake claude CLI and a temporary run store: one agent run of three rounds whose replies report\n500 input tokens, 50 output tokens and 0.875 USD in all. `llm runs summary --by provider --format=json` prints\n`runs` 4, input `sum` 1000, output `sum` 100 and `cost.sums.USD` 1.75. The script and its output are\n`.claude/.scratch/WI-0049/reviewer-r1-repro.sh` and `reviewer-r1-repro.txt` of the WI-0049 worktree (removed with\nthe worktree).\n\nBudgets have the same double count. It is already planned in WI-0055 (WI-0055_REQ_008), which marks the agent run's\nown record with `aggregatesChildRuns` true in run-record/v5 and leaves such a record out of budget token and cost\nspend. WI-0055 does not change `llm runs summary`.\n\n## Required behavior\n\n- `llm runs summary` and `summarizeRuns` count the tokens and the cost of an agent run once.\n- A record with `parentRunId` that is not an agent round, such as an evaluator run of `llm eval`, is counted as before.\n- The request decides and documents what `runs`, `failures` and the latency percentiles count for an agent run.\n  Today the agent record and every round record count as runs, and a round with status `tool_calls_pending` counts as\n  a failure (that second point predates WI-0049).\n- WI-0035_REQ_002 is amended accordingly, and README.md and SKILL.md describe the result.\n\nThis depends on WI-0055, which adds the marker that tells an agent run's own record from other records.\n\n## Scope limits\n\nDo not change how runs are recorded or what budgets count (WI-0055). `llm runs export` keeps writing every record\nas stored.\n\nThis repository has no guidelines file (`sdlc guidelines show`: `.docs/repository-guidelines.md` does not exist), so\nno scope clause is named.\n",
+    "sha256": "9a167f677c9c2ce9d240259d214fda60f1813cb2d4c136853ac53292cf2be467"
+  },
+  "dependsOn": [
+    "WI-0037",
+    "WI-0049",
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "summary-counting",
+      "description": "Leave records with `aggregatesChildRuns` true out of the token and cost values that `summarizeRuns` computes, and update the source comments that describe them.",
+      "reason": "Request: \"count the tokens and the cost of an agent run once.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe in README.md and SKILL.md what a summary counts for an agent run.",
+      "reason": "Request: \"README.md and SKILL.md describe the result.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/runs-summary-agent-runs.test.ts with the marked tests of the test strategy.",
+      "reason": "The behavior is proven by provider-free tests."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "recording-and-budgets-unchanged",
+      "description": "Do not change how runs are recorded, the run-record contracts, the run store or what budgets count.",
+      "reason": "Request: \"Do not change how runs are recorded or what budgets count (WI-0055).\"",
+      "forbiddenFileWrites": [
+        "src/agent.ts",
+        "src/budgets.ts",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "export-unchanged",
+      "description": "`llm runs export` keeps writing every record as stored.",
+      "reason": "Request: \"`llm runs export` keeps writing every record as stored.\"",
+      "forbiddenFileWrites": [
+        "src/cli/runs-export-command.ts",
+        "schemas/run-export/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "summary-shape-unchanged",
+      "description": "Add no member, option, table column or schema version to the summary, and do not change the metric computation (WI-0058).",
+      "reason": "The request asks for the tokens and cost to be counted once, not for a new summary shape.",
+      "forbiddenFileWrites": [
+        "schemas/run-summary/",
+        "src/cli/runs-summary-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0059_REQ_001",
+        "name": "agent-run-spend-once",
+        "description": "`summarizeRuns` must leave a record whose `aggregatesChildRuns` is true (the record an `llm agent` run appends for itself, whose `usage` and `cost` are the sums of its round records) out of the `tokens` (`sum` and `mean`) and the `cost` (`sums` and `unknownRuns`) of its group, so that the tokens and the cost of an agent run are those of its round records, counted once. Every other record, a record with `parentRunId` that is not an agent round (such as an evaluator run of `llm eval`) included, is counted as before. `llm runs summary` reports these values in both formats. The run-summary/v2 document keeps its shape and identifier.",
+        "reason": "Request: \"`llm runs summary` and `summarizeRuns` count the tokens and the cost of an agent run once.\" and \"A record with `parentRunId` that is not an agent round, such as an evaluator run of `llm eval`, is counted as before.\"",
+        "amends": [
+          {
+            "ref": "WI-0037_REQ_003",
+            "kind": "amends",
+            "reason": "A record with `aggregatesChildRuns` true is left out of the token sums and means, the per-currency cost sums and `cost.unknownRuns` of its group; it stays among the records of the group for `runs`, `failures`, the latency percentiles and `metrics`. WI-0037_REQ_003 is the requirement in force for the per-group values that WI-0035_REQ_002, which the request names, defined."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0059_REQ_001_AC_001",
+            "description": "For the four records of one agent run of three rounds (three records with `parentRunId` and `toolCallDetails` that report the input tokens 100, 150 and 250, the output tokens 10, 15 and 25, 3 cache-read and 6 cache-write tokens each and the costs 0.25, 0.5 and 0.125 USD, and the agent run's own record with `aggregatesChildRuns` true that reports their sums), `summarizeRuns` returns one group with `tokens` input `{ sum: 500, mean: 500/3 }`, output `{ sum: 50, mean: 50/3 }`, cacheRead `{ sum: 9, mean: 3 }` and cacheWrite `{ sum: 18, mean: 6 }` and `cost` `{ sums: { USD: 0.875 }, unknownRuns: 0 }`. When the third round's cost is unknown, and with it the agent record's, `cost` is `{ sums: { USD: 0.75 }, unknownRuns: 1 }`."
+          },
+          {
+            "id": "WI-0059_REQ_001_AC_002",
+            "description": "An evaluated run, an evaluator run whose `parentRunId` names it and a run-record/v5 record without `aggregatesChildRuns` (one with an `operationId`) each add their tokens and their cost to their group as before."
+          },
+          {
+            "id": "WI-0059_REQ_001_AC_003",
+            "description": "After an `llm agent` run of three rounds with the fake claude CLI and a temporary run store, `llm runs summary --by provider` reports, in the json and in the table form, the input tokens, output tokens and cost that the three round replies reported, not twice those values."
+          }
+        ]
+      },
+      {
+        "id": "WI-0059_REQ_002",
+        "name": "agent-run-counts",
+        "description": "For an agent run, `runs`, `failures`, `failureRate`, the latency percentiles and `metrics` must count its records as they count any records: the agent run's own record and each of its round records count as one run each, a round with status `tool_calls_pending` counts as a failure, and the percentiles are taken over the durations of the rounds and of the whole run. A group that holds the agent run's own record and none of its round records has that run in `runs` and no tokens and no cost for it.",
+        "reason": "Request: \"The request decides and documents what `runs`, `failures` and the latency percentiles count for an agent run.\" Decided as they are counted today, which matches the budgets of WI-0055_REQ_008: the marked record still counts as a run, and only its tokens and cost are left out.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0059_REQ_002_AC_001",
+            "description": "For the four records of the agent run of the first acceptance criterion, of which two rounds have status `tool_calls_pending`, the third and the agent record `success`, the durations 10, 20 and 30 for the rounds and 100 for the agent record, and one signal recorded for the agent run's ID, `summarizeRuns` returns `runs` 4, `failures` 2, `failureRate` 0.5, `latencyMs` `{ p50: 20, p90: 100, p99: 100 }` and that metric with `count` 1 and `runShare` 0.25."
+          },
+          {
+            "id": "WI-0059_REQ_002_AC_002",
+            "description": "`summarizeRuns` of the agent run's own record alone returns a group with `runs` 1, `tokens` `{ sum: 0, mean: null }` for each of the four members and `cost` `{ sums: {}, unknownRuns: 0 }`, also when that record's cost is unknown, and the document validates against run-summary/v2."
+          }
+        ]
+      },
+      {
+        "id": "WI-0059_REQ_003",
+        "name": "documentation",
+        "description": "README.md and SKILL.md must describe the result as implemented: that the tokens and the cost of an agent run are counted once, from its round records, the record with `aggregatesChildRuns` being left out of the token sums and means, the cost sums and `cost.unknownRuns`; that the agent run's own record and each round record count in `runs`, `failures` (a `tool_calls_pending` round is a failure) and the latency percentiles; and that a selection (filters or `--limit`) that holds the agent run's own record without its round records counts no tokens and no cost for that run.",
+        "reason": "Request: \"The request decides and documents what `runs`, `failures` and the latency percentiles count for an agent run.\" and \"README.md and SKILL.md describe the result.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0059_REQ_003_AC_001",
+            "description": "README.md and SKILL.md each state, where they describe `llm runs summary`, every point WI-0059_REQ_003 lists."
+          }
+        ]
+      },
+      {
+        "id": "WI-0059_REQ_004",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0059_REQ_001, runs must be recorded as before, budgets must count what they counted before, `llm runs export` must keep writing every record as stored, and the existing tests must pass unchanged.",
+        "reason": "Request scope limits: \"Do not change how runs are recorded or what budgets count (WI-0055). `llm runs export` keeps writing every record as stored.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0059_REQ_004_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0059/; and no existing test file changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0059/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Corrects the token and cost values that `llm runs summary` and `summarizeRuns` report for agent runs. No command, option, export or schema shape changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
