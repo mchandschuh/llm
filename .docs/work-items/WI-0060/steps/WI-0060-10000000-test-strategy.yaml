@@ -1,0 +1,300 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0060
+taskUid: WI-0060-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the parameter-file test isolation strategy
+objective: Define evidence that the materialization checks of the parameter-validation tests are unaffected by other processes and still detect a directory the library leaves behind.
+references:
+  required:
+    - .docs/work-items/WI-0060/work-item.json
+    - .docs/work-items/WI-0060/work-item-request.md
+    - tests/request-parameter-validation.test.ts
+    - src/request-parameter-files.ts
+    - package.json
+  informational:
+    - tests/request-parameter-files.test.ts
+    - tests/support/run-store-guard.ts
+    - tests/support/budget-guard.ts
+    - src/request.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0060/steps/WI-0060-10000000-test-strategy.yaml
+  commitSubject: "WI-0060: docs(planning): plan the parameter-file test isolation"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0060
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Two marked tests in the new file tests/request-parameter-validation-isolation.test.ts exercise the check that the two existing tests use, and two operational cases run the existing tests beside a second process and run the gates. No case touches the user's HOME, the network or a provider.
+    inputs:
+      - id: WI-0060-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0060#work-item.json#requirement/WI-0060_REQ_001
+        purpose: Define evidence for WI-0060_REQ_001.
+        required: true
+      - id: WI-0060-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0060#work-item.json#acceptance-criterion/WI-0060_REQ_001_AC_001
+        purpose: Trace WI-0060_REQ_001_AC_001.
+        required: true
+      - id: WI-0060-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0060#work-item.json#acceptance-criterion/WI-0060_REQ_001_AC_002
+        purpose: Trace WI-0060_REQ_001_AC_002.
+        required: true
+      - id: WI-0060-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0060#work-item.json#requirement/WI-0060_REQ_002
+        purpose: Define evidence for WI-0060_REQ_002.
+        required: true
+      - id: WI-0060-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0060#work-item.json#acceptance-criterion/WI-0060_REQ_002_AC_001
+        purpose: Trace WI-0060_REQ_002_AC_001.
+        required: true
+      - id: WI-0060-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0060#work-item.json#acceptance-criterion/WI-0060_REQ_002_AC_002
+        purpose: Trace WI-0060_REQ_002_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The materialization checks give the same result while other processes create and remove parameter-file directories.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: The result of the check does not change when, between its start and its end, something other than the action under check creates a directory whose name starts with `llm-request-parameter-files-` in the temporary directory that was in force when the check started, or removes such a directory that was there before.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: Every test of tests/request-parameter-validation.test.ts passes in a run during which another process continuously creates and removes `llm-request-parameter-files-*` directories in the temporary directory that the run inherits.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: What the tests assert about the library is unchanged.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: The check still fails when the library materializes parameter content files in the test process during the action under check and their directory is left in place.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: The two tests keep their titles and SDLC-TEST-CASE markers and assert the same things about the library (each still asserts that its action leaves no new parameter-file directory), and apart from this work item's records the change touches only files under tests/.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-002-AC-002
+        required: true
+    invariants:
+      - id: WI-0060-10000000_INV-001
+        statement: The tests and the operational run create the matching directories they use to disturb or to prove a check only below directories of their own, so they never disturb another run on the machine.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-001
+          - WI-0060-10000000_INPUT-REQ-001-AC-001
+          - WI-0060-10000000_INPUT-REQ-001-AC-002
+          - WI-0060-10000000_INPUT-REQ-002
+          - WI-0060-10000000_INPUT-REQ-002-AC-001
+          - WI-0060-10000000_INPUT-REQ-002-AC-002
+        required: true
+    objectives:
+      - id: WI-0060-10000000_OBJ-001
+        statement: Verify WI-0060_REQ_001.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-001
+          - WI-0060-10000000_INPUT-REQ-001-AC-001
+          - WI-0060-10000000_INPUT-REQ-001-AC-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+      - id: WI-0060-10000000_OBJ-002
+        statement: Verify WI-0060_REQ_002.
+        inputRefs:
+          - WI-0060-10000000_INPUT-REQ-002
+          - WI-0060-10000000_INPUT-REQ-002-AC-001
+          - WI-0060-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+    nonGoals:
+      - Do not retest parameter validation, materialization or the removal of materialized files; the cases of WI-0023, WI-0025 and the parameter-file tests prove them.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+        title: Another process's parameter-file directories do not change the result of the check
+        type: unit
+        requirementLevel: required
+        purpose: "Positive: covers WI-0060_REQ_001_AC_001. Prove that a directory created or removed by something else in the temporary directory in force when the check starts does not fail the check."
+        procedure:
+          executionMode: executable
+          target: The check of tests/support/parameter-content-directories.ts that the two tests of tests/request-parameter-validation.test.ts use (tests/request-parameter-validation-isolation.test.ts, new)
+          steps:
+            - With the temporary directory set to an empty directory that stands for the machine's shared one, create one `llm-request-parameter-files-` directory in it.
+            - Run the check around an action that materializes nothing and that, while it runs, creates a second such directory in the stand-in directory and removes the first one.
+          command: npm test
+        expectedOutcome: The check passes.
+        passCriteria: The check completes without an error although the matching directories of the stand-in directory differ before and after the action. A check that lists that directory, as the tests do today, fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-STANDIN-TMP
+        limitations:
+          - The other process is simulated by the action itself; the operational case uses a second process.
+      - id: WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+        title: A parameter-file directory the library leaves behind still fails the check
+        type: unit
+        requirementLevel: required
+        purpose: "Negative: covers WI-0060_REQ_002_AC_001. Prove the check still looks where the library materializes content files and still compares."
+        procedure:
+          executionMode: executable
+          target: The same check, with materializeParameterFiles of src/request-parameter-files.ts as the action (tests/request-parameter-validation-isolation.test.ts, new)
+          steps:
+            - Run the check around an action that calls materializeParameterFiles for a schema with a content-mode file binding and a value, and does not remove the returned temporary root.
+            - Remove the left directory afterwards.
+          command: npm test
+        expectedOutcome: The check rejects with an assertion failure.
+        passCriteria: The action returns one materialized file and the check rejects with an AssertionError. A check that lists a directory the library does not write to, or that no longer compares, passes the action and so fails this case.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-STANDIN-TMP
+        limitations:
+          - It does not inject a leak into completeRequest; it uses the library function that completeRequest calls to materialize.
+      - id: WI-0060-10000000_TC-CONCURRENT-RUN
+        title: The parameter-validation tests pass while another process churns matching directories
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0060_REQ_001_AC_002. Prove that both checking tests use the isolated check when a second process is active."
+        procedure:
+          executionMode: operational
+          target: tests/request-parameter-validation.test.ts run while a second process creates and removes matching directories
+          steps:
+            - Set TMPDIR to an empty directory of the run's own, so that no other run on the machine is disturbed.
+            - Start a process that continuously creates and removes `llm-request-parameter-files-*` directories in it.
+            - Run tests/request-parameter-validation.test.ts alone with that TMPDIR and the preload imports of the test script of package.json, then stop the process; record the command and output in the implementation result.
+          command: TMPDIR=<own directory> npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-parameter-validation.test.ts
+        expectedOutcome: Every test of the file passes and the run exits 0.
+        passCriteria: Exit status 0 with no failed test, and the creating process was running from before the test run started until after it ended. Before the change, this run fails the WI-0023-10000000_TC-PIPELINE-ORDER and WI-0025-10000000_TC-STRUCTURED-FAILURE tests (reproduced during planning).
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations:
+          - A second process is timing-dependent; one passing run is not proof for every interleaving, which is why the deterministic cases exist.
+      - id: WI-0060-10000000_TC-QUALITY-GATES
+        title: Pass the gates and keep the change to test isolation
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0060_REQ_002_AC_002. Prove the suite passes and that the change is test isolation only."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check and record the run in the implementation result.
+            - Run git diff master...HEAD --stat and git diff master...HEAD -- tests/request-parameter-validation.test.ts, and record that only files under tests/ and this work item's records changed, that the two tests keep their titles and markers and still assert that their action leaves no new parameter-file directory, and that no assertion about the library was added, removed or changed.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0 and the diff matches the scope above.
+        passCriteria: Exit status 0 for the whole command, the diff inspection recorded in the implementation result, and each executable case of this strategy has exactly one SDLC-TEST-CASE marker.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-STANDIN-TMP
+        name: stand-in-temporary-directory
+        purpose: Stand for the machine's shared temporary directory, so that a test can create and remove matching directories without disturbing another run.
+        setup: Create an empty directory and set TMPDIR to it for the test.
+        teardown: Restore TMPDIR and remove the directory.
+        sourceRefs:
+          - WI-0060#work-item.json#requirement/WI-0060_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+        objectiveRefs:
+          - WI-0060-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+        rationale: A deterministic case in which the stand-in temporary directory changes during the check.
+      - id: COV-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+        objectiveRefs:
+          - WI-0060-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0060-10000000_TC-CONCURRENT-RUN
+        rationale: A run of the existing tests beside a second process shows that both of them use the isolated check.
+      - id: COV-003
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+        objectiveRefs:
+          - WI-0060-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+        rationale: A directory the library leaves behind proves the check can still fail.
+      - id: COV-004
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0060-10000000_INV-001
+        objectiveRefs:
+          - WI-0060-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0060-10000000_TC-QUALITY-GATES
+        rationale: The gates and the diff inspection prove the titles, markers, assertions and scope.
+    minimumRequiredTestCaseRefs:
+      - WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+      - WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+      - WI-0060-10000000_TC-CONCURRENT-RUN
+      - WI-0060-10000000_TC-QUALITY-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - Only the two listing checks of the parameter-validation tests are covered; no claim is made about other shared state between test runs.

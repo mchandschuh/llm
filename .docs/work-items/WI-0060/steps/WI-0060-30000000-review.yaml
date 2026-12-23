@@ -1,0 +1,99 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0060
+taskUid: WI-0060-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0060-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the parameter-file test isolation
+objective: Independently review the WI-0060 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0060/work-item.json
+    - .docs/work-items/WI-0060/steps/WI-0060-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0060/steps/WI-0060-20000000-implementation.yaml
+    - tests/request-parameter-validation.test.ts
+  informational:
+    - src/request-parameter-files.ts
+    - src/request.ts
+dependsOn:
+  - WI-0060-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0060/steps/WI-0060-30000000-review.yaml
+  commitSubject: "WI-0060: review(tests): inspect the parameter-file test isolation"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0060
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the isolated check, its use by the two existing tests, the new tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0060-20000000
+      result:
+        ref: WI-0060-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0060_REQ_001 holds: both materialization checks of tests/request-parameter-validation.test.ts are unaffected by parameter-file directories that other processes create or remove."
+        purpose: Verify the isolation.
+        required: true
+        evidenceRefs:
+          - WI-0060-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0060_REQ_002 holds: the check still fails for a directory the library leaves behind, the two tests keep their titles, markers and assertions about the library, the diff stays in ownedPaths, and the gates pass."
+        purpose: Verify that the change is isolation only.
+        required: true
+        evidenceRefs:
+          - WI-0060-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0060-20000000#result/implementation
+        purpose: Inspect the check, the changed tests and the recorded concurrent run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not claim that the whole suite is free of other interference between concurrent runs.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0060/steps/WI-0060-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null

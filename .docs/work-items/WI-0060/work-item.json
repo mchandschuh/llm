@@ -1,0 +1,112 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0060",
+  "status": "planned",
+  "title": "BUG: parameter-validation tests can fail when another test run uses the temporary directory",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0051",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make the checks of tests/request-parameter-validation.test.ts that a failing validation materializes no parameter content files independent of other test processes. Today they compare the list of `llm-request-parameter-files-*` directories of the shared temporary directory before and after the action, so another process that creates or removes such a directory in between fails them (reproduced during planning: both checking tests fail). What the tests assert about the library does not change.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0060-parameter-files-test-isolation",
+      "created": false,
+      "rationale": "Isolates the test-only fix of the parameter-validation tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nRepository llm. `tests/request-parameter-validation.test.ts` lists every `llm-request-parameter-files-*` directory of\nthe shared system temporary directory before an action and asserts the same list after it (the helper\n`temporaryContentDirectories`). Any other process that creates or removes such a directory in between fails the\nassertion. This repository runs up to two gate runs at once across worktrees.\n\nThe WI-0051 implementer recorded one such failure of `WI-0025-10000000_TC-STRUCTURED-FAILURE` (207 of 208 passed; the\nnext run passed 208 of 208) and inferred this cause from the assertion and the one extra directory it reported. The\nreviewer read the assertions but did not reproduce the failure: every run in the review passed. The test predates\nWI-0051, which did not change it.\n\n## Required behavior\n\nThe tests that check that no files are materialized give the same result while other test runs are active on the\nsame machine.\n\n## Scope limits\n\n- Test isolation only; no change to what the tests assert about the library.\n",
+    "sha256": "db7488e1d65c5bb3524e42754e5fd9ace4efffda7186efa649080b0c3188d2c0"
+  },
+  "dependsOn": [
+    "WI-0023",
+    "WI-0025"
+  ],
+  "scope": [
+    {
+      "name": "isolate-materialization-checks",
+      "description": "Change how the two tests of tests/request-parameter-validation.test.ts that check for materialized parameter content files observe the temporary directory, so that other processes cannot change the result.",
+      "reason": "Request: \"The tests that check that no files are materialized give the same result while other test runs are active on the same machine.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-library-change",
+      "description": "Do not change the library, the CLI, a schema, a sample, a request bundle or documentation: where and when the library materializes and removes parameter content files stays as it is.",
+      "reason": "Request scope limit: \"Test isolation only; no change to what the tests assert about the library.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "schemas/",
+        "samples/",
+        "requests/",
+        "README.md",
+        "SKILL.md"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-assertions-in-existing-tests",
+      "description": "Do not add, remove, weaken or strengthen an assertion about the library in an existing test, and do not change other existing test files.",
+      "reason": "Request scope limit: \"no change to what the tests assert about the library.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0060_REQ_001",
+        "name": "materialization-checks-unaffected-by-other-processes",
+        "description": "The checks of tests/request-parameter-validation.test.ts that no parameter content files are materialized (the directory listing comparisons of the tests marked WI-0023-10000000_TC-PIPELINE-ORDER and WI-0025-10000000_TC-STRUCTURED-FAILURE) give the same result while other processes create and remove `llm-request-parameter-files-*` directories on the same machine.",
+        "reason": "Request: \"The tests that check that no files are materialized give the same result while other test runs are active on the same machine.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0060_REQ_001_AC_001",
+            "description": "The result of the check does not change when, between its start and its end, something other than the action under check creates a directory whose name starts with `llm-request-parameter-files-` in the temporary directory that was in force when the check started, or removes such a directory that was there before."
+          },
+          {
+            "id": "WI-0060_REQ_001_AC_002",
+            "description": "Every test of tests/request-parameter-validation.test.ts passes in a run during which another process continuously creates and removes `llm-request-parameter-files-*` directories in the temporary directory that the run inherits."
+          }
+        ]
+      },
+      {
+        "id": "WI-0060_REQ_002",
+        "name": "library-assertions-unchanged",
+        "description": "The change is test isolation only: what the tests assert about the library stays the same.",
+        "reason": "Request: \"Test isolation only; no change to what the tests assert about the library.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0060_REQ_002_AC_001",
+            "description": "The check still fails when the library materializes parameter content files in the test process during the action under check and their directory is left in place."
+          },
+          {
+            "id": "WI-0060_REQ_002_AC_002",
+            "description": "The two tests keep their titles and SDLC-TEST-CASE markers and assert the same things about the library (each still asserts that its action leaves no new parameter-file directory), and apart from this work item's records the change touches only files under tests/."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0060/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "A test-only fix; no export, option, schema or behavior of the package changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change alters anything a consumer of the package can observe."
+  }
+}
