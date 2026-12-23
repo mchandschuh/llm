@@ -111,134 +111,168 @@ task:
         required: true
   result:
     status: complete
-    decision: changes_requested
-    summary: "Round 1 review of branch tip 677e9cf (merge base c3be647). Changes requested for two high findings. FIND-001: WI-0056 became complete on master (14c8dbd) ten minutes after the implementation commit, and the package rename contradicts its criteria and documents; WI-0065 lands second and has to agree. FIND-002: the release test fails when package.json has version 1.2.3 (or 9.8.7), so the workflow cannot publish that release. On the branch as it is, the five configured gate runs (the npm ci check, typecheck, build, a JUnit-reporter suite run and npm test) exit 0 through STATE gate-run with 501 tests, 501 passed, 0 failed, 0 skipped; git diff --check and work-item validate pass; sdlc work-item trace reports 19 rows, 0 gaps and 0 unresolved references; paths-check has no finding. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation."
+    decision: accepted
+    summary: 'Round 2 review of branch tip a873766 (merge base b20f5bd). Accepted: the six requirements and fourteen acceptance criteria of WI-0065 are met and no high finding remains. The two high findings of round 1 are resolved. The four configured gates pass through STATE gate-run, and a further full-suite run with the JUnit reporter has 539 tests, 0 failed, 0 skipped. sdlc work-item trace reports 19 rows, 0 gaps and 0 unresolved references; paths-check has no finding. master has moved to dd92721 (WI-0064 and WI-0067) since the merge base: git merge-tree reports one textual conflict, in package.json, so the branch needs a rebase before it lands. work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation.'
     actor:
       id: sdlc-reviewer
       role: code-reviewer
       authorityRef: repository-local-review-policy
     criteriaEvaluations:
-      - criterionRef: "#criterion/CRIT-001"
-        status: unsatisfied
-        summary: "WI-0065_REQ_001_AC_001, WI-0065_REQ_001_AC_002, WI-0065_REQ_004_AC_001, WI-0065_REQ_004_AC_002 and WI-0065_REQ_004_AC_003 are met on the branch as it is. The package file, the rename and the unchanged exports, bin and export targets hold on the branch: TC-PACKAGE-FILE, TC-RELEASE-INSTALL, TC-LIBRARY-CONSUMER and TC-PACKAGE-NAME pass, and no file under src/, bin/, schemas/, requests/, samples/ or .sdlc/ changes. A local stand-in registry that serves the staged manifest installs the package with no request for a bundled dependency. Unsatisfied only because the rename now conflicts with a requirement of a complete work item (FIND-001)."
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-        findingRefs:
-          - "#finding/WI-0065-30000000_FIND-001"
-      - criterionRef: "#criterion/CRIT-002"
-        status: unsatisfied
-        summary: WI-0065_REQ_002_AC_002 and WI-0065_REQ_002_AC_003 are met; WI-0065_REQ_002_AC_001 is unmet for the versions of FIND-002, because the workflow never reaches the publish script. publish_release.mjs accepts one X.Y.Z tag, creates the release with --verify-tag before npm publish names GitHub Packages, and the workflow parses as a tag-only trigger with contents and packages write, both siblings built first and the release test before the publish step; no script or step tags, commits or pushes. Unsatisfied because that release test step fails for a release whose version is 1.2.3 or 9.8.7 (FIND-002). No GitHub behavior is verified.
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-        findingRefs:
-          - "#finding/WI-0065-30000000_FIND-002"
-      - criterionRef: "#criterion/CRIT-003"
-        status: satisfied
-        summary: WI-0065_REQ_003_AC_001, WI-0065_REQ_003_AC_002, WI-0065_REQ_003_AC_003 and WI-0065_REQ_005_AC_001 are met. The install script refuses a foreign command file, a foreign command link and a foreign or unnamed package directory and changes nothing, and reruns over its own installation. In a scratch copy, removing either refusal, the final llm --version check or --verify-tag makes the matching test fail. A reproduction with a temporary HOME and prefix gives EEXIST when the new name is linked over an old registration, succeeds after the documented uninstall, and an install over a checkout link leaves the checkout files unchanged. The release test installs with an empty HOME and no registry and imports the library from a new project.
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-        findingRefs: []
-      - criterionRef: "#criterion/CRIT-004"
-        status: satisfied
-        summary: WI-0065_REQ_006_AC_001 and WI-0065_REQ_006_AC_002 are met. RELEASE.md, linked from README.md, covers the tag, what must be pushed, the sibling token, the three install routes with their sign-in or token, and the request directory; its configuration keys match src/requests-config.ts and its pre-push statement matches scripts/git_hooks.mjs of the bound bundle. It says that the workflow has never run and that the GitHub behavior is not tried. README.md Library API no longer says the package cannot be installed and keeps the undecided sdlc question.
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-        findingRefs: []
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: WI-0065_REQ_001_AC_001, WI-0065_REQ_001_AC_002, WI-0065_REQ_004_AC_001, WI-0065_REQ_004_AC_002 and WI-0065_REQ_004_AC_003 are met. The build and the manifests are unchanged since round 1, and no file under src/, bin/, schemas/, requests/, samples/ or .sdlc/ changes. TC-PACKAGE-FILE, TC-RELEASE-INSTALL, TC-LIBRARY-CONSUMER and TC-PACKAGE-NAME pass; a build that ignores --version fails TC-PACKAGE-FILE, and the old package path in README.md fails TC-PACKAGE-NAME. README.md "Agent skill installation" states the one-time unregistration and the scoped package path, and SKILL.md gives the same path (no test asserts SKILL.md; read and searched). Run with the package named @mchandschuh/llm in an isolated HOME and prefix, the skill installer refuses a foreign directory at the scoped path, refuses bin/llm for an old registration of another checkout, stops with EEXIST for one of the same checkout, succeeds after the documented uninstall and refuses a release installed at the package path, as README.md says. It leaves a foreign <prefix>/lib/node_modules/llm unchanged, so the harm WI-0056 removed does not return (FIND-006).
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0065-30000000_FIND-001'
+      - '#finding/WI-0065-30000000_FIND-006'
+      - '#finding/WI-0065-30000000_FIND-007'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'WI-0065_REQ_002_AC_001, WI-0065_REQ_002_AC_002 and WI-0065_REQ_002_AC_003 are met. publish_release.mjs and release.yml are unchanged since round 1: one X.Y.Z tag, the release with --verify-tag before the npm publish that names GitHub Packages, a tag-only trigger, contents and packages write, both siblings built first, the release test before the publish step, and no tag, commit or push. By the local remote-tracking refs both siblings track a package-lock.json on origin/master, which their npm ci needs. FIND-002 is resolved: the release test passes 10 of 10 with package.json at 1.0.0, 1.2.3 and 9.8.7, and npm test passes 539 of 539 at 1.0.0. A publish script that drops the tag as version fails TC-PUBLISH. No GitHub behavior is verified.'
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0065-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: WI-0065_REQ_003_AC_001, WI-0065_REQ_003_AC_002, WI-0065_REQ_003_AC_003 and WI-0065_REQ_005_AC_001 are met. install_llm.mjs is unchanged since round 1, whose mutations showed that removing either refusal or the final llm --version check makes the matching test fail; its marked tests pass again.
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0065-30000000_FIND-004'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: WI-0065_REQ_006_AC_001 and WI-0065_REQ_006_AC_002 are met. RELEASE.md is unchanged since round 1, the configuration keys it names are still those of src/requests-config.ts, and it says that the workflow has never run and that the GitHub behavior is not tried. README.md links it, no longer says the package cannot be installed and keeps the undecided sdlc question.
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0065-30000000_FIND-003'
+      - '#finding/WI-0065-30000000_FIND-005'
     findings:
-      - id: WI-0065-30000000_FIND-001
-        severity: required
-        status: open
-        message: High. Conflict with a complete work item. WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 (complete on master since 14c8dbd) name <prefix>/lib/node_modules/llm. WI-0065_REQ_004 renames the package, and scripts/install_agent_skill.mjs builds that path from package.json name, so on the merged tree it checks <prefix>/lib/node_modules/@mchandschuh/llm and no longer refuses a foreign <prefix>/lib/node_modules/llm (read in the master script, not run). WI-0065 declares no amends on WI-0056. git merge-tree of master and 677e9cf reports a content conflict in README.md; SKILL.md merges without a conflict and keeps <prefix>/lib/node_modules/llm, which would be wrong after the rename and which no conflict resolution would show. WI-0056 also removed the sentence about what registration replaces, which WI-0065_REQ_004_AC_003 and the TC-PACKAGE-NAME assertion on that section rely on.
-        requestedChange: Rebase the context branch on master (implementation task step 10). Keep the refusal text of WI-0056 in README.md and SKILL.md with the path <prefix>/lib/node_modules/@mchandschuh/llm, and keep the one-time unregistration of the old name; check its EEXIST statement against the installer of WI-0056, which refuses a registration of another checkout itself. Then, by the precedence rule, send STATE amend-request with --conflicts-with WI-0056_REQ_001_AC_001 and --conflicts-with WI-0056_REQ_002_AC_001 so that the WI-0065 wording states the new package path (and, if the refusal text no longer satisfies WI-0065_REQ_004_AC_003 or TC-PACKAGE-NAME, their new wording). Ask with STATE scope-request for scripts/install_agent_skill.mjs or its test only if one of them has to change.
-        criterionRefs:
-          - "#criterion/CRIT-001"
-        affectedRefs:
-          - WI-0065-20000000#result/implementation
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-      - id: WI-0065-30000000_FIND-002
-        severity: required
-        status: open
-        message: "High. tests/release.test.ts fixes the versions 9.8.7 (VERSION) and 1.2.3 (TC-PUBLISH) and asserts that package.json has another one. The repository pre-push check requires package.json to hold the released version, and release.yml runs this test before publishing, so the release 1.2.3, a plausible version after the major release from 0.3.1, fails its own test and publishes nothing (WI-0065_REQ_002, WI-0065_REQ_002_AC_001 for any X.Y.Z), and npm test fails on that commit. Reproduced: a scratch copy with version 1.2.3 gives 9 passed, 1 failed, TC-PUBLISH, on notStrictEqual 1.2.3 (.claude/.scratch/WI-0065/reviewer-version-1.2.3.log). 9.8.7 makes TC-PACKAGE-FILE fail the same way (read, not run)."
-        requestedChange: Derive both test versions from the version of package.json so that neither can equal it (for example a higher major), which also keeps the second run of TC-INSTALL-RERUN an upgrade.
-        criterionRefs:
-          - "#criterion/CRIT-002"
-        affectedRefs:
-          - WI-0065-20000000#result/implementation
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-      - id: WI-0065-30000000_FIND-003
-        severity: informational
-        status: open
-        message: Lesser. RELEASE.md says package.json must hold the version to release but not how to set it in package.json and package-lock.json together.
-        requestedChange: "Not pursued: npm is the usual tool, and a stale lockfile version does not stop the build or the publish."
-        criterionRefs:
-          - "#criterion/CRIT-004"
-        affectedRefs:
-          - WI-0065-20000000#result/implementation
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-      - id: WI-0065-30000000_FIND-004
-        severity: informational
-        status: open
-        message: Lesser. scripts/install_llm.mjs does not check that Node.js satisfies the engines value (22 or later); npm only warns, and the script then depends on whether llm --version runs.
-        requestedChange: "Not pursued: RELEASE.md states the requirement, and no requirement asks for the check."
-        criterionRefs:
-          - "#criterion/CRIT-003"
-        affectedRefs:
-          - WI-0065-20000000#result/implementation
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
-      - id: WI-0065-30000000_FIND-005
-        severity: informational
-        status: open
-        message: Lesser. The README.md inside the package file links RELEASE.md, which the package file does not hold.
-        requestedChange: "Not pursued: the reader of an installed package gets the document from the repository; no behavior depends on the link."
-        criterionRefs:
-          - "#criterion/CRIT-004"
-        affectedRefs:
-          - WI-0065-20000000#result/implementation
-        evidenceRefs:
-          - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-001
+      severity: required
+      status: resolved
+      message: 'High in round 1. The package rename contradicted requirements of WI-0056, complete on master: README.md conflicted, SKILL.md kept <prefix>/lib/node_modules/llm and WI-0065_REQ_004_AC_003 referred to a sentence WI-0056 had removed.'
+      requestedChange: 'Done: rebased; README.md and SKILL.md name <prefix>/lib/node_modules/@mchandschuh/llm; the amendment with --conflicts-with WI-0056 was approved and applied (commit e856f66). What it cannot record is FIND-006.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-002
+      severity: required
+      status: resolved
+      message: High in round 1. The release test failed for a package.json at 1.2.3 or 9.8.7, so that release could not be published.
+      requestedChange: 'Done: the test derives its versions from the major version of package.json; verified at 1.0.0, 1.2.3 and 9.8.7 in a scratch clone.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: Lesser. RELEASE.md says package.json must hold the version to release but not how to set it in package.json and package-lock.json together.
+      requestedChange: 'Not pursued: npm is the usual tool, and a stale lockfile version does not stop the build or the publish.'
+      criterionRefs:
+      - '#criterion/CRIT-004'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-004
+      severity: informational
+      status: waived
+      message: Lesser. scripts/install_llm.mjs does not check that Node.js satisfies the engines value (22 or later); npm only warns, and the script then depends on whether llm --version runs.
+      requestedChange: 'Not pursued: RELEASE.md states the requirement, and no requirement asks for the check.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-005
+      severity: informational
+      status: waived
+      message: Lesser. The README.md inside the package file links RELEASE.md, which the package file does not hold.
+      requestedChange: 'Not pursued: the reader of an installed package gets the document from the repository; no behavior depends on the link.'
+      criterionRefs:
+      - '#criterion/CRIT-004'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-006
+      severity: advisory
+      status: waived
+      message: 'Lesser. No amends link records that the rename moves the path the skill installer guards. WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 still read as in force and name <prefix>/lib/node_modules/llm, which the installer of the renamed package no longer inspects (beside a foreign directory there it exits 0 and leaves it unchanged). The test of WI-0056 passes with its own fixture package named llm, so no test runs the skill installer under the scoped name. Judged lesser: npm link under the new name neither writes nor changes that path, the same protection holds at the new path, the rename is what the request asks for, and the amendment round 1 prescribed was approved. An amendment cannot add amends.'
+      requestedChange: 'Outside this work item: drafted as WI-0065-reviewer-skill-installer-package-path in requires-approval of the main checkout; it awaits the owner.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
+    - id: WI-0065-30000000_FIND-007
+      severity: informational
+      status: waived
+      message: Lesser. The copy of WI-0065_REQ_004_AC_003 in the intent of the test strategy (REQ-004-AC-003) keeps the wording from before the amendment.
+      requestedChange: 'Not pursued: work-item.json and the passCriteria of TC-PACKAGE-NAME hold the wording in force, and an amendment does not target the copy.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0065-20000000#result/implementation
+      evidenceRefs:
+      - WI-0065-20000000#result/implementation
     evidence:
-      - id: EVID-001
-        kind: diff
-        ref: WI-0065-20000000#result/implementation
-        claim: git diff master...HEAD changes the workflow, .gitignore, README.md, RELEASE.md, SKILL.md, package.json, package-lock.json, three new scripts, one new and four re-pinned test files and two task records. The re-pins change only expected values that the rename or WI-0065_REQ_006 changes.
-        tier: inspection
-        source: repository
-      - id: EVID-002
-        kind: test
-        ref: WI-0065-20000000#result/implementation
-        claim: Every configured gate, a JUnit-reporter suite run (501 passed of 501), git diff --check and work-item validate exit 0 through STATE gate-run at 677e9cf (.claude/.scratch/WI-0065/reviewer-gates.txt, reviewer-gate-1.log to reviewer-gate-7.log, reviewer-tests.junit.xml).
-        tier: integration
-        source: agent
-      - id: EVID-003
-        kind: test
-        ref: WI-0065-20000000#result/implementation
-        claim: Mutations of a scratch copy make the matching test fail for both install refusals, the run check, --verify-tag and publishConfig; removing the tag check of the publish script changes no outcome because the build script rejects the same tags (.claude/.scratch/WI-0065/reviewer-mutations.sh). The version 1.2.3 run is in reviewer-version-1.2.3.log.
-        tier: unit
-        source: agent
-      - id: EVID-004
-        kind: command
-        ref: WI-0065-20000000#result/implementation
-        claim: A registry on 127.0.0.1 that serves the package manifest with bundleDependencies installs @mchandschuh/llm with requests for that package only; without bundleDependencies npm asks the registry for the dependencies and fails with E404 (.claude/.scratch/WI-0065/reviewer-registry/). The rename migration is reproduced by reviewer-migration.sh.
-        tier: integration
-        source: agent
-      - id: EVID-005
-        kind: validation
-        ref: WI-0065-20000000#result/implementation
-        claim: trace has 19 rows and 0 gaps, paths-check has no finding, evidence-check had no finding before this record, and the workflow YAML parses with the trigger, permissions and step order stated.
-        tier: static
-        source: agent
+    - id: EVID-001
+      kind: diff
+      ref: WI-0065-20000000#result/implementation
+      claim: git diff master...HEAD changes the workflow, .gitignore, README.md, RELEASE.md, SKILL.md, package.json, package-lock.json, three new scripts, one new and four re-pinned test files and four records of the work item. git diff 677e9cf HEAD shows that the three scripts, the workflow, RELEASE.md, .gitignore and the manifests are unchanged since round 1; the rework changes tests/release.test.ts, README.md and SKILL.md.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0065-20000000#result/implementation
+      claim: The npm ci check, npm run typecheck, npm run build, npm test, a JUnit-reporter suite run (539 of 539), git diff --check and work-item validate exit 0 through STATE gate-run at a873766 (.claude/.scratch/WI-0065/reviewer-r2-gates.sh, reviewer-r2-gate-1.log to reviewer-r2-gate-4.log, reviewer-r2-tests.junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0065-20000000#result/implementation
+      claim: 'A scratch clone at a873766: the release test at package versions 1.0.0, 1.2.3 and 9.8.7 passes 10 of 10, npm test at 1.0.0 passes 539 of 539, and three mutations (the build ignores --version, the old path in README.md, the publish script drops the tag) each fail the matching test (.claude/.scratch/WI-0065/reviewer-r2-versions.sh, reviewer-r2-mutations-and-master.sh and their logs).'
+      tier: unit
+      source: agent
+    - id: EVID-004
+      kind: command
+      ref: WI-0065-20000000#result/implementation
+      claim: The skill installer with fixture checkouts named @mchandschuh/llm, in an isolated HOME, npm cache and prefix, offline (.claude/.scratch/WI-0065/reviewer-r2-rename.sh).
+      tier: integration
+      source: agent
+    - id: EVID-005
+      kind: test
+      ref: WI-0065-20000000#result/implementation
+      claim: 'A scratch checkout of the git merge-tree result of master dd92721 and a873766, its one conflict (package.json) resolved by hand: npm run typecheck with the test-file check of WI-0067, npm run build and npm test (549 of 549) exit 0, and README.md, SKILL.md, RELEASE.md and samples/ hold no old package path or import (.claude/.scratch/WI-0065/reviewer-r2-merged-typecheck.log, reviewer-r2-merged-build.log, reviewer-r2-merged-test.log). Nothing was merged in the repository.'
+      tier: integration
+      source: agent
+    - id: EVID-006
+      kind: validation
+      ref: WI-0065-20000000#result/implementation
+      claim: trace has 19 rows and 0 gaps, paths-check has no finding, STATE validate and sdlc work-item validate pass, and the line numbers cited by the workflow inspection match release.yml and the two scripts. evidence-check before this record reported only evidence-stale for the round 1 record.
+      tier: static
+      source: agent
     limitations:
-      - "No GitHub behavior is verified: not the workflow, the tag filter, gh, a publish, or an install from GitHub Packages. An install from GitHub Packages works only if its registry metadata carries bundleDependencies, which only the local stand-in shows."
-      - The merge with master was read with git merge-tree and not tested; the suite was not run on a merged tree.
-      - The local nodejs-common and json-schema-authoring hold commits that are not on their origin branches, and the workflow builds from GitHub; the first release needs both pushed, as RELEASE.md says.
-      - All runs were on Linux with Node 24.21.0; Node 22 and macOS were not exercised.
-      - work-item merge-check, plan-currency and proof-check are not registered in the bound sdlc 0.19.0 build; the fail-without-change proof is the recorded red run of the implementer and the mutations above.
+    - 'No GitHub behavior is verified: not the workflow, the tag filter, gh, a publish, or an install from GitHub Packages. An install from GitHub Packages works only if its registry metadata carries bundleDependencies, which only the local stand-in of round 1 showed.'
+    - 'The branch is not rebased: package.json conflicts with WI-0067 (the typecheck script beside the added package script). The merged-tree run used a resolution made by hand in a scratch checkout; the rebased branch must pass the gates itself.'
+    - By the local remote-tracking refs, nodejs-common and json-schema-authoring hold commits that are not on origin/master, and the workflow builds from GitHub; the first release needs both pushed, as RELEASE.md says.
+    - A release holds the compiled files of nodejs-common and schema-validate. Whether the three repositories are public was not checked.
+    - All runs were on Linux with Node 24.21.0; Node 22 and macOS were not exercised.
+    - work-item merge-check, plan-currency and proof-check are not registered in the bound sdlc 0.19.0 build; the fail-without-change proof is the recorded red run of the implementer and the mutations of both rounds.
     nonClaims:
-      - This decision does not merge the branch or claim anything about a hosted remote, a GitHub release or production readiness.
+    - This decision does not merge the branch or claim anything about a hosted remote, a GitHub release or production readiness.
     executionReceipt:
-      executionId: WI-0065-30000000_EXEC-REVIEW-001
+      executionId: WI-0065-30000000_EXEC-REVIEW-002
       status: succeeded
