@@ -1,0 +1,443 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0059
+taskUid: WI-0059-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for counting an agent run once in the run summary
+objective: Define the provider-free cases that prove the token and cost values of a summary that holds an agent run, the records that are counted as before, what runs, failures and latency count, the documentation and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0059/work-item.json
+    - .docs/work-items/WI-0059/work-item-request.md
+    - .docs/work-items/WI-0037/work-item.json
+    - .docs/work-items/WI-0049/work-item.json
+    - .docs/work-items/WI-0055/work-item.json
+    - src/run-summary.ts
+    - tests/runs-summary.test.ts
+    - tests/agent-child-runs.test.ts
+  informational:
+    - .docs/work-items/WI-0035/work-item.json
+    - schemas/run-summary/v2/run-summary.schema.json
+    - schemas/run-record/v5/run-record.schema.json
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0059/steps/WI-0059-10000000-test-strategy.yaml
+  commitSubject: "WI-0059: docs(planning): plan counting an agent run once in the run summary"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0059
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: 5 marked tests in the new file tests/runs-summary-agent-runs.test.ts (the spend of an agent run, the records counted as before, a recorded agent run through llm runs summary, the counts, and an agent record alone) and two recorded cases (documentation inspection and the gates). No test reaches a provider or reads the repository's own .docs data or the user's HOME.
+    inputs:
+      - id: WI-0059-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0059#work-item.json#requirement/WI-0059_REQ_001
+        purpose: "Requirement: agent-run-spend-once."
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_001_AC_001
+        purpose: Trace WI-0059_REQ_001_AC_001.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_001_AC_002
+        purpose: Trace WI-0059_REQ_001_AC_002.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_001_AC_003
+        purpose: Trace WI-0059_REQ_001_AC_003.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0059#work-item.json#requirement/WI-0059_REQ_002
+        purpose: "Requirement: agent-run-counts."
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_002_AC_001
+        purpose: Trace WI-0059_REQ_002_AC_001.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_002_AC_002
+        purpose: Trace WI-0059_REQ_002_AC_002.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0059#work-item.json#requirement/WI-0059_REQ_003
+        purpose: "Requirement: documentation."
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_003_AC_001
+        purpose: Trace WI-0059_REQ_003_AC_001.
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0059#work-item.json#requirement/WI-0059_REQ_004
+        purpose: "Requirement: existing-behavior."
+        required: true
+      - id: WI-0059-10000000_INPUT-REQ-004-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0059#work-item.json#acceptance-criterion/WI-0059_REQ_004_AC_001
+        purpose: Trace WI-0059_REQ_004_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`summarizeRuns` must leave a record whose `aggregatesChildRuns` is true (the record an `llm agent` run appends for itself, whose `usage` and `cost` are the sums of its round records) out of the `tokens` (`sum` and `mean`) and the `cost` (`sums` and `unknownRuns`) of its group, so that the tokens and the cost of an agent run are those of its round records, counted once. Every other record, a record with `parentRunId` that is not an agent round (such as an evaluator run of `llm eval`) included, is counted as before. `llm runs summary` reports these values in both formats. The run-summary/v2 document keeps its shape and identifier."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "For the four records of one agent run of three rounds (three records with `parentRunId` and `toolCallDetails` that report the input tokens 100, 150 and 250, the output tokens 10, 15 and 25, 3 cache-read and 6 cache-write tokens each and the costs 0.25, 0.5 and 0.125 USD, and the agent run's own record with `aggregatesChildRuns` true that reports their sums), `summarizeRuns` returns one group with `tokens` input `{ sum: 500, mean: 500/3 }`, output `{ sum: 50, mean: 50/3 }`, cacheRead `{ sum: 9, mean: 3 }` and cacheWrite `{ sum: 18, mean: 6 }` and `cost` `{ sums: { USD: 0.875 }, unknownRuns: 0 }`. When the third round's cost is unknown, and with it the agent record's, `cost` is `{ sums: { USD: 0.75 }, unknownRuns: 1 }`."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: An evaluated run, an evaluator run whose `parentRunId` names it and a run-record/v5 record without `aggregatesChildRuns` (one with an `operationId`) each add their tokens and their cost to their group as before.
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: After an `llm agent` run of three rounds with the fake claude CLI and a temporary run store, `llm runs summary --by provider` reports, in the json and in the table form, the input tokens, output tokens and cost that the three round replies reported, not twice those values.
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "For an agent run, `runs`, `failures`, `failureRate`, the latency percentiles and `metrics` must count its records as they count any records: the agent run's own record and each of its round records count as one run each, a round with status `tool_calls_pending` counts as a failure, and the percentiles are taken over the durations of the rounds and of the whole run. A group that holds the agent run's own record and none of its round records has that run in `runs` and no tokens and no cost for it."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: "For the four records of the agent run of the first acceptance criterion, of which two rounds have status `tool_calls_pending`, the third and the agent record `success`, the durations 10, 20 and 30 for the rounds and 100 for the agent record, and one signal recorded for the agent run's ID, `summarizeRuns` returns `runs` 4, `failures` 2, `failureRate` 0.5, `latencyMs` `{ p50: 20, p90: 100, p99: 100 }` and that metric with `count` 1 and `runShare` 0.25."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: "`summarizeRuns` of the agent run's own record alone returns a group with `runs` 1, `tokens` `{ sum: 0, mean: null }` for each of the four members and `cost` `{ sums: {}, unknownRuns: 0 }`, also when that record's cost is unknown, and the document validates against run-summary/v2."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "README.md and SKILL.md must describe the result as implemented: that the tokens and the cost of an agent run are counted once, from its round records, the record with `aggregatesChildRuns` being left out of the token sums and means, the cost sums and `cost.unknownRuns`; that the agent run's own record and each round record count in `runs`, `failures` (a `tool_calls_pending` round is a failure) and the latency percentiles; and that a selection (filters or `--limit`) that holds the agent run's own record without its round records counts no tokens and no cost for that run."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: README.md and SKILL.md each state, where they describe `llm runs summary`, every point WI-0059_REQ_003 lists.
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: Apart from WI-0059_REQ_001, runs must be recorded as before, budgets must count what they counted before, `llm runs export` must keep writing every record as stored, and the existing tests must pass unchanged.
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-004
+        required: true
+      - id: REQ-004-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0059/; and no existing test file changes.
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-004-AC-001
+        required: true
+    invariants:
+      - id: WI-0059-10000000_INV-001
+        statement: "No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME: records are passed to the functions directly or written to temporary store roots, and the fake claude CLI replies for the agent run."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001
+          - WI-0059-10000000_INPUT-REQ-002
+          - WI-0059-10000000_INPUT-REQ-003
+          - WI-0059-10000000_INPUT-REQ-004
+        required: true
+    objectives:
+      - id: WI-0059-10000000_OBJ-001
+        statement: "agent-run-spend-once: `summarizeRuns` must leave a record whose `aggregatesChildRuns` is true (the record an `llm agent` run appends for itself, whose `usage` and `cost` are the sums of its round records) out of the `tokens` (`sum` and `mean`) and the `cost` (`sums` and `unknownRuns`) of its group, so that the tokens and the cost of an agent run are those of its round records, counted once. Every other record, a record with `parentRunId` that is not an agent round (such as an evaluator run of `llm eval`) included, is counted as before. `llm runs summary` reports these values in both formats. The run-summary/v2 document keeps its shape and identifier."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-001
+          - WI-0059-10000000_INPUT-REQ-001-AC-001
+          - WI-0059-10000000_INPUT-REQ-001-AC-002
+          - WI-0059-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+      - id: WI-0059-10000000_OBJ-002
+        statement: "agent-run-counts: For an agent run, `runs`, `failures`, `failureRate`, the latency percentiles and `metrics` must count its records as they count any records: the agent run's own record and each of its round records count as one run each, a round with status `tool_calls_pending` counts as a failure, and the percentiles are taken over the durations of the rounds and of the whole run. A group that holds the agent run's own record and none of its round records has that run in `runs` and no tokens and no cost for it."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-002
+          - WI-0059-10000000_INPUT-REQ-002-AC-001
+          - WI-0059-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+      - id: WI-0059-10000000_OBJ-003
+        statement: "documentation: README.md and SKILL.md must describe the result as implemented: that the tokens and the cost of an agent run are counted once, from its round records, the record with `aggregatesChildRuns` being left out of the token sums and means, the cost sums and `cost.unknownRuns`; that the agent run's own record and each round record count in `runs`, `failures` (a `tool_calls_pending` round is a failure) and the latency percentiles; and that a selection (filters or `--limit`) that holds the agent run's own record without its round records counts no tokens and no cost for that run."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-003
+          - WI-0059-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+      - id: WI-0059-10000000_OBJ-004
+        statement: "existing-behavior: Apart from WI-0059_REQ_001, runs must be recorded as before, budgets must count what they counted before, `llm runs export` must keep writing every record as stored, and the existing tests must pass unchanged."
+        inputRefs:
+          - WI-0059-10000000_INPUT-REQ-004
+          - WI-0059-10000000_INPUT-REQ-004-AC-001
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for recording runs, budgets, export, the metric computation or the filters of llm runs, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0059-10000000_TC-AGENT-RUN-SPEND
+        title: summarizeRuns counts the tokens and cost of an agent run once
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0059_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: "`summarizeRuns` imported from src/index.ts (tests/runs-summary-agent-runs.test.ts (new))"
+          steps:
+            - Call summarizeRuns by `provider` with the four records of WI-0059_REQ_001_AC_001, the three round records and the agent run's own record.
+            - Call it again with the third round's cost and the agent record's cost unknown.
+        expectedOutcome: The token and cost values are those of the three rounds.
+        passCriteria: "The case passes only when the first call returns one group whose input, output, cacheRead and cacheWrite totals are { 500, 500/3 }, { 50, 50/3 }, { 9, 3 } and { 18, 6 } as { sum, mean } and whose cost is { sums: { USD: 0.875 }, unknownRuns: 0 }, and the second returns cost { sums: { USD: 0.75 }, unknownRuns: 1 }. Counting every record, counting the agent record instead of the rounds, leaving out only the input and output tokens or only the cost, keeping the marked record in a mean's divisor, or counting its unknown cost fails."
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0059-10000000_TC-OTHER-RECORDS
+        title: summarizeRuns counts evaluator runs and unmarked records as before
+        type: unit
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0059_REQ_001_AC_002, records that must not be left out."
+        procedure:
+          executionMode: executable
+          target: "`summarizeRuns` imported from src/index.ts (tests/runs-summary-agent-runs.test.ts (new))"
+          steps:
+            - Call summarizeRuns by `model` with an evaluated run, an evaluator run whose `parentRunId` names it and a run-record/v5 record with an `operationId` and without `aggregatesChildRuns`, each reporting its own tokens and cost.
+        expectedOutcome: All three records add their tokens and cost.
+        passCriteria: The case passes only when the token sums and means and the cost sums are those of all three records. Leaving out a record because it has `parentRunId`, because it has a child run among the records or because it is a run-record/v5 record fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0059-10000000_TC-CLI-AGENT-RUN
+        title: llm runs summary reports the spend of a recorded agent run once, in json and in the table
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0059_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: "`main` of src/cli.ts called with `agent` and then `runs summary --by provider`, with the fake claude CLI and a temporary jsonl run store (tests/runs-summary-agent-runs.test.ts (new))"
+          steps:
+            - Run `llm agent` for three rounds whose replies report distinct input tokens, output tokens and costs.
+            - Run `runs summary --by provider --format=json` and `runs summary --by provider` over the same store.
+        expectedOutcome: Both forms report the tokens and cost of the three replies once, with four runs.
+        passCriteria: The case passes only when both invocations exit 0 with empty stderr; the json group has `runs` 4, `failures` 2, input and output `sum` equal to the sums of the three replies and `mean` equal to those sums divided by 3, and `cost.sums.USD` equal to the sum of the replies' costs with `unknownRuns` 0; and the table line of the group holds those same values. Reporting twice the replies' tokens or cost in either form fails.
+        evidenceTier: cli-audit
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0059-10000000_TC-AGENT-RUN-COUNTS
+        title: summarizeRuns counts the agent record and each round in runs, failures, latency and metrics
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0059_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: "`summarizeRuns` imported from src/index.ts (tests/runs-summary-agent-runs.test.ts (new))"
+          steps:
+            - Call summarizeRuns by `provider` with the four records and the signal of WI-0059_REQ_002_AC_001.
+        expectedOutcome: The counts, percentiles and metrics cover all four records.
+        passCriteria: "The case passes only when the group has `runs` 4, `failures` 2, `failureRate` 0.5, `latencyMs` { p50: 20, p90: 100, p99: 100 } and the metric with `count` 1 and `runShare` 0.25. Leaving the agent record out of the group, out of the latencies or out of the metrics, or not counting the `tool_calls_pending` rounds as failures, fails."
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0059-10000000_TC-AGGREGATE-ALONE
+        title: an agent record selected without its rounds counts as a run with no tokens and no cost
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0059_REQ_002_AC_002."
+        procedure:
+          executionMode: executable
+          target: "`summarizeRuns` imported from src/index.ts, and schemas/run-summary/v2/run-summary.schema.json compiled with Ajv 2020 (tests/runs-summary-agent-runs.test.ts (new))"
+          steps:
+            - Call summarizeRuns with the agent run's own record alone, once with a reported cost and once with an unknown cost.
+            - Validate both documents against run-summary/v2.
+        expectedOutcome: One run, no tokens, no cost, and a valid document.
+        passCriteria: "The case passes only when each document has one group with `runs` 1, `tokens` { sum: 0, mean: null } for all four members and `cost` { sums: {}, unknownRuns: 0 }, and validates against run-summary/v2. Dropping the group, counting the record's tokens or cost because no round is selected, or counting it in `unknownRuns` fails."
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0059-10000000_TC-DOCUMENTATION
+        title: README.md and SKILL.md describe what a summary counts for an agent run
+        type: inspection
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0059_REQ_003_AC_001."
+        procedure:
+          executionMode: inspection
+          target: README.md and SKILL.md on the context branch after the final edit
+          steps:
+            - Read the `llm runs summary` passages of README.md and SKILL.md and check each point WI-0059_REQ_003 lists.
+        expectedOutcome: Both documents state every point.
+        passCriteria: "Recorded in the implementation result with the sentence of each document for each point: tokens and cost counted once from the rounds, the marked record left out of sums, means and `unknownRuns`; the agent record and each round counted in `runs`, `failures` (a `tool_calls_pending` round included) and the latency percentiles; and no tokens or cost for an agent record selected without its rounds. A missing point or a statement the code does not honor fails the case."
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0059-10000000_TC-SCOPE-AND-GATES
+        title: change only owned paths, change no existing test and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0059_REQ_004_AC_001."
+        procedure:
+          executionMode: operational
+          target: The WI-0059 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file changes and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0059/; the only file under tests/ in it is the added tests/runs-summary-agent-runs.test.ts; and the three gates exit 0 in one run after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RECORDS
+        name: run-records
+        purpose: Run records and a signal built in the test and passed to summarizeRuns directly.
+        setup: Created by the test.
+        teardown: None.
+        sourceRefs:
+          - WI-0059#work-item.json#requirement/WI-0059_REQ_001
+          - WI-0059#work-item.json#requirement/WI-0059_REQ_002
+      - id: FIX-RUN-STORE
+        name: temporary-run-store
+        purpose: A jsonl run store root and a HOME under the system temporary directory, selected through the environment as tests/runs-summary.test.ts does, with the variables restored.
+        setup: Created by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0059#work-item.json#requirement/WI-0059_REQ_001
+      - id: FIX-FAKE-CLAUDE
+        name: fake-claude-cli
+        purpose: tests/fixtures/fake-claude.mjs replying to the rounds of one agent run, as tests/agent-child-runs.test.ts uses it.
+        setup: Configured by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0059#work-item.json#requirement/WI-0059_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+        objectiveRefs:
+          - WI-0059-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0059-10000000_TC-AGENT-RUN-SPEND
+          - WI-0059-10000000_TC-OTHER-RECORDS
+          - WI-0059-10000000_TC-CLI-AGENT-RUN
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+        objectiveRefs:
+          - WI-0059-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0059-10000000_TC-AGENT-RUN-COUNTS
+          - WI-0059-10000000_TC-AGGREGATE-ALONE
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+        objectiveRefs:
+          - WI-0059-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0059-10000000_TC-DOCUMENTATION
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-004
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+        invariantRefs:
+          - WI-0059-10000000_INV-001
+        objectiveRefs:
+          - WI-0059-10000000_OBJ-004
+        testCaseRefs:
+          - WI-0059-10000000_TC-SCOPE-AND-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0059-10000000_TC-AGENT-RUN-SPEND
+      - WI-0059-10000000_TC-OTHER-RECORDS
+      - WI-0059-10000000_TC-CLI-AGENT-RUN
+      - WI-0059-10000000_TC-AGENT-RUN-COUNTS
+      - WI-0059-10000000_TC-AGGREGATE-ALONE
+      - WI-0059-10000000_TC-DOCUMENTATION
+      - WI-0059-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - All evidence is local and provider-free; no live provider run is planned.
