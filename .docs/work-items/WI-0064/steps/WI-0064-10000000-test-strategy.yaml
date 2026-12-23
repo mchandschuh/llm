@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: awaiting-review
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -338,6 +338,25 @@ task:
         evidenceTier: cli-audit
         fixtureRefs: []
         limitations: []
+      - id: WI-0064-10000000_TC-UNSENT-REPORTED-COST
+        title: A cost reported by a run without a provider call leaves the remaining cost and still counts toward maxCostUsd
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: boundary case of WI-0064_REQ_001, which counts a run without a provider call as zero cost whether or not its record reports a cost, under the non-goal max-runs-unchanged, which leaves what refuses a run as it was. Records that llm wrote before this change can hold `attempts` 0 and a reported cost."
+        procedure:
+          executionMode: executable
+          target: complete with a scripted provider, a recording store and a temporary budget (tests/budget-provider-calls.test.ts, new)
+          steps:
+            - Seed a store with a run of 0.25 USD and a run of 0.5 USD whose record has `attempts` 0.
+            - Read `remainingBudget` of the next provider request under `maxCostUsd` 1.
+            - Make a call over a copy of the same two records under `maxCostUsd` 0.75.
+        expectedOutcome: The remaining cost leaves out the 0.5 USD, and the second call is refused.
+        passCriteria: The first request carries `remainingBudget.costUsd` 0.75, and the second call returns `budget_exceeded` without a provider request. Keeping the amount in the remaining cost, or leaving it out of the spend that refuses a run, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+        limitations: []
     fixtures:
       - id: FIX-RECORDING-STORE
         name: recording-run-store
@@ -375,6 +394,7 @@ task:
           - WI-0064-10000000_TC-NO-CALL-REMAINING-COST
           - WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
           - WI-0064-10000000_TC-DOCUMENTATION
+          - WI-0064-10000000_TC-UNSENT-REPORTED-COST
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-002
         requirementRefs:
@@ -410,6 +430,7 @@ task:
       - WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
       - WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
       - WI-0064-10000000_TC-GATES
+      - WI-0064-10000000_TC-UNSENT-REPORTED-COST
     recommendedTestCaseRefs: []
     evidenceLimitations:
       - This strategy defines evidence but does not claim execution or pass status.
