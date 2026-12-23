@@ -68,7 +68,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -115,4 +115,81 @@ task:
       - "Add the check to tests/support/parameter-content-directories.ts (tests/support holds the shared helpers of the test-isolation guards): it runs an action and asserts that the action leaves no new `llm-request-parameter-files-*` directory. For example, it sets TMPDIR to a fresh directory of its own for the duration of the action, which os.tmpdir() and so materializeParameterFiles read at call time, and restores TMPDIR and removes that directory afterwards. The fresh directory's name must not start with `llm-request-parameter-files-`, so that runs of older checkouts are not disturbed."
       - Use that check for both listing comparisons of tests/request-parameter-validation.test.ts and remove its temporaryContentDirectories helper. Keep the titles and the markers of the two tests and everything they assert about the library; add no WI-0060 marker to them.
       - Run the operational case WI-0060-10000000_TC-CONCURRENT-RUN and the gates after the final edit, and record both, with the diff inspection of WI-0060-10000000_TC-QUALITY-GATES, in the implementation result.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'The two materialization checks of tests/request-parameter-validation.test.ts now use assertNoParameterContentDirectoryLeft of the new tests/support/parameter-content-directories.ts, which runs the action under check with a temporary directory of its own and asserts that no llm-request-parameter-files-* directory is left in it. Two marked tests in the new tests/request-parameter-validation-isolation.test.ts exercise that check. Only files under tests/ and this work item records changed.'
+      changes:
+        - id: WI-0060-20000000_CHANGE-001
+          type: test-code
+          summary: 'New tests/support/parameter-content-directories.ts: withTemporaryDirectory creates a directory below os.tmpdir(), points TMPDIR, TMP and TEMP at it (os.tmpdir() reads TMPDIR, then TMP and TEMP, on Linux, and TEMP, then TMP, on Windows), runs a callback, and restores the variables and removes the directory in a finally block; assertNoParameterContentDirectoryLeft runs an action inside it and asserts that the directory holds no llm-request-parameter-files-* entry. The private directory name starts with llm-parameter-content-check-, so checks of older checkouts that list the shared directory do not see it.'
+          objectiveRefs:
+            - WI-0060-20000000_OBJ-001
+          paths:
+            - tests/support/parameter-content-directories.ts
+        - id: WI-0060-20000000_CHANGE-002
+          type: test-code
+          summary: 'tests/request-parameter-validation.test.ts: the helper temporaryContentDirectories and the readdir import are removed; WI-0023-10000000_TC-PIPELINE-ORDER runs its three rejected completeRequest calls inside the check (same failure message, the calls.length assertion follows it) and WI-0025-10000000_TC-STRUCTURED-FAILURE runs its rejected completeRequest call inside the check. Both comparisons now use the shared check and the file no longer lists the temporary directory that the run inherits. Titles, markers and the assertions about the library are unchanged; no WI-0060 marker was added to them.'
+          objectiveRefs:
+            - WI-0060-20000000_OBJ-001
+            - WI-0060-20000000_OBJ-002
+          paths:
+            - tests/request-parameter-validation.test.ts
+        - id: WI-0060-20000000_CHANGE-003
+          type: test-code
+          summary: 'New tests/request-parameter-validation-isolation.test.ts with the marked cases TC-FOREIGN-DIRECTORIES and TC-LEFT-DIRECTORY-DETECTED. Each uses a stand-in temporary directory of its own, so it creates matching directories only below its own directory. Both also assert that the check restored TMPDIR.'
+          objectiveRefs:
+            - WI-0060-20000000_OBJ-001
+            - WI-0060-20000000_OBJ-002
+          paths:
+            - tests/request-parameter-validation-isolation.test.ts
+      testImplementations:
+        - testCaseRef: WI-0060-10000000#test-case/WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+          path: tests/request-parameter-validation-isolation.test.ts
+          selector: WI-0060-10000000_TC-FOREIGN-DIRECTORIES another process's parameter-file directories do not change the result of the check
+          traceMarker: WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+        - testCaseRef: WI-0060-10000000#test-case/WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+          path: tests/request-parameter-validation-isolation.test.ts
+          selector: WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED a parameter-file directory the library leaves behind still fails the check
+          traceMarker: WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0060-20000000_OBJ-001
+        - WI-0060-20000000_OBJ-002
+      tests:
+        - id: WI-0060-20000000_EXEC-RED
+          type: unit
+          testCaseRefs:
+            - WI-0060-10000000#test-case/WI-0060-10000000_TC-FOREIGN-DIRECTORIES
+            - WI-0060-10000000#test-case/WI-0060-10000000_TC-LEFT-DIRECTORY-DETECTED
+          command: 'node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-parameter-validation-isolation.test.ts'
+          status: passed
+          result: 'With the body of the check replaced by the old behaviour (list os.tmpdir() in force at the start, before and after the action): TC-FOREIGN-DIRECTORIES fails (deepStrictEqual of the matching directories), TC-LEFT-DIRECTORY-DETECTED passes, as expected because the old listing also saw a left directory (.claude/.scratch/WI-0060/implementer-tests-old-check-final.txt). TC-LEFT-DIRECTORY-DETECTED fails, with Missing expected rejection, under two mutations of the new check, the comparison removed and a directory listed that the library does not write to, while TC-FOREIGN-DIRECTORIES passes under both (implementer-mutations-final.txt). The file was restored after each, and both cases pass with the check as committed.'
+        - id: WI-0060-20000000_EXEC-CONCURRENT
+          type: operational
+          testCaseRefs:
+            - WI-0060-10000000#test-case/WI-0060-10000000_TC-CONCURRENT-RUN
+          command: 'STATE load-run --command "bash .claude/.scratch/WI-0060/implementer-concurrent.sh" (five runs in a loop); the script starts implementer-churn.mjs and then runs TMPDIR=<worktree>/.claude/.scratch/WI-0060/implementer-tmp node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-parameter-validation.test.ts'
+          status: passed
+          result: 'Five of five runs: exit 0, 10 tests, 10 passed, 0 failed. In each the second process, which creates and removes llm-request-parameter-files-* directories in the run TMPDIR about every 2 ms (2533 to 2636 directories per run), was running before the test run started and still running after it ended (implementer-concurrent-after.txt). The same script once on the unchanged test file, before the change, exited 1 with 8 passed and 2 failed, namely WI-0023-10000000_TC-PIPELINE-ORDER and WI-0025-10000000_TC-STRUCTURED-FAILURE (implementer-concurrent-before.txt). The strategy command names npx tsx; node --import tsx was used instead, because the tsx CLI cannot open its socket under a TMPDIR path this long (strategy review finding SR-1; not re-tried here).'
+        - id: WI-0060-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0060-10000000#test-case/WI-0060-10000000_TC-QUALITY-GATES
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+          status: passed
+          result: 'After the final edit of the code each configured gate ran through STATE gate-run and exited 0; npm test: 493 tests, 493 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo. git diff --check exited 0. Output in .claude/.scratch/WI-0060/implementer-gate-1.txt to implementer-gate-4.txt.'
+        - id: WI-0060-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0060-10000000#test-case/WI-0060-10000000_TC-QUALITY-GATES
+          command: 'git diff master...HEAD --stat; git diff master...HEAD -- tests/request-parameter-validation.test.ts'
+          status: passed
+          result: 'The branch changes only tests/request-parameter-validation.test.ts, tests/request-parameter-validation-isolation.test.ts (new), tests/support/parameter-content-directories.ts (new) and the strategy and implementation task records of this work item. In the existing test file the two tests keep their titles and SDLC-TEST-CASE markers, each still asserts through the shared check that its action leaves no new parameter-file directory, both listing comparisons use that check, the file no longer lists the temporary directory the run inherits, and no assertion about the library was added, removed or changed (the two directory assertions moved into the check, and the comment and the calls.length assertions are kept). src/, bin/, schemas/, samples/, requests/, README.md, SKILL.md and package.json are unchanged.'
+    limitations:
+      - 'The check redirects the process-wide temporary directory variables while the action runs, so it must not run beside other work of the same process that reads them; node:test runs the tests of one file one after another by default.'
+      - 'The check sees only directories that the action creates in the test process (or processes that inherit its environment during the action) and that are still there when the action ends, which matches what the two tests asserted about the temporary directory of the run.'
+      - 'The redirect of TMP and TEMP for Windows was not exercised; all runs were on Linux.'
+      - 'npm run typecheck covers src/ only. The three test files were also checked once with tsc --noEmit --strict (exit 0), which is not a gate.'
+      - 'Passing runs beside a second process are not proof for every interleaving; TC-FOREIGN-DIRECTORIES is the deterministic evidence.'

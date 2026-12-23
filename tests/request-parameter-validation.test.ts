@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -20,6 +20,7 @@ import {
   type ParameterValidationIssue,
 } from '../src/request-parameter-validation.js';
 import type { InlineJsonSchema, LlmProvider, ProviderCompletionRequest } from '../src/types.js';
+import { assertNoParameterContentDirectoryLeft } from './support/parameter-content-directories.js';
 
 const execFileAsync = promisify(execFile);
 const REQUEST = { name: 'check', directory: '/requests/check' } as const;
@@ -72,10 +73,6 @@ async function requestFixture(schema: InlineJsonSchema, prompt = 'Check $${name}
   await writeFile(join(requests, 'check', 'check.prompt.md'), prompt);
   await writeFile(join(requests, 'check', 'check.parameters.schema.json'), JSON.stringify(schema));
   return { root, requests };
-}
-
-async function temporaryContentDirectories(): Promise<readonly string[]> {
-  return (await readdir(tmpdir())).filter((name) => name.startsWith('llm-request-parameter-files-')).sort();
 }
 
 // SDLC-TEST-CASE: WI-0023-10000000_TC-METADATA-CONTRACT
@@ -295,14 +292,14 @@ test('WI-0023-10000000_TC-PIPELINE-ORDER runs validators after schema validation
   }, { required: ['name'] });
   const fixture = await requestFixture(schema);
   const calls: ProviderCompletionRequest[] = [];
-  const before = await temporaryContentDirectories();
   try {
-    // JSON Schema rejects the value first, so the validator's message never appears.
-    await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'x' }, provider: provider(calls) }), /do not satisfy the parameter schema/u);
-    await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'blocked' }, provider: provider(calls) }), /Validation of 'name' failed: name is blocked/u);
-    await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'quiet', content: 'text' }, provider: provider(calls) }), /Validation of 'content' failed: content is not allowed for quiet/u);
+    await assertNoParameterContentDirectoryLeft(async () => {
+      // JSON Schema rejects the value first, so the validator's message never appears.
+      await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'x' }, provider: provider(calls) }), /do not satisfy the parameter schema/u);
+      await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'blocked' }, provider: provider(calls) }), /Validation of 'name' failed: name is blocked/u);
+      await assert.rejects(() => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'quiet', content: 'text' }, provider: provider(calls) }), /Validation of 'content' failed: content is not allowed for quiet/u);
+    }, 'failing validators must not materialize files');
     assert.equal(calls.length, 0);
-    assert.deepEqual(await temporaryContentDirectories(), before, 'failing validators must not materialize files');
 
     await completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'allowed', content: 'text' }, provider: provider(calls) });
     assert.equal(calls.length, 1);
@@ -499,21 +496,19 @@ test('WI-0025-10000000_TC-STRUCTURED-FAILURE raises ParameterValidationFailure w
   });
   const fixture = await requestFixture(schema);
   const calls: ProviderCompletionRequest[] = [];
-  const before = await temporaryContentDirectories();
   try {
-    await assert.rejects(
+    await assertNoParameterContentDirectoryLeft(() => assert.rejects(
       () => completeRequest({ requestName: 'check', requestsDirectory: fixture.requests, parameters: { name: 'Ada', content: 'text' }, provider: provider(calls) }),
       (error: unknown) => {
         assert.ok(error instanceof ExportedParameterValidationFailure);
         assert.deepEqual(error.issues, [{ path: 'name', message: 'bad Ada', remediation: 'Pass --p-name Grace.' }]);
         return true;
       },
-    );
+    ));
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
   assert.equal(calls.length, 0);
-  assert.deepEqual(await temporaryContentDirectories(), before);
 });
 
 // SDLC-TEST-CASE: WI-0025-10000000_TC-CLI-ERROR-OUTPUT
