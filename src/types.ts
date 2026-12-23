@@ -189,8 +189,9 @@ export interface ProviderCompletionRequest extends ProviderCompletionRequestBase
   readonly maxCallCostUsd?: number;
   /**
    * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run, taken when the call was
-   * checked: the smallest of each. `costUsd` is absent when a run counted toward a cost budget has no reported USD
-   * cost, so what is left is not known; the member is absent when no such budget applies.
+   * checked: the smallest of each. A run that made no provider call counts as zero cost. `costUsd` is absent when a
+   * run counted toward a cost budget made a provider call and has no reported USD cost, so what is left is not known;
+   * the member is absent when no such budget applies.
    */
   readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
 }

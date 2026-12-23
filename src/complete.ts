@@ -26,6 +26,11 @@ export class RunContext {
   readonly startedAt = new Date().toISOString();
   /** What the run learns about itself beyond its run fields: the facts its run record needs. */
   readonly trace = newRunTrace();
+  /**
+   * The requests of a `complete` call that were handed to its provider, the `attempts` of its run record: one in flight
+   * when the call is cancelled counts, one that is never handed over does not.
+   */
+  handedRequests = 0;
   private readonly startMark = performance.now();
   private provider: string | null = null;
   private requestModel: string | null = null;
@@ -322,6 +327,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
       const sent = await reporter.attempt(options.signal, () => {
         if (correcting) run.trace.correctionRetries += 1;
+        run.handedRequests += 1;
         return provider.complete(providerRequest);
       });
       if (sent === undefined) return cancelledBeforeRequest();
@@ -493,6 +499,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
       const sent = await reporter.attempt(options.signal, () => {
         if (correcting) run.trace.correctionRetries += 1;
+        run.handedRequests += 1;
         return provider.complete(providerRequest);
       });
       if (sent === undefined) return cancelled('before-provider-request');
@@ -548,7 +555,7 @@ export async function recordRun(response: LlmResponse, run: RunContext, options:
     fields: response,
     status: response.status,
     errors: response.errors,
-    attempts: response.failedAttempts + response.iterations,
+    attempts: run.handedRequests,
     failedAttempts: response.failedAttempts,
     toolRounds: response.toolRounds,
     toolCalls: response.toolCalls,

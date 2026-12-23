@@ -47,8 +47,8 @@ export interface BudgetAllowance {
   readonly maxCallCostUsd?: number;
   /**
    * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run: the smallest of each.
-   * `costUsd` is absent when a run counted toward a cost budget has no reported USD cost; the member is absent
-   * when no such budget applies.
+   * A run that made no provider call counts as zero cost. `costUsd` is absent when a run counted toward a cost
+   * budget made a provider call and has no reported USD cost; the member is absent when no such budget applies.
    */
   readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
 }
@@ -158,7 +158,9 @@ interface Spend {
   runs: number;
   tokens: number;
   cost: number;
-  /** Whether a run counted toward `cost` has no reported USD cost, so what was spent is not known. */
+  /** The part of `cost` that runs without a provider call report: `maxCostUsd` counts it, `remainingBudget` does not. */
+  unsentCost: number;
+  /** Whether a run that made a provider call and is counted toward `cost` has no reported USD cost, so what was spent is not known. */
   costUnknown: boolean;
 }
 
@@ -197,7 +199,7 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
   const nowMs = now.getTime();
   const windows = new Map(budgets.map((budget) => [budget, new Date(Math.max(nowMs - budget.period!.milliseconds, MIN_TIME_MS)).getTime()] as const));
   const from = new Date(Math.min(...windows.values()));
-  const spend = new Map<Budget, Spend>(budgets.map((budget) => [budget, { runs: 0, tokens: 0, cost: 0, costUnknown: false }]));
+  const spend = new Map<Budget, Spend>(budgets.map((budget) => [budget, { runs: 0, tokens: 0, cost: 0, unsentCost: 0, costUnknown: false }]));
   try {
     for await (const entry of store.iterate({ from, to: now })) {
       if (!('record' in entry)) continue;
@@ -213,8 +215,12 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
         // Its tokens and cost are those of its child runs, which are counted on their own.
         if (record.aggregatesChildRuns === true) continue;
         total.tokens += tokensOf(record.usage as Record<string, unknown> | undefined);
-        if (record.cost.source === 'reported' && record.cost.currency === 'USD') total.cost += record.cost.amount;
-        else total.costUnknown = true;
+        // `attempts` 0 is a run that handed nothing to the provider, whatever its status.
+        const unsent = record.attempts === 0;
+        if (record.cost.source === 'reported' && record.cost.currency === 'USD') {
+          total.cost += record.cost.amount;
+          if (unsent) total.unsentCost += record.cost.amount;
+        } else if (!unsent) total.costUnknown = true;
       }
     }
   } catch (error) {
@@ -233,7 +239,7 @@ function remainingOf(budgets: readonly Budget[], spend: ReadonlyMap<Budget, Spen
   const costKnown = costLimited.length > 0 && costLimited.every((budget) => !spend.get(budget)!.costUnknown);
   return {
     ...(tokenLimited.length === 0 ? {} : { tokens: Math.min(...tokenLimited.map((budget) => budget.maxTokens! - spend.get(budget)!.tokens)) }),
-    ...(costKnown ? { costUsd: Number(Math.min(...costLimited.map((budget) => budget.maxCostUsd! - spend.get(budget)!.cost)).toFixed(12)) } : {}),
+    ...(costKnown ? { costUsd: Number(Math.min(...costLimited.map((budget) => budget.maxCostUsd! - (spend.get(budget)!.cost - spend.get(budget)!.unsentCost))).toFixed(12)) } : {}),
   };
 }
 
