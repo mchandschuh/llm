@@ -53,7 +53,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -105,4 +105,118 @@ task:
         ref: .docs/work-items/WI-0064/steps/WI-0064-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip 1e8c3a9 (merge base 1099fa8). Accepted: the three requirements and seven acceptance criteria of WI-0064 are met and no high finding was found. The four configured gates pass through STATE gate-run, and a further full-suite run with the JUnit reporter has 500 tests, 0 failed, 0 skipped, the seven marked tests among them. sdlc work-item trace reports 20 rows, 0 gaps and 0 unresolved references. work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0064_REQ_001_AC_001: spendOf no longer marks the cost unknown for a record with attempts 0, and the four-run history gives costUsd 0.75 to a complete and to a completeRequest; deciding by status cancelled instead fails TC-NO-CALL-REMAINING-COST. WI-0064_REQ_001_AC_002: a record with attempts above 0 and no reported USD cost still sets costUnknown; dropping that fails TC-SENT-COST-STAYS-UNKNOWN. WI-0064_REQ_001_AC_003: README.md and SKILL.md hold the pinned sentence and the new condition in the passage that describes remainingBudget, and the old condition is gone. The amends link on WI-0055_REQ_007 is declared and sdlc work-item amendments shows no competing one. A reported cost of a record with attempts 0 is left out of costUsd and still counts toward maxCostUsd, as REQ_001 words it (\"whether or not its record reports a cost\"). The case added during implementation, TC-UNSENT-REPORTED-COST, pins this: it is in scope, required, covered, fails before the change and under each of the two mutations of that split (FIND-001 states its one consequence)."
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0064-30000000_FIND-001"
+          - "#finding/WI-0064-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0064_REQ_002_AC_001 and WI-0064_REQ_002_AC_002: provider.complete is called at two places in src/complete.ts, each counted inside the send closure of CallReporter.attempt, so an attempt held at attempt-started with an aborted signal is not counted; chat turns, interrupts and agent rounds go through complete. completeRequest is unchanged. Counting outside the closure fails TC-NEVER-HANDED-NOT-COUNTED, and not counting on the tool-capable path fails TC-CANCELLED-IN-FLIGHT-COUNTED. After the change no producer writes attempts 0 for a run that reached provider.complete. The amends link on WI-0048_REQ_005 is declared."
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0064-30000000_FIND-002"
+          - "#finding/WI-0064-30000000_FIND-004"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0064_REQ_003_AC_001: what refuses a run is unchanged (runs, tokens and the total reported cost); leaving runs without a call out of the spend fails TC-MAX-RUNS-UNCHANGED, and no record gets a cost that was not reported. WI-0064_REQ_003_AC_002: the four gates exit 0 at 1e8c3a9; git diff --name-status master...HEAD lists the two task records, README.md, SKILL.md, src/budgets.ts, src/complete.ts, src/types.ts and the added tests/budget-provider-calls.test.ts; no existing test file and nothing under schemas/ changes; paths-check has no finding."
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0064-30000000_FIND-002"
+          - "#finding/WI-0064-30000000_FIND-003"
+    findings:
+      - id: "WI-0064-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. A complete cancelled in flight and recorded before this change holds attempts 0 although its request was handed over. Until it leaves the budget period it now counts as zero cost for remainingBudget: an unknown cost no longer removes costUsd, and a reported amount is left out of costUsd although it still counts toward maxCostUsd, so costUsd and the claude cap can exceed maxCostUsd less the refusing spend. The claude provider rejects an abort without a report, so such a record with a reported amount needs an injected provider or a reported failure that arrives while the signal is aborted (read in the code, not run). The implementation result records this limitation; strategy finding SR-1 raised the reported-cost half as advisory."
+        requestedChange: "Not pursued: it is confined to records written before the change and ends with their budget period, refusal is unchanged, REQ_001 asks for exactly this, and records with an unknown cost cannot be told from a run aborted before its call."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0064-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+      - id: "WI-0064-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. The description of attempts in schemas/run-record/v1 to v5, \"Number of provider calls made: failed attempts plus returned calls.\", is not true for a complete cancelled with its request in flight (attempts 1, failedAttempts 0, no returned call). The non-goal contracts-unchanged forbids writes under schemas/."
+        requestedChange: "Outside this work item: drafted as WI-0064-reviewer-run-record-attempts-description in requires-approval of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0064-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+      - id: "WI-0064-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. Record wording: the implementation intent says six marked tests and no implementation objective lists TC-UNSENT-REPORTED-COST in testCaseRefs, although the result has seven tests; coverage, testImplementations and the marker are complete and the trace has no gap."
+        requestedChange: "Not pursued: it changes no behavior and no trace."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0064-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+      - id: "WI-0064-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. An adapter that rejects before it sends anything (for the claude provider, for example a missing executable or an image attachment) has been handed the request, so the run counts an attempt and, without a reported cost, still removes costUsd. This follows REQ_002 as worded and is what the run counted before."
+        requestedChange: "Not pursued: llm cannot tell from a rejection whether the adapter sent anything, so it would need a new provider contract, and keeping the cost unknown is the cautious side."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0064-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0064-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0064-20000000#result/implementation"
+        claim: "git diff master...HEAD changes README.md, SKILL.md, src/budgets.ts, src/complete.ts, src/types.ts, the added tests/budget-provider-calls.test.ts and the two task records."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0064-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 1e8c3a9; npm test and a second run with the JUnit reporter each report 500 tests without a failure or skip (.claude/.scratch/WI-0064/reviewer-gate-1.txt to reviewer-gate-5.txt and reviewer-junit.xml)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0064-20000000#result/implementation"
+        claim: "Mutations of a scratch copy: the unmutated tests pass 7 of 7 and each of seven mutations of src/complete.ts or src/budgets.ts fails at least one test (.claude/.scratch/WI-0064/reviewer-mutate.sh and reviewer-mutate.txt). The recorded fail-before and budgets-only outputs of the implementer match the implementation result."
+        tier: "unit"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "validation"
+        ref: "WI-0064-20000000#result/implementation"
+        claim: "STATE validate and sdlc work-item validate pass, paths-check and evidence-check have no finding, and the trace has no gap."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence is local and provider-free; what a real provider charges or reports for a cancelled call was not observed."
+      - "The branch is not rebased: master gained WI-0056, WI-0057, WI-0063 and planning and start commits after the merge base. git merge-tree reports no conflict; the gates were not run on a merged or rebased tree."
+      - "work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0064-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
