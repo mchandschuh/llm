@@ -179,7 +179,9 @@ task:
         no member holds a tool call's arguments or result or the content of a file. The `jsonl` run store (WI-0033_REQ_003) must keep run-record/v4 records beside run-record/v1, run-record/v2 and
         run-record/v3 records (WI-0043_REQ_001): `append` validates a record against the version its `schema` names and rejects, without writing anything, a record that names none of these versions or does
         not validate against the one it names; `read` and `iterate` return the valid records of every version and report every line that is not a valid record of the version it names as an invalid line, as
-        WI-0033_REQ_003 states. run-record/v1, run-record/v2 and run-record/v3 do not change."
+        WI-0033_REQ_003 states. run-record/v1, run-record/v2 and run-record/v3 do not change. The export envelope schema run-export/v1 (WI-0044_REQ_001) must reference run-record/v4 beside run-record/v1,
+        run-record/v2 and run-record/v3 as the `run` of an envelope of kind `run`, and name it in its descriptions, so that every record an `llm agent` run leaves in the store validates as `llm runs export`
+        writes it (WI-0044_REQ_002); nothing else of run-export/v1 changes and its identifier stays."
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-001
       required: true
@@ -188,7 +190,9 @@ task:
       statement: Every example of schemas/run-record/v4/run-record.schema.json and a record with two `toolCallDetails` entries validate against run-record/v4 with Ajv 2020 and ajv-formats; run-record/v4
         rejects a `toolCallDetails` entry that has a further member (`arguments`), an `argumentsDigest` that is not 64 lowercase hexadecimal characters, an `outcome` other than `ok` and `error`, or a
         negative `durationMs`, a record that lacks a member run-record/v2 requires, and a record with a member run-record/v4 does not define; and run-record/v1 and run-record/v2 still reject a record that
-        has `toolCallDetails`.
+        has `toolCallDetails`. With run-record/v1, run-record/v2, run-record/v3, run-record/v4 and signal/v1 added to Ajv 2020 with ajv-formats, schemas/run-export/v1/run-export.schema.json compiles, an
+        envelope of kind `run` holding a valid run-record/v4 record with `toolCallDetails` validates against it, and after the three-round agent run of WI-0049_REQ_002_AC_001 every line `llm runs export`
+        writes validates against it, the envelopes of the three run-record/v4 round records included.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-001-AC-001
       required: true
@@ -350,7 +354,9 @@ task:
         src/chat.ts, src/request.ts and requests/ are unchanged; and no assertion of an existing test changes except the re-pinned expected text of `llm runs show` in tests/runs-command.test.ts, when that
         test compares the printed text rather than the parsed record, and the schema that the `recordsOf` helper of tests/named-agents.test.ts validates each stored record against, which becomes the
         run-record version the record names (run-record/v1 or run-record/v4) because the round records of `llm agent` are run-record/v4 documents (WI-0049_REQ_002); that test keeps its marker, its title and
-        every other assertion.
+        every other assertion. The one further change to an existing test is that the list of schema files which the `compiledSchema()` helper of tests/runs-export.test.ts (WI-0044) adds to Ajv gains
+        schemas/run-record/v4/run-record.schema.json, because run-export/v1 references run-record/v4 (WI-0049_REQ_001) and does not compile without it; no other line of that file changes, and its tests keep
+        their markers, titles and assertions.
       inputRefs:
       - WI-0049-10000000_INPUT-REQ-007-AC-002
       required: true
@@ -460,24 +466,33 @@ task:
     status: defined
     testCases:
     - id: WI-0049-10000000_TC-SCHEMA-V2
-      title: run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members
+      title: run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members; run-export/v1 accepts the v4 records, as envelopes and as llm runs export
+        writes them after an agent run
       type: unit
       requirementLevel: required
       purpose: 'Positive and negative case: covers WI-0049_REQ_001_AC_001.'
       procedure:
         executionMode: executable
-        target: schemas/run-record/v4/run-record.schema.json, schemas/run-record/v2/run-record.schema.json and schemas/run-record/v1/run-record.schema.json compiled with Ajv 2020 and ajv-formats
+        target: schemas/run-record/v4/run-record.schema.json, schemas/run-record/v2/run-record.schema.json and schemas/run-record/v1/run-record.schema.json compiled with Ajv 2020 and ajv-formats;
+          schemas/run-export/v1/run-export.schema.json; and `llm runs export` after an agent run with the fake claude CLI
         steps:
         - Validate every example of run-record/v4 and a record with two toolCallDetails entries against run-record/v4.
         - Validate against run-record/v4 a record whose entry has `arguments`, one whose argumentsDigest has 63 or uppercase hexadecimal characters, one whose outcome is `failed`, one whose entry durationMs
           is -1, one without `usage`, and one with a member `output`; validate a record with toolCallDetails against run-record/v1 and against run-record/v2.
-      expectedOutcome: The examples and the two-entry record validate; every other document is rejected.
+        - Add run-record/v1, run-record/v2, run-record/v3, run-record/v4 and signal/v1 to Ajv 2020 with ajv-formats, compile run-export/v1 and validate against it an envelope of kind `run` holding the
+          two-entry record.
+        - Perform the three-round agent run of WI-0049_REQ_002_AC_001 with the fake claude CLI and a temporary run store root, run `llm runs export` and validate every line it writes against run-export/v1.
+      expectedOutcome: The examples and the two-entry record validate; every other document is rejected. run-export/v1 compiles, and the envelope and every exported line of the agent run validate.
       passCriteria: The case passes only when the examples and the two-entry record validate and each of the eight other documents (the six run-record/v4 documents, and the record with toolCallDetails
         against run-record/v1 and against run-record/v2) fails validation. A schema that is open, that leaves the entries open, that accepts any digest string, any outcome or a negative duration, that drops
-        a required member of run-record/v2, or a v1 or v2 schema that was changed to admit toolCallDetails fails.
+        a required member of run-record/v2, or a v1 or v2 schema that was changed to admit toolCallDetails fails. It also passes only when the envelope holding the two-entry record validates against
+        run-export/v1 and `llm runs export` exits 0 with nothing on stderr and writes four lines that each validate against it, holding the agent run's run-record/v1 record and its three run-record/v4 round
+        records. A run-export/v1 that does not reference run-record/v4 fails.
       evidenceTier: unit
       fixtureRefs:
       - FIX-SCHEMAS
+      - FIX-FAKE-CLAUDE
+      - FIX-RUN-STORE
       limitations: []
     - id: WI-0049-10000000_TC-STORE-V2
       title: the jsonl store appends and reads v1, v2, v3 and v4 records and rejects or reports invalid v4 records
@@ -725,8 +740,9 @@ task:
       expectedOutcome: Only owned paths change, the named paths are unchanged, existing assertions are kept apart from the named re-pin, and every command exits 0.
       passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0049/; the second diff is empty; the test diff removes no test or marker and changes no
         assertion of an existing test except the re-pinned expected text of `llm runs show` in tests/runs-command.test.ts and the validator of the `recordsOf` helper of tests/named-agents.test.ts, which
-        validates each stored record against the run-record version it names (run-record/v1 or run-record/v4) and leaves that test its marker, its title and every other assertion; the three gates exit 0 in
-        one run after the final edit, recorded in verification.tests entries of the implementation result.
+        validates each stored record against the run-record version it names (run-record/v1 or run-record/v4) and leaves that test its marker, its title and every other assertion; the one further change to
+        an existing test is that the list of schema files `compiledSchema()` of tests/runs-export.test.ts adds to Ajv gains schemas/run-record/v4/run-record.schema.json, with no other line of that file
+        changed; the three gates exit 0 in one run after the final edit, recorded in verification.tests entries of the implementation result.
       evidenceTier: cli-audit
       fixtureRefs:
       - FIX-QUALITY-GATES
