@@ -51,7 +51,7 @@ const testCaseEvidence: Record<string, readonly [string, RegExp][]> = {
   'TC-SHELL-HANDOFF': [['tests/cli.test.ts', /export-only handoff|ambient handoff/u], ['README.md', /eval.*print-chat-id/u]],
   'TC-COMPATIBILITY': [['tests/cli.test.ts', /help\/version|request-file and config modes/u], ['tests/llm.test.ts', /CLI --debug preserves stdout response/u]],
   'TC-SECURITY-SCOPE': [['tests/cli-session-store.test.ts', /credential-bearing persisted state|without credentials/u], ['src/chat-session-store.ts', /MAX_SESSION_BYTES|requestWithoutSecrets/u]],
-  'TC-PACKAGE-GATES': [['package.json', /"typecheck"\s*:\s*"tsc --noEmit"/u], ['tests/wi-0010-coverage.test.ts', /WI-0010 coverage audit/u]],
+  'TC-PACKAGE-GATES': [['package.json', /"typecheck"\s*:\s*"tsc --noEmit && tsc -p tsconfig\.tests\.json"/u], ['tests/wi-0010-coverage.test.ts', /WI-0010 coverage audit/u]],
 };
 
 test('WI-0010 coverage audit accounts for every requirement, criterion, invariant, objective, test case, and non-goal', () => {

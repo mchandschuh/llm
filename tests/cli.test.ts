@@ -56,8 +56,8 @@ interface OutputWriters {
 async function capture<T>(operation: (writers: OutputWriters) => Promise<T>): Promise<CapturedOutput<T>> {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const write = (text: string): void => stdout.push(text);
-  const writeError = (text: string): void => stderr.push(text);
+  const write = (text: string): number => stdout.push(text);
+  const writeError = (text: string): number => stderr.push(text);
   return { result: await operation({ write, writeError, writeHandoff: write }), stdout: stdout.join(''), stderr: stderr.join('') };
 }
 

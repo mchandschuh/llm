@@ -355,7 +355,7 @@ test('WI-0022-10000000_TC-PACKAGE-GATES declares the package gate and exports co
     scripts: Record<string, string>;
     exports: { '.': { types: string; import: string } };
   };
-  assert.equal(manifest.scripts.typecheck, 'tsc --noEmit');
+  assert.equal(manifest.scripts.typecheck, 'tsc --noEmit && tsc -p tsconfig.tests.json');
   assert.equal(manifest.scripts.build, 'tsc');
   assert.match(manifest.scripts.test ?? '', /tests\/\*\.test\.ts/u);
   assert.equal(manifest.exports['.'].types, './dist/index.d.ts');

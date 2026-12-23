@@ -79,7 +79,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -158,4 +158,137 @@ task:
       - "The strategy was planned against 51 errors in 10 test files. Run the check at the start and again after each rebase onto master: work items that land meanwhile can add unchecked test files. When it reports errors in files outside ownedPaths, request all of them in one `STATE scope-request`; do not flag the work item for that case."
       - "Re-pin the value of the typecheck script in tests/request-integration.test.ts (the test marked WI-0022-10000000_TC-PACKAGE-GATES) and in the anchor pattern of tests/wi-0010-coverage.test.ts. Change only the expected value: no new marker, no new title."
       - Run the gates after the final edit and record them, with the diff inspection of WI-0067-10000000_TC-GATES-AND-SCOPE, in the implementation result.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: >-
+        `npm run typecheck` is now `tsc --noEmit && tsc -p tsconfig.tests.json`. The new tsconfig.tests.json extends
+        tsconfig.json, sets rootDir to the repository root and noEmit, and includes src/**/*.ts and tests/**/*.ts. The 51
+        errors it reported in 10 test files are fixed by types only, the two tests that pin the script are re-pinned, and
+        three marked tests are in the new tests/typecheck-gate.test.ts. No file under src/ changed.
+      changes:
+        - id: WI-0067-20000000_CHANGE-001
+          type: configuration
+          summary: >-
+            New tsconfig.tests.json, and the typecheck script of package.json runs it after the unchanged check of the
+            sources. tsconfig.json and the build script are unchanged.
+          objectiveRefs:
+            - WI-0067-20000000_OBJ-001
+            - WI-0067-20000000_OBJ-002
+          paths:
+            - package.json
+            - tsconfig.tests.json
+        - id: WI-0067-20000000_CHANGE-002
+          type: test-code
+          summary: >-
+            Type-only fixes of the 51 reported errors: return and parameter types (chat, cli, llm, quality-signals),
+            annotations where inference was circular (consumer-sample, response-fixtures), casts, non-null assertions, a
+            literal type (llm), a named type and an explicit type argument of assert.equal (workspace-run-command). No
+            suppression comment, excluded file or relaxed compiler option. Each of the ten files compiles to the same
+            JavaScript as before.
+          objectiveRefs:
+            - WI-0067-20000000_OBJ-002
+            - WI-0067-20000000_OBJ-003
+          paths:
+            - tests/agent-session.test.ts
+            - tests/chat-session-samples.test.ts
+            - tests/chat.test.ts
+            - tests/cli.test.ts
+            - tests/consumer-sample.test.ts
+            - tests/evaluation-sets.test.ts
+            - tests/llm.test.ts
+            - tests/quality-signals.test.ts
+            - tests/response-fixtures.test.ts
+            - tests/workspace-run-command.test.ts
+        - id: WI-0067-20000000_CHANGE-003
+          type: test-code
+          summary: >-
+            Re-pins of the expected typecheck script in tests/request-integration.test.ts and in the anchor pattern of
+            tests/wi-0010-coverage.test.ts. Only the expected value changed; no new marker or title.
+          objectiveRefs:
+            - WI-0067-20000000_OBJ-003
+          paths:
+            - tests/request-integration.test.ts
+            - tests/wi-0010-coverage.test.ts
+        - id: WI-0067-20000000_CHANGE-004
+          type: test-code
+          summary: >-
+            New tests/typecheck-gate.test.ts. Each case copies package.json, the tsconfig files, src/ and tests/ into a
+            temporary directory, links node_modules, and runs `npm run typecheck` there with a temporary HOME beside the
+            copy, no inherited npm_config_* variable and npm_config_update_notifier=false.
+          objectiveRefs:
+            - WI-0067-20000000_OBJ-001
+            - WI-0067-20000000_OBJ-002
+          paths:
+            - tests/typecheck-gate.test.ts
+      testImplementations:
+        - testCaseRef: WI-0067-10000000#test-case/WI-0067-10000000_TC-CLEAN-PASSES
+          path: tests/typecheck-gate.test.ts
+          selector: WI-0067-10000000_TC-CLEAN-PASSES the typecheck script passes on the sources and tests and writes nothing
+          traceMarker: WI-0067-10000000_TC-CLEAN-PASSES
+        - testCaseRef: WI-0067-10000000#test-case/WI-0067-10000000_TC-TEST-FILE-ERRORS
+          path: tests/typecheck-gate.test.ts
+          selector: WI-0067-10000000_TC-TEST-FILE-ERRORS a type error in any test file fails the typecheck script
+          traceMarker: WI-0067-10000000_TC-TEST-FILE-ERRORS
+        - testCaseRef: WI-0067-10000000#test-case/WI-0067-10000000_TC-SOURCE-ERROR
+          path: tests/typecheck-gate.test.ts
+          selector: WI-0067-10000000_TC-SOURCE-ERROR a type error in a source file still fails the typecheck script
+          traceMarker: WI-0067-10000000_TC-SOURCE-ERROR
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0067-20000000_OBJ-001
+        - WI-0067-20000000_OBJ-002
+        - WI-0067-20000000_OBJ-003
+      tests:
+        - id: WI-0067-20000000_EXEC-RED
+          type: integration
+          testCaseRefs:
+            - WI-0067-10000000#test-case/WI-0067-10000000_TC-CLEAN-PASSES
+            - WI-0067-10000000#test-case/WI-0067-10000000_TC-TEST-FILE-ERRORS
+            - WI-0067-10000000#test-case/WI-0067-10000000_TC-SOURCE-ERROR
+          command: npx --offline tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/typecheck-gate.test.ts
+          status: passed
+          result: >-
+            Fail-without-change proof. With the new tests and the typecheck script as before (`tsc --noEmit`, no
+            tsconfig.tests.json): TC-TEST-FILE-ERRORS fails; TC-CLEAN-PASSES and TC-SOURCE-ERROR pass, as expected,
+            because the old script already passed on the sources, wrote nothing and failed on a source error
+            (implementer-proof-before.log). With the new configuration and the test files not yet fixed:
+            TC-CLEAN-PASSES fails on the 51 errors, the other two pass (implementer-proof-config-only.log).
+            TC-TEST-FILE-ERRORS also fails when tsconfig.tests.json includes only tests/*.test.ts beside src, and when it
+            sets strict to false; both mutations were reverted.
+        - id: WI-0067-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0067-10000000#test-case/WI-0067-10000000_TC-GATES-AND-SCOPE
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check"
+          status: passed
+          result: >-
+            After the final edit of the code each configured gate ran through STATE gate-run and exited 0; npm test: 508
+            tests, 508 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo. git diff --check exited 0. Output in
+            .claude/.scratch/WI-0067/implementer-gate-1.log to implementer-gate-4.log. The measurement before the change
+            was 51 errors in 10 files, all inside ownedPaths, so no scope request was needed.
+        - id: WI-0067-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0067-10000000#test-case/WI-0067-10000000_TC-GATES-AND-SCOPE
+          command: git diff master...HEAD
+          status: passed
+          result: >-
+            No file under src/, tsconfig.json or package-lock.json changed, and the only change to package.json is the
+            typecheck script. In the existing test files no test was added, removed, skipped, retitled or unmarked. A
+            comparison of the JavaScript that TypeScript transpileModule and esbuild emit for each of the twelve changed
+            existing test files, before and after (implementer-transpile-compare.cjs), finds the ten fixed files
+            identical and, in the two other files, only the pinned typecheck value changed. No ts-ignore, ts-nocheck or
+            ts-expect-error comment is under tests/.
+    limitations:
+      - >-
+        tsconfig.json sets skipLibCheck, which tsconfig.tests.json inherits, so a type error in a .d.ts file under tests/
+        is not reported. The include patterns of tsc also leave out hidden directories and directories named
+        node_modules. Checked with a temporary project; no tracked file under tests/ is of these kinds.
+      - >-
+        The casts in the test files (for example provider requests without task and messages, and a provider that returns
+        a string) keep what the tests passed at run time; they are not checked against the library types.
+      - >-
+        The three new tests run tsc through npm on a copy of the repository, a few seconds each, and need npm on PATH and
+        an installed node_modules.

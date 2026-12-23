@@ -5,6 +5,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 
+interface SummaryGroup {
+  readonly key: string | null;
+  readonly runs: number;
+  readonly metrics: Record<string, unknown>;
+}
+
 interface SampleResult {
   readonly sample?: string;
   readonly ok?: boolean;
@@ -15,7 +21,7 @@ interface SampleResult {
     readonly summary?: {
       readonly schema?: string;
       readonly by?: string;
-      readonly groups?: readonly { readonly key: string | null; readonly runs: number; readonly metrics: Record<string, unknown> }[];
+      readonly groups?: readonly SummaryGroup[];
     };
   };
 }
@@ -76,7 +82,7 @@ test('WI-0053-10000000_TC-SAMPLE-FLOW the consumer sample reads a per-variant su
     assert.equal(summary?.groups?.length, 2);
     assert.deepEqual(summary!.groups!.map((group) => group.key).sort(), runs!.map((run) => run.variantDigest).sort());
     for (const run of runs!) {
-      const group = summary!.groups!.find((candidate) => candidate.key === run.variantDigest);
+      const group: SummaryGroup | undefined = summary!.groups!.find((candidate) => candidate.key === run.variantDigest);
       assert.ok(group, `no summary group for the variant ${run.variantDigest}`);
       assert.equal(group.runs, 1);
       assert.deepEqual(group.metrics['consumer.accepted'], { count: 1, mean: run.value, min: run.value, max: run.value, runShare: 1 });

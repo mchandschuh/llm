@@ -6,6 +6,7 @@ import type {
 } from '../src/debug.js';
 import type {
   LlmProvider,
+  LlmRequest,
   ProviderCompletionRequest,
   ProviderCompletionResponse,
   ToolCall,
@@ -16,7 +17,7 @@ const schema = 'https://schemas.handschuh.dev/llm/request/v1' as const;
 const taskSchema = { type: 'object', required: ['operation'], additionalProperties: false, properties: { operation: { type: 'string' } } };
 const toolDefinition = { name: 'read_record', description: 'Read a record.', inputSchema: JSON.stringify({ type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string' } } }) };
 
-function request(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function request(overrides: Record<string, unknown> = {}): LlmRequest {
   return {
     schema,
     task: { operation: 'inspect' },
@@ -24,7 +25,7 @@ function request(overrides: Record<string, unknown> = {}): Record<string, unknow
     systemPrompt: 'Use the declared tool when needed.',
     toolOptions: { tools: [toolDefinition], autoInvoke: true, maxRounds: 3, maxCalls: 8 },
     ...overrides,
-  };
+  } as LlmRequest;
 }
 
 class SequenceProvider implements LlmProvider {
@@ -221,7 +222,7 @@ test('interrupt branches use a stable snapshot and do not nest tools', async () 
   const toolStarted = new Promise<void>((resolve) => { started = resolve; });
   const toolRelease = new Promise<void>((resolve) => { release = resolve; });
   const mainProvider = new SequenceProvider([toolResponse('slow'), finalResponse('main complete')]);
-  const provider: LlmProvider = {
+  const provider: LlmProvider & { readonly calls: ProviderCompletionRequest[] } = {
     calls: mainProvider.calls,
     async complete(requestValue) {
       if (!requestValue.toolOptions) return finalResponse('interrupt response');
