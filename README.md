@@ -1575,10 +1575,11 @@ with status `budget_exceeded` and `errorCodes` `["BUDGET_EXCEEDED"]`.
 Every provider request of a call to which budgets with `maxTokens` or
 `maxCostUsd` apply carries `remainingBudget`, so that a provider can stop early:
 `tokens` is the smallest `maxTokens` less token spend, and `costUsd` the smallest
-`maxCostUsd` less cost spend. `costUsd` is absent when a run counted toward one
-of those cost budgets has no reported USD cost, because what was spent is then
-not known. Both are taken when the call is checked, so the attempts of one call
-see the same values.
+`maxCostUsd` less cost spend. A run that made no provider call counts as zero
+cost. `costUsd` is absent when a run counted toward one of those cost budgets
+made a provider call and has no reported USD cost, because what was spent is
+then not known. Both are taken when the call is checked, so the attempts of one
+call see the same values.
 
 `maxCallCostUsd` caps each provider call of the runs the budget applies to,
 where the provider has a mechanism for it. The claude provider passes the

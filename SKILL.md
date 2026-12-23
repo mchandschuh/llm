@@ -759,8 +759,9 @@ read while a limit applies, stops the call before the provider
 (`configuration_error`, `CONFIGURATION_INVALID` or `SOURCE_RESOLUTION_FAILED`).
 A record with `aggregatesChildRuns` counts as a run and adds no tokens and no cost.
 Each provider request of a call under a `maxTokens` or `maxCostUsd` budget carries
-`remainingBudget` (`tokens`, `costUsd`: the smallest of each left; `costUsd` absent when
-a counted run has no reported USD cost). The claude CLI gets the smaller of the
+`remainingBudget` (`tokens`, `costUsd`: the smallest of each left). A run that made no
+provider call counts as zero cost. `costUsd` is absent when a counted run
+made a provider call and has no reported USD cost. The claude CLI gets the smaller of the
 smallest `maxCallCostUsd` and `remainingBudget.costUsd`, of those present, as
 `--max-budget-usd`; no other provider uses either. A budget with only
 `maxCallCostUsd` never refuses a run. Nothing locks the store, so two concurrent

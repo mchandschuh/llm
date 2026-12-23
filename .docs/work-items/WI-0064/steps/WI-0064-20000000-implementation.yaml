@@ -75,7 +75,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -183,4 +183,144 @@ task:
       - In src/budgets.ts do not treat the cost of a record with `attempts` 0 as unknown. Decide by `attempts`, not by the status. Update the comments there and at `remainingBudget` in src/types.ts.
       - In README.md and SKILL.md, where `remainingBudget` is described, state the rule of WI-0064_REQ_001_AC_003 and replace the old condition on `costUsd`.
       - Record fail-before evidence for WI-0064-10000000_TC-NO-CALL-REMAINING-COST and WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED against master. Run the gates after the final edit and record verification.tests entries for WI-0064-10000000_TC-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: The run record of complete counts every request handed to the provider, one in flight at a cancellation included, and a run whose record has attempts 0
+        counts as zero cost for remainingBudget. README.md and SKILL.md state the rule.
+      changes:
+        - id: WI-0064-20000000_CHANGE-001
+          type: production-code
+          objectiveRefs:
+            - WI-0064-20000000_OBJ-002
+          summary: RunContext.handedRequests, incremented on both paths of complete immediately before provider.complete is called, is the attempts of the run record
+            instead of failedAttempts + iterations. failedAttempts, the response and completeRequest are unchanged.
+          paths:
+            - src/complete.ts
+        - id: WI-0064-20000000_CHANGE-002
+          type: production-code
+          objectiveRefs:
+            - WI-0064-20000000_OBJ-001
+          summary: A counted run with attempts 0 no longer makes the cost spend unknown, and a cost its record reports is left out of remainingBudget.costUsd while it
+            still counts toward maxCostUsd. The comments of remainingBudget say so.
+          paths:
+            - src/budgets.ts
+            - src/types.ts
+        - id: WI-0064-20000000_CHANGE-003
+          type: documentation
+          objectiveRefs:
+            - WI-0064-20000000_OBJ-001
+          summary: Where remainingBudget is described, both documents state that a run that made no provider call counts as zero cost and that costUsd is absent when a
+            counted run made a provider call and has no reported USD cost.
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0064-20000000_CHANGE-004
+          type: test-code
+          objectiveRefs:
+            - WI-0064-20000000_OBJ-001
+            - WI-0064-20000000_OBJ-002
+            - WI-0064-20000000_OBJ-003
+          summary: Seven marked tests in the new file, six planned and one added during implementation (TC-UNSENT-REPORTED-COST). No existing test file changes.
+          paths:
+            - tests/budget-provider-calls.test.ts
+      testImplementations:
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-NO-CALL-REMAINING-COST a run that made no provider call leaves the remaining cost as it was
+          traceMarker: WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN a provider call without a reported cost keeps the remaining cost unknown
+          traceMarker: WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-DOCUMENTATION
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-DOCUMENTATION README.md and SKILL.md state the remaining-cost rule
+          traceMarker: WI-0064-10000000_TC-DOCUMENTATION
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-UNSENT-REPORTED-COST
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-UNSENT-REPORTED-COST a cost that a record with attempts 0 reports leaves the remaining cost as it was and still counts toward
+            maxCostUsd
+          traceMarker: WI-0064-10000000_TC-UNSENT-REPORTED-COST
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED a request in flight at the cancellation counts in attempts
+          traceMarker: WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED a request never handed to the provider does not count in attempts
+          traceMarker: WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+        - testCaseRef: WI-0064-10000000#test-case/WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+          path: tests/budget-provider-calls.test.ts
+          selector: WI-0064-10000000_TC-MAX-RUNS-UNCHANGED runs without a provider call still count toward maxRuns and keep an unknown cost
+          traceMarker: WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0064-20000000_OBJ-001
+        - WI-0064-20000000_OBJ-002
+        - WI-0064-20000000_OBJ-003
+      tests:
+        - id: WI-0064-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-DOCUMENTATION
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-UNSENT-REPORTED-COST
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test
+            tests/budget-provider-calls.test.ts, through STATE gate-run, before any change to the source or the documents
+          status: passed
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0064/implementer-fail-before.txt: 7 tests, 4 failed, 3 passed. Failed: NO-CALL-REMAINING-COST
+            (remainingBudget {} instead of costUsd 0.75), DOCUMENTATION (the rule is not stated), UNSENT-REPORTED-COST (costUsd 0.25 instead of 0.75) and
+            CANCELLED-IN-FLIGHT-COUNTED (attempts 0, 1, 0, 1 instead of 1, 2, 1, 1). Passed either way: MAX-RUNS-UNCHANGED and NEVER-HANDED-NOT-COUNTED pin
+            behavior that is to stay, and SENT-COST-STAYS-UNKNOWN passes because every record with an unknown cost made the remaining cost unknown before."
+        - id: WI-0064-20000000_EXEC-GREEN
+          type: integration
+          testCaseRefs:
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-NO-CALL-REMAINING-COST
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-DOCUMENTATION
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-UNSENT-REPORTED-COST
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-NEVER-HANDED-NOT-COUNTED
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-MAX-RUNS-UNCHANGED
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test
+            tests/budget-provider-calls.test.ts, through STATE gate-run, after the change
+          status: passed
+          result: 7 tests, 7 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0064/implementer-pass-after.txt). The same tests are among the 500 of the npm test gate.
+        - id: WI-0064-20000000_EXEC-BUDGETS-ONLY
+          type: cli-audit
+          testCaseRefs:
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test
+            tests/budget-provider-calls.test.ts, through STATE gate-run, with src/complete.ts as committed before the change and every other change in place
+          status: passed
+          result: "Output in .claude/.scratch/WI-0064/implementer-budgets-only.txt: 5 passed, 2 failed. SENT-COST-STAYS-UNKNOWN fails (a call cancelled in flight records
+            attempts 0, so costUsd 0.75 is carried instead of none) and CANCELLED-IN-FLIGHT-COUNTED fails, so the budget rule depends on the corrected count.
+            src/complete.ts was restored afterwards and the gates ran on the restored file."
+        - id: WI-0064-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0064-10000000#test-case/WI-0064-10000000_TC-GATES
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD"
+          status: passed
+          result: "After the final source, test and document edit all four gate commands exit 0; npm test ran 500 tests, 500 passed, 0 failed, 0 skipped
+            (.claude/.scratch/WI-0064/implementer-gate-1.txt to implementer-gate-4.txt). The changed paths are this record and the test strategy, README.md,
+            SKILL.md, src/budgets.ts, src/complete.ts, src/types.ts and the added tests/budget-provider-calls.test.ts: the only file under tests/ is the added one
+            and nothing under schemas/ changes."
+    limitations:
+      - "A complete call cancelled in flight and recorded before this change holds attempts 0 although a request was handed to the provider. For the rest of its
+        budget period it now counts as zero cost for remainingBudget: with an unknown cost it no longer makes costUsd absent, and with a reported cost the amount
+        is left out of costUsd, so costUsd and the claude cap can be higher than maxCostUsd less the spend that refuses a run. WI-0064_REQ_001 defines a run
+        without a provider call by attempts 0, whether or not its record reports a cost."
+      - Strategy review finding SR-1 asked for a reported cost of a record with attempts 0 to stay in the spend; WI-0064_REQ_001 was not changed, so it is
+        followed as worded for remainingBudget, and maxCostUsd still refuses on the full spend.
+      - call-ended counts the attempt-started events, so it states one attempt where the record holds 0 when the signal aborts while the observer holds
+        attempt-started. Call events are a non-goal (WI-0063).
+      - The cases use scripted providers; they do not show what a real provider charges for a cancelled call, or whether an adapter that rejects had already
+        reached its service.
