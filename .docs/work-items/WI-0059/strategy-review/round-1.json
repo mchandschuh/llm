@@ -1,0 +1,41 @@
+{
+  "workItemId": "WI-0059",
+  "round": 1,
+  "commit": "4ad271825c54290ec1793ec4bdbe8bb3be1b2e4b",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0059_REQ_002_AC_002",
+      "problem": "The plan always leaves the marked record out, so a selection that holds only agent records reports no tokens and no cost. This is not only a hand-picked case: a run that stops at max_rounds has status tool_rounds_exhausted while every one of its rounds has tool_calls_pending (src/agent.ts, the loop and agentStatus), so `llm runs summary --status tool_rounds_exhausted` reports zero spend for those runs, where today it reports their spend once. The planning commit rejects 'leaving it out only when rounds are selected' because a partly selected run would be counted twice. That holds if all rounds must be selected, but not for the rule 'leave the marked record out only when at least one record with parentRunId equal to its runId is among the records': a probe of that rule (.claude/.scratch/WI-0059/strategy-reviewer-probe.mts) prints, for '--status success' (the agent record and the third round), input=250 usd=0.125 under both rules, and for 'agent record only' input=0 usd=0 under the plan's rule and input=500 usd=0.875 under this one. The plan's rule is documented and matches the budgets, and the request does not define a partial selection, so this is advisory.",
+      "fix": "Either keep the plan's rule and give budget parity as the reason, having REQ_003 and the documents name `--status tool_rounds_exhausted` as a selection that then reports no tokens and no cost; or leave the marked record out only when one of its child runs is among the records passed to summarizeRuns, and change REQ_001, REQ_002, REQ_002_AC_002, TC-AGGREGATE-ALONE, TC-DOCUMENTATION and the implementation step so that an agent record alone reports its own tokens and cost."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "summary-shape-unchanged",
+      "problem": "Forbidding every write under schemas/run-summary/ leaves the published run-summary/v2 descriptions wrong for a group with a marked record: cost.unknownRuns says it is 'The number of runs whose cost source is `unknown`; their cost is in no sum', and tokenTotal says the member is 'added over the runs that report it', while an agent record with an unknown cost or with usage is left out of both. package.json ships schemas/. The planning commit states this and relies on the request naming only README.md and SKILL.md.",
+      "fix": "Optionally narrow the non-goal to the shape of the schema, add schemas/run-summary/v2/run-summary.schema.json to the implementation task's ownedPaths, and change only the description strings of cost.sums, cost.unknownRuns and the token totals to name the exception."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": ["SR-2"],
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "No gate or test suite was run; the planning commit changes only .docs/work-items/WI-0059/.",
+    "The planning commit's reproduction on master (runs 4, input sum 1000, cost USD 1.75) was not rerun; the double count follows from summarizeGroup in src/run-summary.ts, which adds every record."
+  ]
+}
