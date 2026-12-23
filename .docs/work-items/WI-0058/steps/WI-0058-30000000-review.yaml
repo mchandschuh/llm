@@ -50,7 +50,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -96,4 +96,90 @@ task:
         ref: .docs/work-items/WI-0058/steps/WI-0058-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: "Round 1 review of branch tip e0a9e60 (merge base 1450bf6). Accepted: both requirements and all three acceptance criteria of WI-0058 are met and no high finding was found. The four configured gates pass through STATE gate-run; a further full-suite run with the JUnit reporter has 492 tests with no failure or skip. sdlc work-item trace reports 5 rows, 0 gaps and 0 unresolved references. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation."
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: "WI-0058_REQ_001_AC_001: the marked test TC-LARGE-METRIC passes and asserts the count, mean, min, max and runShare of both metrics; the expected values were checked by hand against the fixture. In a scratch copy the unchanged code passes, and putting the spread back for min or for max, starting either reduction at 0, taking min from the first half or max from the second half each makes the test fail. WI-0058_REQ_001_AC_002 (inspection, TC-NO-SPREAD): metricsOf computes min and max with reduce, and each Math.min and Math.max call receives two numbers; src/run-summary.ts has no apply, and its spreads are into array literals, not into call arguments. A reduction without an initial value is safe because a metric entry exists only with at least one value. The wording of WI-0058_REQ_001 and of this criterion (passing the values as function arguments) is read as WI-0058_REQ_001_AC_002 and the request word it: no spread into a call and no apply (FIND-002)."
+        evidenceRefs:
+          - "WI-0058-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0058-30000000_FIND-001"
+          - "#finding/WI-0058-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: "WI-0058_REQ_002_AC_001 (operational, TC-SCOPE-AND-GATES): the npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run; git diff master...HEAD changes src/run-summary.ts, the added tests/runs-summary-large-metrics.test.ts and two task records under .docs/work-items/WI-0058/. No existing test file changes, no forbiddenFileWrites path is touched, and paths-check has no finding. The tests of tests/runs-summary.test.ts and tests/run-quality.test.ts pass unchanged."
+        evidenceRefs:
+          - "WI-0058-20000000#result/implementation"
+        findingRefs: []
+    findings:
+      - id: WI-0058-30000000_FIND-001
+        severity: advisory
+        status: waived
+        message: "Lesser, outside the work item. Two other argument spreads in the CLI still fail on large stores: src/cli/runs-summary-command.ts line 72 (llm runs summary exits 1 for one run with 200000 signals; with them spread over 4 runs it exits 0) and src/cli/runs-command.ts line 88 (the table of llm runs exits 1 for 200000 runs; --format jsonl exits 0). Line numbers as on master. The non-goal summary-shape-and-cli-unchanged forbids writes under src/cli/."
+        requestedChange: "Waived for this work item, which may not write src/cli/; queued as the request draft WI-0058-reviewer-cli-large-store-spread in requires-approval."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0058-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0058-20000000#result/implementation"
+      - id: WI-0058-30000000_FIND-002
+        severity: informational
+        status: waived
+        message: "Lesser (strategy review SR-1). WI-0058_REQ_001, the strategy statements REQ-001 and OBJ-001 and CRIT-001 say min and max are computed without passing the values as function arguments. Read literally that also excludes reduce and Math.min of two values, which the request allows."
+        requestedChange: "Not pursued: WI-0058_REQ_001_AC_002 and TC-NO-SPREAD carry the exact wording of the request, and the code meets it."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0058-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0058-20000000#result/implementation"
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: "WI-0058-20000000#result/implementation"
+        claim: "git diff master...HEAD changes src/run-summary.ts, the added tests/runs-summary-large-metrics.test.ts, the status line of the strategy record and the implementation record."
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: "WI-0058-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at e0a9e60; npm test reports 492 tests, 492 passed, 0 failed, 0 skipped, TC-LARGE-METRIC among them (.claude/.scratch/WI-0058/reviewer-gate-1.log to reviewer-gate-4.log and reviewer-results.xml)."
+        tier: integration
+        source: agent
+      - id: EVID-003
+        kind: test
+        ref: "WI-0058-20000000#result/implementation"
+        claim: "Six mutants of a scratch copy of src/run-summary.ts fail the marked test and the unmutated copy passes it (reviewer-mutate.py and reviewer-mutants.log). The recorded fail-before log shows the RangeError at the min line, and on Node 24.21.0 both Math.min and Math.max of a spread of 200000 values throw."
+        tier: unit
+        source: agent
+      - id: EVID-004
+        kind: command
+        ref: "WI-0058-20000000#result/implementation"
+        claim: "Probes of the built CLI on temporary jsonl stores show the fix end to end (llm runs summary exits 0 for 200000 signals of one group over 4 runs) and the two failures of FIND-001 (reviewer-cli-probe.log and reviewer-cli-probe-jsonl.log)."
+        tier: integration
+        source: agent
+      - id: EVID-005
+        kind: validation
+        ref: "WI-0058-20000000#result/implementation"
+        claim: "sdlc work-item validate and STATE validate pass, trace has 5 rows and 0 gaps, and paths-check has no finding."
+        tier: static
+        source: agent
+    limitations:
+      - "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence is local and provider-free."
+      - "The test proves one size; that no other size depends on the argument limit rests on the inspection."
+      - "work-item merge-check, work-item plan-currency and work-item proof-check are not registered in the bound sdlc 0.19.0 build. master has moved past the merge base, and WI-0059 changed summarizeGroup and comments of src/run-summary.ts there; git merge-tree of master (b40d8f3) and e0a9e60 reports no conflict. The merged tree was not built or tested by this review."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment or production readiness."
+    executionReceipt:
+      executionId: WI-0058-30000000_EXEC-REVIEW-001
+      status: succeeded
