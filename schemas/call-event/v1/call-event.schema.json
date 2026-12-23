@@ -1,0 +1,861 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/call-event/v1",
+  "title": "LLM Call Event v1",
+  "description": "One event of the life of a `complete` or `completeRequest` call, delivered to the call's `observer`: `call-started`, then `attempt-started` and `attempt-ended` for each provider attempt, then `call-ended` with the one final outcome. An event holds no content: no prompt, parameter value, file content, output, tool argument, tool result, credential or error message.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/CallStarted"
+    },
+    {
+      "$ref": "#/$defs/AttemptStarted"
+    },
+    {
+      "$ref": "#/$defs/AttemptEnded"
+    },
+    {
+      "$ref": "#/$defs/CallEnded"
+    }
+  ],
+  "$defs": {
+    "CallStarted": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The first event of a call.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/call-event/v1"
+          ]
+        },
+        "type": {
+          "const": "call-started",
+          "description": "Which event of the call this is.",
+          "examples": [
+            "call-started"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The run ID of the call: the `runId` of its response or result and of its run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-23T10:00:00.000Z"
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "type": "call-started",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": null,
+          "at": "2026-12-23T10:00:00.000Z"
+        }
+      ]
+    },
+    "AttemptStarted": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Delivered before llm hands a provider attempt to the provider. From this event on the provider may have received the attempt.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "attempt"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/call-event/v1"
+          ]
+        },
+        "type": {
+          "const": "attempt-started",
+          "description": "Which event of the call this is.",
+          "examples": [
+            "attempt-started"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The run ID of the call: the `runId` of its response or result and of its run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-23T10:00:00.000Z"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which provider attempt of the call this is, from 1: retries after a failure, correction retries and tool rounds each count.",
+          "examples": [
+            1
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "type": "attempt-started",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-23T10:00:00.000Z",
+          "attempt": 1
+        }
+      ]
+    },
+    "AttemptEnded": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Delivered when a provider attempt settles, before the next attempt-started.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "attempt",
+        "result",
+        "durationMs",
+        "usage",
+        "cost"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/call-event/v1"
+          ]
+        },
+        "type": {
+          "const": "attempt-ended",
+          "description": "Which event of the call this is.",
+          "examples": [
+            "attempt-ended"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The run ID of the call: the `runId` of its response or result and of its run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-23T10:00:00.000Z"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which provider attempt of the call this is, from 1: retries after a failure, correction retries and tool rounds each count.",
+          "examples": [
+            1
+          ]
+        },
+        "result": {
+          "enum": [
+            "answered",
+            "failed",
+            "unknown"
+          ],
+          "description": "`answered` when the provider's `complete` resolved. `unknown` when it rejected while the signal was aborted, with an error that is not an LlmFailure or with PROVIDER_REQUEST_FAILED: llm cannot rule out that the provider performed the attempt. `failed` when it rejected with any other LlmFailure, or when the signal aborted before the attempt was handed over.",
+          "examples": [
+            "answered",
+            "unknown"
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Milliseconds from the attempt-started of this attempt.",
+          "examples": [
+            1840
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "description": "The token counts this attempt reported; a count it did not report is absent.",
+          "examples": [
+            {
+              "inputTokens": 1200,
+              "outputTokens": 310
+            }
+          ]
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "description": "The cost this attempt reported, or unknown; a missing cost is never 0.",
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            },
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "type": "attempt-ended",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-23T10:00:00.000Z",
+          "attempt": 1,
+          "result": "answered",
+          "durationMs": 1830,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          }
+        }
+      ]
+    },
+    "CallEnded": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The last event of a call, delivered exactly once. `status`, `durationMs`, `usage`, `cost` and `errorCodes` are those of the run record of the call.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "outcome",
+        "status",
+        "attempts",
+        "durationMs",
+        "usage",
+        "cost",
+        "errorCodes"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/call-event/v1"
+          ]
+        },
+        "type": {
+          "const": "call-ended",
+          "description": "Which event of the call this is.",
+          "examples": [
+            "call-ended"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The run ID of the call: the `runId` of its response or result and of its run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-23T10:00:00.000Z"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled",
+            "unknown"
+          ],
+          "description": "The one final outcome: `succeeded` when the call succeeded; otherwise `unknown` when its last attempt has the result `unknown`; otherwise `cancelled` when the call ends with status `cancelled`; otherwise `failed`.",
+          "examples": [
+            "succeeded",
+            "unknown"
+          ]
+        },
+        "status": {
+          "enum": [
+            "success",
+            "cancelled",
+            "tool_calls_pending",
+            "tool_rounds_exhausted",
+            "tool_invocation_error",
+            "input_invalid",
+            "configuration_error",
+            "provider_error",
+            "output_invalid",
+            "attempts_exhausted",
+            "unvalidated",
+            "budget_exceeded"
+          ],
+          "description": "The status of the run record of the call: a response/v3 status.",
+          "examples": [
+            "success",
+            "attempts_exhausted"
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The number of attempt-started events of the call.",
+          "examples": [
+            1,
+            0
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Milliseconds the call took, as its run record holds them.",
+          "examples": [
+            1840
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "description": "The token counts summed over the attempts of the call.",
+          "examples": [
+            {
+              "inputTokens": 1200,
+              "outputTokens": 310
+            }
+          ]
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "description": "The cost summed over the attempts of the call, or unknown; a missing cost is never 0.",
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            },
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        },
+        "errorCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "REQUEST_INVALID",
+              "TASK_SCHEMA_VALIDATION_FAILED",
+              "SOURCE_RESOLUTION_FAILED",
+              "CONFIGURATION_INVALID",
+              "PROVIDER_REQUEST_FAILED",
+              "OUTPUT_JSON_INVALID",
+              "OUTPUT_SCHEMA_VALIDATION_FAILED",
+              "ATTEMPTS_EXHAUSTED",
+              "OUTPUT_INVALID",
+              "TOOL_CALL_INVALID",
+              "TOOL_SCHEMA_INVALID",
+              "TOOL_SCHEMA_VALIDATION_FAILED",
+              "TOOL_RESULT_INVALID",
+              "CANCELLED",
+              "BUDGET_EXCEEDED"
+            ],
+            "description": "A response/v3 error code.",
+            "examples": [
+              "ATTEMPTS_EXHAUSTED"
+            ]
+          },
+          "description": "The codes of the errors of the call, in order; [] on success.",
+          "examples": [
+            [],
+            [
+              "ATTEMPTS_EXHAUSTED"
+            ]
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+          "type": "call-ended",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-23T10:00:00.000Z",
+          "outcome": "succeeded",
+          "status": "success",
+          "attempts": 1,
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "errorCodes": []
+        }
+      ]
+    },
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Token counts; each member is optional because a provider may not report it.",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input (prompt) tokens.",
+          "examples": [
+            1200
+          ]
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Output (completion) tokens.",
+          "examples": [
+            310
+          ]
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens read from the provider's prompt cache.",
+          "examples": [
+            800
+          ]
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens written to the provider's prompt cache.",
+          "examples": [
+            0
+          ]
+        }
+      },
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ],
+      "required": []
+    },
+    "Cost": {
+      "description": "Provider-reported cost, or unknown with a null amount and currency.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cost summed from the amounts the provider reported.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Sum of the reported amounts.",
+              "examples": [
+                0.0123
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The one currency of the reported amounts.",
+              "examples": [
+                "USD"
+              ]
+            },
+            "source": {
+              "const": "reported",
+              "description": "The provider reported every amount of the sum.",
+              "examples": [
+                "reported"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "No cost: a provider call reported none, the calls reported different currencies, or no provider call was made.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "null",
+              "description": "No amount.",
+              "examples": [
+                null
+              ]
+            },
+            "currency": {
+              "type": "null",
+              "description": "No currency.",
+              "examples": [
+                null
+              ]
+            },
+            "source": {
+              "const": "unknown",
+              "description": "The cost is not known.",
+              "examples": [
+                "unknown"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+      "type": "call-started",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": null,
+      "at": "2026-12-23T10:00:00.000Z"
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+      "type": "attempt-started",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-23T10:00:00.000Z",
+      "attempt": 1
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+      "type": "attempt-ended",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-23T10:00:00.000Z",
+      "attempt": 1,
+      "result": "answered",
+      "durationMs": 1830,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+      "type": "call-ended",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-23T10:00:00.000Z",
+      "outcome": "succeeded",
+      "status": "success",
+      "attempts": 1,
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "errorCodes": []
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+      "type": "call-ended",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-23T10:00:00.000Z",
+      "outcome": "unknown",
+      "status": "attempts_exhausted",
+      "attempts": 2,
+      "durationMs": 4100,
+      "usage": {},
+      "cost": {
+        "amount": null,
+        "currency": null,
+        "source": "unknown"
+      },
+      "errorCodes": [
+        "ATTEMPTS_EXHAUSTED"
+      ]
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "content-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "attempt-ended",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z",
+        "attempt": 1,
+        "result": "answered",
+        "durationMs": 1830,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "content": "the answer"
+      }
+    },
+    {
+      "name": "message-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "call-ended",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z",
+        "outcome": "unknown",
+        "status": "attempts_exhausted",
+        "attempts": 2,
+        "durationMs": 4100,
+        "usage": {},
+        "cost": {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        },
+        "errorCodes": [
+          "ATTEMPTS_EXHAUSTED"
+        ],
+        "message": "The request failed."
+      }
+    },
+    {
+      "name": "prompt-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "call-started",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": null,
+        "at": "2026-12-23T10:00:00.000Z",
+        "prompt": "Say hello."
+      }
+    },
+    {
+      "name": "attempt-started-without-attempt",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "attempt-started",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z"
+      }
+    },
+    {
+      "name": "result-outside-enum",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "attempt-ended",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z",
+        "attempt": 1,
+        "result": "lost",
+        "durationMs": 1830,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        }
+      }
+    },
+    {
+      "name": "outcome-outside-enum",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "call-ended",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z",
+        "outcome": "partial",
+        "status": "success",
+        "attempts": 1,
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "errorCodes": []
+      }
+    },
+    {
+      "name": "unknown-cost-as-zero",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/call-event/v1",
+        "type": "call-ended",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-23T10:00:00.000Z",
+        "outcome": "succeeded",
+        "status": "success",
+        "attempts": 1,
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0,
+          "currency": null,
+          "source": "unknown"
+        },
+        "errorCodes": []
+      }
+    }
+  ]
+}

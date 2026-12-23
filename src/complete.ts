@@ -10,7 +10,8 @@ import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 import { appendRunRecord, withStoreError } from './run-store.js';
 import { checkBudgets, type BudgetAllowance } from './budgets.js';
-import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf } from './run-record.js';
+import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf, withOperationId } from './run-record.js';
+import { CallReporter, isOperationId } from './call-events.js';
 import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
 
 const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const;
@@ -127,6 +128,7 @@ function outputFromText(text: string, schema: ReturnType<typeof parseSchema> | u
 export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
   if (failure.code === 'REQUEST_INVALID' || failure.code === 'TASK_SCHEMA_VALIDATION_FAILED') return 'input_invalid';
   if (failure.code === 'BUDGET_EXCEEDED') return 'budget_exceeded';
+  if (failure.code === 'CANCELLED') return 'cancelled';
   if (failure.code === 'SOURCE_RESOLUTION_FAILED' || failure.code === 'CONFIGURATION_INVALID') return 'configuration_error';
   if (failure.code === 'OUTPUT_JSON_INVALID' || failure.code === 'OUTPUT_SCHEMA_VALIDATION_FAILED' || failure.code === 'OUTPUT_INVALID') return 'output_invalid';
   return 'provider_error';
@@ -266,7 +268,7 @@ function completeCancellation(options: CompletionOptions, phase: string, iterati
   emitDebug(options.debug, 'llm.cancelled', { phase, iterations, toolRounds, toolCalls });
 }
 
-async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
+async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
@@ -305,20 +307,25 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   const completedToolResults: ToolResult[] = [];
   const outputSchema = normalized.outputSchema ? parseSchema(normalized.outputSchema) : undefined;
   let correcting = false;
+  const cancelledBeforeRequest = (): LlmResponse => {
+    observeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
+    const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
+    completeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
+    return result;
+  };
   while (iterations < normalized.maxIterations) {
-    if (options.signal?.aborted) {
-      observeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
-      const result = cancelledResponse(run, completedToolResults, failedAttempts, iterations, toolRounds, totalToolCalls);
-      completeCancellation(options, 'before-provider-request', iterations, toolRounds, totalToolCalls);
-      return result;
-    }
+    if (options.signal?.aborted) return cancelledBeforeRequest();
     let providerResult: ProviderCompletionResponse;
     try {
       const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: messages.slice(), files: normalized.files, credentials: normalized.credentials, signal: options.signal, toolOptions: normalized.toolOptions, toolResults, ...budget.allowance };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
-      if (correcting) run.trace.correctionRetries += 1;
-      providerResult = await provider.complete(providerRequest);
+      const sent = await reporter.attempt(options.signal, () => {
+        if (correcting) run.trace.correctionRetries += 1;
+        return provider.complete(providerRequest);
+      });
+      if (sent === undefined) return cancelledBeforeRequest();
+      providerResult = sent.response;
       run.record(providerResult.report);
       run.trace.stopReason = stopReasonOf(providerResult.decision);
       emitDebug(options.debug, 'llm.provider.response', providerResult);
@@ -420,13 +427,13 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('OUTPUT_INVALID', 'Provider output did not satisfy the configured output schema.', 'output-validation')]);
 }
 
-async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
-  const result = await completeToolInternalImpl(request, options, run);
+async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
+  const result = await completeToolInternalImpl(request, options, run, reporter);
   emitDebug(options.debug, 'llm.response', result);
   return result;
 }
 
-async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext): Promise<LlmResponse> {
+async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
@@ -467,15 +474,29 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
   let prompt = composeRequestPrompt(normalized);
   let lastOutputFailure: LlmFailure | undefined;
   let correcting = false;
+  // As on the tool-capable path: no attempt is handed to the provider once the signal is aborted, and a rejection
+  // while it is aborted ends the call without a further attempt.
+  const cancelled = (phase: string): LlmResponse => {
+    observeCancellation(options, phase, iterations, 0, 0);
+    const result = cancelledResponse(run, [], failedAttempts, iterations, 0, 0);
+    completeCancellation(options, phase, iterations, 0, 0);
+    emitDebug(options.debug, 'llm.response', result);
+    return result;
+  };
 
   while (iterations < normalized.maxIterations) {
+    if (options.signal?.aborted) return cancelled('before-provider-request');
     let raw: string;
     try {
       const providerRequest = { provider: normalized.provider, model: normalized.model, thinking: normalized.thinking, ...(normalized.systemPrompt.value !== null ? { systemPrompt: normalized.systemPrompt.value } : {}), llmPrompt: prompt, task: normalized.task, taskSchema: normalized.taskSchema, ...(normalized.outputSchema === undefined ? {} : { outputSchema: normalized.outputSchema }), messages: conversationMessages(normalized, prompt, options.conversationHistory), files: normalized.files, credentials: normalized.credentials, signal: options.signal, ...budget.allowance };
       emitDebug(options.debug, 'llm.request', request);
       emitDebug(options.debug, 'llm.provider.request', providerRequest);
-      if (correcting) run.trace.correctionRetries += 1;
-      const providerResult = await provider.complete(providerRequest);
+      const sent = await reporter.attempt(options.signal, () => {
+        if (correcting) run.trace.correctionRetries += 1;
+        return provider.complete(providerRequest);
+      });
+      if (sent === undefined) return cancelled('before-provider-request');
+      const providerResult = sent.response;
       run.record(providerResult.report);
       run.trace.stopReason = stopReasonOf(providerResult.decision);
       raw = providerResult.content ?? '';
@@ -483,6 +504,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
       iterations += 1;
     } catch (error) {
       run.record(reportOfError(error));
+      if (options.signal?.aborted) return cancelled('provider-abort');
       emitDebug(options.debug, 'llm.error', { phase: 'provider', attempt: failedAttempts + 1, error: debugException(error) });
       const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The provider request failed before a usable response was returned.');
       failedAttempts += 1;
@@ -517,11 +539,12 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
 /**
  * Append the run record of a finished call to the run store, then its `llm.schema_valid` signal when an output
  * was checked, and return the response. A store that cannot be resolved or written never loses the result: the
- * failure, the first of the record and its signal, is added to the response's `errors` (at most 10).
+ * failure, the first of the record and its signal, is added to the response's `errors` (at most 10). `reporter`
+ * delivers `call-ended` with the members of the record, whether or not the store took it.
  */
-export async function recordRun(response: LlmResponse, run: RunContext, options: Pick<CompletionOptions, 'runStore' | 'tags'>): Promise<LlmResponse> {
+export async function recordRun(response: LlmResponse, run: RunContext, options: Pick<CompletionOptions, 'runStore' | 'tags' | 'operationId'>, reporter?: CallReporter): Promise<LlmResponse> {
   const schemaValid = run.trace.outputChecked ? response.status === 'success' : null;
-  const record = buildRunRecord({
+  const record = withOperationId(buildRunRecord({
     fields: response,
     status: response.status,
     errors: response.errors,
@@ -532,19 +555,44 @@ export async function recordRun(response: LlmResponse, run: RunContext, options:
     trace: run.trace,
     schemaValid,
     tags: options.tags,
-  });
+  }), options.operationId);
   const signals = schemaValid === null ? [] : [deterministicSignal(record.runId, SCHEMA_VALID_METRIC, schemaValid ? 1 : 0)];
   const storeError = await appendRunRecord(record, options.runStore, signals);
+  await reporter?.ended(record);
   if (storeError === undefined) return response;
   const result: LlmResponse = { ...response, errors: withStoreError(response.errors, storeError) };
   validateResponse(result);
   return result;
 }
 
+/**
+ * Deliver `call-ended` for a call that rejects without a run record, which only a defect of an injected provider or
+ * tool causes. A call that already delivered it is left alone.
+ */
+export async function endWithoutRecord(reporter: CallReporter, run: RunContext, error: unknown): Promise<void> {
+  const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The completion failed.');
+  await reporter.ended({ ...run.fields(), status: failureStatus(failure), errorCodes: [failure.code] });
+}
+
+/** The response of a call whose `operationId` is not one llm carries: refused before anything else is done. */
+function operationIdRefusal(options: CompletionOptions, run: RunContext): LlmResponse | undefined {
+  if (options.operationId === undefined || isOperationId(options.operationId)) return undefined;
+  const result = response(run, 'input_invalid', null, 0, 0, [errorFromFailure(new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.'))]);
+  emitDebug(options.debug, 'llm.response', result);
+  return result;
+}
+
 export async function complete(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
   const run = new RunContext();
-  const result = request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
-    ? await completeToolInternal(request, options, run)
-    : await completeV1Internal(request, options, run);
-  return recordRun(result, run, options);
+  const reporter = new CallReporter(options.observer, run.runId, options.operationId);
+  await reporter.started();
+  try {
+    const result = operationIdRefusal(options, run) ?? (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
+      ? await completeToolInternal(request, options, run, reporter)
+      : await completeV1Internal(request, options, run, reporter));
+    return await recordRun(result, run, options, reporter);
+  } catch (error) {
+    await endWithoutRecord(reporter, run, error);
+    throw error;
+  }
 }

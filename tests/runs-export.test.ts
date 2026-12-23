@@ -142,7 +142,7 @@ interface SchemaKit {
 async function compiledSchema(): Promise<SchemaKit> {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
-  for (const path of ['schemas/run-record/v1/run-record.schema.json', 'schemas/run-record/v2/run-record.schema.json', 'schemas/run-record/v3/run-record.schema.json', 'schemas/run-record/v4/run-record.schema.json', 'schemas/signal/v1/signal.schema.json']) {
+  for (const path of ['schemas/run-record/v1/run-record.schema.json', 'schemas/run-record/v2/run-record.schema.json', 'schemas/run-record/v3/run-record.schema.json', 'schemas/run-record/v4/run-record.schema.json', 'schemas/run-record/v5/run-record.schema.json', 'schemas/signal/v1/signal.schema.json']) {
     ajv.addSchema(JSON.parse(await readFile(join(repositoryRoot, path), 'utf8')) as Record_);
   }
   const schema = JSON.parse(await readFile(join(repositoryRoot, 'schemas/run-export/v1/run-export.schema.json'), 'utf8')) as Record_;

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isOperationId } from './call-events.js';
 import { canonicalJson } from './variant.js';
 import type { RunCost, RunFields, TokenUsage } from './types.js';
 
@@ -13,6 +14,9 @@ export const RUN_RECORD_V3_SCHEMA = 'https://schemas.handschuh.dev/llm/run-recor
 
 /** @see schemas/run-record/v4/run-record.schema.json */
 export const RUN_RECORD_V4_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v4' as const;
+
+/** @see schemas/run-record/v5/run-record.schema.json */
+export const RUN_RECORD_V5_SCHEMA = 'https://schemas.handschuh.dev/llm/run-record/v5' as const;
 
 /** How the variant of a run was chosen: by the caller (`explicit`), or by the type of the policy that selected it. */
 export type VariantSelectionKind = 'explicit' | 'fixed' | 'split';
@@ -37,18 +41,20 @@ export interface ToolCallDetail {
 }
 
 /**
- * One durable record of one run: a run-record/v1, run-record/v2, run-record/v3 or run-record/v4 document. v2 adds
- * `variant.selection` and is written only for a run of a bundle with a variants file. v3 adds `content` and is written
- * only for a request run whose data policy stores content. v4 adds `toolCallDetails` and is written only as the child
- * record of a round of `llm agent`. Without `content` a record holds digests, never content: no parameter
+ * One durable record of one run: a run-record/v1, run-record/v2, run-record/v3, run-record/v4 or run-record/v5
+ * document. v2 adds `variant.selection` and is written only for a run of a bundle with a variants file. v3 adds
+ * `content` and is written only for a request run whose data policy stores content. v4 adds `toolCallDetails` and is
+ * written only as the child record of a round of `llm agent`. v5 holds every member of the versions before it and adds
+ * `operationId` and `aggregatesChildRuns`; it is written only for a run with one of those two members. Without `content` a record holds digests, never content: no parameter
  * value, prompt, message, file content, output, tool argument, tool result or credential.
  * @see schemas/run-record/v1/run-record.schema.json
  * @see schemas/run-record/v2/run-record.schema.json
  * @see schemas/run-record/v3/run-record.schema.json
  * @see schemas/run-record/v4/run-record.schema.json
+ * @see schemas/run-record/v5/run-record.schema.json
  */
 export interface RunRecord {
-  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA | typeof RUN_RECORD_V3_SCHEMA | typeof RUN_RECORD_V4_SCHEMA;
+  readonly schema: typeof RUN_RECORD_SCHEMA | typeof RUN_RECORD_V2_SCHEMA | typeof RUN_RECORD_V3_SCHEMA | typeof RUN_RECORD_V4_SCHEMA | typeof RUN_RECORD_V5_SCHEMA;
   readonly runId: string;
   readonly requestName?: string;
   readonly requestDirectory?: string | null;
@@ -72,10 +78,14 @@ export interface RunRecord {
   readonly status: string;
   readonly schemaValid: boolean | null;
   readonly errorCodes: readonly string[];
-  /** Only in a run-record/v3 document. */
+  /** Only in a run-record/v3 or run-record/v5 document. */
   readonly content?: RunRecordContent;
-  /** Only in a run-record/v4 document. */
+  /** Only in a run-record/v4 or run-record/v5 document. */
   readonly toolCallDetails?: readonly ToolCallDetail[];
+  /** The caller's operation ID. Only in a run-record/v5 document. */
+  readonly operationId?: string;
+  /** Set on a record whose usage and cost are the sums of its child runs, which budgets count once. Only in a run-record/v5 document. */
+  readonly aggregatesChildRuns?: true;
 }
 
 /** A run-record/v3 record: a run record that may hold `content`. */
@@ -170,6 +180,14 @@ export function buildRunRecord(input: RunRecordInput): RunRecord {
     schemaValid: input.schemaValid,
     errorCodes: input.errors.map((error) => error.code),
   };
+}
+
+/**
+ * The record with the caller's operation ID, as a run-record/v5 document; unchanged without a valid one. Applied last,
+ * after the members that make a record run-record/v2 or run-record/v3, all of which run-record/v5 holds.
+ */
+export function withOperationId(record: RunRecord, operationId: unknown): RunRecord {
+  return isOperationId(operationId) ? { ...record, schema: RUN_RECORD_V5_SCHEMA, operationId } : record;
 }
 
 /** The decision of a provider response as a stop reason: a non-empty string, otherwise null. */

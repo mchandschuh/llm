@@ -6,7 +6,7 @@ import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
 import { substituteRequestVariables } from './request-variables.js';
 import { checkBudgets } from './budgets.js';
-import { failureStatus, RunContext } from './complete.js';
+import { endWithoutRecord, failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
 import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, type NamedRequestVariant, type RequestVariant, type VariantInputs } from './variant.js';
@@ -16,7 +16,8 @@ import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './sche
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
 import { contentUnderPolicy, resolveDataPolicy, type DataPolicy } from './data-policy.js';
 import { appendRunRecord } from './run-store.js';
-import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, RUN_RECORD_V3_SCHEMA, stopReasonOf, type RunRecord, type VariantSelectionKind } from './run-record.js';
+import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, RUN_RECORD_V3_SCHEMA, stopReasonOf, withOperationId, type RunRecord, type VariantSelectionKind } from './run-record.js';
+import { CallReporter, isOperationId, type EndedCall } from './call-events.js';
 import { deterministicSignal, PARAMETERS_VALID_METRIC, SCHEMA_VALID_METRIC, type Signal } from './signal.js';
 import type {
   CompleteRequestOptions,
@@ -262,6 +263,8 @@ function callSignals(runId: string, state: RequestCallState): readonly Signal[] 
  * call, one that rejects included, appends one run record; a call that fails
  * rejects with its error, which the record does not change. After the record it appends `llm.parameters_valid` for
  * a call that reached its parameters and `llm.schema_valid` for a call whose bundle has an output schema.
+ * `options.observer` receives the events of the call; `call-ended` is delivered before this resolves or rejects.
+ * A signal aborted before the provider call rejects with CANCELLED and makes no provider call.
  */
 export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
   return completeRequestOf(options);
@@ -287,6 +290,18 @@ export async function completeEvaluatorRequest(options: CompleteRequestOptions, 
 
 async function completeRequestOf(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string } = {}): Promise<CompleteRequestResult> {
   const run = new RunContext();
+  const reporter = new CallReporter(options.observer, run.runId, options.operationId);
+  await reporter.started();
+  try {
+    return await recordedRequest(options, identity, run, reporter);
+  } catch (error) {
+    await endWithoutRecord(reporter, run, error);
+    throw error;
+  }
+}
+
+/** The call of `completeRequestOf`: its delegation, its run record and `call-ended`. */
+async function recordedRequest(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string }, run: RunContext, reporter: CallReporter): Promise<CompleteRequestResult> {
   const state: RequestCallState = {
     requestDirectory: null,
     providerCalled: false,
@@ -297,13 +312,13 @@ async function completeRequestOf(options: CompleteRequestOptions, identity: { re
   };
   let result: ProviderCompletionResult;
   try {
-    result = await delegate(options, run, state);
+    result = await delegate(options, run, state, reporter);
   } catch (error) {
-    await recordRejected(error, options, run, state);
+    await recordRejected(error, options, run, state, reporter);
     throw error;
   }
   const fields = run.fields();
-  const record = withContent(withVariantChoice(buildRunRecord({
+  const record = withOperationId(withContent(withVariantChoice(buildRunRecord({
     fields,
     status: 'success',
     errors: [],
@@ -315,8 +330,9 @@ async function completeRequestOf(options: CompleteRequestOptions, identity: { re
     schemaValid: state.schemaValid,
     tags: options.tags,
     ...recordIdentity(options, state),
-  }), state), state, { value: result.content });
+  }), state), state, { value: result.content }), options.operationId);
   const storeError = await appendRunRecord(record, options.runStore, callSignals(record.runId, state));
+  await reporter.ended(record);
   return { ...result, ...fields, errors: storeError === undefined ? [] : [storeError] };
 }
 
@@ -351,13 +367,16 @@ function withContent(record: RunRecord, state: RequestCallState, output: { reado
   return content === undefined ? record : { ...record, schema: RUN_RECORD_V3_SCHEMA, content };
 }
 
-/** Append the record of a call that rejects. The rejection itself is never changed or hidden by the record. */
-async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<void> {
+/** Append the record of a call that rejects, then deliver `call-ended`. The rejection itself is never changed or hidden by either. */
+async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<void> {
+  const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
+  const fields = run.fields();
+  // What `call-ended` states when no record can be built.
+  let ended: EndedCall = { ...fields, status: failureStatus(failure), errorCodes: [failure.code] };
   try {
-    const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
     const calls = state.providerCalled ? 1 : 0;
-    const record = withContent(withVariantChoice(buildRunRecord({
-      fields: run.fields(),
+    const record = withOperationId(withContent(withVariantChoice(buildRunRecord({
+      fields,
       status: failureStatus(failure),
       errors: [{ code: failure.code }],
       attempts: calls,
@@ -368,14 +387,21 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
       schemaValid: null,
       tags: options.tags,
       ...recordIdentity(options, state),
-    }), state), state, undefined);
+    }), state), state, undefined), options.operationId);
+    ended = record;
     await appendRunRecord(record, options.runStore, callSignals(record.runId, { ...state, schemaValid: null }));
   } catch {
     // A failed record of a failed call is not reported: the call rejects with its own error.
   }
+  await reporter.ended(ended);
 }
 
-async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState): Promise<ProviderCompletionResult> {
+function cancelledFailure(): LlmFailure {
+  return new LlmFailure('CANCELLED', 'cancellation', 'The completion was cancelled.');
+}
+
+async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<ProviderCompletionResult> {
+  if (options.operationId !== undefined && !isOperationId(options.operationId)) throw new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.');
   const resolved = await loadRequest(options, {
     located: (requestDirectory) => { state.requestDirectory = requestDirectory; },
     parameterStage: (stage) => { state.parameters = stage; },
@@ -420,14 +446,19 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
       ...(options.signal === undefined ? {} : { signal: options.signal }),
       ...allowance,
     };
-    state.providerCalled = true;
-    let result: ProviderCompletionResult;
+    if (options.signal?.aborted) throw cancelledFailure();
+    let sent: { readonly response: ProviderCompletionResult } | undefined;
     try {
-      result = await provider.complete(providerRequest);
+      sent = await reporter.attempt(options.signal, () => {
+        state.providerCalled = true;
+        return provider.complete(providerRequest);
+      });
     } catch (error) {
       run.record(reportOfError(error));
       throw error;
     }
+    if (sent === undefined) throw cancelledFailure();
+    const result = sent.response;
     run.record(result.report);
     run.trace.stopReason = stopReasonOf(result.decision);
     if (normalized.outputSchema !== undefined) state.schemaValid = outputSatisfiesSchema(result.content, normalized.outputSchema);

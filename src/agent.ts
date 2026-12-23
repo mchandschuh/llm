@@ -6,7 +6,7 @@ import addFormatsModule from 'ajv-formats';
 import { complete } from './complete.js';
 import type { DebugSink } from './debug.js';
 import { boundedMessage } from './errors.js';
-import { RUN_RECORD_SCHEMA, RUN_RECORD_V4_SCHEMA, type RunRecord, type ToolCallDetail } from './run-record.js';
+import { RUN_RECORD_V4_SCHEMA, RUN_RECORD_V5_SCHEMA, type RunRecord, type ToolCallDetail } from './run-record.js';
 import { resolveRunStore, type RunStore } from './run-store.js';
 import { REQUEST_SCHEMA } from './types.js';
 import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, RunCost, TaskValue, Thinking, TokenUsage, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
@@ -55,6 +55,8 @@ export interface AgentRunOptions {
   readonly maxRounds?: number;
   readonly provider?: LlmProvider;
   readonly debug?: DebugSink;
+  /** Cancels the run: passed to every completion call and every tool invocation. */
+  readonly signal?: AbortSignal;
 }
 
 /** Throws when the document breaks agent-run/v1: a defect of this module, never of the run. */
@@ -168,6 +170,8 @@ export interface AgentSessionRunOptions {
   readonly runStore?: RunStore;
   readonly provider?: LlmProvider;
   readonly debug?: DebugSink;
+  /** Cancels the run: passed to every completion call and every tool invocation. */
+  readonly signal?: AbortSignal;
 }
 
 export interface AgentSessionRun {
@@ -250,12 +254,16 @@ function agentStatus(run: AgentRun, rounds: readonly RunRecord[]): string {
   return last !== undefined && last !== 'success' && last !== 'tool_calls_pending' ? last : 'provider_error';
 }
 
-/** The run-record/v1 record of an agent run: the document's outcome and the sums of its round records. */
+/**
+ * The record of an agent run: the document's outcome and the sums of its round records, as a run-record/v5 document
+ * marked `aggregatesChildRuns`, so that budgets count the tokens and cost of the rounds once.
+ */
 function agentRecord(run: AgentRun, rounds: readonly RunRecord[], startedAt: string, durationMs: number): RunRecord {
   const first = rounds[0];
   const last = rounds.at(-1);
   return {
-    schema: RUN_RECORD_SCHEMA,
+    schema: RUN_RECORD_V5_SCHEMA,
+    aggregatesChildRuns: true,
     runId: run.runId,
     tags: {},
     inputDigest: first?.inputDigest ?? null,
@@ -299,7 +307,8 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   const maxRounds = options.maxRounds ?? DEFAULT_MAX_ROUNDS;
   if (!Number.isSafeInteger(maxRounds) || maxRounds < 1) throw new Error('maxRounds must be a positive integer');
   const offered = new Set(options.tools.map((tool) => tool.name));
-  const signal = new AbortController().signal;
+  // Without a caller's signal the tools are given one that never aborts.
+  const signal = options.signal ?? new AbortController().signal;
   // The first user message is carried by the task of the completion call; the history keeps the turns after it.
   const history: LlmChatMessage[] = [...options.history];
   const runId = randomUUID();
@@ -323,6 +332,7 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
             debug: options.debug,
             ...(capture === undefined ? {} : { runStore: capture.store }),
             conversationHistory: history.slice(),
+            ...(options.signal === undefined ? {} : { signal: options.signal }),
             messageSink: (message) => {
               if (message.role === 'assistant') captured.assistant = message;
             },
@@ -379,6 +389,7 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
     ...(options.maxRounds === undefined ? {} : { maxRounds: options.maxRounds }),
     provider: options.provider,
     debug: options.debug,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
   return run;
 }

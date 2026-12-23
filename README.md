@@ -151,6 +151,91 @@ is never part of `npm test`. The checks cover:
 Each check prints one JSON line, and the command exits non-zero if any check
 fails.
 
+When the answer of an attempt is lost, the caller has to know what it can still
+find out. The root export `PROVIDER_RECOVERY` (type `ProviderRecovery`) states
+it for each registered provider, with the members `lookup`, `repeatSafe` and
+`reason`:
+
+| Provider | Can llm look up a past call? | Is a repeat safe? | Reason |
+| --- | --- | --- | --- |
+| `claude` | No | No | llm runs the claude CLI with `--no-session-persistence`, keeps no identifier of the call and has no code that looks one up. A repeat is a new request without an idempotency key, which the provider may perform and charge again. |
+| `openrouter` | No | No | llm keeps no provider-side identifier of the call and has no code that looks one up. A repeat is a new request without an idempotency key, which the provider may perform and charge again. |
+
+llm states nothing about a provider that the caller injects as an `LlmProvider`,
+the scripted provider of `llm/testing` included.
+
+## Following a call: events, outcome and cancellation
+
+`complete` and `completeRequest` take an `observer`, a `CallObserver`, that
+receives each event of the call, in order:
+
+```js
+import { complete } from 'llm';
+
+const response = await complete(request, {
+  operationId: 'op-42',
+  observer: async (event) => ledger.write(event),
+});
+```
+
+llm waits for a returned promise to settle before it continues, so what the
+observer stores before an attempt is stored before the provider has the
+attempt. An observer that throws or rejects changes nothing about the call: its
+result or rejection, its run record and the later events are the same. A call
+without an observer behaves as before.
+
+An event is a closed object of
+[`schemas/call-event/v1/call-event.schema.json`](schemas/call-event/v1/call-event.schema.json)
+(`CALL_EVENT_SCHEMA`; the TypeScript type `CallEvent` is a union discriminated
+by `type`). Every event has `schema`, `type`, `runId` (that of the response or
+result and of the run record), `operationId` (the option, or `null`) and `at`.
+
+| `type` | When | Further members |
+| --- | --- | --- |
+| `call-started` | First. | none |
+| `attempt-started` | Before llm hands a provider attempt to the provider. | `attempt`, from 1: retries after a failure, correction retries and tool rounds each count. |
+| `attempt-ended` | When that attempt settles, before the next one starts. | `attempt`, `result`, `durationMs`, and the `usage` and `cost` the attempt reported. |
+| `call-ended` | Last, exactly once, before the call returns or rejects. | `outcome`, `status`, `attempts` (the `attempt-started` events), `durationMs`, `usage`, `cost` and `errorCodes`; `status`, `durationMs`, `usage`, `cost` and `errorCodes` are those of the run record. |
+
+No event holds content: no prompt, parameter value, file content, output, tool
+argument, tool result, credential or error message. A missing cost is
+`{ "amount": null, "currency": null, "source": "unknown" }`, never 0, and
+`usage` holds only the counts that were reported.
+
+An attempt's `result` is one of:
+
+| `result` | Meaning |
+| --- | --- |
+| `answered` | The provider's `complete` resolved. |
+| `unknown` | It rejected while the signal was aborted, with an error that is not an `LlmFailure`, or with `PROVIDER_REQUEST_FAILED` (a transport failure, an error status, a timeout, a CLI failure or an unreadable answer): llm cannot rule out that the provider received and performed the attempt, and there is no answer from it. |
+| `failed` | It rejected with any other `LlmFailure` while the signal was not aborted, such as `CONFIGURATION_INVALID` before anything was sent. |
+
+The one final `outcome` of a call is `succeeded` when the call succeeded
+(`complete` returns status `success`, `completeRequest` resolves); otherwise
+`unknown` when the last attempt is `unknown`; otherwise `cancelled` when the
+call ends with status `cancelled`; otherwise `failed`, which includes every call
+that ended before its first attempt. A `complete` call with `autoInvoke` false
+that returns `tool_calls_pending` is therefore `failed`, although nothing went
+wrong: its `status` says which case it is. A call that ends without an
+`attempt-started` handed nothing to the provider; from an `attempt-started` on,
+the provider may have received that attempt. The one exception llm knows of: a
+signal that aborts while the observer holds `attempt-started` stops the attempt,
+which then ends as `failed` without having been handed over.
+
+Cancel a call with `signal`. Once it is aborted, `complete` hands no further
+attempt to the provider and returns status `cancelled` with one `CANCELLED`
+error of phase `cancellation`, also when the attempt in flight rejects. A
+`completeRequest` whose signal is aborted before its provider call makes none,
+rejects with an `LlmFailure` of code `CANCELLED` and records status `cancelled`;
+a rejection of the call in flight is passed on unchanged.
+
+`operationId` is the caller's identifier of the operation a call belongs to, a
+non-empty string. Every event carries it, and the run record stores it (as a
+run-record/v5 document); it is never put in `tags`. llm does not use it to
+detect or suppress a repeated call. Any other value refuses the call before the
+provider: `complete` returns status `input_invalid` with one `REQUEST_INVALID`
+error, and `completeRequest` rejects with that code.
+
 ## Dynamic requests
 
 `llm req` runs a named request bundle from the configured request directory:
@@ -499,13 +584,18 @@ content, to
 [`schemas/run-record/v3/run-record.schema.json`](schemas/run-record/v3/run-record.schema.json),
 which adds `content`, see "Data policies"; or, for a round of `llm agent`, to
 [`schemas/run-record/v4/run-record.schema.json`](schemas/run-record/v4/run-record.schema.json),
-which adds `toolCallDetails`, see "Child runs of an agent run") and holds:
+which adds `toolCallDetails`, see "Child runs of an agent run"; or, for a call with
+an `operationId` and for the record of an `llm agent` run, to
+[`schemas/run-record/v5/run-record.schema.json`](schemas/run-record/v5/run-record.schema.json),
+which holds every member of the versions before it and adds `operationId` and
+`aggregatesChildRuns`) and holds:
 
 | Group | Members |
 | --- | --- |
 | Identity | `runId` (the `runId` of the response/v3 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
+| Operation | only in run-record/v5: `operationId`, the caller's option (see "Following a call: events, outcome and cancellation"), and `aggregatesChildRuns`, `true` on the record of an `llm agent` run, whose usage and cost are the sums of its child runs |
 | Usage and cost | `usage` and `cost` as in response/v3, with the `reported` or `unknown` cost source |
 | Outcome | `status` (the response/v3 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
 
@@ -624,7 +714,7 @@ only when the policy stores it and the call produced it: a call that rejects
 (a provider failure, for example) has the `parameters` it constructed and no
 `output`, and a call that fails before its parameters are constructed has no
 `content`, so its record stays run-record/v1 or run-record/v2. The `jsonl` store
-validates each record against the version it names (v1, v2, v3 or v4) and stores and
+validates each record against the version it names (v1, v2, v3, v4 or v5) and stores and
 reads every version alike.
 
 A policy that has not the shape above (a `storeContent` other than `none`,
@@ -1025,7 +1115,7 @@ Each line is one envelope of the closed schema run-export/v1
 `https://schemas.handschuh.dev/llm/run-export/v1`): a JSON object with `schema`
 (that identifier) and `kind`, which is `run` or `signal`. An envelope of kind `run`
 holds the run record exactly as the store holds it in `run` (a run-record/v1,
-run-record/v2, run-record/v3 or run-record/v4 document, `schemas/run-record/`; a v3 record carries the
+run-record/v2, run-record/v3, run-record/v4 or run-record/v5 document, `schemas/run-record/`; a v3 or v5 record carries the
 `content` its request's data policy stored, exported as stored), and no `signal`; an envelope of kind
 `signal` holds the signal exactly as the store holds it in `signal`
 (`schemas/signal/v1/signal.schema.json`), and no `run`.
@@ -1402,6 +1492,8 @@ run (status `budget_exceeded`) is not counted. The run is refused when the runs
 reach `maxRuns`, the tokens reach `maxTokens` or the cost reaches `maxCostUsd`
 (spend at or over the limit, so `maxRuns` 0 refuses every run).
 Runs of unknown cost count toward run and token limits only.
+A record with `aggregatesChildRuns` (the record of an `llm agent` run) counts as
+a run and adds no tokens and no cost: its child runs add them, once.
 A cost is added only when the provider reported it in USD; llm estimates no
 cost from tokens. The store is
 read only when a budget with `maxRuns`, `maxTokens` or `maxCostUsd` applies, and
@@ -1422,12 +1514,22 @@ as they print every non-success response; `llm req` and `llm summarize` print
 on stderr, print nothing on stdout and exit 1. The refusal is itself recorded
 with status `budget_exceeded` and `errorCodes` `["BUDGET_EXCEEDED"]`.
 
+Every provider request of a call to which budgets with `maxTokens` or
+`maxCostUsd` apply carries `remainingBudget`, so that a provider can stop early:
+`tokens` is the smallest `maxTokens` less token spend, and `costUsd` the smallest
+`maxCostUsd` less cost spend. `costUsd` is absent when a run counted toward one
+of those cost budgets has no reported USD cost, because what was spent is then
+not known. Both are taken when the call is checked, so the attempts of one call
+see the same values.
+
 `maxCallCostUsd` caps each provider call of the runs the budget applies to,
-where the provider has a mechanism for it. The claude provider passes it to the
-claude CLI as `--max-budget-usd` (the smallest value of the budgets that apply),
-and passes no such argument without a `maxCallCostUsd`; what the claude CLI does
-when a call reaches the cap is its own behavior. No other provider has such a
-mechanism, so the openrouter provider sends nothing for it. A budget with only
+where the provider has a mechanism for it. The claude provider passes the
+smaller of `maxCallCostUsd` (the smallest value of the budgets that apply) and
+`remainingBudget.costUsd`, of those present, to the claude CLI as
+`--max-budget-usd`, and passes no such argument when neither is present; what the
+claude CLI does when a call reaches the cap is its own behavior. No other
+provider has such a mechanism, so the openrouter provider sends nothing for
+either. A budget with only
 `maxCallCostUsd` needs no `period` and never refuses a run.
 
 `npm test` keeps the budgets of the developer's configuration out of the test
@@ -1486,7 +1588,9 @@ carry.
 
 - Provider adapters and selection: `ClaudeProvider`, `ClaudeProviderOptions`,
   `CLAUDE_EXECUTABLE_ENV`, `OpenRouterProvider`, `createProvider`,
-  `REGISTERED_PROVIDERS`, `DEFAULT_PROVIDER`, `DEFAULT_MODELS`
+  `REGISTERED_PROVIDERS`, `PROVIDER_RECOVERY`, `ProviderRecovery`,
+  `DEFAULT_PROVIDER`, `DEFAULT_MODELS`
+- Call lifecycle events: `CALL_EVENT_SCHEMA`, `CallEvent`, `CallObserver`
 - Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
   `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
 - Chat-session stores: `ChatSessionStoreFactory`, `DEFAULT_CHAT_SESSION_ROOT`,
@@ -1496,7 +1600,7 @@ carry.
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`
 - Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
 - Run records and run stores: `RUN_RECORD_SCHEMA`, `RUN_RECORD_V3_SCHEMA`,
-  `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
+  `RUN_RECORD_V5_SCHEMA`, `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
   `RunStoreFactoryFunction`, `RunStoreConfig`, `RunStoreTimeRange`,
   `RunStoreEntry`, `InvalidRunRecordLine`, `RunStorePruneOptions`,
   `RunStorePruneResult`, `resolveRunStoreConfig`,
@@ -1754,7 +1858,10 @@ failure, otherwise empty).
 
 A tool call that the tools reject, such as a path outside the workspace or a
 command that is not allowed, does not end the run: the model receives it as an
-error tool result in the next round. Without `-c` or `--continue`, an agent run
+error tool result in the next round. A library caller of `runAgentSession` or
+`runAgent` can cancel a run with `signal`, which is passed to every completion
+call and to the context of every tool invocation; the CLI takes no such option.
+Without `-c` or `--continue`, an agent run
 reads and writes no chat session and prints no chat ID. Every run appends records to
 the run store (see "Child runs of an agent run"). `llm agent -h` prints the options.
 
@@ -1765,7 +1872,8 @@ the run store (see "Child runs of an agent run"). `llm agent -h` prints the opti
 appends exactly one **child record** of
 [`schemas/run-record/v4/run-record.schema.json`](schemas/run-record/v4/run-record.schema.json)
 (run-record/v2 plus `toolCallDetails`), and the run then appends one record of its own,
-a run-record/v1 document:
+a [`run-record/v5`](schemas/run-record/v5/run-record.schema.json) document with
+`aggregatesChildRuns` `true`:
 
 - The child record has `parentRunId`, the `runId` of the agent run (the one the
   agent-run/v1 document prints), and the `runId` of the round's completion call. Its
@@ -1785,11 +1893,12 @@ a run-record/v1 document:
   reported a cost in one currency, otherwise `unknown`; `status` is `success`,
   `tool_rounds_exhausted` (`max_rounds`) or the status of the failure, `toolCalls` is the
   document's `toolCalls`, and `startedAt` and `durationMs` cover the whole run.
+  Budgets count it as a run and leave its tokens and cost out, which the round records add.
 - `llm runs show <agent-run-id>` prints the agent record and then its round records, and
   `llm runs --parent <agent-run-id>` lists the rounds. A run store that cannot be resolved
   or that rejects an append changes nothing about the run: its output, its document and
-  its exit status stay as they are, and the failure is not reported. The records of every
-  other call stay run-record/v1 documents.
+  its exit status stay as they are, and the failure is not reported. The records of other
+  calls are not changed by this.
 
 ### Named agents
 

@@ -58,7 +58,7 @@ async function compiledExport(): Promise<ValidateFunction> {
   const schemaOf = async (path: string): Promise<Json> => JSON.parse(await readFile(join(repositoryRoot, `schemas/${path}.schema.json`), 'utf8')) as Json;
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
-  for (const path of ['run-record/v1/run-record', 'run-record/v2/run-record', 'run-record/v3/run-record', 'run-record/v4/run-record', 'signal/v1/signal']) ajv.addSchema(await schemaOf(path));
+  for (const path of ['run-record/v1/run-record', 'run-record/v2/run-record', 'run-record/v3/run-record', 'run-record/v4/run-record', 'run-record/v5/run-record', 'signal/v1/signal']) ajv.addSchema(await schemaOf(path));
   return ajv.compile(await schemaOf('run-export/v1/run-export'));
 }
 
@@ -330,7 +330,7 @@ test('WI-0049-10000000_TC-SCHEMA-V2 run-record/v4 accepts its examples and tool-
     const byRunId = (first: Json, second: Json): number => String(first.runId).localeCompare(String(second.runId));
     const held = envelopes.map((envelope) => envelope.run as Json);
     assert.deepEqual([...held].sort(byRunId), [...records].sort(byRunId), 'the envelopes hold the records as stored');
-    assert.deepEqual(held.filter((entry) => entry.schema === V1).map((entry) => entry.runId), [printed.runId]);
+    assert.deepEqual(held.filter((entry) => entry.schema === 'https://schemas.handschuh.dev/llm/run-record/v5').map((entry) => entry.runId), [printed.runId]);
     assert.deepEqual(held.filter((entry) => entry.schema === V4).map((entry) => entry.parentRunId), [printed.runId, printed.runId, printed.runId]);
   });
 });
@@ -458,14 +458,14 @@ test('WI-0049-10000000_TC-NO-CONTENT round records hold argument digests and nev
 
 // SDLC-TEST-CASE: WI-0049-10000000_TC-AGENT-RECORD-SUMS
 test('WI-0049-10000000_TC-AGENT-RECORD-SUMS the agent run appends one v1 record under its printed runId with the summed usage and cost', async () => {
-  const v1 = await compiled('v1');
+  const v5 = await compiled('v5');
   await withStore(async (root, base) => {
     const { printed, records } = await threeRoundRun(root, base);
     const own = records.filter((entry) => entry.runId === printed.runId);
     assert.equal(own.length, 1);
     const [agent] = own;
-    assert.equal(v1.validate(agent), true, JSON.stringify(v1.validate.errors));
-    assert.equal(agent!.schema, V1);
+    assert.equal(v5.validate(agent), true, JSON.stringify(v5.validate.errors));
+    assert.equal(agent!.schema, 'https://schemas.handschuh.dev/llm/run-record/v5');
     assert.equal('parentRunId' in agent!, false);
     const rounds = records.filter((entry) => entry.parentRunId === printed.runId);
     assert.equal(rounds.length, 3);
