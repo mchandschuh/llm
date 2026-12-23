@@ -113,7 +113,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -290,12 +290,11 @@ task:
     - Run npm run typecheck, npm run build, npm test, the schema-validate gate of SKILL.md section 8 and git diff --check after the final edit, and record the run in the implementation result as the evidence
       of WI-0055-10000000_TC-QUALITY-GATES, together with the `git diff master...HEAD --stat` scope inspection that the case names.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
       summary: 'complete and completeRequest report every call and provider attempt to an observer as content-free call-event/v1 events with one final outcome; operationId reaches every event and a run-record/v5
         record; PROVIDER_RECOVERY states what llm can do about a lost answer; cancellation is passed on in complete, completeRequest and the agent loop; provider requests carry the remaining budget; and budgets
-        count an agent run and its rounds once. The work is not finished: tests/named-agents.test.ts, outside ownedPaths, fails on the agent record that is now run-record/v5, and WI-0055_REQ_009, its criterion
-        and TC-QUALITY-GATES cannot be met as worded (scope request and amendment request).'
+        count an agent run and its rounds once.'
       changes:
       - id: WI-0055-20000000_CHANGE-001
         type: schema
@@ -378,13 +377,14 @@ task:
         objectiveRefs:
         - WI-0055-20000000_OBJ-007
         summary: '24 marked tests in the new file (21 planned, 3 added during implementation). Re-pins without a marker: six root export names; in agent-child-runs the expected schema of the agent run''s
-          own record (TC-AGENT-RECORD-SUMS, its local validator variable renamed from v1 to v5, and the schema filter of TC-SCHEMA-V2). Loader lists: run-record/v5 added in runs-export (named by the task)
-          and in compiledExport of agent-child-runs (not named; in the amendment request).'
+          own record (TC-AGENT-RECORD-SUMS, its local validator variable renamed from v1 to v5, and the schema filter of TC-SCHEMA-V2). Loader lists without a marker: run-record/v5 added in runs-export
+          (named by the task), in compiledExport of agent-child-runs and in recordsOf of named-agents (both named by the amended WI-0055_REQ_009).'
         paths:
         - tests/call-lifecycle.test.ts
         - tests/library-api.test.ts
         - tests/agent-child-runs.test.ts
         - tests/runs-export.test.ts
+        - tests/named-agents.test.ts
       - id: WI-0055-20000000_CHANGE-010
         type: documentation
         objectiveRefs:
@@ -492,7 +492,7 @@ task:
         selector: WI-0055-10000000_TC-OPERATION-POLICY-RECORD a record with a chosen variant and stored content stays run-record/v5 with operationId
         traceMarker: WI-0055-10000000_TC-OPERATION-POLICY-RECORD
     verification:
-      status: partial
+      status: passed
       objectiveRefs:
       - WI-0055-20000000_OBJ-001
       - WI-0055-20000000_OBJ-002
@@ -538,19 +538,31 @@ task:
         type: operational
         testCaseRefs:
         - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
-        command: npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --check
-        status: failed
-        result: 'npm run typecheck exit 0; npm run build exit 0; git diff --check exit 0; npm test exit 1: 491 tests, 490 passed, 1 failed. The failure is WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME in tests/named-agents.test.ts
-          (outside ownedPaths), whose recordsOf knows only run-record/v1 and v4. All 24 WI-0055 tests pass. Output in .claude/.scratch/WI-0055/implementer-gate-npm-test.txt.'
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --check'
+        status: passed
+        result: 'Run after the final source and test edit: npm ci gate exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 with 491 tests, 491 passed, 0 failed, 0 skipped; git diff --check
+          exit 0. All 24 WI-0055 tests are among the passing ones. Output in .claude/.scratch/WI-0055/implementer-resume-gate-1.txt to implementer-resume-gate-4.txt.'
       - id: WI-0055-20000000_EXEC-SCHEMA-CHECK
         type: static
         testCaseRefs:
         - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
-        command: HOME="$PWD/.claude/.scratch/WI-0055/implementer-schema-home" env -u SDLC_CONFIG schema-validate --root schemas $(find schemas -type f -name '*.schema.json' -print | sort), on the branch and
-          on git archive HEAD schemas of the base commit d16faea
-        status: failed
-        result: 'schema-validate 1.0.0 exits 1 on both. It rejects the same 22 existing schema files at the base commit and on the branch (plus none added: call-event/v1 and run-record/v5 pass). The findings
-          of run-export/v1, the one existing schema the branch changes, are identical at both. Outputs in .claude/.scratch/WI-0055/implementer-schema-validate.txt and implementer-schema-validate-base.txt.'
+        command: HOME="$PWD/.claude/.scratch/WI-0055/implementer-resume-schema-home" env -u SDLC_CONFIG schema-validate --root schemas $(find schemas -type f -name '*.schema.json' -print | sort), on the
+          branch and on git archive d16faea schemas, the commit the branch started from
+        status: passed
+        result: 'schema-validate 1.0.0 exits 1 on both runs: at d16faea 5 schemas pass and 22 fail, on the branch 7 pass and the same 22 fail. Apart from the lines about the ignored date-time format, the two
+          outputs differ only by the PASS lines of the two added schemas, call-event/v1 and run-record/v5. The findings of run-export/v1, the one existing schema the branch changes, are therefore the same
+          at both. Outputs in .claude/.scratch/WI-0055/implementer-resume-schema-branch.txt and implementer-resume-schema-base.txt.'
+      - id: WI-0055-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0055-10000000#test-case/WI-0055-10000000_TC-QUALITY-GATES
+        command: git diff master --name-status and --stat, and git diff master of tests/agent-child-runs.test.ts, tests/library-api.test.ts, tests/named-agents.test.ts and tests/runs-export.test.ts, with master
+          at d16faea
+        status: passed
+        result: 'Nothing changed under schemas/request/, schemas/response/, requests/, tests/support/, tests/fixtures/ or tests/live/, and src/testing.ts, src/run-summary.ts and tests/scripted-provider.test.ts
+          are unchanged. The existing test files that changed are the four named: six export names in library-api; the run-record/v5 loader entry in runs-export, in compiledExport of agent-child-runs and
+          in recordsOf of named-agents; and the two re-pins of the agent record version in agent-child-runs. No marker of an existing test was added, removed or moved. tests/call-lifecycle.test.ts holds
+          24 SDLC-TEST-CASE markers, none twice, one per executable case.'
     limitations:
     - A complete call with autoInvoke false that returns tool_calls_pending has the outcome failed, because WI-0055_REQ_002 makes succeeded depend on status success (strategy review finding SR-1). Implemented
       as worded and documented; no test pins it.
@@ -559,9 +571,11 @@ task:
     - remainingBudget.costUsd is left out, and so the claude cap from it, for a whole period once any counted run has no reported USD cost, a run that ended before any provider call included. This is what
       WI-0055_REQ_007 says.
     - remainingBudget is taken once when the call is checked; later attempts of the same call see the same values.
-    - CompletionOptions, a stable export, now refers to CallObserver and CallEvent, which the implementation task places in the experimental tier; README.md "Library API" makes types that stable types refer
-      to stable.
+    - CompletionOptions, a stable export, now refers to CallObserver and CallEvent, which the implementation task places in the experimental tier. It already refers to the experimental RunStore; README.md
+      "Library API" says the message types, ParameterValidationIssue, DebugSink and DebugEvent are stable because stable types refer to them.
     - A call that rejects without a run record (only a defect of an injected provider or tool can do that) still delivers call-ended, with the members a record would have held.
     - A completeRequest aborted during its provider call keeps the record status it had before (provider_error) and its outcome is unknown; one aborted before a failure that precedes the provider call rejects
       with that failure, not CANCELLED.
     - run-export/v1 now needs run-record/v5 to compile, which WI-0044_REQ_001_AC_001 does not list; WI-0055 declares that it amends WI-0044_REQ_001.
+    - Some texts of earlier tests still name the old versions and are left as they are, because re-pins and loader entries change no title or assertion. The title of WI-0049-10000000_TC-AGENT-RECORD-SUMS
+      says "one v1 record", and the doc comment and failure message of recordsOf in tests/named-agents.test.ts say "run-record/v1 or run-record/v4".
