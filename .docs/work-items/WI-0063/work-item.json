@@ -1,0 +1,197 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0063",
+  "status": "planned",
+  "title": "call-event/v1: the call outcome misleads for tool_calls_pending and for a lost attempt followed by a later failure or abort",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0055",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Make the `outcome` of `call-ended` say whether the caller got what the call was for and, if not, whether llm can rule out that a provider performed an attempt whose answer the caller does not have. Today the last attempt decides, so an attempt whose answer was lost is hidden when the retry fails or is never handed over, and a `complete` that returns `tool_calls_pending` is reported as `failed`. The outcome is decided by the owner's four rules instead, and call-event/v1 (in place), README.md and SKILL.md describe them; README.md says that the earlier rule applies at tag `0.6.0`.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0063-call-outcome-rule",
+      "created": false,
+      "rationale": "Isolates the outcome rule, the descriptions of call-event/v1, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nThe code follows WI-0055_REQ_002, which takes a call's outcome from its last attempt and gives `succeeded` for status\n`success` only. A consumer reads two cases wrongly.\n\n1. A lost attempt is hidden by what follows it. The first provider call throws (result `unknown`: the provider may have\n   performed it). Then the retry fails with `CONFIGURATION_INVALID` (outcome `failed`), or the signal aborts while the\n   observer holds `attempt-started` of the retry (outcome `cancelled`). In both, one request reached the provider, llm\n   has no answer from it, and `call-ended` does not say `unknown`.\n2. A `complete` with `autoInvoke` false that returns `tool_calls_pending` has outcome `failed`, although the provider\n   answered and no error occurred.\n\n## Owner decision, 2026-12-23\n\nThe owner delegated this decision to an Opus agent (\"Run an opus subagent to decide this.\"). Its decision:\n\n`outcome` says whether the caller got what the call was for and, if not, whether llm can rule out that a provider\nperformed an attempt whose answer the caller does not have. The first rule that applies decides:\n\n1. `succeeded`: `complete` returns status `success` or `tool_calls_pending`, or `completeRequest` resolves.\n2. `unknown`: any attempt of the call has the result `unknown`, whatever attempts follow it and whatever the status is.\n3. `cancelled`: the call ends with status `cancelled`.\n4. `failed`: everything else, including a call that ended before its first attempt.\n\n`succeeded` does not say that every attempt was answered; an earlier lost attempt shows only in its own\n`attempt-ended` with result `unknown`.\n\nAn attempt that is never handed over (the signal aborts while the observer holds `attempt-started`) keeps the result\n`failed` and never changes the outcome. `failed` means that the attempt gave no usable answer and llm is not in doubt\nabout it: the provider rejected with an `LlmFailure` other than `PROVIDER_REQUEST_FAILED` while the signal was not\naborted, or the attempt was never handed over. `failed` alone does not say whether a request was sent.\n\ncall-event/v1 changes in place: no enum value, member or `$id` changes, only descriptions and the outcome rule.\ncall-event/v1 is in tag `0.6.0`, so README.md states that at that tag the earlier rule applies (the last attempt\ndecides, and `tool_calls_pending` is `failed`). The decision rests on the events being experimental and on no reader of\nthem being found on the owner's machine; GitHub releases, forks and other machines were not checked.\n\n## Required behavior\n\nMake the code, call-event/v1, README.md, SKILL.md and the requirement agree with the decision. This amends\nWI-0055_REQ_002.\n\n## Scope limits\n\n- No idempotency key, deduplication or provider lookup, and no promise that a call happens exactly once.\n- No new result or outcome value.\n\nThe repository has no guidelines file (`.docs/repository-guidelines.md` is absent on master), so no scope clause\napplies.\n",
+    "sha256": "6cfd28f0eed3c3e1fdf1084c4ccc56d6608daef203f1348c423e5bed10c23c2c"
+  },
+  "dependsOn": [
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "outcome-rule",
+      "description": "Decide the `outcome` of `call-ended` in src/call-events.ts by the four rules of the decision.",
+      "reason": "Request: \"`outcome` says whether the caller got what the call was for and, if not, whether llm can rule out that a provider performed an attempt whose answer the caller does not have. The first rule that applies decides\"."
+    },
+    {
+      "name": "schema-descriptions",
+      "description": "Describe the rule and the meaning of the result `failed` in the descriptions of schemas/call-event/v1/call-event.schema.json, and change nothing else in it.",
+      "reason": "Request: \"call-event/v1 changes in place: no enum value, member or `$id` changes, only descriptions and the outcome rule.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "State the rule in README.md and SKILL.md, state in README.md that the earlier rule applies at tag `0.6.0`, and add tests/call-outcome.test.ts.",
+      "reason": "Request: \"Make the code, call-event/v1, README.md, SKILL.md and the requirement agree with the decision.\" and \"README.md states that at that tag the earlier rule applies\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-exactly-once",
+      "description": "Add no idempotency key, deduplication or provider lookup, and promise nowhere that a call happens exactly once. The provider adapters and `PROVIDER_RECOVERY` stay as they are.",
+      "reason": "Request scope limit: \"No idempotency key, deduplication or provider lookup, and no promise that a call happens exactly once.\"",
+      "forbiddenFileWrites": [
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/providers.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-values",
+      "description": "Add no result or outcome value, no event member, no event type and no schema version; the `$id` of call-event/v1 stays.",
+      "reason": "Request scope limit: \"No new result or outcome value.\" and \"no enum value, member or `$id` changes, only descriptions and the outcome rule.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "calls-and-records-unchanged",
+      "description": "Do not change what an attempt's `result` is, when an event is delivered, or the statuses, responses and run records of calls; the `attempts` of a run record is the subject of WI-0064.",
+      "reason": "The decision changes only the rule that turns the attempt results and the status into the outcome, which src/call-events.ts holds.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/request.ts",
+        "src/run-record.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-tests-unchanged",
+      "description": "Do not change tests/call-lifecycle.test.ts: every outcome that the marked tests of WI-0055 assert holds under the new rule.",
+      "reason": "The three acceptance criteria of WI-0055_REQ_002 hold under the decision, so no test of WI-0055 is re-pinned.",
+      "forbiddenFileWrites": [
+        "tests/call-lifecycle.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state. Tag `0.6.0` is described, never moved.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0063_REQ_001",
+        "name": "outcome-by-the-first-rule-that-applies",
+        "description": "The `outcome` of every `call-ended` must be decided by the first of these rules that applies. (1) `succeeded`: `complete` returns status `success` or `tool_calls_pending`, or `completeRequest` resolves. (2) `unknown`: any attempt of the call has the `result` `unknown`, whatever attempts follow it and whatever the status is. (3) `cancelled`: the call ends with status `cancelled`. (4) `failed`: everything else, including a call that ended before its first attempt. The `result` of an attempt stays as WI-0055_REQ_002 states it; an attempt that is never handed over (the signal aborts while the observer holds its `attempt-started`) keeps the result `failed` and never changes the outcome.",
+        "reason": "Request, \"Owner decision, 2026-12-23\": \"The first rule that applies decides: 1. `succeeded`: `complete` returns status `success` or `tool_calls_pending`, or `completeRequest` resolves. 2. `unknown`: any attempt of the call has the result `unknown`, whatever attempts follow it and whatever the status is. 3. `cancelled`: the call ends with status `cancelled`. 4. `failed`: everything else, including a call that ended before its first attempt.\" and \"An attempt that is never handed over (the signal aborts while the observer holds `attempt-started`) keeps the result `failed` and never changes the outcome.\" Required behavior: \"Make the code, call-event/v1, README.md, SKILL.md and the requirement agree with the decision. This amends WI-0055_REQ_002.\"",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_002",
+            "kind": "amends",
+            "reason": "The outcome is no longer taken from the last attempt of the call, and `succeeded` is no longer for status `success` alone: unless the call succeeded, any attempt with the result `unknown` makes the outcome `unknown`, and a `complete` that returns `tool_calls_pending` is `succeeded`. What WI-0055_REQ_002 states about the `result` of an attempt, and its three acceptance criteria, which hold under the new rule, stay as they are."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0063_REQ_001_AC_001",
+            "description": "On the ordinary and on the tool-capable path of `complete`, with `maxFailedAttempts` 2 and a scripted provider (WI-0052) whose script throws an `Error` that is not an `LlmFailure` for the first request and an `LlmFailure` of code `CONFIGURATION_INVALID` for the second, the call returns status `attempts_exhausted` after two provider requests, its `attempt-ended` events have the results `unknown` and `failed`, in this order, and its `call-ended` has `outcome` `unknown`. On both paths, with `maxFailedAttempts` 2, `maxIterations` 1 and an `outputSchema` given as the object `{ type: 'object', required: ['answer'] }`, a script that throws an `Error` that is not an `LlmFailure` for the first request and answers the second with the content `{}` makes the call return status `output_invalid` after two provider requests, with the `attempt-ended` results `unknown` and `answered`, in this order, and a `call-ended` with `outcome` `unknown`."
+          },
+          {
+            "id": "WI-0063_REQ_001_AC_002",
+            "description": "On both paths of `complete`, with `maxFailedAttempts` 3, a scripted provider whose script throws an `Error` that is not an `LlmFailure`, and an observer that aborts the signal of the call when it receives the `attempt-started` of attempt 2, the provider receives exactly one request, the call returns status `cancelled`, its `attempt-ended` events have the results `unknown` and `failed`, in this order, and its `call-ended` has `outcome` `unknown`."
+          },
+          {
+            "id": "WI-0063_REQ_001_AC_003",
+            "description": "A `complete` with `autoInvoke` false whose scripted provider answers the first request with a tool call returns status `tool_calls_pending`, and its `call-ended` has `outcome` `succeeded`, `status` `tool_calls_pending` and `errorCodes` `[]`. When the script instead throws an `Error` that is not an `LlmFailure` for the first request and answers the second with the tool call (`maxFailedAttempts` 2), the `attempt-ended` results are `unknown` and `answered` and the `outcome` is `succeeded`."
+          },
+          {
+            "id": "WI-0063_REQ_001_AC_004",
+            "description": "With an `LlmFailure` of code `CONFIGURATION_INVALID` in place of the `Error` that is not an `LlmFailure`, the calls of WI-0063_REQ_001_AC_001 and of WI-0063_REQ_001_AC_002 have, on both paths, the `attempt-ended` results `failed` and `failed`; the first returns `attempts_exhausted` with `outcome` `failed`, and the second returns `cancelled` after exactly one provider request with `outcome` `cancelled`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0063_REQ_002",
+        "name": "call-event-v1-describes-the-rule-in-place",
+        "description": "schemas/call-event/v1/call-event.schema.json must describe the outcome rule of WI-0063_REQ_001 and what the result `failed` means, in place: only `description` values change, and no enum value, member or `$id` does.",
+        "reason": "Request: \"call-event/v1 changes in place: no enum value, member or `$id` changes, only descriptions and the outcome rule.\", \"`failed` alone does not say whether a request was sent.\" and the scope limit \"No new result or outcome value.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0063_REQ_002_AC_001",
+            "description": "In schemas/call-event/v1/call-event.schema.json, the `description` of the `outcome` property of the `call-ended` event contains `` `success` or `tool_calls_pending` `` and `any attempt` and does not contain `last attempt`; the `description` of the `result` property of the `attempt-ended` event contains `does not say whether a request was sent`; the enum of `result` is exactly `answered`, `failed`, `unknown`, and the enum of `outcome` is exactly `succeeded`, `failed`, `cancelled`, `unknown`."
+          },
+          {
+            "id": "WI-0063_REQ_002_AC_002",
+            "description": "With every `description` member removed from both, schemas/call-event/v1/call-event.schema.json on the context branch equals the same file on master, so its `$id`, enums, members, `examples` and `x-negativeExamples` are unchanged; and no other path under schemas/ changes."
+          }
+        ]
+      },
+      {
+        "id": "WI-0063_REQ_003",
+        "name": "readme-and-skill-state-the-rule",
+        "description": "README.md and SKILL.md, where they describe the events of a call, must state the outcome rule of WI-0063_REQ_001 as implemented, that `succeeded` does not say that every attempt was answered, and that the result `failed` does not say whether a request was sent. README.md must also state that at tag `0.6.0`, which holds call-event/v1, the earlier rule applies: the last attempt decides, and `tool_calls_pending` is `failed`.",
+        "reason": "Request: \"Make the code, call-event/v1, README.md, SKILL.md and the requirement agree with the decision.\", \"`succeeded` does not say that every attempt was answered; an earlier lost attempt shows only in its own `attempt-ended` with result `unknown`.\" and \"call-event/v1 is in tag `0.6.0`, so README.md states that at that tag the earlier rule applies (the last attempt decides, and `tool_calls_pending` is `failed`).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0063_REQ_003_AC_001",
+            "description": "README.md and SKILL.md, compared with whitespace collapsed, each contain `` `success` or `tool_calls_pending` ``, `any attempt`, `does not say that every attempt was answered` and `does not say whether a request was sent`; neither contains ``when the last attempt is `unknown` ``; README.md does not contain ``is therefore `failed` ``; and SKILL.md does not contain ``(a `tool_calls_pending` response included)``."
+          },
+          {
+            "id": "WI-0063_REQ_003_AC_002",
+            "description": "README.md, compared with whitespace collapsed, contains the sentence ``At tag `0.6.0` the earlier rule applies: the last attempt decides, and `tool_calls_pending` is `failed`.``"
+          }
+        ]
+      },
+      {
+        "id": "WI-0063_REQ_004",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0063_REQ_001 to WI-0063_REQ_003, behavior must be unchanged: the `result` of every attempt, the members and the order of the events, the statuses, the responses and the run records, and the existing tests stay as they are. No result or outcome value is added, and llm gains no idempotency key, deduplication or provider lookup.",
+        "reason": "Request scope limits: \"No idempotency key, deduplication or provider lookup, and no promise that a call happens exactly once.\" and \"No new result or outcome value.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0063_REQ_004_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0063/; and the only path under tests/ in it is the added tests/call-outcome.test.ts, so tests/call-lifecycle.test.ts, with the marked tests of WI-0055, passes unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0063/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Corrects what `outcome` reports for two kinds of call and the descriptions of call-event/v1. The call events are experimental exports, which may change in any release; no export, option, event member, enum value or `$id` changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

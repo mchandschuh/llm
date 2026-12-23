@@ -1,0 +1,42 @@
+{
+  "workItemId": "WI-0063",
+  "round": 1,
+  "commit": "f7647217e048ac59d5f6871a6421db46c38c0ce7",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0063_REQ_001_AC_001",
+      "problem": "No criterion or test case has a lost attempt followed by an answered attempt on a call that does not succeed, so the request's rule 2 (\"any attempt of the call has the result `unknown`, whatever attempts follow it and whatever the status is\") can be violated while every criterion passes. The followers in the plan are a `failed` attempt (AC_001, AC_002) and an answered attempt on a call that succeeds (AC_003). Checked with a wrong implementation in a scratch copy, in which an `answered` attempt clears the doubt: every call of AC_001 to AC_004 gave the planned outcome and the 24 tests of tests/call-lifecycle.test.ts passed, but a lost attempt followed by an answer that fails the output schema ended `output_invalid` with outcome `failed`, and a lost attempt followed by an answer during which the signal aborts (tool path) ended with outcome `cancelled`. Both must be `unknown` (.claude/.scratch/WI-0063/strategy-reviewer-reproduce-output.txt). The planner's own run of this case (planner-reproduce-output.txt, label 5) never reached the provider: it passed `outputSchema` as a JSON string and got `input_invalid` with 0 provider requests.",
+      "fix": "Add to WI-0063_REQ_001_AC_001: on both paths of complete, with `maxFailedAttempts` 2, `maxIterations` 1 and an `outputSchema` given as an object (for example `{ type: 'object', required: ['answer'] }`), a script that throws an `Error` that is not an `LlmFailure` for the first request and answers the second with content `{}` makes the call return `output_invalid` with the `attempt-ended` results `unknown`, `answered` and `outcome` `unknown`. Add the same call to the steps, expectedOutcome and passCriteria of WI-0063-10000000_TC-LOST-THEN-FAILED (\"a rule that lets a later answered attempt clear the unknown one fails\"), widen its title to match, and copy the new criterion text into REQ-001-AC-001 of the strategy. No new test case is needed."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 9,
+      "subject": "work-item.json complexity.implementation",
+      "problem": "`implementation` is rated `routine`, which on the planner's scale is what is left when nothing under `high` or `moderate` applies. `high` applies to a change of a schema, and the implementation task changes schemas/call-event/v1/call-event.schema.json and what `outcome` reports to consumers. The planning commit gives the change of that published schema as a reason for the tier `high`.",
+      "fix": "Set complexity.implementation to `high`, or state in the Decisions section why a change of only descriptions in the schema and of the outcome rule in one module rates lower."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": ["SR-2"],
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "npm run typecheck, npm run build and the whole npm test suite were not run; only tests/call-lifecycle.test.ts was run, against the deliberately wrong scratch copy.",
+    "The request's statement that no reader of the events was found on the owner's machine, and anything about GitHub releases, forks or other machines.",
+    "The advisor was not consulted: the call was refused as rate-limited."
+  ]
+}
