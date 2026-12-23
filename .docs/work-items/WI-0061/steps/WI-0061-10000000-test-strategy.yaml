@@ -1,0 +1,375 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0061
+taskUid: WI-0061-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the added root type exports
+objective: Define the provider-free cases that prove which types the root exports, in which tier, what README says and that nothing else changes.
+references:
+  required:
+    - .docs/work-items/WI-0061/work-item.json
+    - .docs/work-items/WI-0061/work-item-request.md
+    - .docs/work-items/WI-0051/work-item.json
+    - src/index.ts
+    - src/types.ts
+    - tests/library-api.test.ts
+    - README.md
+  informational:
+    - src/call-events.ts
+    - src/run-record.ts
+    - src/chat-session-store.ts
+    - tests/request-integration.test.ts
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0061/steps/WI-0061-10000000-test-strategy.yaml
+  commitSubject: "WI-0061: docs(planning): plan exporting the referred types"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0061
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Five marked tests in the new file tests/root-type-exports.test.ts and one operational case. The tests read the sources with the TypeScript compiler and read README.md; none calls a provider or uses the user's HOME.
+    inputs:
+      - id: WI-0061-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0061#work-item.json#requirement/WI-0061_REQ_001
+        purpose: "Requirement: stable-types-exported."
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0061#work-item.json#acceptance-criterion/WI-0061_REQ_001_AC_001
+        purpose: Trace WI-0061_REQ_001_AC_001.
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0061#work-item.json#requirement/WI-0061_REQ_002
+        purpose: "Requirement: every-referred-type-exported."
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0061#work-item.json#acceptance-criterion/WI-0061_REQ_002_AC_001
+        purpose: Trace WI-0061_REQ_002_AC_001.
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0061#work-item.json#acceptance-criterion/WI-0061_REQ_002_AC_002
+        purpose: Trace WI-0061_REQ_002_AC_002.
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0061#work-item.json#requirement/WI-0061_REQ_003
+        purpose: "Requirement: experimental-shape-not-covered."
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0061#work-item.json#acceptance-criterion/WI-0061_REQ_003_AC_001
+        purpose: Trace WI-0061_REQ_003_AC_001.
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0061#work-item.json#requirement/WI-0061_REQ_004
+        purpose: "Requirement: existing-behavior."
+        required: true
+      - id: WI-0061-10000000_INPUT-REQ-004-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0061#work-item.json#acceptance-criterion/WI-0061_REQ_004_AC_001
+        purpose: Trace WI-0061_REQ_004_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The package root must export the types `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`, `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount` and `ProviderReport` as stable exports.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: Each of `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`, `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount` and `ProviderReport` is exported by the root entry and is listed in README "Library API" under "Stable exports" and not under "Experimental exports".
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The package root must export every type needed to use an exported type or function. A type that only experimental exports refer to is exported as experimental, and `RunStore` and `CallObserver` stay experimental.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: Every type alias and interface that llm's own sources declare, and that the emitted type declaration of a root export refers to, directly or through the declarations of the types it refers to, is itself a root export. A constant referred to by `typeof` is a value, not a type, and need not be exported.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: Each of `CallEventBase`, `AttemptResult`, `CallOutcome`, `RunRecordContent`, `ToolCallDetail`, `VariantSelectionKind`, `StoreContent`, `RunMetricOperator`, `RunSummaryTokenTotal`, `PersistedSession`, `AgentSessionToPersist`, `PersistedAgentSession`, `AgentSessionSettings` and `AgentSessionToolName` is exported by the root entry and is listed in README "Library API" under "Experimental exports" and not under "Stable exports"; `RunStore` and `CallObserver` stay listed under "Experimental exports" only.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: README "Library API" must say that the stable promise does not cover the shape of an experimental type that a stable export refers to.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: README "Library API" contains the sentence `The stable promise does not cover the shape of an experimental type that a stable export refers to.`
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: The behavior and signatures of every export must be unchanged, and the nine internal symbols stay off the root.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-004
+        required: true
+      - id: REQ-004-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; under src/ the diff against master only adds type-only exports to src/index.ts and the `export` keyword to existing type declarations; the root exports none of the nine internal symbols.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-004-AC-001
+        required: true
+    invariants:
+      - id: WI-0061-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes anything in the user's HOME.
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-001
+          - WI-0061-10000000_INPUT-REQ-002
+          - WI-0061-10000000_INPUT-REQ-003
+          - WI-0061-10000000_INPUT-REQ-004
+        required: true
+    objectives:
+      - id: WI-0061-10000000_OBJ-001
+        statement: "stable-types-exported: The package root must export the types `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`, `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount` and `ProviderReport` as stable exports."
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-001
+          - WI-0061-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+      - id: WI-0061-10000000_OBJ-002
+        statement: "every-referred-type-exported: The package root must export every type needed to use an exported type or function. A type that only experimental exports refer to is exported as experimental, and `RunStore` and `CallObserver` stay experimental."
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-002
+          - WI-0061-10000000_INPUT-REQ-002-AC-001
+          - WI-0061-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+      - id: WI-0061-10000000_OBJ-003
+        statement: 'experimental-shape-not-covered: README "Library API" must say that the stable promise does not cover the shape of an experimental type that a stable export refers to.'
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-003
+          - WI-0061-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+      - id: WI-0061-10000000_OBJ-004
+        statement: "existing-behavior: The behavior and signatures of every export must be unchanged, and the nine internal symbols stay off the root."
+        inputRefs:
+          - WI-0061-10000000_INPUT-REQ-004
+          - WI-0061-10000000_INPUT-REQ-004-AC-001
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+    nonGoals:
+      - Plan no case for adding the names to the pinned root exports of tests/library-api.test.ts; its existing tests keep their markers.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0061-10000000_TC-ROOT-TYPES-CLOSED
+        title: Every type a root export refers to is a root export
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0061_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: The type declarations of src/index.ts as the TypeScript compiler sees them (tests/root-type-exports.test.ts, new)
+          steps:
+            - Collect every type alias and interface of llm's own sources that the declaration of a root export refers to, directly or through the declarations of the collected types, and compare the collection with the names the root entry exports.
+        expectedOutcome: No collected type is missing from the root exports.
+        passCriteria: The list of referred types that the root does not export is empty, and the collection holds `ProviderCompletionRequestBase` (referred to by a heritage clause of a stable export) and `CallOutcome` (referred to by a member of `CallEvent`, which `CallObserver` refers to). Exporting only the twelve types, or only the types that stable exports refer to, fails.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0061-10000000_TC-CLOSURE-DETECTS-GAP
+        title: The check reports a referred type that an entry does not export
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0061_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: The check of WI-0061-10000000_TC-ROOT-TYPES-CLOSED applied to temporary entry modules that re-export the root (tests/root-type-exports.test.ts, new)
+          steps:
+            - Apply the check to a temporary entry that re-exports every root name except `ProviderCompletionRequestBase`, and to one that re-exports every root name except `CallOutcome`.
+        expectedOutcome: Each entry is reported as missing the name it leaves out.
+        passCriteria: The check reports exactly `ProviderCompletionRequestBase` for the first entry and exactly `CallOutcome` for the second. A check that collects nothing, skips heritage clauses, or skips the types named inside a type alias fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-TEMPORARY-ENTRY
+        limitations: []
+      - id: WI-0061-10000000_TC-STABLE-TIER
+        title: The twelve types are stable root exports
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0061_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: The root exports of src/index.ts and README.md "Library API" (tests/root-type-exports.test.ts, new)
+          steps:
+            - List the root exports with the compiler and the names of the "Stable exports" and "Experimental exports" lists, and look up each of the twelve types of the criterion.
+        expectedOutcome: All twelve are root exports of the stable tier.
+        passCriteria: Each of the twelve names of the criterion is a root export, is in the stable list and is not in the experimental list.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0061-10000000_TC-EXPERIMENTAL-TIER
+        title: The other referred types are experimental root exports
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0061_REQ_002_AC_002."
+        procedure:
+          executionMode: executable
+          target: The root exports of src/index.ts and README.md "Library API" (tests/root-type-exports.test.ts, new)
+          steps:
+            - Look up each of the fourteen types of the criterion, `RunStore` and `CallObserver` in the root exports and in the two tier lists.
+        expectedOutcome: All are root exports of the experimental tier.
+        passCriteria: Each of the sixteen names is a root export, is in the experimental list and is not in the stable list.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED
+        title: README says that the stable promise does not cover experimental shapes
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0061_REQ_003_AC_001."
+        procedure:
+          executionMode: executable
+          target: README.md "Library API", compared with whitespace collapsed (tests/root-type-exports.test.ts, new)
+          steps:
+            - Read the section and look for the sentence of the criterion.
+        expectedOutcome: The section states the limit of the stable promise.
+        passCriteria: The "Library API" section contains the sentence of WI-0061_REQ_003_AC_001; the sentence anywhere else in README.md does not count.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0061-10000000_TC-GATES
+        title: The gates pass and only export statements change under src
+        type: operational
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0061_REQ_004_AC_001."
+        procedure:
+          executionMode: operational
+          target: The WI-0061 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD` and `git diff master...HEAD -- src/`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no declaration changes its shape, no value export is added and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0061/; the diff under src/ only adds type-only exports to src/index.ts and `export` before existing type declarations; no value export is added; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result. The nine internal symbols stay covered by the pinned-export test of tests/library-api.test.ts in `npm test`.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-TEMPORARY-ENTRY
+        name: temporary-entry-module
+        purpose: An entry module that re-exports the root without one name.
+        setup: Written to a temporary directory, as tests/library-api.test.ts does for its drift case.
+        teardown: The directory is removed.
+        sourceRefs:
+          - WI-0061#work-item.json#requirement/WI-0061_REQ_002
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+        objectiveRefs:
+          - WI-0061-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0061-10000000_TC-STABLE-TIER
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+        objectiveRefs:
+          - WI-0061-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0061-10000000_TC-ROOT-TYPES-CLOSED
+          - WI-0061-10000000_TC-CLOSURE-DETECTS-GAP
+          - WI-0061-10000000_TC-EXPERIMENTAL-TIER
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+        objectiveRefs:
+          - WI-0061-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-004
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+        invariantRefs:
+          - WI-0061-10000000_INV-001
+        objectiveRefs:
+          - WI-0061-10000000_OBJ-004
+        testCaseRefs:
+          - WI-0061-10000000_TC-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0061-10000000_TC-ROOT-TYPES-CLOSED
+      - WI-0061-10000000_TC-CLOSURE-DETECTS-GAP
+      - WI-0061-10000000_TC-STABLE-TIER
+      - WI-0061-10000000_TC-EXPERIMENTAL-TIER
+      - WI-0061-10000000_TC-EXPERIMENTAL-SHAPE-STATED
+      - WI-0061-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The cases check which types are exported and listed; they do not compile a consumer project against the built package.

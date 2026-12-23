@@ -1,0 +1,174 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0061",
+  "status": "planned",
+  "title": "Library API: export the types that stable exports refer to",
+  "type": "feature",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0051",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "moderate"
+  },
+  "objective": "Signatures of root exports name types that the package root does not export, so a consumer cannot name them. The root exports every such type: the twelve that stable exports refer to as stable, the fourteen that only experimental exports refer to as experimental. README \"Library API\" lists them and says that the stable promise does not cover the shape of an experimental type that a stable export refers to. No behavior and no signature changes.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0061-export-referred-types",
+      "created": false,
+      "rationale": "Isolates the added root type exports, their documentation and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nREADME \"Library API\" says the internal tier \"covers symbols that the root does not export\" and carries no\ncompatibility promise, but the signatures of stable exports refer to types that the root does not export. Measured on\nmaster 6419785 by the WI-0061 planner, there are twelve:\n\n- `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`;\n- `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount`, `ProviderReport`.\n\nThe stable `CompletionOptions` also refers to the experimental `RunStore` and `CallObserver`, which the root already\nexports.\n\n## Owner decision, 2026-12-23\n\n- Export all twelve types from the root, as stable.\n- On `RunStore` and `CallObserver`, in the owner's words: \"Are these types required for using other exported\n  types/functions, if so, they should be exported, otherwise, follow the experimental guidance.\"\n\n## Required behavior\n\n- The root exports the twelve types, listed as stable in README \"Library API\". Any further unexported type that a\n  stable export refers to when the work is planned is handled the same way.\n- Every type needed to use an exported type or function is exported. `RunStore` and `CallObserver` are; check the\n  types they in turn refer to.\n- `RunStore` and `CallObserver` stay experimental. README \"Library API\" says that the stable promise does not cover\n  the shape of an experimental type that a stable export refers to.\n\n## Scope limits\n\n- No change to the behavior or signatures of any export.\n- The nine internal symbols WI-0051 removed from the root stay off it, unless one is needed to use an exported type or\n  function; report that to the owner first.\n",
+    "sha256": "f5621e06e72b3ffe238aa5601290262610d453a597370d5816156dc24cc7703b"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0051",
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "root-type-exports",
+      "description": "Export from the package root every type that a root export refers to and the root does not export today.",
+      "reason": "Request: \"Every type needed to use an exported type or function is exported.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "List the added types in README.md \"Library API\" with the statement on experimental types, add tests/root-type-exports.test.ts, and add the names to the pinned root exports of tests/library-api.test.ts.",
+      "reason": "Request: \"listed as stable in README \\\"Library API\\\"\" and \"README \\\"Library API\\\" says that the stable promise does not cover the shape of an experimental type that a stable export refers to.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-behavior-or-signature-change",
+      "description": "Change no behavior and no signature of any export, add no value export and move no export between the stable and experimental tiers.",
+      "reason": "Request scope limit: \"No change to the behavior or signatures of any export.\"",
+      "forbiddenFileWrites": [
+        "bin/",
+        "schemas/",
+        "requests/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "internal-symbols-stay-off-the-root",
+      "description": "Do not export any of the nine internal symbols WI-0051 removed from the root. If one turns out to be needed to use an exported type or function, report that to the owner first.",
+      "reason": "Request scope limit: \"The nine internal symbols WI-0051 removed from the root stay off it, unless one is needed to use an exported type or function; report that to the owner first.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME; do not change the test guards or the live tests.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0061_REQ_001",
+        "name": "stable-types-exported",
+        "description": "The package root must export the types `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`, `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount` and `ProviderReport` as stable exports.",
+        "reason": "Request: \"The root exports the twelve types, listed as stable in README \\\"Library API\\\".\" Owner: \"Export all twelve types from the root, as stable.\"",
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "The root exports these twelve types in addition to the names it exported before WI-0051 without the nine internal symbols."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0061_REQ_001_AC_001",
+            "description": "Each of `TaskValue`, `JsonObject`, `InlineJsonSchema`, `ProviderCompletionRequestBase`, `ResponseStatus`, `SchemaMetadata`, `CompleteRequestResult`, `RunFields`, `TokenUsage`, `RunCost`, `ReportedAmount` and `ProviderReport` is exported by the root entry and is listed in README \"Library API\" under \"Stable exports\" and not under \"Experimental exports\"."
+          }
+        ]
+      },
+      {
+        "id": "WI-0061_REQ_002",
+        "name": "every-referred-type-exported",
+        "description": "The package root must export every type needed to use an exported type or function. A type that only experimental exports refer to is exported as experimental, and `RunStore` and `CallObserver` stay experimental.",
+        "reason": "Request: \"Every type needed to use an exported type or function is exported. `RunStore` and `CallObserver` are; check the types they in turn refer to.\" and \"Any further unexported type that a stable export refers to when the work is planned is handled the same way.\" Owner: \"if so, they should be exported, otherwise, follow the experimental guidance.\"",
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "The root exports the referred types in addition to the names it exported before WI-0051 without the nine internal symbols."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0061_REQ_002_AC_001",
+            "description": "Every type alias and interface that llm's own sources declare, and that the emitted type declaration of a root export refers to, directly or through the declarations of the types it refers to, is itself a root export. A constant referred to by `typeof` is a value, not a type, and need not be exported."
+          },
+          {
+            "id": "WI-0061_REQ_002_AC_002",
+            "description": "Each of `CallEventBase`, `AttemptResult`, `CallOutcome`, `RunRecordContent`, `ToolCallDetail`, `VariantSelectionKind`, `StoreContent`, `RunMetricOperator`, `RunSummaryTokenTotal`, `PersistedSession`, `AgentSessionToPersist`, `PersistedAgentSession`, `AgentSessionSettings` and `AgentSessionToolName` is exported by the root entry and is listed in README \"Library API\" under \"Experimental exports\" and not under \"Stable exports\"; `RunStore` and `CallObserver` stay listed under \"Experimental exports\" only."
+          }
+        ]
+      },
+      {
+        "id": "WI-0061_REQ_003",
+        "name": "experimental-shape-not-covered",
+        "description": "README \"Library API\" must say that the stable promise does not cover the shape of an experimental type that a stable export refers to.",
+        "reason": "Request: \"README \\\"Library API\\\" says that the stable promise does not cover the shape of an experimental type that a stable export refers to.\"",
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_002_AC_001",
+            "kind": "amends",
+            "reason": "The definition of the stable tier gets the exception that its promise does not cover the shape of an experimental type that a stable export refers to."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0061_REQ_003_AC_001",
+            "description": "README \"Library API\" contains the sentence `The stable promise does not cover the shape of an experimental type that a stable export refers to.`"
+          }
+        ]
+      },
+      {
+        "id": "WI-0061_REQ_004",
+        "name": "existing-behavior",
+        "description": "The behavior and signatures of every export must be unchanged, and the nine internal symbols stay off the root.",
+        "reason": "Request scope limits: \"No change to the behavior or signatures of any export.\" and \"The nine internal symbols WI-0051 removed from the root stay off it, unless one is needed to use an exported type or function\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0061_REQ_004_AC_001",
+            "description": "On the context branch `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; under src/ the diff against master only adds type-only exports to src/index.ts and the `export` keyword to existing type declarations; the root exports none of the nine internal symbols."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0061/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds type exports to the public root entry, twelve of them stable. No behavior, signature or runtime export changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
