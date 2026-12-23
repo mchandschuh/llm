@@ -81,7 +81,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -201,7 +201,7 @@ task:
       - "If WI-0061 or WI-0062 has landed first, rebase onto master and keep its changes to tests/library-api.test.ts. WI-0057, WI-0059 and WI-0064 also edit README.md and SKILL.md: keep their text and rename any import path it adds."
       - Run the gates after the final edit, inspect the workflow, and record both in the implementation result.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
       summary: The package is renamed to @mchandschuh/llm. `npm run package` (scripts/build_package.mjs) builds one package file from the sources that holds llm, requests/ and the whole run-time dependency closure as bundled dependencies. scripts/install_llm.mjs installs a downloaded package file under ~/.local or --prefix without overwriting another program. scripts/publish_release.mjs, run by .github/workflows/release.yml for a pushed X.Y.Z tag, creates the GitHub Release with both files and publishes the package file to GitHub Packages. RELEASE.md explains releasing and installing; README.md and SKILL.md use the new import paths. No file under src/, bin/, schemas/, requests/, samples/ or .sdlc/ changed.
       changes:
@@ -268,7 +268,7 @@ task:
         - SKILL.md
       - id: WI-0065-20000000_CHANGE-008
         type: test-code
-        summary: 'tests/release.test.ts. Review round 1, FIND-002: the two built versions are derived from the major version of package.json (major + 2 for the build cases, major + 1 for the release tag, also in TC-PUBLISH-REFUSES), so that no release version can equal them. FIND-001: TC-PACKAGE-NAME asserts that the "Agent skill installation" section names <prefix>/lib/node_modules/@mchandschuh/llm, in place of the assertion on the sentence about what registration replaces, which WI-0056 removed. That assertion follows the wording asked for in the open amendment request.'
+        summary: 'tests/release.test.ts. Review round 1, FIND-002: the two built versions are derived from the major version of package.json (major + 2 for the build cases, major + 1 for the release tag, also in TC-PUBLISH-REFUSES), so that no release version can equal them. FIND-001: TC-PACKAGE-NAME asserts that the "Agent skill installation" section names <prefix>/lib/node_modules/@mchandschuh/llm, in place of the assertion on the sentence about what registration replaces, which WI-0056 removed. That assertion follows the amended wording of WI-0065_REQ_004_AC_003 and WI-0065_TC-PACKAGE-NAME (approved, commit e856f66).'
         objectiveRefs:
         - WI-0065-20000000_OBJ-005
         paths:
@@ -354,14 +354,14 @@ task:
         - WI-0065-10000000#test-case/WI-0065-10000000_TC-RELEASE-DOCUMENT
         command: npm test
         status: passed
-        result: 'Run through STATE gate-run after the final edit of the rework, on the branch rebased onto master: all ten marked tests of tests/release.test.ts passed, within 515 of 515 tests. Output: .claude/.scratch/WI-0065/implementer-r2-gate-4.log.'
+        result: 'Run through STATE gate-run after the final edit of the rework, on the branch rebased onto master: all ten marked tests of tests/release.test.ts passed, within 515 of 515 tests. Run again after the rebase onto master b20f5bd (old tip d04685a, no conflict): within 539 of 539 tests. Output: .claude/.scratch/WI-0065/implementer-r2-gate-4.log and implementer-r4-gate-4.log.'
       - id: WI-0065-20000000_EXEC-GATES
         type: operational
         testCaseRefs:
         - WI-0065-10000000#test-case/WI-0065-10000000_TC-QUALITY-GATES
         command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
         status: passed
-        result: 'After the final edit of code, tests and documents each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test (515 tests, 515 passed, 0 failed, 0 skipped, the existing export pins and the installer tests of WI-0056 included). git diff --check exited 0. Each of the ten executable cases has exactly one marker in tests/release.test.ts.'
+        result: 'After the final edit of code, tests and documents each configured gate ran through STATE gate-run and exited 0: [ -L node_modules ] || npm ci, npm run typecheck, npm run build, npm test (515 tests, 515 passed, 0 failed, 0 skipped, the existing export pins and the installer tests of WI-0056 included). git diff --check exited 0. Each of the ten executable cases has exactly one marker in tests/release.test.ts. Run again on the branch rebased onto master b20f5bd, the amendment applied and WI-0061 and WI-0062 included: the four gates and git diff --check exit 0 and npm test reports 539 tests, 539 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0065/implementer-r4-gate-1.log to implementer-r4-gate-4.log).'
       - id: WI-0065-20000000_EXEC-DIFF-SCOPE
         type: inspection
         testCaseRefs:
@@ -405,5 +405,5 @@ task:
     - The workflow builds the siblings from their default branches on GitHub. By the local remote-tracking refs at implementation time, nodejs-common master was 77 commits and json-schema-authoring master 1 commit ahead of origin/master.
     - The build bundles the dependency versions installed locally (in llm and in the sibling checkouts). The placement of two versions of one dependency (nested under the dependent) has no test, because the present closure has one version of each name.
     - 'The install script adds two refusals the strategy states no case for: more than one package file beside it (asserted inside TC-INSTALL-ARGUMENTS) and Windows (not tested). TC-INSTALL-ARGUMENTS also asserts that a package whose llm fails makes the script exit non-zero (strategy review finding SR-2).'
-    - 'WI-0056 is complete on master and names <prefix>/lib/node_modules/llm (WI-0056_REQ_001_AC_001). After the rename the installer guards <prefix>/lib/node_modules/@mchandschuh/llm instead and no longer inspects <prefix>/lib/node_modules/llm, which registering the renamed package does not use. The wording of WI-0065_REQ_004_AC_003 and WI-0065_TC-PACKAGE-NAME is asked to change by an amendment request (review finding FIND-001, strategy review finding SR-1); the task is active until it is decided. The request cannot add an amends link, which only a plan declares, and the copy of the criterion in the intent of the test strategy keeps the old wording.'
+    - 'WI-0056 is complete on master and names <prefix>/lib/node_modules/llm (WI-0056_REQ_001_AC_001). After the rename the installer guards <prefix>/lib/node_modules/@mchandschuh/llm instead and no longer inspects <prefix>/lib/node_modules/llm, which registering the renamed package does not use. The wording of WI-0065_REQ_004_AC_003 and WI-0065_TC-PACKAGE-NAME was changed by an approved amendment (commit e856f66; review finding FIND-001, strategy review finding SR-1). No amends link records the changed path, which an amendment cannot add, and the copy of the criterion in the intent of the test strategy keeps the old wording.'
     - README.md says that the installer refuses a release installed with install_llm.mjs at the package path; that follows from its code (a directory there is not a link to the checkout) and has no test of its own.
