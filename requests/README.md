@@ -76,6 +76,11 @@ the provider-specific fallback `You are a helpful assistant.` when the provider
 explicitly requires a system prompt. The loader must not silently replace null
 with a generic prompt.
 
+The prompt text and the system prompt text of a request bundle are sent as text,
+after placeholder substitution, and are never read as a file reference, also
+when a text is the path of a file or looks like a path; a request given to
+`complete` keeps that resolution for its `task` and `systemPrompt` strings.
+
 Missing optional assets have no value and are not replaced with an empty object.
 Missing required assets, both task sources present, malformed JSON, unreadable
 assets, wrong-shaped assets, and invalid schemas fail before provider
@@ -581,10 +586,19 @@ task-schema validation still run and fail as in a run. The dry-run stops short
 of the file materialization and provider steps of [Processing
 order](#processing-order): it does not read or create the files of file
 bindings. The variant holds the prompt template, system prompt, and output
-schema before substitution, the provider, model, thinking level, tool
-definitions, and limits, and no parameter value. The document conforms to
-`schemas/variant/v1/variant.schema.json`; the repository `README.md` defines
-the canonical serialization behind the digest. `llm req` accepts `--dry-run` in
+schema before substitution, the task schema before substitution when the request
+has one, the provider, model, thinking level, tool definitions, and limits, and
+no parameter value. The task schema is the variant member `taskSchema` and is
+hashed when the request has one: the digest of a request without a task schema
+is unchanged, while the digest of a request with one differs from the digest
+computed before the task schema became a member, so its run records stored
+before and after carry different digests. For a request without a task schema
+the document conforms to `schemas/variant/v1/variant.schema.json`, or, with a
+variants file, is the `variant/v2` document of [Request
+variants](#request-variants); for a request with a task schema it is the
+`variant/v3` document (`schemas/variant/v3/variant.schema.json`). The repository
+`README.md` defines the canonical serialization behind the digest. `llm req`
+accepts `--dry-run` in
 addition to the options listed under
 [Additional input files](#additional-input-files).
 
@@ -635,13 +649,17 @@ or says that the request declares none; a variants file that does not validate,
 whose `default` names no declared variant, or whose chosen variant names a file
 that cannot be loaded fails the same way. Each fails before any provider call.
 
-For a bundle with a variants file, `--dry-run` prints the chosen variant as a
-`variant/v2` document (`schemas/variant/v2/variant.schema.json`): the members of
-`variant/v1` plus `name`, the chosen variant's name. Its digest is `variantDigest`
-of the chosen variant's resolved inputs and does not include the name. The run
-record that `completeRequest` appends carries `variant.name` beside
-`variant.digest`; a bundle without a variants file prints `variant/v1` and records
-no `variant.name`.
+For a bundle with a variants file and no task schema, `--dry-run` prints the
+chosen variant as a `variant/v2` document
+(`schemas/variant/v2/variant.schema.json`): the members of `variant/v1` plus
+`name`, the chosen variant's name. A bundle that has a task schema prints a
+`variant/v3` document (`schemas/variant/v3/variant.schema.json`) instead, with
+or without a variants file: the members of `variant/v1` plus `taskSchema`, and
+`name` exactly when the bundle has a variants file. The digest is
+`variantDigest` of the chosen variant's resolved inputs and does not include the
+name. The run record that `completeRequest` appends carries `variant.name`
+beside `variant.digest`; a bundle without a variants file records no
+`variant.name`, and prints `variant/v1` when it also has no task schema.
 
 The `policy` of a request-variants/v2 file selects the variant when the caller
 names none: `{ "type": "fixed" }` selects `default` (as a request-variants/v1

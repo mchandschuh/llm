@@ -207,3 +207,17 @@ configuration error naming every matching directory, and `llm req -h` lists it
 under "Duplicate requests". One directory never silently shadows another. A
 request's parameter schemas resolve only within the configured directory that
 contains it, so one repository's schemas cannot affect another's requests.
+
+## D21 — Task schema in the variant, and literal bundle prompt text
+
+Requested for WI-0057
+(`/home/michael/src/github/llm/.docs/work-items/WI-0057/work-item-request.md`).
+The human operator explicitly confirmed this `requests/README.md` edit, as D12
+requires, for three passages only: the `--dry-run` passage, the passage on the
+dry-run document in the section on variants, and one added statement on prompt
+text in "Asset mapping and optionality".
+
+The task schema, `taskSchema`, is a variant member and is hashed when the
+request has one; such a request prints variant/v3. The prompt text and the
+system prompt text of a request bundle are never a file reference; `complete`
+keeps source resolution.

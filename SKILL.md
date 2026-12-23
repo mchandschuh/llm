@@ -373,13 +373,22 @@ unknown or invalid request.
 
 `llm req <request-name> --dry-run [params]` resolves the request without calling
 the provider, prints the resolved variant with its digest as JSON
-(`schemas/variant/v1/variant.schema.json`), and exits 0. Parameter validation
+(`schemas/variant/v1/variant.schema.json`, or, for a request that has a task
+schema, `schemas/variant/v3/variant.schema.json`), and exits 0. Parameter validation
 still runs and fails as in a run. The files that file parameters name are not
 read. The variant is `promptTemplate`, `systemPrompt`, and `outputSchema`
 before parameter substitution, `provider`, `model`, `thinking`, `tools`, and
-`limits`; parameter values are not part of it, and neither is the task schema,
-although a run sends it to the provider. See `README.md` for the
-canonicalization.
+`limits`, and, for a request that has a task schema, `taskSchema`, the parsed
+`<name>.taskSchema.json` before substitution; parameter values are not part of
+it. The digest of a request without a task schema is unchanged by that member,
+while the digest of a request with one differs from the one llm computed before
+it was a member, so its run records stored before and after carry different
+digests. See `README.md` for the canonicalization.
+
+The prompt text and the system prompt text of a request bundle are sent as text
+and are never read as a file reference, also when such a text is the path of a
+file or looks like a path. A request given to `complete` keeps source
+resolution for its `task` and `systemPrompt` strings (see "Request fields").
 
 A request bundle may declare named variants in `<request-name>.variants.json`
 (`schemas/request-variants/v1/request-variants.schema.json`): `schema`,
@@ -395,10 +404,11 @@ variant is used. An unknown name, any name for a bundle without a variants
 file, an invalid variants file, or a chosen variant whose file cannot be loaded
 is a `configuration_error` (`CONFIGURATION_INVALID`) before any provider call;
 the message names the declared variants. `--variant` without a value exits 2.
-For a bundle with a variants file `--dry-run` prints a variant/v2 document
-(`schemas/variant/v2/variant.schema.json`): variant/v1 plus `name`, the chosen
-variant's name, which is not part of the digest. A bundle without a variants
-file is unchanged.
+For a bundle with a variants file and no task schema `--dry-run` prints a
+variant/v2 document (`schemas/variant/v2/variant.schema.json`): variant/v1 plus
+`name`, the chosen variant's name, which is not part of the digest. A bundle
+without a variants file is unchanged. A bundle that has a task schema prints a
+variant/v3 document in both cases, with `name` when it has a variants file.
 
 A variants file may declare a selection `policy` for the case where no variant is
 chosen (`schemas/request-variants/v2/request-variants.schema.json`: request-variants/v1

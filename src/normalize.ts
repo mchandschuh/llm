@@ -37,17 +37,25 @@ function inlineSchema(value: unknown, name: string): Record<string, unknown> | u
   return value as Record<string, unknown>;
 }
 
-export async function normalizeRequest(value: unknown, options: { readonly configurationFilePath?: string; readonly configurationRoot?: string; readonly allowFinalSymlinkFiles?: boolean; readonly files?: readonly import('./types.js').ReferenceFile[] } = {}): Promise<NormalizedRequest> {
+export async function normalizeRequest(value: unknown, options: {
+  readonly configurationFilePath?: string;
+  readonly configurationRoot?: string;
+  readonly allowFinalSymlinkFiles?: boolean;
+  readonly files?: readonly import('./types.js').ReferenceFile[];
+  /** Take a string `task` and `systemPrompt` as the text to send, never as a file reference. Set for request bundles only. */
+  readonly literalPromptText?: boolean;
+} = {}): Promise<NormalizedRequest> {
   assertRequestShape(value);
   const request = value as unknown as LlmRequest;
   validateMessages(request.messages ?? []);
   const root = resolve(options.configurationRoot ?? (options.configurationFilePath ? resolve(options.configurationFilePath, '..') : process.cwd()));
-  const task = typeof request.task === 'string' ? (await resolveSource(request.task, root)).value : request.task;
+  const promptText = async (source: string) => options.literalPromptText === true ? { value: source } : resolveSource(source, root);
+  const task = typeof request.task === 'string' ? (await promptText(request.task)).value : request.task;
   const systemPrompt = request.systemPrompt === undefined
     ? { value: DEFAULT_SYSTEM_PROMPT }
     : request.systemPrompt === null
       ? { value: null }
-      : await resolveSource(request.systemPrompt, root);
+      : await promptText(request.systemPrompt);
   const taskSchema = inlineSchema(request.taskSchema, 'taskSchema');
   const outputSchema = inlineSchema(request.outputSchema, 'outputSchema');
   const files: Array<ReferenceFile & { readonly encoding: 'utf8' | 'base64'; readonly content: string; readonly resolvedPath: string }> = [];

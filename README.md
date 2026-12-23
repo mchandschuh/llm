@@ -360,7 +360,8 @@ request bundles, parameters, placeholder substitution, and file bindings.
 
 A variant is one concrete configuration of a request: what it asks and how it
 asks it. Runs with the same variant digest used the same templates, output
-schema, and settings; their parameter values and input files can differ.
+schema, task schema, and settings; their parameter values and input files can
+differ.
 
 ```text
 llm req summarize --p-content 'Inline text.' --dry-run
@@ -377,24 +378,28 @@ exist. The files that file parameters name are not read or written, so a
 missing file fails a run but not a dry-run, unless a validation function checks
 for it.
 
-The document conforms to
+For a request without a task schema and without a variants file the document
+conforms to
 [`schemas/variant/v1/variant.schema.json`](schemas/variant/v1/variant.schema.json).
-It holds `schema`, `digest`, and the eight members that are hashed:
+It holds `schema`, `digest`, and the members that are hashed: the following,
+`taskSchema` only for a request that has one.
 
 | Member | Value |
 | --- | --- |
 | `promptTemplate` | The text of `<name>.prompt.md`, or the parsed object of `<name>.task.json`, before parameter substitution |
 | `systemPrompt` | The text of `<name>.prompt.system.md` before substitution; `null` when there is none |
 | `outputSchema` | The parsed `<name>.outputSchema.json` before substitution; `null` when there is none |
+| `taskSchema` | The parsed `<name>.taskSchema.json` before substitution; absent, not `null`, when there is none |
 | `provider` | The provider a run would use; `claude` by default |
 | `model` | The model a run would use; by default the provider's default model, `sonnet` for claude |
 | `thinking` | The thinking level a run would use; `high` by default |
 | `tools` | The tool definitions; `[]` unless the chosen variant declares tools (see "Request variants") |
 | `limits` | `maxFailedAttempts` and `maxIterations` (3 and 3 by default), and the tool-round limits `maxToolRounds` and `maxToolCalls`, `null` when no tool options are given |
 
-The digest is the SHA-256 of the canonical serialization of those eight
-members, written as 64 lowercase hexadecimal characters. `schema` and `digest`
-are not hashed. The canonical serialization is JSON with:
+The digest is the SHA-256 of the canonical serialization of those members,
+written as 64 lowercase hexadecimal characters: nine members for a request that
+has a task schema, and eight, without `taskSchema`, for a request that has none.
+`schema` and `digest` are not hashed. The canonical serialization is JSON with:
 
 - object members sorted by key in ascending UTF-16 code-unit order at every
   depth, and array elements in their given order;
@@ -403,25 +408,42 @@ are not hashed. The canonical serialization is JSON with:
 - UTF-8 encoding.
 
 Template files are read as UTF-8 and their text is taken exactly as read, line
-endings and trailing newline included. JSON assets (`task.json` and
-`outputSchema.json`) are hashed as their parsed values, so their key order and
-whitespace do not change the digest.
+endings and trailing newline included. JSON assets (`task.json`,
+`outputSchema.json` and `taskSchema.json`) are hashed as their parsed values, so
+their key order and whitespace do not change the digest.
 
-For a bundle with a variants file the document is the variant/v2 document of
-"Request variants" below, which adds `name`; the digest is computed in the same
-way.
+The prompt text and the system prompt text of a request bundle are sent as
+text, after parameter substitution, and are never read as a file reference: a
+text that is the path of a file, such as `notes.txt`, or that looks like a path
+is sent as it stands. `promptTemplate` and `systemPrompt` are therefore the text
+a run sends, before parameter substitution. A request given to `complete` keeps
+source resolution: a `task` or `systemPrompt` string that names a file under the
+configuration root is replaced by the content of that file.
+
+A request that has a task schema prints a variant/v3 document
+([`schemas/variant/v3/variant.schema.json`](schemas/variant/v3/variant.schema.json),
+`https://schemas.handschuh.dev/llm/variant/v3`), with or without a variants
+file: the members above with `taskSchema`, and `name`, the chosen variant's
+name, exactly when the request has a variants file. For a request without a task
+schema and with a variants file the document is the variant/v2 document of
+"Request variants" below, which adds `name`. The name is never hashed.
+
+The digest of a request without a task schema is unchanged: it is the digest llm
+computed before the task schema became a member. The digest of a request with a
+task schema differs from the one llm computed before, so the run records of such
+a request that were stored before and after that change carry different
+digests; stored records are not rewritten.
 
 Parameter values are not part of the variant: they are inputs, so a request has
-the same digest for every value. The parameter schema, the task schema, and
-input files are not members either. A run does send the task schema to the
-provider, so two requests that differ only in `taskSchema.json` have the same
-digest.
+the same digest for every value. The parameter schema and input files are not
+members either.
 
 The library computes the same digest with `variantDigest(inputs)`, where
-`inputs` is a `VariantInputs` object with the eight members. An omitted
-`systemPrompt`, `outputSchema`, or tool-round limit counts as `null`, and
-omitted `tools` as `[]`. The package also exports the `RequestVariant` type of
-the printed document and the `VARIANT_SCHEMA` constant:
+`inputs` is a `VariantInputs` object with the eight members and the optional
+`taskSchema`. An omitted `systemPrompt`, `outputSchema`, or tool-round limit
+counts as `null`, and omitted `tools` as `[]`; an omitted or `null`
+`taskSchema` is not hashed. The package also exports the `RequestVariant` type
+of the printed document and the `VARIANT_SCHEMA` constant:
 
 ```ts
 import { variantDigest, VARIANT_SCHEMA, type RequestVariant } from 'llm';
@@ -485,15 +507,17 @@ and the files of the chosen variant are read when the request is resolved, for a
 run and for `--dry-run`; the request listing and `llm req <request-name> -h` do
 not read them.
 
-For a bundle with a variants file, `--dry-run` prints the chosen variant as a
-document of
+For a bundle with a variants file and no task schema, `--dry-run` prints the
+chosen variant as a document of
 [`schemas/variant/v2/variant.schema.json`](schemas/variant/v2/variant.schema.json):
 the members of variant/v1, `schema` being the variant/v2 identifier
 (`https://schemas.handschuh.dev/llm/variant/v2`), plus `name`, the chosen
-variant's name. The eight variant inputs are the chosen variant's resolved
-values, and `digest` is `variantDigest` of them; the name is not hashed, so the
-digest of the `base` variant above equals the digest of the same bundle without
-a variants file. A bundle without a variants file prints variant/v1 as before.
+variant's name. The variant inputs are the chosen variant's resolved values,
+and `digest` is `variantDigest` of them; the name is not hashed, so the digest
+of the `base` variant above equals the digest of the same bundle without a
+variants file. A bundle without a variants file prints variant/v1 as before. A
+bundle that has a task schema prints variant/v3 in both cases (see "Variant
+digest and `--dry-run`").
 The run record that `completeRequest` appends carries `variant.name` beside
 `variant.digest` for such a bundle, the default variant included.
 
