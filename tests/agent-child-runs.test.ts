@@ -21,6 +21,7 @@ const V2 = 'https://schemas.handschuh.dev/llm/run-record/v2';
 const V3 = 'https://schemas.handschuh.dev/llm/run-record/v3';
 const V4 = 'https://schemas.handschuh.dev/llm/run-record/v4';
 const AGENT_RUN = 'https://schemas.handschuh.dev/llm/agent-run/v1';
+const RUN_EXPORT = 'https://schemas.handschuh.dev/llm/run-export/v1';
 
 // ---------------------------------------------------------------------------------------------
 // Helpers only this file uses.
@@ -50,6 +51,15 @@ async function compiled(version: string): Promise<{ readonly schema: Json; reado
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   addFormats(ajv);
   return { schema, validate: ajv.compile(schema) };
+}
+
+/** run-export/v1, compiled with the schemas it references. */
+async function compiledExport(): Promise<ValidateFunction> {
+  const schemaOf = async (path: string): Promise<Json> => JSON.parse(await readFile(join(repositoryRoot, `schemas/${path}.schema.json`), 'utf8')) as Json;
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  addFormats(ajv);
+  for (const path of ['run-record/v1/run-record', 'run-record/v2/run-record', 'run-record/v3/run-record', 'run-record/v4/run-record', 'signal/v1/signal']) ajv.addSchema(await schemaOf(path));
+  return ajv.compile(await schemaOf('run-export/v1/run-export'));
 }
 
 /** FIX-FAKE-CLAUDE: a reply envelope of the claude CLI that reports the usage and the cost of its call. */
@@ -278,7 +288,7 @@ const READ_TOOL = { name: 'read_file', description: 'Reads a file.', inputSchema
 // ---------------------------------------------------------------------------------------------
 
 // SDLC-TEST-CASE: WI-0049-10000000_TC-SCHEMA-V2
-test('WI-0049-10000000_TC-SCHEMA-V2 run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members', async () => {
+test('WI-0049-10000000_TC-SCHEMA-V2 run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members; run-export/v1 accepts the v4 records, as envelopes and as llm runs export writes them after an agent run', async () => {
   const v1 = await compiled('v1');
   const v2 = await compiled('v2');
   const v4 = await compiled('v4');
@@ -307,6 +317,22 @@ test('WI-0049-10000000_TC-SCHEMA-V2 run-record/v4 accepts its examples and tool-
   assert.equal(v2.validate(record({ schema: V2 })), false, 'run-record/v2 must reject toolCallDetails');
   const { toolCallDetails: _details, ...plain } = record({ schema: V1, toolCalls: 0 });
   assert.equal(v1.validate(plain), true, JSON.stringify(v1.validate.errors));
+
+  const exportValidate = await compiledExport();
+  assert.equal(exportValidate({ schema: RUN_EXPORT, kind: 'run', run: record() }), true, JSON.stringify(exportValidate.errors));
+  await withStore(async (root, base) => {
+    const { printed, records } = await threeRoundRun(root, base);
+    const exported = await run(['runs', 'export'], base);
+    assert.deepEqual([exported.exitCode, exported.stderr], [0, '']);
+    const envelopes = lines(exported.stdout).map((line) => JSON.parse(line) as Json);
+    assert.equal(envelopes.length, 4);
+    for (const envelope of envelopes) assert.equal(exportValidate(envelope), true, JSON.stringify(exportValidate.errors));
+    const byRunId = (first: Json, second: Json): number => String(first.runId).localeCompare(String(second.runId));
+    const held = envelopes.map((envelope) => envelope.run as Json);
+    assert.deepEqual([...held].sort(byRunId), [...records].sort(byRunId), 'the envelopes hold the records as stored');
+    assert.deepEqual(held.filter((entry) => entry.schema === V1).map((entry) => entry.runId), [printed.runId]);
+    assert.deepEqual(held.filter((entry) => entry.schema === V4).map((entry) => entry.parentRunId), [printed.runId, printed.runId, printed.runId]);
+  });
 });
 
 // SDLC-TEST-CASE: WI-0049-10000000_TC-STORE-V2
