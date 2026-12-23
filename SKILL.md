@@ -169,7 +169,7 @@ llm runs -h
 ```
 
 `llm runs` lists the runs of the configured run store, newest first, and
-`llm runs show <run-id>` prints one record and its signals. Both only read the store
+`llm runs show <run-id>` prints one record, its child runs and its signals. Both only read the store
 (`LLM_RUN_STORE_ROOT` and the `runStore` configuration select it): they write no
 record, create no file or directory and start no provider; a store root that does
 not exist holds no runs. `runs` as the first argument selects this command, so it
@@ -194,9 +194,14 @@ and `--limit` applies after `--metric`, to the runs it leaves. `--metric` may be
 (`llm runs summary` does not take it); a malformed or repeated value is a usage error. A
 store that does not implement `readSignals` has no signals, so `--metric` keeps no run.
 
-`llm runs show <run-id>` prints the record as one line of JSON and then each signal recorded
-for the run (signal/v1 documents, one JSON line each, in the order they were recorded); a
-run without signals prints its record alone, as does a store without `readSignals`.
+`llm runs show <run-id>` prints the record as one line of JSON, then the record of every child
+run (every run whose `parentRunId` is that run ID, oldest `startedAt` first, one JSON line each,
+one level deep), and then each signal recorded for the run (signal/v1 documents, one JSON line
+each, in the order they were recorded); a run without child runs and signals prints its record
+alone, as does a store without `readSignals`. `llm runs --parent <run-id>` (or `--parent=<run-id>`)
+selects the child runs of a run with the other options: a record without `parentRunId` is never
+selected, and a `--parent` without a value or given twice is a usage error. The `RunFilter` member
+`parentRunId` of `selectRuns` does the same.
 
 `--format=table` (default) prints a header line and one line per run (run ID,
 start time, status, request, provider, model and duration in milliseconds, a
@@ -310,7 +315,7 @@ only file it writes is the `--output` file.
 
 Each line is a run-export/v1 envelope (`schemas/run-export/v1/run-export.schema.json`):
 `schema`, `kind` (`run` or `signal`) and, for kind `run`, `run` (the run record as
-stored, run-record/v1, v2 or v3, the last with the `content` its data policy stored) or, for kind `signal`, `signal` (the signal as stored,
+stored, run-record/v1, v2, v3 or v4, v3 with the `content` its data policy stored) or, for kind `signal`, `signal` (the signal as stored,
 signal/v1), never both. The order is stable: runs by descending `startedAt`, equal
 `startedAt` by ascending run ID, `--limit` keeping the first `n` runs of that order;
 each run envelope is directly followed by the envelopes of its signals in the order
@@ -496,7 +501,7 @@ that `completeRequest` rejects included). `--help`, `--version`,
 `schemas/run-record/v1/run-record.schema.json` and holds the identity of the run
 (`runId`, `tags`, and the optional `requestName`, `requestDirectory`, `variant`
 (`digest`, and `name` for a bundle with a variants file; see "Dynamic requests"),
-`parentRunId`, `evaluationId`), `inputDigest` (a SHA-256 over the parameters and
+`parentRunId`, `evaluationId`; `parentRunId` is set for the rounds of `llm agent` and the evaluator runs of `llm eval`), `inputDigest` (a SHA-256 over the parameters and
 the name and content digest of each file; `null` when the inputs were not
 resolved), the execution (`provider`, `model`, `attempts`, `failedAttempts`,
 `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason`, `startedAt`,
@@ -525,7 +530,7 @@ the `runStore` member (`type`, `rootDirectory`) of `config.json` in
 variables `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT` (an absolute directory),
 which win; `runStore.retention` is the default duration of `llm runs prune`. The default `jsonl` store appends JSON lines to one file per UTC day
 under `~/.llm/runs`; records are never edited, are validated when read against the run-record
-version they name (v1, v2 or v3), and an invalid line is reported with its file and line number,
+version they name (v1, v2, v3 or v4), and an invalid line is reported with its file and line number,
 not skipped. Only `llm runs prune` (see "Pruning runs") removes records and signals, through the
 optional `RunStore` method `prune(cutoff, options)`.
 
@@ -1295,6 +1300,19 @@ final answer, otherwise null) and `errors` (`{ code, message }`).
 A tool call the tools reject (a path outside the workspace, a command that is not
 allowed) does not end the run: the model gets an error tool result. Without
 `-c` or `--continue`, an agent run persists no session and prints no chat ID.
+
+Agent runs are recorded as child runs. Each provider round appends one child record, a
+run-record/v4 document (`schemas/run-record/v4/run-record.schema.json`: run-record/v2 plus
+`toolCallDetails`) whose `parentRunId` is the agent run's `runId` (the one the document prints):
+the round's `usage`, `cost`, `stopReason` and `status`, its `durationMs` up to the end of its last
+tool call, and `toolCallDetails`, one entry for each tool call (`name`, `argumentsDigest`, the
+SHA-256 of the canonical serialization of the arguments, `outcome` `ok` or `error`, and
+`durationMs`); an entry never holds the arguments, the result or any file content. After its rounds
+the run appends its own run-record/v1 record under the printed `runId`, without `parentRunId`,
+whose `usage` and `cost` sum those of its rounds (`cost` is `unknown` unless every round reported
+one) and whose `status` is `success`, `tool_rounds_exhausted` or the failure's status. `llm runs
+show <agent-run-id>` and `llm runs --parent <agent-run-id>` list the rounds. A run store that cannot
+be resolved or rejects an append changes nothing about the run's output, document or exit status.
 
 Named agents: `llm agent --agent <name> <prompt>` loads the definition
 `<dir>/<name>/agent.md` from the directories of `agentDirectories`, an array of

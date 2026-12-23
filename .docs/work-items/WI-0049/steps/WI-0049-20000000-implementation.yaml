@@ -39,6 +39,7 @@ governance:
   ownedPaths: &id001
   - .docs/work-items/WI-0049/steps/WI-0049-20000000-implementation.yaml
   - schemas/run-record/v2/run-record.schema.json
+  - schemas/run-record/v4/run-record.schema.json
   - src/run-record.ts
   - src/run-store.ts
   - src/schema.ts
@@ -53,6 +54,9 @@ governance:
   - tests/runs-command.test.ts
   - README.md
   - SKILL.md
+  - tests/named-agents.test.ts
+  - schemas/run-export/v1/run-export.schema.json
+  - tests/runs-export.test.ts
   commitSubject: 'WI-0049: feat(agent): record agent rounds as child runs'
   commitBody:
     requiredSections:
@@ -93,7 +97,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -239,4 +243,217 @@ task:
       wording change of WI-0049_REQ_007_AC_002 and TC-SCOPE-AND-GATES with `STATE amend-request` (and the path with `STATE scope-request` when it is outside ownedPaths).'
     - Record fail-before evidence for WI-0049-10000000_TC-ROUND-RECORDS, WI-0049-10000000_TC-AGENT-RECORD-SUMS and WI-0049-10000000_TC-SHOW-CHILDREN against master. Run the gates after the final edit and
       record verification.tests entries for WI-0049-10000000_TC-SCOPE-AND-GATES and for the inspection of WI-0049-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "Each provider round of `llm agent` appends one run-record/v4 child record (run-record/v2 plus `toolCallDetails`) with `parentRunId` set to the agent run, and the run appends one run-record/v1 record of its own under the printed runId with the summed usage and cost; `llm runs show` prints the record and then its child runs, `llm runs --parent <run-id>` and the RunFilter member `parentRunId` select them, and README.md, SKILL.md and `llm runs -h` describe it. Review round 1 is resolved (WI-0049-30000000_FIND-001): run-export/v1 references run-record/v4 beside v1 to v3, so every line `llm runs export` writes after an agent run validates (amendment of WI-0049_REQ_001 and scope request approved)."
+      changes:
+        - id: WI-0049-20000000_CHANGE-001
+          type: schema
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: "New schemas/run-record/v4/run-record.schema.json: every member of run-record/v2 with the same rules, `schema` the v4 identifier, and the optional `toolCallDetails`, an array of closed entries (`name`, `argumentsDigest` of 64 lowercase hexadecimal characters, `outcome` ok or error, `durationMs` a non-negative integer), with its own examples. The identifier run-record/v2 is taken by WI-0039 and run-record/v3 by WI-0043, so the tool-call record is v4 (amendment of WI-0049_REQ_001, approved); run-record/v1, v2 and v3 are unchanged."
+          paths:
+            - schemas/run-record/v4/run-record.schema.json
+        - id: WI-0049-20000000_CHANGE-002
+          type: production-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: src/schema.ts compiles run-record/v4 and runRecordVersion and runRecordProblems select v4 for a record that names it, so the jsonl store appends, reads and iterates v4 records beside v1 to v3 and rejects an invalid one without writing; src/run-record.ts adds RUN_RECORD_V4_SCHEMA, ToolCallDetail and the optional `toolCallDetails` of RunRecord; the doc comment of RunStore.append in src/run-store.ts names v4. No root export is added to src/index.ts.
+          paths:
+            - src/schema.ts
+            - src/run-record.ts
+            - src/run-store.ts
+        - id: WI-0049-20000000_CHANGE-003
+          type: production-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-002
+            - WI-0049-20000000_OBJ-003
+          summary: "src/agent.ts: the agent run's runId is created before the first round and printed in the document; each round's completion call gets a capturing run store that keeps its one record out of the configured store and takes every read (`read`, `iterate`) from it, so budgets still see the configured store; each tool call passed to the invoker is measured (name, SHA-256 of the canonical serialization of its arguments, ok or error, duration) and the round appends one run-record/v4 record built from the captured record with `parentRunId`, `toolCallDetails`, `toolCalls` and a `durationMs` that runs to the end of its last tool call; after the last round the run appends its run-record/v1 record (summed usage, `reported` cost only when every round reported one currency, status and stop reason from the document). A store that cannot be resolved or rejects an append never changes the run, its document, its output or its exit status. src/complete.ts and schemas/agent-run/ are unchanged."
+          paths:
+            - src/agent.ts
+        - id: WI-0049-20000000_CHANGE-004
+          type: production-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-004
+            - WI-0049-20000000_OBJ-005
+          summary: "`parentRunId` is a new optional member of RunFilter in src/run-filter.ts (a record without it is never kept); `llm runs` takes `--parent <run-id>` and `--parent=<run-id>` in src/cli/arguments.ts (a missing value or a repeat is a usage error like the other options; `llm runs summary` and `llm runs export` do not take it) and src/cli/runs-command.ts passes it as `parentRunId`; `llm runs show` prints the record, then its child runs oldest first (selectRuns with parentRunId, reversed), then its signals, one JSON line each."
+          paths:
+            - src/run-filter.ts
+            - src/cli/arguments.ts
+            - src/cli/runs-command.ts
+        - id: WI-0049-20000000_CHANGE-005
+          type: production-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-006
+          summary: "src/cli/help.ts: `llm runs -h` lists `--parent <run-id>` among the options and says that `llm runs show` prints the child runs; every line it printed before is kept, because tests/data-policies.test.ts pins them. The RUNS_USAGE line is not changed (see limitations)."
+          paths:
+            - src/cli/help.ts
+        - id: WI-0049-20000000_CHANGE-006
+          type: documentation
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-006
+          summary: README.md and SKILL.md describe the child record of each agent round (parentRunId, schemas/run-record/v4/run-record.schema.json, the tool-call entries without arguments, results or file contents), the agent run's record with the summed usage and cost, the child listing of `llm runs show` and `--parent`; the sentence that agent rounds are not recorded is replaced.
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0049-20000000_CHANGE-007
+          type: test-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+            - WI-0049-20000000_OBJ-002
+            - WI-0049-20000000_OBJ-003
+            - WI-0049-20000000_OBJ-004
+            - WI-0049-20000000_OBJ-005
+            - WI-0049-20000000_OBJ-006
+            - WI-0049-20000000_OBJ-007
+          summary: "New tests/agent-child-runs.test.ts with one marked test per executable case (12), using the fake claude CLI, injected providers and invokers, and temporary store roots and workspaces; HOME, LLM_RUN_STORE, LLM_RUN_STORE_ROOT, the current directory and the fake variables are restored and every directory removed after each test. tests/runs-command.test.ts needed no re-pin: its `llm runs show` test parses the printed record and still passes. tests/runs-command.test.ts is unchanged."
+          paths:
+            - tests/agent-child-runs.test.ts
+        - id: WI-0049-20000000_CHANGE-008
+          type: test-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: "tests/named-agents.test.ts: the recordsOf helper of WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME now validates each stored record against the run-record schema it names (run-record/v1 or run-record/v4) instead of run-record/v1 for every record, because the round records of llm agent are run-record/v4 (WI-0049_REQ_002). A re-pin under the amended WI-0049_REQ_007_AC_002: the test keeps its marker, title and every other assertion (the requestName assertions are unchanged). Before the change that test failed (implementer-npm-test-3.txt: 459 tests, 458 passed, 1 failed)."
+          paths:
+            - tests/named-agents.test.ts
+        - id: WI-0049-20000000_CHANGE-009
+          type: schema
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: "schemas/run-export/v1/run-export.schema.json: the `run` of an envelope of kind `run` accepts run-record/v4 as a fourth `oneOf` alternative, and the schema description and the `run` description name v4. Nothing else changes and the identifier stays (WI-0049_REQ_001 as amended; review finding WI-0049-30000000_FIND-001)."
+          paths:
+            - schemas/run-export/v1/run-export.schema.json
+        - id: WI-0049-20000000_CHANGE-010
+          type: test-code
+          objectiveRefs:
+            - WI-0049-20000000_OBJ-001
+          summary: "tests/agent-child-runs.test.ts: WI-0049-10000000_TC-SCHEMA-V2 takes the amended title of its test case, compiles run-export/v1 with the schemas it references, validates an envelope that holds a v4 record, and runs `llm runs export` after the three-round agent run: four lines, each valid, holding the records as stored (one v1 record and three v4 child records). tests/runs-export.test.ts (WI-0044): the schema list of compiledSchema() gains schemas/run-record/v4/run-record.schema.json and no other line changes (WI-0049_REQ_007_AC_002 as amended)."
+          paths:
+            - tests/agent-child-runs.test.ts
+            - tests/runs-export.test.ts
+      testImplementations:
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-SCHEMA-V2
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-SCHEMA-V2 run-record/v4 accepts its examples and tool-call entries and rejects content, malformed entries and unknown members; run-export/v1 accepts the v4 records, as envelopes and as llm runs export writes them after an agent run
+          traceMarker: WI-0049-10000000_TC-SCHEMA-V2
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-STORE-V2
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-STORE-V2 the jsonl store appends and reads v1, v2, v3 and v4 records and rejects or reports invalid v4 records
+          traceMarker: WI-0049-10000000_TC-STORE-V2
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-RECORDS
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-ROUND-RECORDS each round of llm agent appends exactly one v4 child record with its usage, stop reason and tool-call entries
+          traceMarker: WI-0049-10000000_TC-ROUND-RECORDS
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-DURATION-AND-FAILURE
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-ROUND-DURATION-AND-FAILURE a round lasts until its last tool call ends, and a failed completion round is still recorded
+          traceMarker: WI-0049-10000000_TC-ROUND-DURATION-AND-FAILURE
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-NO-CONTENT
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-NO-CONTENT round records hold argument digests and never tool arguments, results or file content
+          traceMarker: WI-0049-10000000_TC-NO-CONTENT
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-SUMS
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-AGENT-RECORD-SUMS the agent run appends one v1 record under its printed runId with the summed usage and cost
+          traceMarker: WI-0049-10000000_TC-AGENT-RECORD-SUMS
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES the agent record reports an unknown cost, the round limit and a failed run
+          traceMarker: WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-SHOW-CHILDREN
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-SHOW-CHILDREN llm runs show prints a run and its child runs as JSON lines
+          traceMarker: WI-0049-10000000_TC-SHOW-CHILDREN
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-FILTER
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-PARENT-FILTER llm runs --parent and selectRuns parentRunId select exactly the child runs of a run
+          traceMarker: WI-0049-10000000_TC-PARENT-FILTER
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-USAGE-ERRORS
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-PARENT-USAGE-ERRORS --parent without a value or given twice is a usage error
+          traceMarker: WI-0049-10000000_TC-PARENT-USAGE-ERRORS
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-HELP
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-HELP llm runs -h documents --parent
+          traceMarker: WI-0049-10000000_TC-HELP
+        - testCaseRef: WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED
+          path: tests/agent-child-runs.test.ts
+          selector: WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED llm agent output and exit status survive a failing run store, and other calls keep v1 records
+          traceMarker: WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0049-20000000_OBJ-001
+        - WI-0049-20000000_OBJ-002
+        - WI-0049-20000000_OBJ-003
+        - WI-0049-20000000_OBJ-004
+        - WI-0049-20000000_OBJ-005
+        - WI-0049-20000000_OBJ-006
+        - WI-0049-20000000_OBJ-007
+      tests:
+        - id: WI-0049-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SCHEMA-V2
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-STORE-V2
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-RECORDS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-DURATION-AND-FAILURE
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-NO-CONTENT
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-SUMS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SHOW-CHILDREN
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-FILTER
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-USAGE-ERRORS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-HELP
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-child-runs.test.ts, run in a copy of master (git archive master) with only tests/agent-child-runs.test.ts added
+          status: passed
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0049/implementer-failbefore.txt: 12 tests, 2 passed, 10 failed on the unchanged master source. Failing there: TC-SCHEMA-V2 (schemas/run-record/v4 does not exist), TC-STORE-V2, TC-ROUND-RECORDS, TC-ROUND-DURATION-AND-FAILURE, TC-NO-CONTENT, TC-AGENT-RECORD-SUMS and TC-AGENT-RECORD-OUTCOMES (an agent run appends no record on master), TC-SHOW-CHILDREN and TC-PARENT-FILTER (no child listing or --parent), TC-HELP (`llm runs -h` does not name --parent). Passing either way: TC-PARENT-USAGE-ERRORS, because on master `--parent` is an unknown option, which is already a usage error with exit 2, and the test asserts only exit status, empty stdout and the envelope, so it guards the behavior of a value-less and a repeated option on the changed tree; TC-AGENT-OUTPUT-UNCHANGED, because on master an agent run appends nothing and so a failing store cannot change its output, and the -p record is v1: it is a regression guard for the changed tree, where every agent run now appends records."
+        - id: WI-0049-20000000_EXEC-FOCUSED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SCHEMA-V2
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-STORE-V2
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-RECORDS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-ROUND-DURATION-AND-FAILURE
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-NO-CONTENT
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-SUMS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SHOW-CHILDREN
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-FILTER
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-PARENT-USAGE-ERRORS
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-HELP
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-AGENT-OUTPUT-UNCHANGED
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-child-runs.test.ts
+          status: passed
+          result: "After the production change and the help text: 12 tests, 12 passed (the full npm test run, output .claude/.scratch/WI-0049/implementer-npm-test-3.txt, contains all 12 as passing). An earlier run before the help text was added (implementer-newtests-3.txt) had 11 passing and TC-HELP failing."
+        - id: WI-0049-20000000_EXEC-RED-EXPORT
+          type: cli-audit
+          testCaseRefs:
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SCHEMA-V2
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-child-runs.test.ts, with the extended test and the unchanged run-export/v1
+          status: passed
+          result: "Fail-without-change proof of the review fix, output in .claude/.scratch/WI-0049/implementer-r3-failbefore.txt: 12 tests, 11 passed, 1 failed. TC-SCHEMA-V2 failed because run-export/v1 rejected the envelope that holds a run-record/v4 record. With the fix, the same file and tests/runs-export.test.ts together: 23 tests, 23 passed (implementer-r3-focused.txt)."
+        - id: WI-0049-20000000_EXEC-DOCUMENTATION
+          type: inspection
+          testCaseRefs:
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-DOCUMENTATION
+          status: passed
+          target: README.md and SKILL.md on the context branch
+          result: "Both documents were read for each point of WI-0049_REQ_006_AC_001, and each statement was checked against the code. `parentRunId`: README.md \"The child record has `parentRunId`, the `runId` of the agent run (the one the agent-run/v1 document prints)\"; SKILL.md \"whose `parentRunId` is the agent run's `runId`\". schemas/run-record/v4/run-record.schema.json: README.md links it as the schema of the child record (\"a run-record/v4 ... (run-record/v2 plus `toolCallDetails`)\") and SKILL.md names it (\"a run-record/v4 document (`schemas/run-record/v4/run-record.schema.json`: run-record/v2 plus `toolCallDetails`)\"). Tool-call entries without file contents: README.md \"An entry holds no tool arguments, no tool result and no file content, so a record never stores what the agent read or wrote\"; SKILL.md \"an entry never holds the arguments, the result or any file content\". Agent record with summed usage and cost: README.md \"Its `usage` sums each token count over the round records and its `cost` is `reported` with the sum of the rounds' amounts only when every round reported a cost in one currency, otherwise `unknown`\"; SKILL.md \"whose `usage` and `cost` sum those of its rounds (`cost` is `unknown` unless every round reported one)\". Child runs `llm runs show` prints: README.md \"`llm runs show <run-id>` prints the record with that run ID as one line of JSON, then the record of every child run ... oldest `startedAt` first\"; SKILL.md \"`llm runs show <run-id>` prints the record as one line of JSON, then the record of every child run\". `--parent`: README.md option table row and \"`llm runs --parent <run-id>` (also `--parent=<run-id>`) lists the same child runs\"; SKILL.md \"`llm runs --parent <run-id>` (or `--parent=<run-id>`) selects the child runs of a run\". The sentence \"its rounds are not recorded\" of README.md was replaced."
+        - id: WI-0049-20000000_EXEC-GATES
+          type: cli-audit
+          testCaseRefs:
+            - WI-0049-10000000#test-case/WI-0049-10000000_TC-SCOPE-AND-GATES
+          status: passed
+          target: The WI-0049 context branch, each gate through STATE gate-run
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test"
+          result: "After the final edit of the review fix, each through STATE gate-run on the context branch, which holds master 006f977 (outputs .claude/.scratch/WI-0049/implementer-r3-gate-1.txt to -4.txt, in the order of the command): `[ -L node_modules ] || npm ci` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0; `npm test` exit 0 with 467 tests, 467 passed, 0 failed, 0 skipped. STATE validate and `sdlc hook precommit testCase` are run before the commit."
+    limitations:
+      - "run-export/v1 takes the run-record/v4 reference in place. WI-0044_REQ_001_AC_001 lists the schemas added to Ajv as v1, v2, v3 and signal; run-export/v1 now also needs the v4 schema to compile. An amendment cannot add `amends`, so `sdlc work-item amendments` links WI-0049 to WI-0044 through conflictRefs only."
+      - "Budgets and `llm runs summary` count the spend of an agent run twice, in its round records and in its agent record (review finding WI-0049-30000000_FIND-002, informational; no change within the requirements of this work item)."
+      - "tests/named-agents.test.ts (outside the original ownedPaths) was changed after an approved scope request, and the amendment of WI-0049_REQ_007_AC_002 and TC-SCOPE-AND-GATES allows exactly this change: the recordsOf helper validates against the version a record names. WI-0048_REQ_005_AC_001 (at least one record that validates against run-record/v1) still holds, because the agent record is run-record/v1."
+      - "The RUNS_USAGE line of `llm runs` (and so `llm -h`) does not list `--parent`, although the plan step says to add it when that line lists the options: WI-0043_REQ_007_AC_001 requires `llm --help` to keep every usage line it printed before and tests/data-policies.test.ts (outside ownedPaths) pins the line, so the option is documented in the option list of `llm runs -h` (WI-0049_REQ_006_AC_002) instead."
+      - The lines of `llm runs -h` that tests/data-policies.test.ts pins are kept unchanged; the child listing is described in two added lines after them.
+      - "Provider-free evidence only (fake claude CLI and injected providers): nothing here proves a live provider run."

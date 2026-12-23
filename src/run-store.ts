@@ -52,7 +52,7 @@ export interface RunStorePruneResult {
 
 /** An append-only store of run records: a record is never edited, and is deleted only by the optional `prune`. */
 export interface RunStore {
-  /** Validate the record against the run-record version its `schema` names (v1, v2 or v3) and append it; rejects an invalid record without writing. */
+  /** Validate the record against the run-record version its `schema` names (v1, v2, v3 or v4) and append it; rejects an invalid record without writing. */
   append(record: RunRecord): Promise<void>;
   /** The valid record with that run ID, or undefined; rejects when the line that holds the run ID is not a valid record. */
   read(runId: string): Promise<RunRecord | undefined>;

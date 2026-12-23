@@ -66,6 +66,7 @@ export function filterOf(list: RunsFilterArguments, now: Date): RunFilter {
     ...(list.model === undefined ? {} : { model: list.model }),
     ...(list.provider === undefined ? {} : { provider: list.provider }),
     ...(list.status === undefined ? {} : { status: list.status }),
+    ...(list.parent === undefined ? {} : { parentRunId: list.parent }),
     ...(list.tags === undefined ? {} : { tags: list.tags }),
     ...(list.metric === undefined ? {} : { metric: list.metric }),
     ...(list.since === undefined ? {} : { since: parseRunTime(list.since, now)! }),
@@ -114,24 +115,32 @@ export async function runRunsListCommand(options: RunsListCommandOptions): Promi
   return reportInvalidLines(selection.invalid, writeError);
 }
 
-/** `llm runs show <run-id>`: print one stored record and then its signals, each as one line of JSON. Reads only. */
+/**
+ * `llm runs show <run-id>`: print one stored record, then the records of its child runs (the runs whose `parentRunId` is
+ * that run, oldest first), then its signals, each as one line of JSON. Reads only.
+ */
 export async function runRunsShowCommand(options: RunsShowCommandOptions): Promise<number> {
   const write = options.write ?? stdoutWriter;
   const writeError = options.writeError ?? stderrWriter;
   let record: RunRecord | undefined;
+  let children: readonly RunRecord[] = [];
   let signals: readonly Signal[] = [];
   try {
     const store = resolveStore(options);
     record = await store.read(options.runId);
-    // A store without `readSignals` has no signals; nothing is read for a run the store does not hold.
-    if (record !== undefined && typeof store.readSignals === 'function') signals = await store.readSignals(options.runId);
+    // Nothing else is read for a run the store does not hold; a store without `readSignals` has no signals.
+    if (record !== undefined) {
+      // `selectRuns` lists the newest first; the children print oldest first, records that started together in store order.
+      children = (await selectRuns(store, { parentRunId: options.runId })).runs.slice().reverse();
+      if (typeof store.readSignals === 'function') signals = await store.readSignals(options.runId);
+    }
   } catch (error) {
     return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);
   }
   if (record === undefined) {
     return printFailure({ code: 'REQUEST_INVALID', phase: 'request', message: boundedMessage(`No run record has the run ID ${JSON.stringify(options.runId)}.`) }, writeError);
   }
-  write([record, ...signals].map((document) => `${JSON.stringify(document)}\n`).join(''));
+  write([record, ...children, ...signals].map((document) => `${JSON.stringify(document)}\n`).join(''));
   return 0;
 }
 

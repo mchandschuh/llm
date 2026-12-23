@@ -167,6 +167,9 @@ export function printRunsHelp(): number {
   console.log('                            satisfies it. Operators: = != < <= > >=, for example --metric review.score or');
   console.log("                            --metric 'review.score>=0.5' (quote values with < > or ! in a shell). A run matches when one");
   console.log('                            of its signals does; --limit applies after it. A store without signals matches no run.');
+  console.log('  --parent <run-id>         The child runs of that run: the runs whose parentRunId is that run ID, for example the rounds of');
+  console.log('                            an llm agent run, whose run ID the agent-run/v1 document prints. A run without a parentRunId is');
+  console.log('                            never selected; the option combines with the others.');
   console.log('  --since <time>            Runs that started at or after that time.');
   console.log('  --until <time>            Runs that started at or before that time.');
   console.log('  --limit <n>               At most n runs, the newest ones; a positive integer.');
@@ -178,6 +181,8 @@ export function printRunsHelp(): number {
   console.log('\nllm runs show <run-id> prints the record with that run ID as one line of JSON and then each signal recorded for it, one');
   console.log('JSON line each, in recorded order. An ID that no record has exits 1 with a JSON error envelope on stderr (input_invalid,');
   console.log('REQUEST_INVALID).');
+  console.log('Between the record and its signals it prints the records of its child runs (the runs whose parentRunId is that run ID,');
+  console.log('for example the rounds of an llm agent run), oldest first, one JSON line each; a run without child runs prints none.');
   console.log('\nllm runs export also only reads the store and writes only its --output file. It takes the filter options above (not');
   console.log('--metric or --format) and --output <file>. It writes, for each run it selects, the envelope of the run record and then the');
   console.log('envelope of each of its signals, one run-export/v1 JSON object per line (kind run or kind signal), the runs newest first and');

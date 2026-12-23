@@ -44,6 +44,8 @@ export interface RunsFilterArguments {
   readonly tags?: Readonly<Record<string, string>>;
   /** The parsed `--metric <name>[<op><value>]`; only `llm runs` takes it, `llm runs summary` rejects it. */
   readonly metric?: RunMetricFilter;
+  /** The `--parent <run-id>` of `llm runs`; `llm runs summary` rejects it. */
+  readonly parent?: string;
   readonly since?: string;
   readonly until?: string;
   readonly limit?: number;
@@ -447,7 +449,7 @@ function parseEvalArguments(args: readonly string[]): ParsedCliArguments {
 }
 
 const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
-const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric'] as const;
+const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric', 'parent'] as const;
 const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
 /** The filter options of `llm runs` (not `--metric`, as for `llm runs summary`), and `--output` instead of `--format`. */
 const RUNS_EXPORT_OPTIONS = [...RUNS_FILTER_OPTIONS.filter((name) => name !== 'format'), 'output'] as const;
@@ -546,6 +548,7 @@ function parseRunsOptions(args: readonly string[], from: number, allowed: readon
       ...(given.has('model') ? { model: given.get('model')! } : {}),
       ...(given.has('provider') ? { provider: given.get('provider')! } : {}),
       ...(given.has('status') ? { status: given.get('status')! } : {}),
+      ...(given.has('parent') ? { parent: given.get('parent')! } : {}),
       ...(tags.size === 0 ? {} : { tags: Object.fromEntries(tags) }),
       ...(since === undefined ? {} : { since }),
       ...(until === undefined ? {} : { until }),

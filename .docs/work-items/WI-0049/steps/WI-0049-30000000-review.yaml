@@ -54,7 +54,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -109,4 +109,224 @@ task:
       ref: .docs/work-items/WI-0049/steps/WI-0049-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 2 review of branch tip 2554a67 (merge base 006f977, which is master). Accepted: no high finding. The one
+      high finding of round 1 (FIND-001) is resolved: run-export/v1 references run-record/v4, and every line llm runs
+      export writes after agent runs validates. All acceptance criteria are met. Gates through STATE gate-run on
+      2554a67: [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test exit 0; a further run with
+      a junit reporter gives 467 cases, 0 failures, 0 skipped, the twelve WI-0049-10000000 cases among them. Trace: 30
+      rows, 0 gaps, 0 unresolved references; each of the twelve executable cases has one testImplementations entry and
+      one marker, and the inspection and operational cases have none. No test case was added during implementation.
+      paths-check: 19 changed paths, each owned or a lifecycle file, no finding. evidence-check, run before this record
+      was written, reported only that the round 1 review record was older than commit 2554a67. This sdlc build lists no
+      work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and
+      no escalation.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: '#criterion/CRIT-001'
+        status: satisfied
+        summary: >-
+          run-record/v4 is closed and its tool-call entries are closed; run-record/v1, v2 and v3 are unchanged (empty
+          diff); src/schema.ts validates each record against the version it names. run-export/v1 gains one $ref
+          alternative for run-record/v4 and names v4 in both descriptions, as the amended WI-0049_REQ_001 asks, and keeps
+          its identifier. With the v4 reference removed in a scratch copy, TC-SCHEMA-V2 fails. Met:
+          WI-0049_REQ_001_AC_001 (TC-SCHEMA-V2) and WI-0049_REQ_001_AC_002 (TC-STORE-V2).
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0049-30000000_FIND-001'
+      - criterionRef: '#criterion/CRIT-002'
+        status: satisfied
+        summary: >-
+          src/agent.ts captures the one record of each round's completion call, appends it as a v4 child record and then
+          appends the v1 record of the run under the printed runId with the summed usage and cost; an entry holds name,
+          digest, outcome and duration only. Probes with the fake claude CLI: a named agent's round and agent records all
+          carry its requestName (WI-0048_REQ_005); a round refused by a budget and a round whose provider fails after a
+          tool round are recorded as v4 children and export validly; a -c session run records one child and one agent
+          record. Using the completion call's duration as the round's duration fails TC-ROUND-DURATION-AND-FAILURE.
+          Met: WI-0049_REQ_002_AC_001 (TC-ROUND-RECORDS), WI-0049_REQ_002_AC_002 (TC-ROUND-DURATION-AND-FAILURE),
+          WI-0049_REQ_002_AC_003 (TC-NO-CONTENT), WI-0049_REQ_003_AC_001 (TC-AGENT-RECORD-SUMS) and
+          WI-0049_REQ_003_AC_002 (TC-AGENT-RECORD-OUTCOMES).
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0049-30000000_FIND-002'
+          - '#finding/WI-0049-30000000_FIND-003'
+      - criterionRef: '#criterion/CRIT-003'
+        status: satisfied
+        summary: >-
+          llm runs show prints the record, its child runs oldest first and then its signals (listing them newest first in
+          a scratch copy fails TC-SHOW-CHILDREN); --parent selects the child runs and rejects misuse; llm runs -h names
+          --parent; README.md and SKILL.md carry each point of WI-0049_REQ_006_AC_001. The named unchanged paths and every
+          forbiddenFileWrites entry have an empty diff. The only changes to existing tests are the validator of recordsOf
+          in tests/named-agents.test.ts and one added schema path in compiledSchema() of tests/runs-export.test.ts, as
+          amended. The gates pass. Met: WI-0049_REQ_004_AC_001 (TC-SHOW-CHILDREN, signals following as WI-0037_REQ_001
+          amends it), WI-0049_REQ_005_AC_001 (TC-PARENT-FILTER), WI-0049_REQ_005_AC_002 (TC-PARENT-USAGE-ERRORS),
+          WI-0049_REQ_006_AC_001 (inspection TC-DOCUMENTATION, both documents read), WI-0049_REQ_006_AC_002 (TC-HELP),
+          WI-0049_REQ_007_AC_001 (TC-AGENT-OUTPUT-UNCHANGED) and WI-0049_REQ_007_AC_002 (operational
+          TC-SCOPE-AND-GATES, reproduced).
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0049-30000000_FIND-004'
+          - '#finding/WI-0049-30000000_FIND-005'
+          - '#finding/WI-0049-30000000_FIND-006'
+          - '#finding/WI-0049-30000000_FIND-007'
+    findings:
+      - id: WI-0049-30000000_FIND-001
+        severity: required
+        status: resolved
+        message: >-
+          Priority high, round 1. llm runs export wrote each run-record/v4 round record of llm agent in an envelope that
+          run-export/v1 rejected, against WI-0044_REQ_001 and WI-0044_REQ_002 (complete). Resolved in 2554a67 under the
+          amendment 5484c4b and the scope approval 9d65b55: run-export/v1 references run-record/v4 beside v1 to v3.
+          Checked: TC-SCHEMA-V2 validates the envelope and every exported line of a three-round agent run and fails
+          without the reference; probes of a named agent, a budget refusal and a provider failure export no invalid line.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-001'
+        affectedRefs:
+          - WI-0049-20000000#result/implementation
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-002
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser. Budgets and llm runs summary count the tokens and cost of an agent run twice, once in the
+          round records and once in the agent record. The request and WI-0049_REQ_002 and WI-0049_REQ_003 ask for both
+          records, and WI-0042_REQ_003 and WI-0035_REQ_002 add up every record. For budgets the change is planned in
+          WI-0055_REQ_008, which depends on this work item; until WI-0055 lands, a budget with maxTokens or maxCostUsd
+          refuses early after agent runs. For llm runs summary it is queued as the draft
+          WI-0049-reviewer-summary-agent-spend-twice (waiting in requires-approval/).
+        requestedChange: None for this work item.
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - WI-0049-20000000#result/implementation
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-003
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser; not pursued. No test distinguishes the canonical serialization of the arguments from
+          JSON.stringify, because every digest the tests compare is of a one-member object (round 1 mutation; the test
+          fixtures have not changed). The code uses canonicalJson, whose key ordering WI-0032 tests, and the fixtures are
+          those the plan gives.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-002'
+        affectedRefs:
+          - tests/agent-child-runs.test.ts
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-004
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser; not pursued. Three sentences are inexact. README.md lists a --parent "value that is not
+          accepted", while only a missing or empty value is refused. README.md and SKILL.md say that a run store that
+          cannot be resolved changes nothing and is not reported, while the document of a failed run still lists the
+          CONFIGURATION_INVALID error of its completion call, as it did before this work item. README.md says llm fills
+          parentRunId "for the records of an llm agent run", while the agent run's own record has none (the section it
+          points to says so).
+        requestedChange: None required.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - README.md
+          - SKILL.md
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-005
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser; not pursued. llm runs show drops an invalid child line without a warning and exits 0, while
+          llm runs --parent over the same store names the file and line. It needs a damaged store, which append
+          validation makes unlikely.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - src/cli/runs-command.ts
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-006
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser; not pursued. work-item.json still says run-record/v2 in the objective, the run-record-v2 scope
+          entry, the amends reasons of WI-0049_REQ_001 and WI-0049_REQ_002 and the version rationale, although the amended
+          requirements say v4. The usage line of llm runs does not list --parent, a recorded limitation because a test of
+          another work item pins the line; llm runs -h documents the option.
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - .docs/work-items/WI-0049/work-item.json
+          - src/cli/help.ts
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+      - id: WI-0049-30000000_FIND-007
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser; not pursued. When a run fails and its run store rejects appends, the agent-run/v1 document no
+          longer lists the SOURCE_RESOLUTION_FAILED append error that master lists beside the provider error (both
+          run here, .claude/.scratch/WI-0049/reviewer-r2-store-error.txt). It follows from WI-0049_REQ_002, by which the
+          round's completion call appends no record, and matches the non-goal agent-run-and-v1-contracts-unchanged ("a
+          store failure of an agent run is not added to the agent-run/v1 document").
+        requestedChange: None.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - src/agent.ts
+        evidenceRefs:
+          - WI-0049-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0049-20000000#result/implementation
+        source: repository
+        tier: inspection
+        claim: >-
+          git diff master...HEAD at 2554a67: the v4 schema, one alternative in run-export/v1, src/agent.ts, the runs
+          command, filter, arguments and help, README.md, SKILL.md, the new test file, one helper in
+          tests/named-agents.test.ts, one list in tests/runs-export.test.ts and the task records.
+      - id: EVID-002
+        kind: test
+        ref: WI-0049-20000000#result/verification
+        source: host
+        tier: integration
+        claim: >-
+          The four gates exit 0 through STATE gate-run (.claude/.scratch/WI-0049/reviewer-r2-gates.txt and
+          reviewer-r2-junit.xml). In scratch copies, removing the v4 reference of run-export/v1, listing children newest
+          first and dropping the tool time from the round duration each fail one test of tests/agent-child-runs.test.ts
+          (reviewer-r2-mutate.txt). The fail-before runs recorded by the implementation were not repeated.
+      - id: EVID-003
+        kind: command
+        ref: WI-0049-20000000#result/implementation
+        source: agent
+        tier: cli-audit
+        claim: >-
+          Provider-free CLI probes with the fake claude CLI and run stores under .claude/.scratch/WI-0049/
+          (reviewer-r2-probe.mjs and reviewer-r2-probe.txt, reviewer-r2-store-error.txt).
+    limitations:
+      - All evidence is local and provider-free; nothing proves a live provider run, a custom run store or concurrent writers.
+      - >-
+        run-export/v1 is widened in place under its identifier, as amendment 5484c4b decided by the precedence rule.
+        WI-0044_REQ_001_AC_001 lists only v1, v2, v3 and signal/v1 as the schemas to add to Ajv, which no longer compiles
+        run-export/v1; sdlc work-item amendments links WI-0049 to WI-0044 through conflictRefs only.
+    nonClaims:
+      - This review does not approve deployment, remote publication or production readiness.
+    executionReceipt:
+      executionId: WI-0049-30000000_EXEC-REVIEW-2
+      status: succeeded
