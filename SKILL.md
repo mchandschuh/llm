@@ -94,6 +94,15 @@ cd llm
 ./scripts/install_agent_skill.mjs /path/to/agent-skills
 ```
 
+Before `npm link` changes the npm prefix (`$HOME/.local` by default), the
+installer refuses when the package or command path under the prefix
+(`<prefix>/lib/node_modules/llm` and `<prefix>/bin/llm`), or a link under
+`<agent-skills>/llm/`, belongs to something other than this checkout, or when
+`<agent-skills>/llm` exists and is not a directory. The error names each such
+path, and a refused run changes nothing under the prefix. A rerun from the same
+checkout is accepted. To switch to another checkout, move or remove the named
+paths and run that checkout's installer.
+
 The installed command is available as `llm` when `$HOME/.local/bin` is on `PATH`.
 Build before invoking the linked command, because `bin/cli.js` loads compiled
 modules from `dist/`.

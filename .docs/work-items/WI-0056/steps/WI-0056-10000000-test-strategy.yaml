@@ -46,7 +46,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: awaiting-review
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -270,6 +270,40 @@ task:
         fixtureRefs:
           - FIX-ISOLATED-INSTALL
         limitations: []
+      - id: WI-0056-10000000_TC-DANGLING-LINK
+        title: Refuse links left dangling by a removed checkout
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: Negative case: a removed worktree leaves the package and command links dangling, and a check that tests only whether the path resolves would treat them as absent."
+        procedure:
+          executionMode: executable
+          target: a copy of scripts/install_agent_skill.mjs run in temporary checkouts (tests/install-agent-skill.test.ts)
+          steps:
+            - Install from a checkout, delete that checkout, run the installer of a second checkout, then remove the package link and run it again.
+          command: npm test -- --test-name-pattern=WI-0056-10000000_TC-DANGLING-LINK
+        expectedOutcome: Both runs after the deletion exit non-zero, the first naming the package path and the second the command path, npm link is never run, and the prefix is as before.
+        passCriteria: Non-zero exit, the dangling path in stderr, no npm link invocation, and an identical prefix listing before and after, for both runs.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-ISOLATED-INSTALL
+        limitations: []
+      - id: WI-0056-10000000_TC-ALIAS-LINK
+        title: Accept links that lead to this checkout by another path
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: Positive case: a package link or skill link that reaches this checkout through a symbolic link to it belongs to this checkout. Before the change the run failed after npm link."
+        procedure:
+          executionMode: executable
+          target: a copy of scripts/install_agent_skill.mjs run in temporary checkouts (tests/install-agent-skill.test.ts)
+          steps:
+            - Install, replace the package link and the two skill links with links through a symbolic link to the checkout, and run the installer again.
+          command: npm test -- --test-name-pattern=WI-0056-10000000_TC-ALIAS-LINK
+        expectedOutcome: The rerun exits 0 and runs npm link.
+        passCriteria: Exit status 0, npm link invoked, and the llm command, the package path and both skill links resolving into the checkout.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-ISOLATED-INSTALL
+        limitations: []
       - id: WI-0056-10000000_TC-TEST-ISOLATION
         title: The tests touch nothing of the user's
         type: inspection
@@ -401,12 +435,35 @@ task:
         testCaseRefs:
           - WI-0056-10000000_TC-DOCS
         rationale: Both documents are read against the script.
+      - id: COV-008
+        requirementRefs:
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0056-10000000_INV-002
+        objectiveRefs:
+          - WI-0056-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0056-10000000_TC-DANGLING-LINK
+        rationale: A dangling link exists and does not lead to this checkout, for the package path and for the command path.
+      - id: COV-009
+        requirementRefs:
+          - REQ-001-AC-004
+        invariantRefs:
+          - WI-0056-10000000_INV-002
+        objectiveRefs:
+          - WI-0056-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0056-10000000_TC-ALIAS-LINK
+        rationale: An installer that compares link text refuses, or fails on, a link that leads to this checkout.
     minimumRequiredTestCaseRefs:
       - WI-0056-10000000_TC-FOREIGN-PACKAGE
       - WI-0056-10000000_TC-SECOND-CHECKOUT
       - WI-0056-10000000_TC-FOREIGN-COMMAND
       - WI-0056-10000000_TC-FOREIGN-SKILL-PATH
       - WI-0056-10000000_TC-RERUN
+      - WI-0056-10000000_TC-DANGLING-LINK
+      - WI-0056-10000000_TC-ALIAS-LINK
       - WI-0056-10000000_TC-TEST-ISOLATION
       - WI-0056-10000000_TC-DOCS
       - WI-0056-10000000_TC-GATES
