@@ -7,7 +7,10 @@ export const RUN_SUMMARY_SCHEMA = 'https://schemas.handschuh.dev/llm/run-summary
 /** What the runs of a summary are grouped by: a request name, a variant digest, a model, a provider, or one tag key. */
 export type RunSummaryGrouping = 'request' | 'variant' | 'model' | 'provider' | `tag:${string}`;
 
-/** The sum of a token usage member over the runs that report it, and its mean over those runs; null when none does. */
+/**
+ * The sum of a token usage member over the runs that report it, and its mean over those runs; null when none does. A run
+ * whose record is marked `aggregatesChildRuns` is not counted.
+ */
 export interface RunSummaryTokenTotal {
   readonly sum: number;
   readonly mean: number | null;
@@ -39,9 +42,9 @@ export interface RunSummaryGroup {
     readonly cacheWrite: RunSummaryTokenTotal;
   };
   readonly cost: {
-    /** The reported cost summed per currency. */
+    /** The reported cost summed per currency, without the records marked `aggregatesChildRuns`. */
     readonly sums: Readonly<Record<string, number>>;
-    /** The runs whose cost source is `unknown`. */
+    /** The runs whose cost source is `unknown`, without the records marked `aggregatesChildRuns`. */
     readonly unknownRuns: number;
   };
   /** Nearest-rank percentiles of the run durations. */
@@ -116,8 +119,10 @@ function metricsOf(records: readonly RunRecord[], signals: readonly Signal[]): R
 
 function summarizeGroup(key: string | null, records: readonly RunRecord[], signals: readonly Signal[]): RunSummaryGroup {
   const failures = records.filter((record) => record.status !== 'success').length;
+  // A record marked `aggregatesChildRuns` (an agent run's own) repeats the tokens and cost of its child runs' records.
+  const spending = records.filter((record) => record.aggregatesChildRuns !== true);
   const sums = new Map<string, number>();
-  for (const record of records) {
+  for (const record of spending) {
     if (record.cost.source === 'reported') sums.set(record.cost.currency, (sums.get(record.cost.currency) ?? 0) + record.cost.amount);
   }
   const durations = records.map((record) => record.durationMs);
@@ -127,14 +132,14 @@ function summarizeGroup(key: string | null, records: readonly RunRecord[], signa
     failures,
     failureRate: rate(failures, records.length)!,
     tokens: {
-      input: tokenTotal(records.map((record) => record.usage.inputTokens)),
-      output: tokenTotal(records.map((record) => record.usage.outputTokens)),
-      cacheRead: tokenTotal(records.map((record) => record.usage.cacheReadTokens)),
-      cacheWrite: tokenTotal(records.map((record) => record.usage.cacheWriteTokens)),
+      input: tokenTotal(spending.map((record) => record.usage.inputTokens)),
+      output: tokenTotal(spending.map((record) => record.usage.outputTokens)),
+      cacheRead: tokenTotal(spending.map((record) => record.usage.cacheReadTokens)),
+      cacheWrite: tokenTotal(spending.map((record) => record.usage.cacheWriteTokens)),
     },
     cost: {
       sums: Object.fromEntries([...sums].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))),
-      unknownRuns: records.filter((record) => record.cost.source === 'unknown').length,
+      unknownRuns: spending.filter((record) => record.cost.source === 'unknown').length,
     },
     latencyMs: { p50: percentile(durations, 50)!, p90: percentile(durations, 90)!, p99: percentile(durations, 99)! },
     metrics: metricsOf(records, signals),
@@ -146,8 +151,11 @@ function summarizeGroup(key: string | null, records: readonly RunRecord[], signa
  * the token sums and means (over the runs that report the member), the reported cost per currency with the number of runs of
  * unknown cost, the latency percentiles and, from `signals`, the count, mean, min, max and run share of each metric that a
  * signal of a run of the group names (`metrics`, empty without such signals); a signal whose run is not among `records` is
- * ignored. The records without the grouping value form one group with the key null, listed last; the other groups are
- * ordered by key in ascending code-unit order. No records give no groups.
+ * ignored. A record marked `aggregatesChildRuns`, the record an `llm agent` run appends for itself with the sums of its
+ * rounds, adds nothing to the token sums and means, the cost sums or the runs of unknown cost, so that an agent run's
+ * tokens and cost are counted once, from its round records; it counts as a run in everything else.
+ * The records without the grouping value form one group with the key null, listed last; the other groups are ordered by
+ * key in ascending code-unit order. No records give no groups.
  */
 export function summarizeRuns(records: readonly RunRecord[], by: RunSummaryGrouping, signals: readonly Signal[] = []): RunSummary {
   const groups = new Map<string | null, RunRecord[]>();

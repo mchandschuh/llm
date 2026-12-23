@@ -1026,7 +1026,8 @@ For each group the summary holds:
   with `sum` and `mean`: the usage members `inputTokens`, `outputTokens`,
   `cacheReadTokens` and `cacheWriteTokens` added over the runs that report the member
   (`0` when none does), and that sum divided by the number of those runs (`null` when
-  none does; a run that does not report a member is not counted as `0`);
+  none does; a run that does not report a member is not counted as `0`; the record of an
+  `llm agent` run is left out of these values and of the two below, see after this list);
 - `cost.sums`: the cost the provider reported, summed per currency over the runs whose
   cost source is `reported` (the currencies are never added together), and
   `cost.unknownRuns`: the number of runs whose cost source is `unknown`, whose cost is
@@ -1042,6 +1043,20 @@ For each group the summary holds:
   `runs` of the group. A group without signals has `metrics: {}`. The signals are read
   with the store's `readSignals` for every run the summary covers (after `--limit`); a
   store without `readSignals` has no signals, so every group has `metrics: {}`.
+
+An `llm agent` run leaves one record for each of its rounds and one record of its own,
+marked `aggregatesChildRuns`, whose usage and cost are the sums of its rounds (see
+"Child runs of an agent run"). A summary counts the tokens and the cost of an agent run
+once, from its round records: the marked record is left out of the token sums and means,
+the cost sums and `cost.unknownRuns`. In everything else it is a run like any other: the
+agent run's own record and each round record count in `runs`, `failures` (a round with
+status `tool_calls_pending` is a failure) and the latency percentiles, and in `metrics`.
+A selection (filters or `--limit`) that holds the agent run's own record without its
+round records counts no tokens and no cost for that run; `--status tool_rounds_exhausted`
+is such a selection, because the rounds of a run that stopped at its round limit have
+status `tool_calls_pending`. The same holds for a group that holds the agent run's own
+record and none of its round records. A record with a `parentRunId` that is not an agent
+round, such as an evaluator run of `llm eval`, is counted like any other run.
 
 `--format=json` prints the run-summary/v2 document (`schema`, `by` and `groups`; its
 closed schema is `schemas/run-summary/v2/run-summary.schema.json`, and

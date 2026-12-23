@@ -262,6 +262,17 @@ with at least one such signal divided by its `runs` (`metrics: {}` without signa
 of every summarized run (after `--limit`) are read with the store's `readSignals`; a store
 without it has no signals.
 
+The tokens and the cost of an `llm agent` run are counted once, from its round records: the
+agent run's own record, marked `aggregatesChildRuns` (its `usage` and `cost` are the sums of
+its rounds), is left out of the token sums and means, the cost sums and `cost.unknownRuns`.
+That record and each round record count in `runs`, `failures` (a `tool_calls_pending` round is
+a failure), the latency percentiles and `metrics`. A selection (filters or `--limit`) that
+holds the agent run's own record without its round records counts no tokens and no cost for
+that run (`--status tool_rounds_exhausted` is one, as the rounds of such a run have status
+`tool_calls_pending`), and so does a group that holds that record and none of its rounds.
+A record with a `parentRunId` that is not an agent round, such as an evaluator run of
+`llm eval`, is counted like any other run.
+
 `--format=json` prints the run-summary/v2 document (`schemas/run-summary/v2/run-summary.schema.json`;
 run-summary/v1, without `metrics`, stays in `schemas/run-summary/v1/` for history and is no
 longer emitted); `--format=table` (default) prints a header line (the last column is `metrics`)
