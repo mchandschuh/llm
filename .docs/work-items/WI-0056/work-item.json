@@ -1,0 +1,150 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0056",
+  "status": "planned",
+  "title": "install_agent_skill.mjs: npm link replaces another llm package before any refusal check",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0030",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "moderate"
+  },
+  "objective": "Make scripts/install_agent_skill.mjs refuse, before `npm link` changes the npm prefix, when the package or command path under the prefix, or a link under <skills>/llm/, belongs to something other than this checkout, so that a refused run changes nothing under the prefix; prove the two reported cases with tests that use an isolated HOME and prefix, and describe the behavior in README.md and SKILL.md.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0056-install-link-refusal",
+      "created": false,
+      "rationale": "The name identifies the work item and the refusal it adds before the installer runs npm link."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0030 (README installer section), review round 1, on branch\n`WI-0030-readme-skill-installer` at `8671eef`, with npm 11.19.0.\n\n`scripts/install_agent_skill.mjs` runs `npm ci`, `npm run build` and `npm link --no-save` (`installPackage()`)\nbefore `installSkill()` calls `ensureDirectory()` and `ensureLink()`. Those checks guard only\n`<skills>/llm/`. Nothing guards the npm prefix (`$HOME/.local` by default). Observed with an isolated HOME and\nprefix:\n\n- A directory `<prefix>/lib/node_modules/llm` holding an unrelated `package.json` (name `llm`, version 9.9.9) and\n  a file `mine.txt`: the installer exited 0, the directory was replaced by a link to the checkout, and `mine.txt`\n  was gone. No warning.\n- Install from checkout A, then run the installer from checkout B with the same skills directory and prefix: the\n  run exited 1 with \"Refusing to replace SKILL.md symlink pointing to <A>/SKILL.md\", but\n  `<prefix>/lib/node_modules/llm` and the `llm` command had already been repointed to B. The skill links still\n  point to A.\n\nAn unrelated file or symlink at `<prefix>/bin/llm` was safe: npm failed with `EEXIST` and left it in place.\n\nThe second case can happen in normal work here, because the repository has many linked worktrees.\n\n## Required behavior\n\n- Before `npm link` changes the prefix, the installer refuses when the package or command path under the prefix,\n  or a link under `<skills>/llm/`, belongs to something other than this checkout; a refused run changes nothing\n  under the prefix.\n- A test proves both cases above with an isolated HOME and prefix.\n- README.md and SKILL.md describe the behavior as implemented.\n\n## Scope limits\n\n- No change to the two skill links or to the installer's argument.\n- No provider calls; tests never touch the user's HOME, skills directories or npm prefix.\n",
+    "sha256": "ae2fdd2d48c94958063358f8a415ae116012f16a97141f3475668ec13894c53c"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "refusal-before-npm-link",
+      "description": "In scripts/install_agent_skill.mjs, refuse before `npm link` when the package or command path under the npm prefix, or a link under <skills>/llm/, belongs to something other than this checkout.",
+      "reason": "Request: \"Before `npm link` changes the prefix, the installer refuses when the package or command path under the prefix, or a link under `<skills>/llm/`, belongs to something other than this checkout; a refused run changes nothing under the prefix.\""
+    },
+    {
+      "name": "isolated-tests",
+      "description": "Add tests that prove the two reported cases with an isolated HOME and npm prefix.",
+      "reason": "Request: \"A test proves both cases above with an isolated HOME and prefix.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the refusal in README.md and SKILL.md as implemented.",
+      "reason": "Request: \"README.md and SKILL.md describe the behavior as implemented.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "links-and-argument",
+      "description": "No change to the two skill links or to the installer's argument.",
+      "reason": "Request scope limits: \"No change to the two skill links or to the installer's argument.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-library-change",
+      "description": "Do not change the library, the CLI, any schema or the package files: the fix is in the installer script.",
+      "reason": "The request concerns scripts/install_agent_skill.mjs, its test and its documentation only.",
+      "forbiddenFileWrites": [
+        "src/",
+        "schemas/",
+        "bin/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-provider-and-no-user-state",
+      "description": "No provider calls; tests never touch the user's HOME, skills directories or npm prefix.",
+      "reason": "Request scope limits: \"No provider calls; tests never touch the user's HOME, skills directories or npm prefix.\"",
+      "forbiddenFileWrites": [
+        ".env",
+        ".env.*"
+      ],
+      "forbiddenFileReads": [
+        ".env",
+        ".env.*"
+      ]
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0056_REQ_001",
+        "name": "refuse-before-npm-link",
+        "description": "Before `npm link` changes the npm prefix, scripts/install_agent_skill.mjs refuses when the package or command path under the prefix, or a link under <skills>/llm/, belongs to something other than this checkout; a refused run changes nothing under the prefix.",
+        "reason": "Request: \"Before `npm link` changes the prefix, the installer refuses when the package or command path under the prefix, or a link under `<skills>/llm/`, belongs to something other than this checkout; a refused run changes nothing under the prefix.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0056_REQ_001_AC_001",
+            "description": "When <prefix>/lib/node_modules/llm exists and is not a symbolic link that leads to this checkout (for example the directory of another package, or a link to another checkout), the installer exits non-zero with an error that names that path, never runs `npm link`, and leaves everything under the prefix as it was."
+          },
+          {
+            "id": "WI-0056_REQ_001_AC_002",
+            "description": "When <prefix>/bin/llm exists and is not a symbolic link that leads to this checkout's bin/cli.js, the installer exits non-zero with an error that names that path, never runs `npm link`, and leaves everything under the prefix as it was."
+          },
+          {
+            "id": "WI-0056_REQ_001_AC_003",
+            "description": "When <skills>/llm/SKILL.md or <skills>/llm/schemas exists and is not a symbolic link to this checkout's SKILL.md or schemas, or <skills>/llm exists and is not a directory, the installer exits non-zero with an error that names that path, never runs `npm link`, and leaves everything under the prefix as it was."
+          },
+          {
+            "id": "WI-0056_REQ_001_AC_004",
+            "description": "Otherwise behavior is unchanged: with nothing at these paths, and on a rerun from the same checkout over the links it created, the installer exits 0 and the `llm` command and the two skill links lead to that checkout."
+          }
+        ]
+      },
+      {
+        "id": "WI-0056_REQ_002",
+        "name": "isolated-tests-of-both-cases",
+        "description": "`npm test` proves both reported cases with an isolated HOME and npm prefix, without touching the user's HOME, skills directories or npm prefix and without a provider call.",
+        "reason": "Request: \"A test proves both cases above with an isolated HOME and prefix.\" and \"No provider calls; tests never touch the user's HOME, skills directories or npm prefix.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0056_REQ_002_AC_001",
+            "description": "`npm test` runs a test of each reported case: a prefix whose lib/node_modules/llm is the directory of an unrelated llm package, and a run from a second checkout with the skills directory and prefix of a first install."
+          },
+          {
+            "id": "WI-0056_REQ_002_AC_002",
+            "description": "The installer runs of the tests use a temporary HOME, npm prefix and skills directory and temporary checkouts, write nothing to the user's HOME, skills directories or npm prefix, and call no provider."
+          }
+        ]
+      },
+      {
+        "id": "WI-0056_REQ_003",
+        "name": "document-the-refusal",
+        "description": "README.md and SKILL.md describe the installer's refusal behavior as implemented.",
+        "reason": "Request: \"README.md and SKILL.md describe the behavior as implemented.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0056_REQ_003_AC_001",
+            "description": "README.md and SKILL.md each state that, before `npm link` changes the prefix, the installer refuses when the package or command path under the prefix, or a link under <agent-skills>/llm/, belongs to something other than this checkout, and that a refused run changes nothing under the prefix; neither file still says that the check does not cover the npm prefix or that registration replaces another llm package."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0056/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes the installer script so that it no longer replaces another llm package before refusing; no library export, CLI option or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

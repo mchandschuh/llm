@@ -1,0 +1,100 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0056
+taskUid: WI-0056-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0056-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the installer refusal before npm link
+objective: Independently review the WI-0056 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0056/work-item.json
+    - .docs/work-items/WI-0056/steps/WI-0056-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0056/steps/WI-0056-20000000-implementation.yaml
+    - scripts/install_agent_skill.mjs
+    - README.md
+    - SKILL.md
+  informational:
+    - .docs/work-items/WI-0030/work-item.json
+dependsOn:
+  - WI-0056-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0056/steps/WI-0056-30000000-review.yaml
+  commitSubject: "WI-0056: review(installer): inspect the refusal before npm link"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0056
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the installer change, its tests, the two documents, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0056-20000000
+      result:
+        ref: WI-0056-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0056_REQ_001 holds: every foreign path under the prefix or <skills>/llm/ is refused before npm link with the prefix unchanged, a first install and a rerun from the same checkout succeed, and the argument and the two skill links are unchanged."
+        purpose: Verify the installer behavior.
+        required: true
+        evidenceRefs:
+          - WI-0056-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0056_REQ_002 and WI-0056_REQ_003 hold: the tests prove both reported cases in isolation and touch nothing of the user's, README.md and SKILL.md describe the behavior as implemented, the diff stays in ownedPaths and the gates pass."
+        purpose: Verify the tests, documentation, scope and gates.
+        required: true
+        evidenceRefs:
+          - WI-0056-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0056-20000000#result/implementation
+        purpose: Inspect the script, the tests, the two documents and the recorded fail-before run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, packaging, behavior on Windows or with other npm versions, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0056/steps/WI-0056-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
