@@ -58,7 +58,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -122,4 +122,260 @@ task:
       ref: .docs/work-items/WI-0055/steps/WI-0055-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 7135b0b (merge base d16faea, which is master). Accepted: no high finding. All 23
+      acceptance criteria are met. The gates and sdlc work-item validate pass with 491 of 491 tests. sdlc work-item
+      trace reports 73 gaps from the reference forms of the strategy record (FIND-006); the join by hand is complete.
+      Two drafts for lesser findings wait in requires-approval/: WI-0055-reviewer-call-outcome-cases and
+      WI-0055-reviewer-unsent-run-records. master has no .docs/repository-guidelines.md, so there is no escalation
+      area and no escalation.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: '#criterion/CRIT-001'
+        status: satisfied
+        summary: >-
+          complete (both paths) and completeRequest deliver call-started, one attempt pair per provider call and one
+          call-ended built from the members of the run record; attempt-started is awaited before the handover; a
+          throwing or rejecting observer is swallowed; events hold only the listed members and error codes. Met:
+          WI-0055_REQ_001_AC_001 (TC-EVENT-SCHEMA), WI-0055_REQ_001_AC_002 (TC-EVENT-SEQUENCE, TC-CORRECTION-RETRY),
+          WI-0055_REQ_001_AC_003 (TC-EVENT-BEFORE-HANDOVER), WI-0055_REQ_001_AC_004 (TC-EARLY-END),
+          WI-0055_REQ_001_AC_005 (TC-OBSERVER-FAILURE), WI-0055_REQ_002_AC_001 (TC-CANCEL-IN-FLIGHT),
+          WI-0055_REQ_002_AC_002 (TC-ANSWER-LOST), WI-0055_REQ_002_AC_003 (TC-ANSWERED-THEN-CANCELLED,
+          TC-OPERATION-RETRY) and WI-0055_REQ_003_AC_001 (TC-NO-CONTENT). The outcome follows the last-attempt rule of
+          WI-0055_REQ_002; two cases a consumer would read wrongly are FIND-001 and FIND-002.
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0055-30000000_FIND-001'
+          - '#finding/WI-0055-30000000_FIND-002'
+      - criterionRef: '#criterion/CRIT-002'
+        status: satisfied
+        summary: >-
+          operationId is checked before any provider call, carried by every event and stored on a run-record/v5
+          record, applied after the members that make a record v2 or v3; a record without a new member keeps its
+          version. run-record/v5 holds every member of v1 to v4 with the same constraints (compared property by
+          property), the store validates it and run-export/v1 gains one $ref and the two description texts.
+          PROVIDER_RECOVERY and the README table agree with src/provider.ts and src/claude-provider.ts: no identifier
+          of a call is kept, no lookup code and no idempotency header exist, and the claude CLI runs with
+          --no-session-persistence. Met: WI-0055_REQ_004_AC_001 (TC-OPERATION-RECORD), WI-0055_REQ_004_AC_002
+          (TC-OPERATION-RETRY), WI-0055_REQ_004_AC_003 (TC-OPERATION-INVALID), WI-0055_REQ_004_AC_004 (TC-RECORD-V5,
+          TC-OPERATION-POLICY-RECORD) and WI-0055_REQ_005_AC_001 (TC-PROVIDER-RECOVERY).
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+        findingRefs: []
+      - criterionRef: '#criterion/CRIT-003'
+        status: satisfied
+        summary: >-
+          The ordinary path checks the signal before each attempt and ends a rejection under an aborted signal without
+          a retry; completeRequest rejects CANCELLED before its provider call; runAgentSession and runAgent pass
+          signal to rounds and tools. remainingBudget is taken from the spend the check reads, costUsd left out when a
+          counted run has no reported USD cost; the claude cap is the smaller of the two present values; a record with
+          aggregatesChildRuns counts as a run and adds no tokens or cost. The amends entries match what the diff
+          changes in WI-0042_REQ_003, WI-0042_REQ_006, WI-0043_REQ_001, WI-0043_REQ_003, WI-0044_REQ_001 and
+          WI-0049_REQ_003; WI-0033_REQ_005 and WI-0049_REQ_007 are no longer in force. Met: WI-0055_REQ_006_AC_001
+          (TC-CANCEL-BEFORE-SEND, TC-ABORT-BEFORE-HANDOVER), WI-0055_REQ_006_AC_002 (TC-CANCEL-IN-FLIGHT),
+          WI-0055_REQ_006_AC_003 (TC-AGENT-CANCEL), WI-0055_REQ_007_AC_001 (TC-REMAINING-BUDGET),
+          WI-0055_REQ_007_AC_002 (TC-CLAUDE-REMAINING-CAP), WI-0055_REQ_007_AC_003 (TC-MISSING-COST-EVENTS),
+          WI-0055_REQ_008_AC_001 (TC-PARENT-CHILD-SPEND) and WI-0055_REQ_008_AC_002 (TC-AGENT-AGGREGATE-RECORD). Side
+          effects in the records are FIND-003 to FIND-005.
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0055-30000000_FIND-003'
+          - '#finding/WI-0055-30000000_FIND-004'
+          - '#finding/WI-0055-30000000_FIND-005'
+      - criterionRef: '#criterion/CRIT-004'
+        status: satisfied
+        summary: >-
+          paths-check: 25 changed paths, each owned or a lifecycle file, no finding; tests/named-agents.test.ts is
+          owned by the approved scope request. No forbiddenFileWrites entry is touched. The existing tests change only
+          as the task and the amended WI-0055_REQ_009 name: six root export names, the run-record/v5 loader entries
+          and the re-pin of the version of the agent run record; no marker is added, removed or moved. README.md and
+          SKILL.md describe the behavior as the code has it. The four gates and sdlc work-item validate pass;
+          schema-validate passes both added schemas and reports for the other schemas what it reports at d16faea
+          (TC-QUALITY-GATES, reproduced). Met: WI-0055_REQ_009_AC_001.
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+        findingRefs:
+          - '#finding/WI-0055-30000000_FIND-006'
+          - '#finding/WI-0055-30000000_FIND-007'
+          - '#finding/WI-0055-30000000_FIND-008'
+    findings:
+      - id: WI-0055-30000000_FIND-001
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, drafted. call-ended can state failed or cancelled although an earlier provider request has
+          an unknown result: a lost first attempt followed by a retry that fails with CONFIGURATION_INVALID gives
+          failed, and an abort while the observer holds attempt-started of the retry gives cancelled, where an abort
+          one event earlier gives unknown. The never-handed attempt ends as failed, a value whose definition does not
+          name it. Not high: WI-0055_REQ_002 takes the outcome from the last attempt, which an announced attempt is by
+          the numbering of WI-0055_REQ_001, it names no result for an attempt never handed over, its criteria pass,
+          README.md states the exception and the attempt-ended of the lost attempt says unknown. The reviewer decided
+          this after an advisor consultation.
+        requestedChange: >-
+          Draft WI-0055-reviewer-call-outcome-cases in requires-approval/: the owner decides what outcome promises.
+        criterionRefs:
+          - '#criterion/CRIT-001'
+        affectedRefs:
+          - src/call-events.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-002
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, drafted. A complete with autoInvoke false that returns tool_calls_pending has the outcome
+          failed although no error occurred (strategy review SR-1). It is what WI-0055_REQ_002 states and README.md
+          says so; no test pins it.
+        requestedChange: >-
+          In the same draft, WI-0055-reviewer-call-outcome-cases.
+        criterionRefs:
+          - '#criterion/CRIT-001'
+        affectedRefs:
+          - src/call-events.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-003
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, drafted. A run that made no provider call records an unknown cost and so removes
+          remainingBudget.costUsd, and the claude cap from it, for the rest of the period: after a complete aborted
+          before the call, the next provider request of a maxCostUsd budget carried {}. It is what WI-0055_REQ_007
+          states.
+        requestedChange: >-
+          Draft WI-0055-reviewer-unsent-run-records in requires-approval/.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - src/budgets.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-004
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, drafted. A complete cancelled while its provider call is in flight records attempts 0 and
+          failedAttempts 0 after one provider request, while README.md describes attempts as provider calls made. The
+          tool-capable path did so before this work item; the ordinary path follows it under WI-0055_REQ_006.
+        requestedChange: >-
+          In the same draft, WI-0055-reviewer-unsent-run-records.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - src/complete.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-005
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, not pursued. A completeRequest aborted during its provider call keeps the record status
+          provider_error, where complete records cancelled. WI-0055_REQ_006 covers an abort before the call only, the
+          status is what it was, and the events state the outcome unknown.
+        requestedChange: >-
+          None.
+        criterionRefs:
+          - '#criterion/CRIT-003'
+        affectedRefs:
+          - src/request.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-006
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser. sdlc work-item trace --work-item WI-0055 exits 1 with 73 gaps (23 criteria uncovered, 25
+          cases untraced, 25 references undefined) and evidence-check reports trace-gap: the command does not read the
+          reference forms of this test-strategy/v2 record, as for WI-0052. Joined by hand it is complete: 23 criteria
+          covered, 24 executable cases with one testImplementations entry, one marker above the recorded selector and
+          one passing test each, one operational case without a marker, no orphan marker.
+        requestedChange: >-
+          None here; the sdlc draft WI-0051-implementer-trace-coverage-refs covers it.
+        criterionRefs:
+          - '#criterion/CRIT-004'
+        affectedRefs:
+          - .docs/work-items/WI-0055/steps/WI-0055-10000000-test-strategy.yaml
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-007
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, not pursued. The stable CompletionOptions refers to CallObserver and CallEvent, which
+          README.md lists as experimental. It already refers to RunStore, listed as experimental, no requirement in
+          force forbids it, and the shape of CallEvent is versioned by call-event/v1.
+        requestedChange: >-
+          None.
+        criterionRefs:
+          - '#criterion/CRIT-004'
+        affectedRefs:
+          - README.md
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+      - id: WI-0055-30000000_FIND-008
+        severity: informational
+        status: waived
+        message: >-
+          Priority lesser, not pursued. The title of WI-0049-10000000_TC-AGENT-RECORD-SUMS still says one v1 record,
+          and the doc comment and failure message of recordsOf in tests/named-agents.test.ts name v1 and v4 only. A
+          re-pin and a loader entry change no title.
+        requestedChange: >-
+          None.
+        criterionRefs:
+          - '#criterion/CRIT-004'
+        affectedRefs:
+          - tests/agent-child-runs.test.ts
+          - tests/named-agents.test.ts
+        evidenceRefs:
+          - WI-0055-20000000#result/implementation
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0055-20000000#result/implementation
+        source: repository
+        tier: inspection
+        claim: >-
+          git diff master...HEAD at 7135b0b (merge base d16faea, which is master): call-event/v1 and run-record/v5,
+          one $ref in run-export/v1, src/call-events.ts and eleven other source files, the new test file, four
+          existing test files, README.md, SKILL.md and the records. git diff --check exits 0.
+      - id: EVID-002
+        kind: test
+        ref: WI-0055-20000000#result/verification
+        source: host
+        tier: integration
+        claim: >-
+          [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run
+          on 7135b0b; a further run with the TAP reporter gives 491 tests, 491 passed, 0 failed, 0 skipped
+          (.claude/.scratch/WI-0055/reviewer-gates-summary.txt and reviewer-suite.tap). In a scratch copy, each of
+          eight mutations fails at least one WI-0055 test (reviewer-mutate.txt). The recorded fail-before output shows
+          24 tests and 24 failures; that run was not repeated.
+      - id: EVID-003
+        kind: command
+        ref: WI-0055-20000000#result/implementation
+        source: agent
+        tier: cli-audit
+        claim: >-
+          Provider-free probes against the built package (.claude/.scratch/WI-0055/reviewer-probe.mjs,
+          reviewer-probe2.mjs, reviewer-probe3.mjs); paths-check with no finding; sdlc work-item validate valid; the
+          hand join of reviewer-r1-trace.py; schema-validate on the branch (7 pass, 22 fail) and on d16faea (5 pass,
+          22 fail), differing only in the two added PASS lines. This sdlc build lists no work-item merge-check
+          command.
+    limitations:
+      - >-
+        All evidence is local and provider-free; nothing proves what a real provider or the real claude CLI does, or a
+        consumer such as Vector.
+      - >-
+        The tests do not call runAgent with a signal; that it passes it on was read in src/agent.ts.
+    nonClaims:
+      - This review does not approve deployment, remote publication or production readiness.
+    executionReceipt:
+      executionId: WI-0055-30000000_EXEC-REVIEW-1
+      status: succeeded
