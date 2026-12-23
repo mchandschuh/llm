@@ -1,0 +1,359 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0066",
+  "status": "planned",
+  "title": "Rewrite SKILL.md for agents and README.md for people",
+  "type": "documentation",
+  "priority": "medium",
+  "authoredBy": "sdlc-claude-entry WI-0051",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Rewrite SKILL.md as a short, task-based document for agents and README.md as a short document for people (what llm is, how to install it as WI-0065 delivers it, a quick start), move the detailed reference to files under docs/ without losing any of it, and describe the LlmProvider contract as src/types.ts declares it, with an example that type-checks.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0066-document-for-agents-and-people",
+      "created": false,
+      "rationale": "Isolates the rewrite of both documents and the updated documentation tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\n`SKILL.md` (1,440 lines) and `README.md` (2,040 lines) on 2026-12-23 are long reference texts. `SKILL.md` also\ndescribes an `LlmProvider` contract that `src/types.ts` does not declare: it declares one method,\n`complete(request: ProviderCompletionRequest): Promise<ProviderCompletionResponse>`, while the \"Node.js library usage\"\nsection has an injected-provider example returning `JSON.stringify({ ok: true })`, says a provider \"must return raw\ncompletion text\", describes an overload set, and names an `llm/response/tool-capable` envelope. This request replaces\nthe draft `WI-0051-reviewer-skill-provider-contract`.\n\n## Required behavior\n\nThis work item depends on WI-0065 (package and release llm through GitHub); record that dependency.\n\n- `SKILL.md` is written for agents: short and task-based (when to use llm, commands, inputs, outputs, errors).\n- `README.md` is written for people: what llm is, how to install it as WI-0065 delivers it, and a quick start.\n  Detailed reference moves to separate files.\n- The `LlmProvider` contract is described as `src/types.ts` declares it, with an example that type-checks.\n\n## Scope limits\n\n- Documentation only, apart from updating tests that check the old wording or where it lives.\n- No change to the provider contract, the root exports or any behavior.\n",
+    "sha256": "3e2eea0ad6cde017223a8c34b01f7ee17f18df2c5b05652a6131887e7db2d5a0"
+  },
+  "dependsOn": [
+    "WI-0065"
+  ],
+  "scope": [
+    {
+      "name": "skill-document",
+      "description": "SKILL.md, rewritten for agents.",
+      "reason": "Request: \"`SKILL.md` is written for agents\"."
+    },
+    {
+      "name": "readme",
+      "description": "README.md, rewritten for people, and the links of RELEASE.md that the move affects.",
+      "reason": "Request: \"`README.md` is written for people\"."
+    },
+    {
+      "name": "reference-files",
+      "description": "New Markdown files under docs/ that hold the detailed reference.",
+      "reason": "Request: \"Detailed reference moves to separate files.\""
+    },
+    {
+      "name": "provider-contract",
+      "description": "The description and example of the LlmProvider contract.",
+      "reason": "Request: \"The `LlmProvider` contract is described as `src/types.ts` declares it, with an example that type-checks.\""
+    },
+    {
+      "name": "documentation-checks",
+      "description": "The tests, and the one validation script, that check the old wording or where it lives, and the new tests of this work item.",
+      "reason": "Request: \"Documentation only, apart from updating tests that check the old wording or where it lives.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-behavior-or-contract-change",
+      "description": "Change no behavior, no root export, no provider contract, no schema, no sample and nothing in the package manifest.",
+      "reason": "Request scope limit: \"No change to the provider contract, the root exports or any behavior.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "schemas/",
+        "samples/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-request-contract-change",
+      "description": "Do not change the request contract under requests/; it is edited only with operator confirmation and is not part of this rewrite.",
+      "reason": "The request names SKILL.md, README.md and the reference moved out of them; requests/decisions.md D12 gates edits to requests/README.md.",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-packaging-or-installer-change",
+      "description": "Do not change how llm is packaged, published or installed, the skill installer included.",
+      "reason": "Request scope limit: \"Documentation only, apart from updating tests that check the old wording or where it lives.\"",
+      "forbiddenFileWrites": [
+        ".github/",
+        ".sdlc/",
+        "scripts/build_package.mjs",
+        "scripts/publish_release.mjs",
+        "scripts/install_llm.mjs",
+        "scripts/install_agent_skill.mjs"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0066_REQ_001",
+        "name": "skill-document-for-agents",
+        "description": "SKILL.md is written for agents: it is short and organized by task, and says when to use llm, which commands there are, what they take, what they print and how they fail. It answers these on its own where the skill is installed.",
+        "reason": "Request: \"`SKILL.md` is written for agents: short and task-based (when to use llm, commands, inputs, outputs, errors).\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0066_REQ_001_AC_001",
+            "description": "SKILL.md keeps its skill front matter (`name: llm` and a description). Below the front matter it is at most 360 lines (a quarter of the 1,440 the request calls long) and it says, in sections of their own, when to use llm, the commands, their inputs, their outputs and their errors: every command of llm is named; the inputs include the request document with its schema and the parameters of a request; the outputs include the raw and the full format with the response schema; the errors include the exit statuses and the `status` and `errors` of a response."
+          },
+          {
+            "id": "WI-0066_REQ_001_AC_002",
+            "description": "SKILL.md answers those five subjects itself. The installed skill directory holds only SKILL.md and schemas/, so every relative link in SKILL.md is to a part of SKILL.md itself or to a file under schemas/."
+          }
+        ]
+      },
+      {
+        "id": "WI-0066_REQ_002",
+        "name": "readme-for-people",
+        "description": "README.md is written for people: it says what llm is, how to install it as WI-0065 delivers it, and gives a quick start.",
+        "reason": "Request: \"`README.md` is written for people: what llm is, how to install it as WI-0065 delivers it, and a quick start.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0066_REQ_002_AC_001",
+            "description": "README.md says what llm is; then how to install it as WI-0065 delivers it: from a GitHub Release with the package file and the install script and its options, and into a project's node_modules from the downloaded file or from GitHub Packages with the sign-in that needs, linking RELEASE.md for the rest; then a quick start that takes a reader from the installed command to a first result and names what the provider needs."
+          },
+          {
+            "id": "WI-0066_REQ_002_AC_002",
+            "description": "README.md is at most 510 lines (a quarter of the 2,040 the request calls long) and keeps its section \"Agent skill installation\" with what that section states."
+          }
+        ]
+      },
+      {
+        "id": "WI-0066_REQ_003",
+        "name": "reference-in-separate-files",
+        "description": "The detailed reference lives in Markdown files under docs/. What an earlier work item requires README.md or SKILL.md to state is stated there, unless it stays in one of the two documents as part of what WI-0066_REQ_001 or WI-0066_REQ_002 asks of them.",
+        "reason": "Request: \"Detailed reference moves to separate files.\"",
+        "amends": [
+          {
+            "ref": "WI-0003_REQ_004_AC_001",
+            "kind": "amends",
+            "reason": "The documentation of the finish_reason mapping was required of SKILL.md. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0004_REQ_004_AC_001",
+            "kind": "amends",
+            "reason": "SKILL.md was required to reference the unified LlmProvider.complete boundary; the boundary itself and the absence of completeV2 stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0023_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to mention parameter validation functions; the contract, the behavior and the gate stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0025_REQ_004",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to document the validation result object and failure type; requests/README.md and the decision log still do. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0026_REQ_005",
+            "kind": "amends",
+            "reason": "SKILL.md and README.md were required to document the claude provider; requests/README.md, the tests and the gate stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0027_REQ_002_AC_002",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to say how and when to run the live suite; npm test still excludes it. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0028_REQ_004",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to mention both request help forms; llm --help still does and requests/README.md stays unchanged. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0029_REQ_004_AC_001",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to document the request directory keys and search order; the advice of WI-0029_REQ_004_AC_002 to prefix request names stays in SKILL.md. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0032_REQ_002_AC_002",
+            "kind": "amends",
+            "reason": "README.md was required to document the canonicalization behind the variant digest. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0034_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe llm runs, and the README \"Library API\" section to list its exports; the help output stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0037_REQ_006",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe run signals and metrics, and the README \"Library API\" section to list the types; the help output stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0039_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe variant policies; requests/README.md and the help output stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0040_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe evaluation sets; the help output stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0041_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe the evaluator grader. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0042_REQ_007",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe budgets and response/v3; the help output and requests/README.md stay. SKILL.md still names the response schema in force. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0043_REQ_007",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe data policies, pruning and retention, and the README \"Library API\" section to list the exports; the help output and requests/README.md stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0044_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe llm runs export; the help output stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0045_REQ_006",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe the workspace tools; behavior stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0046_REQ_005",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe run_command; behavior stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0047_REQ_006",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe llm agent; behavior stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0048_REQ_006",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe named agents; behavior stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0049_REQ_006",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe the child runs of an agent run; behavior stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0050_REQ_007",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe agent sessions; llm agent -h stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0051_REQ_002",
+            "kind": "amends",
+            "reason": "The \"Library API\" section with its stability tiers was required of README.md, and SKILL.md was required to refer to it there; the tiers, the assignment of every root export and the internal symbols stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0052_REQ_004",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to document llm/testing and the README \"Library API\" section to list its exports; the sample stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0053_REQ_002",
+            "kind": "amends",
+            "reason": "README.md was required to link the reference consumer flow; the sample stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0054_REQ_001_AC_006",
+            "kind": "amends",
+            "reason": "The fixtures were required to be documented in README.md sections and named in SKILL.md. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0054_REQ_002",
+            "kind": "amends",
+            "reason": "The section \"Consumer fixtures and schema compatibility\" with its table was required of README.md; the heading and the table stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0054_REQ_003_AC_002",
+            "kind": "amends",
+            "reason": "README.md was required to link the adapter sample from that section. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0055_REQ_005",
+            "kind": "amends",
+            "reason": "The table of lookup and repeat safety per provider was required of the README \"Providers\" section; the export PROVIDER_RECOVERY stays. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0056_REQ_003",
+            "kind": "amends",
+            "reason": "SKILL.md need not describe the installer refusal, because it is not one of the subjects WI-0066_REQ_001 asks of it; the README section \"Agent skill installation\" still states it."
+          },
+          {
+            "ref": "WI-0057_REQ_004",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe the variant/v3 document and how the task schema is hashed; requests/README.md and the decision log still do, and README.md and SKILL.md still must not make the old statements. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0059_REQ_003",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to state how llm runs summary counts an agent run. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0064_REQ_001",
+            "kind": "amends",
+            "reason": "README.md and SKILL.md were required to describe what remainingBudget.costUsd counts, with the sentence of WI-0064_REQ_001_AC_003; the behavior and the sentence stay. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          },
+          {
+            "ref": "WI-0065_REQ_006_AC_002",
+            "kind": "amends",
+            "reason": "The README \"Library API\" section was required to say that whether sdlc uses the library or the CLI is undecided; the sentence stays with that section. The statement moves with the detailed reference to a file under docs/; README.md and SKILL.md need not hold it beyond what WI-0066_REQ_001 and WI-0066_REQ_002 ask of them."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0066_REQ_003_AC_001",
+            "description": "README.md links every Markdown file under docs/, and every relative link and heading anchor in README.md, in the files under docs/ and in RELEASE.md resolves."
+          },
+          {
+            "id": "WI-0066_REQ_003_AC_002",
+            "description": "The move loses nothing: every fact README.md and SKILL.md stated before the change, other than the provider-contract statements that WI-0066_REQ_004 corrects, is stated in README.md, SKILL.md or a file under docs/, and every library import path there names the package as package.json does."
+          },
+          {
+            "id": "WI-0066_REQ_003_AC_003",
+            "description": "requests/README.md, which this work item does not change, points into README.md for run records, for the serialization behind the variant digest and for budgets; README.md names each of the three with a link to the file under docs/ that describes it."
+          }
+        ]
+      },
+      {
+        "id": "WI-0066_REQ_004",
+        "name": "provider-contract-as-declared",
+        "description": "The documentation describes the LlmProvider contract as src/types.ts declares it, with an example that type-checks.",
+        "reason": "Request: \"The `LlmProvider` contract is described as `src/types.ts` declares it, with an example that type-checks.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0066_REQ_004_AC_001",
+            "description": "Every description of the LlmProvider contract in README.md, SKILL.md and docs/ is the one src/types.ts declares: `complete(request: ProviderCompletionRequest): Promise<ProviderCompletionResponse>` and the optional `validate`. None of those files says that a provider returns raw completion text or that `complete` has overloads, or names an `llm/response/tool-capable` envelope."
+          },
+          {
+            "id": "WI-0066_REQ_004_AC_002",
+            "description": "The documentation holds a TypeScript example of an injected LlmProvider that, taken as written, type-checks with the compiler settings of the repository against the types the package exports."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0066/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Documentation and documentation tests only; no export, option, schema or behavior changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; the owner chooses the tag."
+  }
+}
