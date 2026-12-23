@@ -5,12 +5,12 @@ import type { ProviderCompletionResponse, ProviderReport, ResponseStatus, RunCos
 export const CALL_EVENT_SCHEMA = 'https://schemas.handschuh.dev/llm/call-event/v1' as const;
 
 /** How one provider attempt ended: with an answer, with a failure, or without llm knowing whether the provider performed it. */
-type AttemptResult = 'answered' | 'failed' | 'unknown';
+export type AttemptResult = 'answered' | 'failed' | 'unknown';
 
 /** The one final outcome of a call. */
-type CallOutcome = 'succeeded' | 'failed' | 'cancelled' | 'unknown';
+export type CallOutcome = 'succeeded' | 'failed' | 'cancelled' | 'unknown';
 
-interface CallEventBase {
+export interface CallEventBase {
   readonly schema: typeof CALL_EVENT_SCHEMA;
   /** The run ID of the response or result of the call and of its run record. */
   readonly runId: string;

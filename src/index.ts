@@ -7,7 +7,7 @@ export { ClaudeProvider, CLAUDE_EXECUTABLE_ENV } from './claude-provider.js';
 export { createProvider, REGISTERED_PROVIDERS, PROVIDER_RECOVERY } from './providers.js';
 export type { ProviderRecovery } from './providers.js';
 export { CALL_EVENT_SCHEMA } from './call-events.js';
-export type { CallEvent, CallObserver } from './call-events.js';
+export type { CallEvent, CallObserver, CallEventBase, AttemptResult, CallOutcome } from './call-events.js';
 export { DEFAULT_PROVIDER, DEFAULT_MODELS } from './provider-defaults.js';
 export { chatFactory } from './chat.js';
 export { createWorkspaceTools } from './workspace-tools.js';
@@ -15,14 +15,14 @@ export type { WorkspaceToolsOptions, WorkspaceTools } from './workspace-tools.js
 export { ChatSessionStoreFactory, DEFAULT_CHAT_SESSION_ROOT, DEFAULT_CHAT_SESSION_STORE_TYPE } from './chat-session-store.js';
 export { resolveChatSessionStoreConfig } from './chat-session-config.js';
 export { RUN_RECORD_SCHEMA, RUN_RECORD_V3_SCHEMA, RUN_RECORD_V5_SCHEMA } from './run-record.js';
-export type { RunRecord, RunRecordV3 } from './run-record.js';
-export type { DataPolicy } from './data-policy.js';
+export type { RunRecord, RunRecordV3, RunRecordContent, ToolCallDetail, VariantSelectionKind } from './run-record.js';
+export type { DataPolicy, StoreContent } from './data-policy.js';
 export { RunStoreFactory } from './run-store.js';
 export type { InvalidRunRecordLine, RunStore, RunStoreConfig, RunStoreEntry, RunStoreFactoryFunction, RunStorePruneOptions, RunStorePruneResult, RunStoreTimeRange } from './run-store.js';
 export { selectRuns, parseRunTime } from './run-filter.js';
-export type { RunFilter, RunMetricFilter, RunSelection } from './run-filter.js';
+export type { RunFilter, RunMetricFilter, RunMetricOperator, RunSelection } from './run-filter.js';
 export { percentile, rate, summarizeRuns, RUN_SUMMARY_SCHEMA } from './run-summary.js';
-export type { RunSummary, RunSummaryGroup, RunSummaryGrouping, RunSummaryMetric } from './run-summary.js';
+export type { RunSummary, RunSummaryGroup, RunSummaryGrouping, RunSummaryMetric, RunSummaryTokenTotal } from './run-summary.js';
 export { resolveRunStoreConfig } from './run-store-config.js';
 export type { RunStoreConfigResolutionOptions } from './run-store-config.js';
 export { recordSignal, SIGNAL_SCHEMA } from './signal.js';
@@ -76,6 +76,18 @@ export type {
   ReferenceFile,
   StructuredOutput,
   Thinking,
+  CompleteRequestResult,
+  InlineJsonSchema,
+  JsonObject,
+  ProviderCompletionRequestBase,
+  ProviderReport,
+  ReportedAmount,
+  ResponseStatus,
+  RunCost,
+  RunFields,
+  SchemaMetadata,
+  TaskValue,
+  TokenUsage,
 } from './types.js';
 export type {
   ChatSessionStore,
@@ -84,6 +96,11 @@ export type {
   ChatSessionTimeRange,
   ChatSessionToPersist,
   PersistedChatSession,
+  PersistedSession,
+  PersistedAgentSession,
+  AgentSessionToPersist,
+  AgentSessionSettings,
+  AgentSessionToolName,
 } from './chat-session-store.js';
 export type { ChatSessionStoreConfigResolutionOptions } from './chat-session-config.js';
 export type { DebugEvent, DebugSink } from './debug.js';
