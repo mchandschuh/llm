@@ -73,7 +73,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -185,4 +185,102 @@ task:
       - In src/run-summary.ts compute `tokens` and `cost` (`sums` and `unknownRuns`) of a group over its records whose `aggregatesChildRuns` is not true; keep `runs`, `failures`, `failureRate`, `latencyMs` and `metrics` over all records of the group. Do not decide by `parentRunId`. Update the comments of `summarizeRuns` and of the group members that describe these values.
       - In README.md and SKILL.md, where `llm runs summary` is described, state each point of WI-0059_REQ_003.
       - Record fail-before evidence for WI-0059-10000000_TC-AGENT-RUN-SPEND and WI-0059-10000000_TC-CLI-AGENT-RUN against master. Run the gates after the final edit and record verification.tests entries for WI-0059-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0059-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "summarizeRuns, and with it llm runs summary, leaves a record marked aggregatesChildRuns out of the token and cost values of its group, so the tokens and cost of an agent run are counted once, from its round records. Runs, failures, latency and metrics count every record as before. README.md and SKILL.md describe the result."
+      changes:
+      - id: WI-0059-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0059-20000000_OBJ-001
+        - WI-0059-20000000_OBJ-002
+        summary: "summarizeGroup computes tokens (sum and mean), cost.sums and cost.unknownRuns over the records whose aggregatesChildRuns is not true; every other value is computed over all records of the group. It does not decide by parentRunId. The doc comments of the changed values say so."
+        paths:
+        - src/run-summary.ts
+      - id: WI-0059-20000000_CHANGE-002
+        type: documentation
+        objectiveRefs:
+        - WI-0059-20000000_OBJ-003
+        summary: "The llm runs summary passages describe what a summary counts for an agent run."
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0059-20000000_CHANGE-003
+        type: test-code
+        objectiveRefs:
+        - WI-0059-20000000_OBJ-001
+        - WI-0059-20000000_OBJ-002
+        summary: "Five marked tests, one for each executable case of the strategy, in a new file. No existing test changes."
+        paths:
+        - tests/runs-summary-agent-runs.test.ts
+      testImplementations:
+      - testCaseRef: WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-SPEND
+        path: tests/runs-summary-agent-runs.test.ts
+        selector: "WI-0059-10000000_TC-AGENT-RUN-SPEND summarizeRuns counts the tokens and cost of an agent run once"
+        traceMarker: WI-0059-10000000_TC-AGENT-RUN-SPEND
+      - testCaseRef: WI-0059-10000000#test-case/WI-0059-10000000_TC-OTHER-RECORDS
+        path: tests/runs-summary-agent-runs.test.ts
+        selector: "WI-0059-10000000_TC-OTHER-RECORDS summarizeRuns counts evaluator runs and unmarked records as before"
+        traceMarker: WI-0059-10000000_TC-OTHER-RECORDS
+      - testCaseRef: WI-0059-10000000#test-case/WI-0059-10000000_TC-CLI-AGENT-RUN
+        path: tests/runs-summary-agent-runs.test.ts
+        selector: "WI-0059-10000000_TC-CLI-AGENT-RUN llm runs summary reports the spend of a recorded agent run once, in json and in the table"
+        traceMarker: WI-0059-10000000_TC-CLI-AGENT-RUN
+      - testCaseRef: WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-COUNTS
+        path: tests/runs-summary-agent-runs.test.ts
+        selector: "WI-0059-10000000_TC-AGENT-RUN-COUNTS summarizeRuns counts the agent record and each round in runs, failures, latency and metrics"
+        traceMarker: WI-0059-10000000_TC-AGENT-RUN-COUNTS
+      - testCaseRef: WI-0059-10000000#test-case/WI-0059-10000000_TC-AGGREGATE-ALONE
+        path: tests/runs-summary-agent-runs.test.ts
+        selector: "WI-0059-10000000_TC-AGGREGATE-ALONE an agent record selected without its rounds counts as a run with no tokens and no cost"
+        traceMarker: WI-0059-10000000_TC-AGGREGATE-ALONE
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0059-20000000_OBJ-001
+      - WI-0059-20000000_OBJ-002
+      - WI-0059-20000000_OBJ-003
+      - WI-0059-20000000_OBJ-004
+      tests:
+      - id: WI-0059-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-SPEND
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-OTHER-RECORDS
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-CLI-AGENT-RUN
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-COUNTS
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGGREGATE-ALONE
+        command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-agent-runs.test.ts, through STATE gate-run, before the production change"
+        status: passed
+        result: "Fail-without-change proof against the src of the start commit 82a82e4, output in .claude/.scratch/WI-0059/implementer-fail-before.txt: 5 tests, 2 passed, 3 failed. Failing: TC-AGENT-RUN-SPEND (input sum 1000 where 500 is expected), TC-CLI-AGENT-RUN (input sum 1200 where 600 is expected) and TC-AGGREGATE-ALONE (input sum 500 where 0 is expected). Passing either way: TC-OTHER-RECORDS, because records without aggregatesChildRuns were already counted and must stay so, and TC-AGENT-RUN-COUNTS, because runs, failures, latency and metrics already counted every record and must stay so."
+      - id: WI-0059-20000000_EXEC-NEW-TESTS
+        type: unit
+        testCaseRefs:
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-SPEND
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-OTHER-RECORDS
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-CLI-AGENT-RUN
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGENT-RUN-COUNTS
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-AGGREGATE-ALONE
+        command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-agent-runs.test.ts, through STATE gate-run, after the production change"
+        status: passed
+        result: "After the production change, output in .claude/.scratch/WI-0059/implementer-pass-after.txt: 5 tests, 5 passed, 0 failed, 0 skipped."
+      - id: WI-0059-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-SCOPE-AND-GATES
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, in one sequence); git diff --check; git diff --name-status master...HEAD"
+        status: passed
+        result: "All four gates run in one sequence after the final source, document and test edit, output in .claude/.scratch/WI-0059/implementer-final-gate-1.txt to implementer-final-gate-4.txt: the npm ci gate, npm run typecheck and npm run build exit 0; npm test exits 0 with 496 tests, 496 passed, 0 failed, 0 skipped. git diff --check exits 0. git diff --name-status master...HEAD lists only README.md, SKILL.md, src/run-summary.ts, tests/runs-summary-agent-runs.test.ts (added; the only file under tests/) and this record and the test strategy record under .docs/work-items/WI-0059/. An earlier sequence, before a change to one fixture record of the new test file, had one npm test run that exited 1 with 494 of 496 passed (implementer-gate-4.txt) and a rerun with no edit that passed 496 (implementer-gate-4-rerun.txt). Both failures were in tests/request-parameter-validation.test.ts; I attribute them to the defect WI-0060 describes: the file compares the llm-request-parameter-files-* directories of the shared temporary directory before and after an action. src/request-parameter-files.ts creates them, only src/request.ts calls it, and the llm agent and llm runs summary paths of the new CLI test do not go through src/request.ts."
+      - id: WI-0059-20000000_EXEC-DOCUMENTATION
+        type: inspection
+        testCaseRefs:
+        - WI-0059-10000000#test-case/WI-0059-10000000_TC-DOCUMENTATION
+        target: "The llm runs summary passages of README.md and SKILL.md on the context branch after the final edit"
+        status: passed
+        result: "Each point of WI-0059_REQ_003, with the sentence that states it. Counted once from the rounds: README.md 'A summary counts the tokens and the cost of an agent run once, from its round records'; SKILL.md 'The tokens and the cost of an `llm agent` run are counted once, from its round records'. Marked record left out of sums, means and unknownRuns: README.md 'the marked record is left out of the token sums and means, the cost sums and `cost.unknownRuns`'; SKILL.md 'the agent run's own record, marked `aggregatesChildRuns` (...), is left out of the token sums and means, the cost sums and `cost.unknownRuns`'. Agent record and rounds in runs, failures and latency: README.md 'the agent run's own record and each round record count in `runs`, `failures` (a round with status `tool_calls_pending` is a failure) and the latency percentiles, and in `metrics`'; SKILL.md 'That record and each round record count in `runs`, `failures` (a `tool_calls_pending` round is a failure), the latency percentiles and `metrics`'. Selection without the rounds: README.md 'A selection (filters or `--limit`) that holds the agent run's own record without its round records counts no tokens and no cost for that run'; SKILL.md 'A selection (filters or `--limit`) that holds the agent run's own record without its round records counts no tokens and no cost for that run'. Both name --status tool_rounds_exhausted as such a selection; checked against runAgentSession and agentStatus in src/agent.ts, where a run ends as max_rounds only after every round returned tool_calls_pending. The other statements match summarizeGroup in src/run-summary.ts."
+    limitations:
+    - "The description strings of schemas/run-summary/v2/run-summary.schema.json still say that unknownRuns counts the runs whose cost source is unknown and that the token totals cover the runs that report them, without the exception for a record marked aggregatesChildRuns. The non-goal summary-shape-unchanged forbids writes under schemas/run-summary/ (strategy review finding SR-2)."
+    - "A selection or group that holds the agent run's own record without its rounds reports no tokens and no cost for that run, where before this change it reported them once; --status tool_rounds_exhausted is one such selection (strategy review finding SR-1). Implemented as WI-0059_REQ_002 words it and documented."
+    - "runAgentSession adds a round to the agent record's sums before it appends the round record, and ignores a failed append. A round record the store did not take is therefore missing from the summary's tokens and cost, as it is from budget spend, although the agent record holds it. Found by reading src/agent.ts; not tested."
+    - "All evidence is local and provider-free."

@@ -53,7 +53,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -105,4 +105,122 @@ task:
         ref: .docs/work-items/WI-0059/steps/WI-0059-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: "Round 1 review of branch tip 9cd395a (merge base 82a82e4). Accepted: the four requirements and seven acceptance criteria of WI-0059 are met and no high finding was found. The four configured gates pass through STATE gate-run; a further full-suite run with the JUnit reporter has 496 tests, 496 passed, 0 failed, 0 skipped. sdlc work-item trace reports 15 rows, 0 gaps and 0 unresolved references. This build registers no work-item merge-check command. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation."
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: satisfied
+        summary: "WI-0059_REQ_001_AC_001, WI-0059_REQ_001_AC_002 and WI-0059_REQ_001_AC_003: summarizeGroup computes the token totals, cost.sums and cost.unknownRuns over the records whose aggregatesChildRuns is not true and does not decide by parentRunId. The three tests TC-AGENT-RUN-SPEND, TC-OTHER-RECORDS and TC-CLI-AGENT-RUN pass. In a scratch copy, leaving out records by parentRunId, leaving out evaluator children, every run-record/v5 record or every record with a child, and dropping the filter from cost.sums, from unknownRuns or from one token member each make a new test fail; with src/run-summary.ts of master, TC-AGENT-RUN-SPEND, TC-AGGREGATE-ALONE and TC-CLI-AGENT-RUN fail. A probe with the built CLI and the fake claude CLI reports 500 input tokens, 50 output tokens and 0.875 USD for a run of three rounds by provider, model, variant, request and tag."
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0059-30000000_FIND-001"
+          - "#finding/WI-0059-30000000_FIND-002"
+          - "#finding/WI-0059-30000000_FIND-004"
+      - criterionRef: "#criterion/CRIT-002"
+        status: satisfied
+        summary: "WI-0059_REQ_002_AC_001 and WI-0059_REQ_002_AC_002: runs, failures, failureRate, latencyMs and metrics are computed over all records of the group, unchanged code. TC-AGENT-RUN-COUNTS and TC-AGGREGATE-ALONE pass, and fail in a scratch copy when runs, latencies or metrics are computed without the marked record. An agent record alone gives one run with four token totals of sum 0 and mean null and an empty cost, and the document validates against run-summary/v2. WI-0059_REQ_001 declares that it amends WI-0037_REQ_003, the requirement in force for the per-group values (sdlc work-item amendments of WI-0035, WI-0037 and WI-0059)."
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0059-30000000_FIND-002"
+          - "#finding/WI-0059-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-003"
+        status: satisfied
+        summary: "WI-0059_REQ_003_AC_001: the llm runs summary passages of README.md and SKILL.md each state that the values are counted once from the round records, that the marked record is left out of the token sums and means, the cost sums and cost.unknownRuns, that the agent record and each round count in runs, failures (tool_calls_pending rounds included) and latency, and that a selection with the agent record and without its rounds counts no tokens and no cost. Checked against src/agent.ts and a probe: --status tool_rounds_exhausted gives 0 tokens and no cost. WI-0059_REQ_004_AC_001: typecheck, build and npm test exit 0; the diff changes README.md, SKILL.md, src/run-summary.ts, the added tests/runs-summary-agent-runs.test.ts and two task records; no existing test file changes, no forbiddenFileWrites path is touched, and paths-check has no finding."
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0059-30000000_FIND-001"
+    findings:
+      - id: WI-0059-30000000_FIND-001
+        severity: advisory
+        status: open
+        message: "Lesser. The description strings of schemas/run-summary/v2/run-summary.schema.json still say that unknownRuns counts the runs whose cost source is unknown and that the token totals cover the runs that report them, without the exception for a record marked aggregatesChildRuns. The non-goal summary-shape-unchanged forbids the write."
+        requestedChange: "Queued as the request draft WI-0059-reviewer-run-summary-schema-descriptions in requires-approval."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0059-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+      - id: WI-0059-30000000_FIND-002
+        severity: advisory
+        status: open
+        message: "Lesser, beyond the requirements. A record filter can select part of an agent run: llm runs summary --status success over one run of three rounds counts the agent record and the last round only, 250 of 500 input tokens and 0.125 of 0.875 USD (.claude/.scratch/WI-0059/reviewer-probe.txt). The documents say that the values come from the round records and describe the selection without any round, not the selection with some of them."
+        requestedChange: "Queued as the request draft WI-0059-reviewer-partial-agent-run-selection in requires-approval."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0059-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+      - id: WI-0059-30000000_FIND-003
+        severity: informational
+        status: open
+        message: "Lesser. No new test fails when a marked record with a status other than success is left out of failures: in the fixtures of WI-0059_REQ_002_AC_001 and WI-0059_REQ_002_AC_002 the agent record is success, as those criteria state. The code computes failures over all records and did not change that line."
+        requestedChange: "Not pursued: both acceptance criteria are proven as worded, and a regression would need a new filter on a line this work item does not touch."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0059-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+      - id: WI-0059-30000000_FIND-004
+        severity: informational
+        status: open
+        message: "Lesser. runAgentSession adds a round to the sums of the agent record before it appends the round record and ignores a failed append, so a round record that the store did not take is missing from the summary's tokens and cost. Read in src/agent.ts; not tested."
+        requestedChange: "Not pursued: it needs a store that rejects one append, recording is out of scope (WI-0059 non-goal), and budgets count the same records (WI-0055_REQ_008)."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0059-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0059-20000000#result/implementation"
+    evidence:
+      - id: EVID-001
+        kind: diff
+        ref: "WI-0059-20000000#result/implementation"
+        claim: "git diff master...HEAD changes README.md, SKILL.md, src/run-summary.ts, the added tests/runs-summary-agent-runs.test.ts, the status line of the strategy record and the implementation record."
+        tier: inspection
+        source: repository
+      - id: EVID-002
+        kind: test
+        ref: "WI-0059-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 9cd395a; npm test and a second run with the JUnit reporter each report 496 tests without a failure or skip (.claude/.scratch/WI-0059/reviewer-gate-1.txt to reviewer-gate-4.txt and reviewer-suite-junit.xml)."
+        tier: integration
+        source: agent
+      - id: EVID-003
+        kind: test
+        ref: "WI-0059-20000000#result/implementation"
+        claim: "Mutations of a scratch copy of src/run-summary.ts make the new tests fail as described in the criteria evaluations, except leaving the marked record out of failures (FIND-003); the unmutated copy passes 5 of 5, and with the file of master 3 of 5 fail (reviewer-mutant/mutate.py and reviewer-mutations.txt)."
+        tier: unit
+        source: agent
+      - id: EVID-004
+        kind: command
+        ref: "WI-0059-20000000#result/implementation"
+        claim: "A probe runs llm agent with the fake claude CLI and temporary run stores and then llm runs summary by every grouping and several filters (.claude/.scratch/WI-0059/reviewer-probe/probe.py and reviewer-probe.txt)."
+        tier: integration
+        source: agent
+      - id: EVID-005
+        kind: validation
+        ref: "WI-0059-20000000#result/implementation"
+        claim: "sdlc work-item validate and STATE validate pass, trace has 15 rows and 0 gaps, paths-check has no finding, and evidence-check had no finding before this record."
+        tier: static
+        source: agent
+    limitations:
+      - "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence is local and provider-free."
+      - "The two failures of the implementer's earlier npm test run were read in implementer-gate-4.txt: both are in tests/request-parameter-validation.test.ts and list a foreign llm-request-parameter-files directory. They did not recur here. WI-0060, which fixes that file, landed on master after this branch was cut (d861249) and is not in the branch."
+      - "work-item merge-check and work-item plan-currency are not registered in the bound sdlc 0.19.0 build. What landed on master after the merge base outside .docs/ was read with git: the three test files of WI-0060, none of them changed by this branch."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment or production readiness."
+    executionReceipt:
+      executionId: WI-0059-30000000_EXEC-REVIEW-001
+      status: succeeded
