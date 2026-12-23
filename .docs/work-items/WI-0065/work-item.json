@@ -1,0 +1,254 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0065",
+  "status": "planned",
+  "title": "Package and release llm through GitHub",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "sdlc-claude-entry WI-0051",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Make llm installable without sibling checkouts and release it through GitHub: one command builds a self-contained package file of `@mchandschuh/llm`, an install script turns a downloaded file into a working `llm` command, another project adds the same file or the GitHub Packages package to its node_modules, and a pushed version tag publishes both through a GitHub Actions workflow. A release document explains both sides.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0065-package-and-release",
+      "created": false,
+      "rationale": "Isolates the packaging scripts, the workflow, the package rename and their tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nllm installs only from a checkout that sits beside `nodejs-common` and `json-schema-authoring`: `package.json` has\n`\"private\": true`, `\"nodejs-common\": \"file:../nodejs-common\"` and `\"schema-validate\": \"file:../json-schema-authoring\"`.\nThe owner decided on 2026-12-23 to release through GitHub. This request replaces the draft\n`WI-0051-consumption-follow-up`.\n\n## Required behavior\n\n- One command builds a package file that contains everything it needs, including `nodejs-common` and\n  `schema-validate`. A one-line step is configured in `package.json`; anything longer is a script under `scripts/`\n  that a later sdlc release automation can call. Show that bundling the two `file:` dependencies works; it has not\n  been tried.\n- A release publishes the package file and an install script to GitHub Releases, and the package to GitHub Packages\n  as `@mchandschuh/llm`.\n- A GitHub Actions workflow publishes when the owner pushes a version tag. Agents never tag or push.\n- A user downloads the files and runs the install script. Its arguments are easy to understand and have sensible\n  defaults (a prefix under `~/.local`, a `--prefix` option, `--help`), it refuses to overwrite another program, and it\n  ends with a working `llm` command.\n- Code in another project can use the libraries by adding the package to that project's own `node_modules`, from the\n  downloaded file or from GitHub Packages.\n- The release is tested by installing into an empty temporary home with no sibling checkouts, then running `llm` and\n  importing the library from a new project.\n- A release document explains how to release and how to install, including any GitHub sign-in or token a user needs.\n  Whether the repository is public was not checked.\n\n## Scope limits\n\n- No publishing to npmjs.com and no local package registry.\n- No decision on how sdlc pins an llm version, and no change to the sdlc repository.\n- No compiled binaries: llm stays a Node program.\n- A renamed package changes library import paths; update them, and change no exported name or behavior.\n",
+    "sha256": "dfe0b9b49504aa35e755af2af78353963139cfbf4c4245880b3bb583f2f20d63"
+  },
+  "dependsOn": [
+    "WI-0051",
+    "WI-0052"
+  ],
+  "scope": [
+    {
+      "name": "package-build",
+      "description": "A build command and script that produce one self-contained package file of `@mchandschuh/llm`, and the package.json and package-lock.json changes it needs, the new name included.",
+      "reason": "Request: \"One command builds a package file that contains everything it needs\"."
+    },
+    {
+      "name": "release-publishing",
+      "description": "A publish script and a GitHub Actions workflow that publish the package file and the install script to GitHub Releases and the package to GitHub Packages when a version tag is pushed.",
+      "reason": "Request: \"A release publishes the package file and an install script to GitHub Releases, and the package to GitHub Packages as `@mchandschuh/llm`.\""
+    },
+    {
+      "name": "install-script",
+      "description": "A self-contained install script for a downloaded package file, and a test of the installed result.",
+      "reason": "Request: \"A user downloads the files and runs the install script.\""
+    },
+    {
+      "name": "release-documentation",
+      "description": "RELEASE.md, the import paths in README.md and SKILL.md, the one-time step of the skill installer after the rename, and the README sentence that says the package cannot be installed.",
+      "reason": "Request: \"A release document explains how to release and how to install\" and \"A renamed package changes library import paths; update them\"."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-other-registry",
+      "description": "Do not publish to npmjs.com and do not set up a local package registry.",
+      "reason": "Request scope limit: \"No publishing to npmjs.com and no local package registry.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-sdlc-pinning",
+      "description": "No decision on how sdlc pins an llm version, no change to the sdlc repository and none to this repository's sdlc binding.",
+      "reason": "Request scope limit: \"No decision on how sdlc pins an llm version, and no change to the sdlc repository.\"",
+      "forbiddenFileWrites": [
+        ".sdlc/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-compiled-binaries",
+      "description": "Do not build compiled or single-file binaries; llm stays a Node program.",
+      "reason": "Request scope limit: \"No compiled binaries: llm stays a Node program.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-export-or-behavior-change",
+      "description": "Change no exported name and no behavior of the library or the CLI. Do not change nodejs-common or json-schema-authoring.",
+      "reason": "Request scope limit: \"change no exported name or behavior.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "schemas/",
+        "requests/",
+        "samples/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-documentation-rewrite",
+      "description": "Do not restructure or shorten README.md or SKILL.md; WI-0066 rewrites them after this work item.",
+      "reason": "The request asks for a release document and for the import paths; the rewrite of both files is WI-0066.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0065_REQ_001",
+        "name": "self-contained-package-file",
+        "description": "One command, `npm run package`, builds one package file of `@mchandschuh/llm` that holds llm, its bundled request directory included, and everything it needs at run time, nodejs-common and schema-validate included. The entry in package.json only calls a script under scripts/ that a later release automation can call.",
+        "reason": "Request: \"One command builds a package file that contains everything it needs, including `nodejs-common` and `schema-validate`. A one-line step is configured in `package.json`; anything longer is a script under `scripts/` that a later sdlc release automation can call. Show that bundling the two `file:` dependencies works; it has not been tried.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_001_AC_001",
+            "description": "In a checkout whose dependencies are installed beside the two sibling checkouts and that has no dist/ directory, `npm run package` exits 0 and writes one package file (.tgz) built from the sources. Its package.json names `@mchandschuh/llm`, is not private and has the version given to the command (any `X.Y.Z`, also one other than the version in the source package.json), or the source version when none is given. The tracked files of the checkout, package.json included, are unchanged."
+          },
+          {
+            "id": "WI-0065_REQ_001_AC_002",
+            "description": "The package file holds its run-time dependencies, nodejs-common, schema-validate and their own dependencies included, holds the bundled request directory requests/, and has no member outside the package root: installed with npm offline, with an empty npm cache and a temporary HOME, nodejs-common and schema-validate resolve from inside the installation and `llm --version` prints the version of the package file."
+          }
+        ]
+      },
+      {
+        "id": "WI-0065_REQ_002",
+        "name": "github-release-publishing",
+        "description": "A version tag pushed by the owner publishes the release: a GitHub Actions workflow runs a script under scripts/ that puts the package file and the install script on the GitHub Release of the tag and publishes the package to GitHub Packages as `@mchandschuh/llm`, with the tag as the version.",
+        "reason": "Request: \"A release publishes the package file and an install script to GitHub Releases, and the package to GitHub Packages as `@mchandschuh/llm`.\" and \"A GitHub Actions workflow publishes when the owner pushes a version tag. Agents never tag or push.\"; scope limit: \"No publishing to npmjs.com and no local package registry.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_002_AC_001",
+            "description": "Run for a version tag `X.Y.Z`, scripts/publish_release.mjs builds the package file with version X.Y.Z by the same build as `npm run package`, creates the GitHub Release of that tag with the package file and the install script as its assets, and publishes that same package file to `https://npm.pkg.github.com`. The package file's `publishConfig.registry` is that URL, and nothing is published to another registry."
+          },
+          {
+            "id": "WI-0065_REQ_002_AC_002",
+            "description": "scripts/publish_release.mjs exits non-zero and publishes nothing when the tag is missing or is not `X.Y.Z` (for example `v0.7.0` or `0.7`), and exits non-zero when a publishing command fails."
+          },
+          {
+            "id": "WI-0065_REQ_002_AC_003",
+            "description": ".github/workflows/release.yml runs only when a tag of the form `X.Y.Z` (without `v`, as the repository's tags are) is pushed; it checks out nodejs-common and json-schema-authoring as siblings of the llm checkout and builds them; it runs the release test of WI-0065_REQ_005 before scripts/publish_release.mjs, so that a failing test publishes nothing; it grants `contents: write` and `packages: write`; and neither it nor the scripts create or push a tag or a commit."
+          }
+        ]
+      },
+      {
+        "id": "WI-0065_REQ_003",
+        "name": "install-script",
+        "description": "A user who has downloaded the package file and the install script (scripts/install_llm.mjs) installs llm by running the script, with no checkout of llm or of a sibling.",
+        "reason": "Request: \"A user downloads the files and runs the install script. Its arguments are easy to understand and have sensible defaults (a prefix under `~/.local`, a `--prefix` option, `--help`), it refuses to overwrite another program, and it ends with a working `llm` command.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_003_AC_001",
+            "description": "Run with no argument, with only the downloaded package file beside it, the script installs that file under `~/.local` and exits 0 only when `~/.local/bin/llm` runs; `--prefix <dir>` installs under `<dir>` instead."
+          },
+          {
+            "id": "WI-0065_REQ_003_AC_002",
+            "description": "`--help` prints the usage, naming `--prefix` and its default, and exits 0; an unknown argument, `--prefix` without a value, or a missing package file exits non-zero with a message; none of these installs anything."
+          },
+          {
+            "id": "WI-0065_REQ_003_AC_003",
+            "description": "When `<prefix>/bin/llm`, or the directory under the prefix where the script puts the package, holds something that is not `@mchandschuh/llm`, the script exits non-zero, names the path and changes nothing under the prefix; a run over its own earlier installation succeeds."
+          }
+        ]
+      },
+      {
+        "id": "WI-0065_REQ_004",
+        "name": "library-use-under-the-new-name",
+        "description": "Code in another project uses the libraries by adding the package to its own node_modules. The package name, and with it the import paths, becomes `@mchandschuh/llm` and `@mchandschuh/llm/testing`; no exported name and no behavior changes.",
+        "reason": "Request: \"Code in another project can use the libraries by adding the package to that project's own `node_modules`, from the downloaded file or from GitHub Packages.\"; scope limit: \"A renamed package changes library import paths; update them, and change no exported name or behavior.\"",
+        "amends": [
+          {
+            "ref": "WI-0054_REQ_001",
+            "kind": "amends",
+            "reason": "The testing subpath is imported as `@mchandschuh/llm/testing` because the package is renamed; its exports, its mapping in package.json and the unchanged root entry stay."
+          },
+          {
+            "ref": "WI-0052_REQ_004_AC_001",
+            "kind": "amends",
+            "reason": "The README section shows the import of `createScriptedProvider` from `@mchandschuh/llm/testing`; everything else the criterion lists stays."
+          },
+          {
+            "ref": "WI-0022_REQ_004",
+            "kind": "amends",
+            "reason": "The library example of README.md imports `completeRequest` from `@mchandschuh/llm`."
+          },
+          {
+            "ref": "WI-0051_REQ_001",
+            "kind": "amends",
+            "reason": "The root entry is imported by name as `@mchandschuh/llm`; the test that no test or sample imports an internal symbol through the root entry recognizes that specifier. The exported names stay."
+          },
+          {
+            "ref": "WI-0030_REQ_002_AC_004",
+            "kind": "amends",
+            "reason": "After the rename, a rerun over an npm registration made under the old name `llm` fails until that registration is removed; the installer section says so."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_004_AC_001",
+            "description": "A new project that adds the package file to its own node_modules, offline, imports `@mchandschuh/llm` and `@mchandschuh/llm/testing` and completes a call with the scripted provider."
+          },
+          {
+            "id": "WI-0065_REQ_004_AC_002",
+            "description": "package.json and package-lock.json name the package `@mchandschuh/llm`; the `exports` keys and targets, the exported names and the `llm` command name are unchanged; every library import path that README.md and SKILL.md give is `@mchandschuh/llm` or `@mchandschuh/llm/testing`."
+          },
+          {
+            "id": "WI-0065_REQ_004_AC_003",
+            "description": "README.md \"Agent skill installation\" states that a checkout registered with npm under the old name `llm` must be unregistered once before the skill installer succeeds again, and names the new package name where it says what registration replaces."
+          }
+        ]
+      },
+      {
+        "id": "WI-0065_REQ_005",
+        "name": "release-install-tested",
+        "description": "The release is tested: the built files are installed where no sibling checkout exists, then `llm` runs and a new project imports the library.",
+        "reason": "Request: \"The release is tested by installing into an empty temporary home with no sibling checkouts, then running `llm` and importing the library from a new project.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_005_AC_001",
+            "description": "`npm test` holds a test that builds the package file with the build command, puts only that file and the install script in an empty directory that has no sibling checkouts, installs with an empty temporary HOME and without access to a package registry or to the user's npm cache, runs the installed `llm`, and imports the library from a new project. It writes nothing to the user's HOME and changes no tracked file of the checkout."
+          }
+        ]
+      },
+      {
+        "id": "WI-0065_REQ_006",
+        "name": "release-document",
+        "description": "A release document, RELEASE.md, explains how to release and how to install.",
+        "reason": "Request: \"A release document explains how to release and how to install, including any GitHub sign-in or token a user needs. Whether the repository is public was not checked.\"",
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_004_AC_002",
+            "kind": "amends",
+            "reason": "The package becomes installable outside sibling checkouts, so README.md \"Library API\" no longer says it is not; the sentence that the question of how sdlc uses llm is undecided stays."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0065_REQ_006_AC_001",
+            "description": "RELEASE.md, linked from README.md, explains how to release (push an `X.Y.Z` tag; what must hold first, among it that both sibling repositories are pushed; the secret or token the workflow needs when a sibling repository is private) and how to install: from the GitHub Release with the install script and its options, and into a project's node_modules from the downloaded file or from GitHub Packages, with the registry setting and the GitHub sign-in or token each way needs, for a public and for a private repository; and how to point llm at the request directory the installation holds."
+          },
+          {
+            "id": "WI-0065_REQ_006_AC_002",
+            "description": "README.md \"Library API\" no longer states that the package is not installable outside sibling checkouts, and still states that whether sdlc uses the library or only the CLI is undecided."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0065/steps/",
+  "versionSuggestion": {
+    "impact": "major",
+    "rationale": "The package is renamed to `@mchandschuh/llm`, so the library import paths of a consumer change; no export, option, schema or CLI behavior changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; the owner chooses the tag."
+  }
+}
