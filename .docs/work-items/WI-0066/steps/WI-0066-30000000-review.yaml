@@ -1,0 +1,112 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0066
+taskUid: WI-0066-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0066-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the rewritten documentation
+objective: Independently review the WI-0066 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0066/work-item.json
+    - .docs/work-items/WI-0066/steps/WI-0066-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0066/steps/WI-0066-20000000-implementation.yaml
+    - README.md
+    - SKILL.md
+  informational:
+    - src/types.ts
+    - requests/README.md
+dependsOn:
+  - WI-0066-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0066/steps/WI-0066-30000000-review.yaml
+  commitSubject: 'WI-0066: review(docs): inspect the rewritten documentation'
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0066
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the two documents, the reference files, the section list, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0066-20000000
+      result:
+        ref: WI-0066-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: 'WI-0066_REQ_001 and WI-0066_REQ_002 hold: SKILL.md serves an agent by task and README.md serves a person, both within their bounds, and the install instructions match what WI-0065 delivers.'
+        purpose: Verify the two documents.
+        required: true
+        evidenceRefs:
+          - WI-0066-20000000#result/implementation
+      - id: CRIT-002
+        statement: 'WI-0066_REQ_003 holds: every section of the old documents is accounted for under docs/ or in the new ones, links resolve and no statement was silently dropped or weakened.'
+        purpose: Verify the move.
+        required: true
+        evidenceRefs:
+          - WI-0066-20000000#result/implementation
+      - id: CRIT-003
+        statement: 'WI-0066_REQ_004 holds: the provider contract and its example agree with src/types.ts.'
+        purpose: Verify the contract.
+        required: true
+        evidenceRefs:
+          - WI-0066-20000000#result/implementation
+      - id: CRIT-004
+        statement: 'The change is documentation and its checks only: each changed existing test still proves what it proved, at the place the text now lives.'
+        purpose: Verify scope and the changed tests.
+        required: true
+        evidenceRefs:
+          - WI-0066-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0066-20000000#result/implementation
+        purpose: Inspect the documents, the tests, the section list and the recorded gate run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not claim that a release on GitHub has run or that the install instructions were exercised against GitHub.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0066/steps/WI-0066-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
