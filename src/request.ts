@@ -9,7 +9,7 @@ import { checkBudgets } from './budgets.js';
 import { endWithoutRecord, failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeRequestPrompt } from './prompt.js';
-import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, type NamedRequestVariant, type RequestVariant, type VariantInputs } from './variant.js';
+import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, VARIANT_V3_SCHEMA, type NamedRequestVariant, type RequestVariant, type TaskSchemaRequestVariant, type VariantInputs } from './variant.js';
 import { chooseRequestVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
@@ -168,15 +168,20 @@ function bundleRequest(
 /**
  * Resolve the variant of one request bundle without a provider: everything a
  * run resolves before provider delegation except the files that file parameters
- * name, which are inputs and not part of the variant. The templates and the
- * output schema are the loaded assets, before parameter substitution; the
- * settings are the ones a run would use.
+ * name, which are inputs and not part of the variant. The templates, the output
+ * schema and the task schema are the loaded assets, before parameter
+ * substitution; the settings are the ones a run would use.
  */
-export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant | NamedRequestVariant> {
+export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant | NamedRequestVariant | TaskSchemaRequestVariant> {
   const resolved = await loadRequest(options);
   const { assets, requestDirectory } = resolved.loaded;
-  const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory });
+  const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory, literalPromptText: true });
   const inputs = variantInputs(assets, normalized);
+  // A bundle with a task schema prints variant/v3, with the name of the chosen variant when it has a variants file.
+  if (inputs.taskSchema) {
+    const name = resolved.variant === undefined ? {} : { name: resolved.variant.name };
+    return { schema: VARIANT_V3_SCHEMA, ...name, digest: variantDigest(inputs), ...inputs, taskSchema: inputs.taskSchema };
+  }
   // A bundle with a variants file prints variant/v2: the name of the chosen variant, which is not hashed.
   if (resolved.variant !== undefined) {
     return { schema: VARIANT_V2_SCHEMA, name: resolved.variant.name, digest: variantDigest(inputs), ...inputs };
@@ -187,7 +192,7 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
 /**
  * The variant digest of one named variant of a loaded bundle, resolved without parameter values: the digest that
  * `llm req <name> --dry-run --variant <variant>` prints for valid parameters. The variant inputs never depend on a
- * parameter value (templates and the output schema are taken before substitution), so the parameters are neither
+ * parameter value (templates, the output schema and the task schema are taken before substitution), so the parameters are neither
  * constructed nor validated and the task is a placeholder that only keeps the request well formed.
  */
 export async function resolveVariantDigest(directory: LoadedRequestDirectory, variant: string): Promise<string> {
@@ -211,6 +216,8 @@ function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedReq
     promptTemplate: assets.task.value,
     systemPrompt: assets.systemPrompt?.value ?? null,
     outputSchema: assets.outputSchema?.value ?? null,
+    // Only for a bundle that has one: a document and a digest without a task schema have no such member.
+    ...(assets.taskSchema === undefined ? {} : { taskSchema: assets.taskSchema.value }),
     provider: normalized.provider,
     model: normalized.model,
     thinking: normalized.thinking,
@@ -418,6 +425,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
   try {
     const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), {
       configurationRoot: loaded.requestDirectory,
+      literalPromptText: true,
       files: [...declaredFiles.files, ...(options.files ?? [])],
     });
     run.identify(normalized.provider, normalized.model);

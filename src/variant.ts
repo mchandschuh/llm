@@ -6,14 +6,16 @@ export const VARIANT_SCHEMA = 'https://schemas.handschuh.dev/llm/variant/v1' as 
 
 /**
  * The resolved inputs that define how a request is asked. Parameter values are
- * not among them: the templates and the output schema are taken before
- * parameter substitution.
+ * not among them: the templates, the output schema and the task schema are taken
+ * before parameter substitution.
  */
 export interface VariantInputs {
   /** The text of `<name>.prompt.md`, or the parsed object of `<name>.task.json`. */
   readonly promptTemplate: string | JsonObject;
   readonly systemPrompt: string | null;
   readonly outputSchema: InlineJsonSchema | null;
+  /** The parsed object of `<name>.taskSchema.json`; omitted or null when the request has none, and then not hashed. */
+  readonly taskSchema?: InlineJsonSchema | null;
   readonly provider: string;
   readonly model: string;
   readonly thinking: Thinking;
@@ -48,6 +50,21 @@ export interface NamedRequestVariant extends VariantInputs {
   readonly digest: string;
 }
 
+/** @see schemas/variant/v3/variant.schema.json */
+export const VARIANT_V3_SCHEMA = 'https://schemas.handschuh.dev/llm/variant/v3' as const;
+
+/**
+ * The document `llm req <name> --dry-run` prints for a request that has a task schema: the variant inputs with that
+ * task schema, their digest, and, for a request that declares named variants, the name of the chosen one, which is not
+ * hashed. Internal: it is not exported from the package root.
+ */
+export interface TaskSchemaRequestVariant extends VariantInputs {
+  readonly schema: typeof VARIANT_V3_SCHEMA;
+  readonly name?: string;
+  readonly digest: string;
+  readonly taskSchema: InlineJsonSchema;
+}
+
 /**
  * JSON with object members sorted by key in ascending UTF-16 code-unit order at
  * every depth and no whitespace. The text is built member by member because a
@@ -68,8 +85,9 @@ export function canonicalJson(value: unknown): string {
 
 /**
  * The variant digest: the lowercase hexadecimal SHA-256 of the UTF-8 bytes of
- * the canonical serialization of the eight members of `VariantInputs`. Any other
- * member of the argument, such as `schema` or `digest`, is not hashed.
+ * the canonical serialization of the members of `VariantInputs`: nine when
+ * `taskSchema` is an object, and eight, without it, when it is omitted or null.
+ * Any other member of the argument, such as `schema` or `digest`, is not hashed.
  */
 export function variantDigest(inputs: VariantInputs): string {
   const { limits } = inputs;
@@ -77,6 +95,8 @@ export function variantDigest(inputs: VariantInputs): string {
     promptTemplate: inputs.promptTemplate,
     systemPrompt: inputs.systemPrompt ?? null,
     outputSchema: inputs.outputSchema ?? null,
+    // Absent rather than null without a task schema, so that such a digest is the eight-member one.
+    ...(inputs.taskSchema ? { taskSchema: inputs.taskSchema } : {}),
     provider: inputs.provider,
     model: inputs.model,
     thinking: inputs.thinking,

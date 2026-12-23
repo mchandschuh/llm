@@ -362,6 +362,25 @@ task:
           - "#result/fixtures/FIX-REQUEST-DIRECTORY"
           - "#result/fixtures/FIX-RECORDING-PROVIDER-AND-STORE"
         limitations: []
+      - id: WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+        title: Send an empty system prompt text as the empty text
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: boundary case of WI-0057_REQ_003, covering WI-0057_REQ_003_AC_001. Source resolution refused an empty string, so a bundle whose system prompt file is
+          empty, or substitutes to nothing, failed with `Configured source values must be non-empty strings.`; the text is now sent as it is."
+        procedure:
+          executionMode: executable
+          target: completeRequest with an injected provider that records its request, and llm req --dry-run, for temporary bundles (tests/variant-coverage.test.ts, new)
+          steps:
+            - Run a bundle whose prompt.system.md is empty and a bundle whose prompt.system.md is one parameter placeholder with the empty parameter value; dry-run the first bundle.
+          command: npm test -- --test-name-pattern=WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+        expectedOutcome: Each run sends the empty string as systemPrompt and the dry-run prints an empty systemPrompt.
+        passCriteria: Exact equality with the empty string in all three. An implementation that still passes the system prompt through source resolution fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - "#result/fixtures/FIX-REQUEST-DIRECTORY"
+          - "#result/fixtures/FIX-RECORDING-PROVIDER-AND-STORE"
+        limitations: []
       - id: WI-0057-10000000_TC-DOCUMENTATION
         title: Describe the task schema member, variant/v3 and the prompt text rule, and record the decision
         type: unit
@@ -469,7 +488,9 @@ task:
         testCaseRefs:
           - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT"
           - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE"
-        rationale: One case for text that names a file, before and after substitution and for both prompts, and one for text that the path rules refuse.
+          - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM"
+        rationale: One case for text that names a file, before and after substitution and for both prompts, one for text that the path rules refuse, and one for empty system prompt text, which source
+          resolution refused.
         acceptanceCriterionRefs:
           - WI-0057_REQ_003_AC_001
           - WI-0057_REQ_003_AC_002
@@ -508,6 +529,7 @@ task:
       - "#result/testCases/WI-0057-10000000_TC-VARIANT-V3-SCHEMA"
       - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT"
       - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE"
+      - "#result/testCases/WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM"
       - "#result/testCases/WI-0057-10000000_TC-DOCUMENTATION"
       - "#result/testCases/WI-0057-10000000_TC-QUALITY-GATES"
     recommendedTestCaseRefs: []

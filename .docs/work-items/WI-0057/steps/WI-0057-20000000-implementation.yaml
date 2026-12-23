@@ -96,7 +96,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -248,4 +248,141 @@ task:
       - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result as the evidence of WI-0057-10000000_TC-QUALITY-GATES,
         together with the `git diff master...HEAD --stat` scope inspection, the `git diff master...HEAD -- requests/README.md requests/decisions.md` inspection and the operator's confirmation that the
         case names.
-  result: null
+  result:
+    status: partially-implemented
+    implementation:
+      summary: 'The code, the variant/v3 schema, README.md, SKILL.md and the tests are done. Not done: the three passages of requests/README.md, which need the human operator''s explicit confirmation (requests/decisions.md D12) that nobody has given yet, the requests/decisions.md entry that records it, and, after the edit, the re-pin of the confirmed line ranges in tests/request-directories.test.ts.'
+      changes:
+        - id: WI-0057-20000000_CHANGE-001
+          type: production-code
+          summary: 'src/variant.ts: VariantInputs has the optional taskSchema; variantDigest serializes it only when it is an object; the variant/v3 identifier and document type are added, not exported from the root. src/request.ts: variantInputs fills taskSchema from the loaded asset before substitution, and resolveRequestVariant prints variant/v3 for a bundle that has one, with name when a variant was chosen.'
+          objectiveRefs:
+            - WI-0057-20000000_OBJ-001
+            - WI-0057-20000000_OBJ-002
+          paths:
+            - src/variant.ts
+            - src/request.ts
+        - id: WI-0057-20000000_CHANGE-002
+          type: production-code
+          summary: 'src/normalize.ts: the option literalPromptText takes a string task and systemPrompt as text without source resolution; src/request.ts sets it in resolveRequestVariant and delegate. The default of normalizeRequest is unchanged, and src/source.ts, src/complete.ts and src/chat.ts are unchanged.'
+          objectiveRefs:
+            - WI-0057-20000000_OBJ-003
+          paths:
+            - src/normalize.ts
+            - src/request.ts
+        - id: WI-0057-20000000_CHANGE-003
+          type: schema
+          summary: 'New schemas/variant/v3/variant.schema.json: variant/v2 with its own identifier, name optional, taskSchema required, examples with the digests of their inputs and negative examples.'
+          objectiveRefs:
+            - WI-0057-20000000_OBJ-002
+          paths:
+            - schemas/variant/v3/variant.schema.json
+        - id: WI-0057-20000000_CHANGE-004
+          type: documentation
+          summary: 'README.md and SKILL.md describe the taskSchema member, variant/v3, which digests are unchanged and which are not, and that bundle prompt text is never read as a file reference while complete keeps source resolution. The statements that the task schema is not a member are removed.'
+          objectiveRefs:
+            - WI-0057-20000000_OBJ-004
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0057-20000000_CHANGE-005
+          type: test-code
+          summary: 'New tests/variant-coverage.test.ts with ten marked tests, one per executable case. No existing test is changed.'
+          objectiveRefs:
+            - WI-0057-20000000_OBJ-001
+            - WI-0057-20000000_OBJ-002
+            - WI-0057-20000000_OBJ-003
+            - WI-0057-20000000_OBJ-004
+          paths:
+            - tests/variant-coverage.test.ts
+      testImplementations:
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DIGEST-TASK-SCHEMA variantDigest hashes the task schema as a ninth member of the canonical serialization'
+          traceMarker: WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA an omitted or null task schema keeps the eight-member digest'
+          traceMarker: WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-CONSISTENT
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DIGEST-CONSISTENT the dry-run, the run record and the promotion give a bundle with a task schema the same digest'
+          traceMarker: WI-0057-10000000_TC-DIGEST-CONSISTENT
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-V3
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DRY-RUN-V3 --dry-run prints variant/v3 with the unsubstituted task schema for a bundle that has one'
+          traceMarker: WI-0057-10000000_TC-DRY-RUN-V3
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA a bundle without a task schema keeps variant/v1 and variant/v2'
+          traceMarker: WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-VARIANT-V3-SCHEMA variant/v3 requires the task schema, allows name and stays closed'
+          traceMarker: WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT bundle prompt text that names a file is sent as text'
+          traceMarker: WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE bundle prompt text that source resolution refuses as a path is sent'
+          traceMarker: WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM an empty system prompt text is sent as the empty text'
+          traceMarker: WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+        - testCaseRef: WI-0057-10000000#test-case/WI-0057-10000000_TC-DOCUMENTATION
+          path: tests/variant-coverage.test.ts
+          selector: 'WI-0057-10000000_TC-DOCUMENTATION the documents describe the task schema member, variant/v3 and the prompt text rule'
+          traceMarker: WI-0057-10000000_TC-DOCUMENTATION
+    verification:
+      status: partial
+      objectiveRefs:
+        - WI-0057-20000000_OBJ-001
+        - WI-0057-20000000_OBJ-002
+        - WI-0057-20000000_OBJ-003
+      tests:
+        - id: WI-0057-20000000_EXEC-RED
+          type: integration
+          testCaseRefs:
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-CONSISTENT
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-V3
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DOCUMENTATION
+          command: 'STATE gate-run --command "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/variant-coverage.test.ts", before any change under src/, schemas/ and the documents'
+          status: passed
+          result: 'Without the production change 10 tests ran, 1 passed and 9 failed, so the failures are the expected ones. TC-DRY-RUN-WITHOUT-TASK-SCHEMA passes either way, because it pins behavior that stays. TC-DIGEST-WITHOUT-TASK-SCHEMA failed only on its last assertion (a task schema changes the digest); its eight-member assertions held. TC-PROMPT-TEXT-SENT-AS-TEXT got the file content one instead of notes.txt. TC-PROMPT-TEXT-PATH-LIKE failed with The configured source path is not permitted.; a scratch script showed that message for all four calls (completeRequest and dry-run of both bundles). TC-PROMPT-TEXT-EMPTY-SYSTEM failed with Configured source values must be non-empty strings.'
+        - id: WI-0057-20000000_EXEC-GREEN
+          type: integration
+          testCaseRefs:
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-WITHOUT-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DIGEST-CONSISTENT
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-V3
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DRY-RUN-WITHOUT-TASK-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-VARIANT-V3-SCHEMA
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-SENT-AS-TEXT
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-PATH-LIKE
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-PROMPT-TEXT-EMPTY-SYSTEM
+          command: 'STATE gate-run --command "npm test"'
+          status: passed
+          result: 'The nine tests of these cases pass, within a run of 503 tests in which 502 passed and 1 failed (the documentation test, see the gates entry).'
+        - id: WI-0057-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-QUALITY-GATES
+            - WI-0057-10000000#test-case/WI-0057-10000000_TC-DOCUMENTATION
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test'
+          status: failed
+          result: 'npm ci, typecheck and build exit 0. npm test exits 1: 503 tests, 502 passed, 1 failed, 0 skipped. The failure is TC-DOCUMENTATION at requests/README.md (the --dry-run passage does not name variant/v3 yet), which stays until the operator confirms the edit.'
+    limitations:
+      - 'requests/README.md and requests/decisions.md are not changed: no explicit operator confirmation exists for WI-0057.'
+      - 'The test gate fails until those two files are edited.'
+      - 'All tests are provider-free; they do not show what a real provider receives or does with an empty system prompt.'
