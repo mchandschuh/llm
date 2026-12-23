@@ -1,0 +1,232 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0058
+taskUid: WI-0058-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the metric min and max of very large signal sets
+objective: Define the provider-free cases that prove `summarizeRuns` computes the metric `min` and `max` of very large signal sets without spreading the values, with the existing behavior unchanged.
+references:
+  required:
+    - .docs/work-items/WI-0058/work-item.json
+    - .docs/work-items/WI-0058/work-item-request.md
+    - src/run-summary.ts
+    - tests/run-quality.test.ts
+  informational:
+    - .docs/work-items/WI-0037/work-item.json
+    - tests/runs-summary.test.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0058/steps/WI-0058-10000000-test-strategy.yaml
+  commitSubject: "WI-0058: docs(planning): plan the metric min and max of very large signal sets"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0058
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: One marked test in the new file tests/runs-summary-large-metrics.test.ts and two recorded cases (inspection of the computation, and the gates with the scope check). No test reaches a provider or reads the repository's own .docs data or the user's HOME.
+    inputs:
+      - id: WI-0058-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0058#work-item.json#requirement/WI-0058_REQ_001
+        purpose: "Requirement: min-max-without-spread."
+        required: true
+      - id: WI-0058-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0058#work-item.json#acceptance-criterion/WI-0058_REQ_001_AC_001
+        purpose: Trace WI-0058_REQ_001_AC_001.
+        required: true
+      - id: WI-0058-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0058#work-item.json#acceptance-criterion/WI-0058_REQ_001_AC_002
+        purpose: Trace WI-0058_REQ_001_AC_002.
+        required: true
+      - id: WI-0058-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0058#work-item.json#requirement/WI-0058_REQ_002
+        purpose: "Requirement: existing-behavior."
+        required: true
+      - id: WI-0058-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0058#work-item.json#acceptance-criterion/WI-0058_REQ_002_AC_001
+        purpose: Trace WI-0058_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`summarizeRuns` must compute the `min` and `max` of each metric without passing the signal values as function arguments, so that a group with any number of signals of one metric is summarized and its `min` and `max` are the smallest and the largest of all its values."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: For one group whose signals hold 200000 values of one metric, all above 0, with the smallest and the largest value neither first nor last, and a second metric whose few values are all below 0, `summarizeRuns` returns without throwing, and both metrics report the `count`, `mean`, `min`, `max` and `runShare` of all their values.
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: "`src/run-summary.ts` computes `min` and `max` of a metric without spreading its values, or any part of them, into the arguments of a function call and without passing them through `apply`."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "Apart from WI-0058_REQ_001, behavior must be unchanged: the outputs for the existing fixtures stay equal, and run-summary/v2 and the output of `llm runs summary` do not change."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit, and the diff against master changes only `src/run-summary.ts`, the new file `tests/runs-summary-large-metrics.test.ts` and .docs/work-items/WI-0058/, so no existing test file changes.
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-002-AC-001
+        required: true
+    invariants:
+      - id: WI-0058-10000000_INV-001
+        statement: "No test starts the real claude CLI, calls a provider or the network, or reads or writes anything in the user's HOME: records and signals are built in the test and passed to summarizeRuns directly."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-001
+          - WI-0058-10000000_INPUT-REQ-002
+        required: true
+    objectives:
+      - id: WI-0058-10000000_OBJ-001
+        statement: "min-max-without-spread: `summarizeRuns` must compute the `min` and `max` of each metric without passing the signal values as function arguments, so that a group with any number of signals of one metric is summarized and its `min` and `max` are the smallest and the largest of all its values."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-001
+          - WI-0058-10000000_INPUT-REQ-001-AC-001
+          - WI-0058-10000000_INPUT-REQ-001-AC-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0058-10000000_INV-001
+      - id: WI-0058-10000000_OBJ-002
+        statement: "existing-behavior: Apart from WI-0058_REQ_001, behavior must be unchanged: the outputs for the existing fixtures stay equal, and run-summary/v2 and the output of `llm runs summary` do not change."
+        inputRefs:
+          - WI-0058-10000000_INPUT-REQ-002
+          - WI-0058-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0058-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the other summary values, the filters or the output of llm runs summary, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0058-10000000_TC-LARGE-METRIC
+        title: summarizeRuns summarizes a metric with 200000 signals
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0058_REQ_001_AC_001, at the size at which the spread throws."
+        procedure:
+          executionMode: executable
+          target: "`summarizeRuns` imported from src/index.ts (tests/runs-summary-large-metrics.test.ts (new))"
+          steps:
+            - "Call summarizeRuns with one group of runs and the signals of the two metrics of the acceptance criterion: 200000 values above 0 for one metric and a few values below 0 for the other."
+        expectedOutcome: The call returns, and both metrics cover all their values.
+        passCriteria: The case passes only when the call does not throw and both metrics have the `count`, `mean`, `min`, `max` and `runShare` computed from all of their values. Keeping the spread for `min` or for `max`, taking either from only part of the values, or starting either from 0 or another constant fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0058-10000000_TC-NO-SPREAD
+        title: min and max are computed without spreading the signal values
+        type: inspection
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0058_REQ_001_AC_002, which a test of one size cannot prove for every size."
+        procedure:
+          executionMode: inspection
+          target: src/run-summary.ts on the context branch after the final edit
+          steps:
+            - Read how `min` and `max` of a metric are computed.
+        expectedOutcome: No signal value is passed as a function argument through a spread or `apply`.
+        passCriteria: Recorded in the implementation result with the expressions that compute `min` and `max`. A spread of the values or of chunks of them into a call, or `apply` over them, fails the case.
+        evidenceTier: inspection
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0058-10000000_TC-SCOPE-AND-GATES
+        title: change only owned paths, change no existing test and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0058_REQ_002_AC_001. The unchanged tests of tests/runs-summary.test.ts and tests/run-quality.test.ts prove that the outputs for the existing fixtures stay equal."
+        procedure:
+          executionMode: operational
+          target: The WI-0058 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file changes and every command exits 0.
+        passCriteria: The name list holds only src/run-summary.ts, the added tests/runs-summary-large-metrics.test.ts and paths under .docs/work-items/WI-0058/; and the three gates exit 0 in one run after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RECORDS
+        name: run-records
+        purpose: Run records and signals built in the test and passed to summarizeRuns directly, as tests/run-quality.test.ts builds them.
+        setup: Created by the test.
+        teardown: None.
+        sourceRefs:
+          - WI-0058#work-item.json#requirement/WI-0058_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0058-10000000_INV-001
+        objectiveRefs:
+          - WI-0058-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0058-10000000_TC-LARGE-METRIC
+          - WI-0058-10000000_TC-NO-SPREAD
+        rationale: The test proves the values at the size that fails today; the inspection proves that no size depends on the argument limit.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0058-10000000_INV-001
+        objectiveRefs:
+          - WI-0058-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0058-10000000_TC-SCOPE-AND-GATES
+        rationale: The unchanged existing tests and the path list prove that nothing else changed.
+    minimumRequiredTestCaseRefs:
+      - WI-0058-10000000_TC-LARGE-METRIC
+      - WI-0058-10000000_TC-NO-SPREAD
+      - WI-0058-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - The size at which a spread throws depends on the engine and its stack size; 200000 values threw on Node 24.21.0 when the plan was made.

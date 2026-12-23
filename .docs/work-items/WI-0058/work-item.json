@@ -1,0 +1,109 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0058",
+  "status": "planned",
+  "title": "summarizeRuns: Math.min/Math.max spread overflows the stack for a metric with very many signals",
+  "type": "bugfix",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0037",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "`summarizeRuns` computes the `min` and `max` of a metric by spreading every signal value into `Math.min` and `Math.max`, so it throws `RangeError: Maximum call stack size exceeded` for a group with very many signals of one metric. It must compute them without the spread, with every other result unchanged.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0058-summary-min-max-overflow",
+      "created": false,
+      "rationale": "Isolates the fix and its test from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nRepository `llm`, work item WI-0037 (review round 1). `metricsOf` in `src/run-summary.ts` computes the per-metric `min` and\n`max` with `Math.min(...values)` and `Math.max(...values)`, where `values` holds every signal value of one metric in one\ngroup. A spread of a very large array exceeds the engine's argument limit: in the reviewer's Node, `Math.min(...a)` for an\narray of 200000 numbers throws `RangeError: Maximum call stack size exceeded`. `llm runs summary` and `summarizeRuns` would\nthen fail for a store whose group holds on the order of 10^5 or more signals of one metric, although the data is valid.\nNothing in WI-0037's tests reaches this size, and typical local stores are far smaller.\n\n## Required behavior\n\n`summarizeRuns` computes `min` and `max` of the signal values without spreading them into function arguments (for example\nwith one loop or `reduce`), so the result is identical for every size. The outputs for the existing fixtures stay equal.\n\n## Scope limits\n\nOnly `src/run-summary.ts` and a test in a new file. No change to run-summary/v2, `llm runs summary` output, or any other\nbehavior.\n",
+    "sha256": "07d750119a0afa70aff66305347fbde3832f8b212d1190c78389907536ff44c4"
+  },
+  "dependsOn": [
+    "WI-0037"
+  ],
+  "scope": [
+    {
+      "name": "metric-min-max",
+      "description": "Compute `min` and `max` in `metricsOf` of src/run-summary.ts without spreading the signal values into function arguments.",
+      "reason": "Request: \"`summarizeRuns` computes `min` and `max` of the signal values without spreading them into function arguments\"."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/runs-summary-large-metrics.test.ts with the marked test of the test strategy.",
+      "reason": "Request: \"Only `src/run-summary.ts` and a test in a new file.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "summary-shape-and-cli-unchanged",
+      "description": "Make no change to run-summary/v2 or to `llm runs summary` and its source, and change no other module.",
+      "reason": "Request: \"No change to run-summary/v2, `llm runs summary` output, or any other behavior.\" and \"Only `src/run-summary.ts` and a test in a new file.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/cli/",
+        "README.md",
+        "SKILL.md"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0058_REQ_001",
+        "name": "min-max-without-spread",
+        "description": "`summarizeRuns` must compute the `min` and `max` of each metric without passing the signal values as function arguments, so that a group with any number of signals of one metric is summarized and its `min` and `max` are the smallest and the largest of all its values.",
+        "reason": "Request: \"`summarizeRuns` computes `min` and `max` of the signal values without spreading them into function arguments (for example with one loop or `reduce`), so the result is identical for every size.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0058_REQ_001_AC_001",
+            "description": "For one group whose signals hold 200000 values of one metric, all above 0, with the smallest and the largest value neither first nor last, and a second metric whose few values are all below 0, `summarizeRuns` returns without throwing, and both metrics report the `count`, `mean`, `min`, `max` and `runShare` of all their values."
+          },
+          {
+            "id": "WI-0058_REQ_001_AC_002",
+            "description": "`src/run-summary.ts` computes `min` and `max` of a metric without spreading its values, or any part of them, into the arguments of a function call and without passing them through `apply`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0058_REQ_002",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0058_REQ_001, behavior must be unchanged: the outputs for the existing fixtures stay equal, and run-summary/v2 and the output of `llm runs summary` do not change.",
+        "reason": "Request: \"The outputs for the existing fixtures stay equal.\" and, under Scope limits, \"Only `src/run-summary.ts` and a test in a new file. No change to run-summary/v2, `llm runs summary` output, or any other behavior.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0058_REQ_002_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit, and the diff against master changes only `src/run-summary.ts`, the new file `tests/runs-summary-large-metrics.test.ts` and .docs/work-items/WI-0058/, so no existing test file changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0058/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes a crash of `summarizeRuns` for very large signal sets. No command, option, export or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
