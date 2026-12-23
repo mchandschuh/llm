@@ -110,8 +110,9 @@ function metricsOf(records: readonly RunRecord[], signals: readonly Signal[]): R
     return [name, {
       count: values.length,
       mean: values.reduce((total, value) => total + value, 0) / values.length,
-      min: Math.min(...values),
-      max: Math.max(...values),
+      // Two values at a time: a metric can have more values than a call can take as arguments.
+      min: values.reduce((smallest, value) => Math.min(smallest, value)),
+      max: values.reduce((largest, value) => Math.max(largest, value)),
       runShare: rate(runs.size, runIds.size)!,
     }];
   }));

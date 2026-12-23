@@ -64,7 +64,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -126,4 +126,66 @@ task:
       - "Test first. Add tests/runs-summary-large-metrics.test.ts with one test for WI-0058-10000000_TC-LARGE-METRIC, with one `// SDLC-TEST-CASE: <id>` marker and the case id in its title. Follow tests/run-quality.test.ts for the record and signal builders (they are local to that file)."
       - In metricsOf of src/run-summary.ts compute `min` and `max` with one loop or `reduce` over the values. Reducing with Math.min and Math.max of two values keeps the results of the current calls.
       - Record fail-before evidence for WI-0058-10000000_TC-LARGE-METRIC against master. Run the gates after the final edit and record verification.tests entries for WI-0058-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0058-10000000_TC-NO-SPREAD.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: metricsOf of src/run-summary.ts computes the `min` and `max` of a metric with `reduce`, two values at a time, instead of spreading every value into Math.min and Math.max, so summarizeRuns no longer throws for a metric with very many signals. The marked test is in the new tests/runs-summary-large-metrics.test.ts.
+      changes:
+      - id: WI-0058-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0058-20000000_OBJ-001
+        summary: 'src/run-summary.ts, metricsOf: `min` is `values.reduce((smallest, value) => Math.min(smallest, value))` and `max` is `values.reduce((largest, value) => Math.max(largest, value))`. Without an initial value the reduction starts at the first signal value; a metric entry exists only with at least one value. Nothing else in the module changed.'
+        paths:
+        - src/run-summary.ts
+      - id: WI-0058-20000000_CHANGE-002
+        type: test-code
+        objectiveRefs:
+        - WI-0058-20000000_OBJ-001
+        - WI-0058-20000000_OBJ-002
+        summary: 'Added tests/runs-summary-large-metrics.test.ts with one marked test: four runs in one group, 200000 values of large.metric (50, with the largest, 150, at index 1 and the smallest, 10, at index 199998) over three of the runs and four values below 0 of negative.metric on the fourth; it asserts the whole metrics object of the group. Set the strategy task status to awaiting-review; no test case was added.'
+        paths:
+        - tests/runs-summary-large-metrics.test.ts
+        - .docs/work-items/WI-0058/steps/WI-0058-10000000-test-strategy.yaml
+      testImplementations:
+      - testCaseRef: WI-0058-10000000#test-case/WI-0058-10000000_TC-LARGE-METRIC
+        path: tests/runs-summary-large-metrics.test.ts
+        selector: WI-0058-10000000_TC-LARGE-METRIC summarizeRuns summarizes a metric with 200000 signals
+        traceMarker: WI-0058-10000000_TC-LARGE-METRIC
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0058-20000000_OBJ-001
+      - WI-0058-20000000_OBJ-002
+      tests:
+      - id: WI-0058-20000000_EXEC-RED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-large-metrics.test.ts (before the production change)
+        status: passed
+        testCaseRefs:
+        - WI-0058-10000000#test-case/WI-0058-10000000_TC-LARGE-METRIC
+        result: 'Fail-without-change proof, with src/ unchanged from the branch start (output .claude/.scratch/WI-0058/implementer-fail-before.log): tests 1, pass 0, fail 1, `RangeError: Maximum call stack size exceeded` thrown in metricsOf at src/run-summary.ts:110, the line of the `min` spread. No new test passes without the change.'
+      - id: WI-0058-20000000_EXEC-FOCUSED
+        type: cli-audit
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-large-metrics.test.ts
+        status: passed
+        testCaseRefs:
+        - WI-0058-10000000#test-case/WI-0058-10000000_TC-LARGE-METRIC
+        result: 'After the change: tests 1, pass 1, fail 0.'
+      - id: WI-0058-20000000_EXEC-NO-SPREAD
+        type: inspection
+        command: Read how `min` and `max` of a metric are computed in src/run-summary.ts (metricsOf) after the final edit.
+        status: passed
+        testCaseRefs:
+        - WI-0058-10000000#test-case/WI-0058-10000000_TC-NO-SPREAD
+        result: '`min: values.reduce((smallest, value) => Math.min(smallest, value))` and `max: values.reduce((largest, value) => Math.max(largest, value))`. Each call of Math.min and Math.max receives two numbers. No signal value and no chunk of values is spread into a call, and `apply` is not used. The other uses of the values are `values.length` and the `reduce` of `mean`.'
+      - id: WI-0058-20000000_EXEC-GATES
+        type: cli-audit
+        command: git diff --name-status master...HEAD; [ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each gate through the orchestrator gate-run)
+        status: passed
+        testCaseRefs:
+        - WI-0058-10000000#test-case/WI-0058-10000000_TC-SCOPE-AND-GATES
+        result: 'Each gate exited 0 after the final edit of source and test: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` (tests 492, pass 492, fail 0, skipped 0). The name list of the branch is src/run-summary.ts (modified), tests/runs-summary-large-metrics.test.ts (added), and the strategy and implementation task records under .docs/work-items/WI-0058/steps/; no existing test file changes.'
+    limitations:
+    - The test proves the values at 200000 signals on Node 24.21.0; that no other size depends on the argument limit rests on the inspection.
+    - 'Outside this work item and not changed: `llm runs summary` still fails for one run that has very many signals. src/cli/runs-summary-command.ts line 72, `signals.push(...await store.readSignals(run.runId))`, spreads the signals of one run into a call. With the built CLI and a temporary jsonl store holding one run with 200000 signals, `llm runs summary --by provider` exited 1 with SOURCE_RESOLUTION_FAILED "Maximum call stack size exceeded"; a direct probe showed that readSignals returns the 200000 signals and that the push throws. The non-goal summary-shape-and-cli-unchanged forbids writes under src/cli/.'
