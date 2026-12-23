@@ -47,7 +47,7 @@ test('interruptible chat sample proves response-only interruption and lifecycle 
   assert.equal(result.feature, 'interruptible-tool-round');
   assert.equal(result.assertions.interrupted, true);
   assert.equal(result.assertions.interruptHistoryMutation, false);
-  assert.ok((result.assertions.lifecycleEvents ?? []).includes('llm.tool.call'));
+  assert.ok(((result.assertions.lifecycleEvents as string[] | undefined) ?? []).includes('llm.tool.call'));
 });
 
 test('blocked chat sample proves the default policy does not process early', async () => {

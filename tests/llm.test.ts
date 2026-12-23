@@ -16,7 +16,7 @@ import type { ILlmProvider, LlmProvider, ProviderCompletionRequest, ProviderComp
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
 const schema = 'https://schemas.handschuh.dev/llm/request/v1';
-const toolSchema = 'https://schemas.handschuh.dev/llm/request/v1';
+const toolSchema = 'https://schemas.handschuh.dev/llm/request/v1' as const;
 const outputSchema = { $id: 'https://example.test/output', type: 'object', required: ['ok'], additionalProperties: false, properties: { ok: { type: 'boolean' } } };
 const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 
@@ -292,7 +292,7 @@ test('toolCapable converts tool failures into bounded error results and continue
   const provider = new ToolSequenceProvider([JSON.stringify({ toolCalls: [{ id: 'call-fail', name: 'read_record', arguments: { logicalId: 'a' } }] }), JSON.stringify({ content: '{"ok":true}', toolCalls: [] })]);
   const result = await complete(toolRequest({ toolOptions: { autoInvoke: true } }), { provider: provider, toolInvoker: { invoke: async () => { throw new Error('secret=hidden'); } } });
   assert.equal(result.status, 'success');
-  assert.equal(provider.calls[1]?.toolResults[0]?.status, 'error');
+  assert.equal(provider.calls[1]?.toolResults![0]?.status, 'error');
   assert.deepEqual(result.toolResults, [{
     callId: 'call-fail',
     name: 'read_record',
@@ -374,9 +374,9 @@ test('toolCapable cancellation preserves completed results and does not start la
   const controller = new AbortController();
   let providerCalls = 0;
   const provider: LlmProvider = {
-    async complete(request) {
+    async complete(request: ProviderCompletionRequest & { protocol?: string }) {
       providerCalls += 1;
-      if (request.protocol === 'v1') return 'unused';
+      if (request.protocol === 'v1') return 'unused' as unknown as ProviderCompletionResponse;
       if (providerCalls === 1) return { decision: 'continue', content: null, toolCalls: [[{ id: 'call-cancel', name: 'read_record', arguments: { logicalId: 'a' } }]] };
       return { decision: 'stop', content: 'unexpected', toolCalls: [] };
     },
@@ -414,8 +414,8 @@ test('toolCapable cancellation observed after provider response prevents termina
 test('toolCapable provider abort errors emit the cancellation lifecycle', async () => {
   const events: string[] = [];
   const provider: LlmProvider = {
-    async complete(request) {
-      if (request.protocol === 'v1') return 'unused';
+    async complete(request: ProviderCompletionRequest & { protocol?: string }) {
+      if (request.protocol === 'v1') return 'unused' as unknown as ProviderCompletionResponse;
       throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     },
   };
@@ -821,7 +821,7 @@ test('OpenRouterProvider sends base64 images as image_url content parts', async 
       llmPrompt: '<llmPrompt />',
       files: [{ name: 'tile', path: 'tile.png', type: 'image/png', purpose: 'Satellite tile', encoding: 'base64', content: pngBytes.toString('base64'), resolvedPath: 'tile.png' }],
       credentials: { apiKey: 'test-key' },
-    });
+    } as unknown as ProviderCompletionRequest);
     assert.equal(result.content, 'ok');
     const content = body?.messages?.[1]?.content as Array<{ type?: string; text?: string; image_url?: { url?: string; detail?: string } }>;
     assert.equal(content[0].type, 'text');
@@ -843,7 +843,7 @@ test('OpenRouterProvider maps toolCapable tools, tool results, and native tool c
   };
   try {
     const provider = new OpenRouterProvider();
-    const request: ProviderCompletionRequest = {
+    const request = {
       provider: 'openrouter',
       model: 'openai/gpt-5.6-luna',
       thinking: 'low',
@@ -853,7 +853,7 @@ test('OpenRouterProvider maps toolCapable tools, tool results, and native tool c
       credentials: { apiKey: 'test-key' },
       toolOptions: { tools: [{ name: 'read_record', description: 'Read a record.', inputSchema: JSON.stringify({ type: 'object', properties: { logicalId: { type: 'string' } } }) }] },
       toolResults: [{ callId: 'call-prior', name: 'previous_tool', status: 'success', value: { ok: true } }],
-    };
+    } as unknown as ProviderCompletionRequest;
     const result = await provider.complete(request);
     assert.deepEqual(result.toolCalls, [[{ id: 'call-read-1', name: 'read_record', arguments: { logicalId: 'record-a' } }]]);
     assert.equal(result.content, null);
@@ -872,7 +872,7 @@ test('OpenRouterProvider maps finish_reason stop to a terminal decision', async 
   try {
     const result = await new OpenRouterProvider().complete({
       provider: 'openrouter', model: 'openai/gpt-5.6-luna', thinking: 'low', systemPrompt: 'Finish.', llmPrompt: '<llmPrompt />', files: [], credentials: { apiKey: 'test-key' }, toolOptions: { tools: [] }, toolResults: [],
-    });
+    } as unknown as ProviderCompletionRequest);
     assert.equal(result.decision, 'stop');
     assert.equal(result.content, '{"ok":true}');
     assert.deepEqual(result.toolCalls, []);
@@ -887,7 +887,7 @@ test('OpenRouterProvider rejects missing or unsupported finish_reason', async ()
     globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ ...(finishReason === undefined ? {} : { finish_reason: finishReason }), message: { content: '{"ok":true}', tool_calls: [] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     await assert.rejects(() => new OpenRouterProvider().complete({
       provider: 'openrouter', model: 'openai/gpt-5.6-luna', thinking: 'low', systemPrompt: 'Finish.', llmPrompt: '<llmPrompt />', files: [], credentials: { apiKey: 'test-key' }, toolOptions: { tools: [] }, toolResults: [],
-    }), /missing or unsupported completion finish reason/u);
+    } as unknown as ProviderCompletionRequest), /missing or unsupported completion finish reason/u);
   }
   globalThis.fetch = originalFetch;
 });
@@ -898,7 +898,7 @@ test('OpenRouterProvider rejects malformed native tool arguments', async () => {
   try {
     await assert.rejects(() => new OpenRouterProvider().complete({
       provider: 'openrouter', model: 'openai/gpt-5.6-luna', thinking: 'low', systemPrompt: 'Use tools.', llmPrompt: '<llmPrompt />', files: [], credentials: { apiKey: 'test-key' }, toolOptions: { tools: [{ name: 'read_record', description: 'Read', inputSchema: '{"type":"object"}' }] }, toolResults: [],
-    }), /invalid JSON tool arguments/u);
+    } as unknown as ProviderCompletionRequest), /invalid JSON tool arguments/u);
   } finally {
     globalThis.fetch = originalFetch;
   }

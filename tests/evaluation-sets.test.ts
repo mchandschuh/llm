@@ -350,7 +350,7 @@ test('WI-0040-10000000_TC-RUNS-AND-SIGNALS llm eval runs each chosen case agains
       assert.equal(record.requestName, 'report');
       assert.equal(record.variant?.name, variant);
       // A record is validated against the run-record version its own schema names: a run against a named variant is v2.
-      const recordSchema = runRecordSchemas[runRecordVersion(record)];
+      const recordSchema = runRecordSchemas[runRecordVersion(record) as keyof typeof runRecordSchemas];
       assert.equal(recordSchema.validate(record), true, JSON.stringify(recordSchema.validate.errors));
       const passes = (await signals(store, record.runId)).filter((signal) => signal.metric === 'eval.pass');
       assert.equal(passes.length, 1);

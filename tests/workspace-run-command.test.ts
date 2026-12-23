@@ -251,12 +251,13 @@ test('WI-0046-10000000_TC-TIMEOUT a command running past timeoutMs is killed wit
       ].join('\n'),
     );
     const workspace = await createTools({ root, allowCommands: [NODE] });
-    let pids: { command: number; inGroup: number; detached: number } | undefined;
+    type Pids = { command: number; inGroup: number; detached: number };
+    let pids: Pids | undefined;
     try {
       const began = Date.now();
       const result = await run(workspace, { argv: [NODE, 'stubborn.mjs'], timeoutMs: 2500 });
       const elapsed = Date.now() - began;
-      pids = JSON.parse(await readFile(join(root, 'pids.json'), 'utf8')) as typeof pids;
+      pids = JSON.parse(await readFile(join(root, 'pids.json'), 'utf8')) as Pids;
       assert.equal(result.timedOut, true);
       assert.equal(result.exitCode, null);
       assert.equal(result.stdout, 'started\n');
@@ -290,7 +291,7 @@ test('WI-0046-10000000_TC-DEFAULT-TIMEOUT without timeoutMs a command is killed 
       assert.equal(await until(() => existsSync(join(root, 'started')), 20000), true, 'the command started');
       mock.timers.tick(59999);
       for (let turn = 0; turn < 50; turn += 1) await new Promise((done) => setImmediate(done));
-      assert.equal(result, undefined, 'still running after 59999 ms');
+      assert.equal<unknown>(result, undefined, 'still running after 59999 ms');
       mock.timers.tick(1);
       await call;
       assert.equal(result?.timedOut, true);

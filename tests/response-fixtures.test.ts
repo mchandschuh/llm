@@ -9,7 +9,7 @@ import addFormatsModule from 'ajv-formats';
 import * as root from '../src/index.js';
 import { complete, REQUEST_SCHEMA, RESPONSE_SCHEMA } from '../src/index.js';
 import type { RunRecord, RunStore, RunStoreEntry } from '../src/index.js';
-import type { LlmRequest, ProviderCompletionRequest, ToolInvoker } from '../src/types.js';
+import type { LlmProvider, LlmRequest, ProviderCompletionRequest, ToolInvoker } from '../src/types.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 const repositoryRoot = process.cwd();
@@ -121,7 +121,7 @@ test('WI-0054-10000000_TC-SCHEMA-VALID validates every fixture against its own s
     assert.equal(requestValidator(request), true, `${scenario} request: ${JSON.stringify(requestValidator.errors)}`);
     assert.equal(request.schema, REQUEST_SCHEMA);
     assert.equal(typeof request.systemPrompt, 'string', `${scenario} request has a string systemPrompt`);
-    assert.ok(request.systemPrompt.length > 0);
+    assert.ok(request.systemPrompt!.length > 0);
     assert.equal(typeof request.provider, 'string', `${scenario} request has a provider`);
     assert.equal(typeof request.model, 'string', `${scenario} request has a model`);
   }
@@ -228,7 +228,7 @@ test('WI-0054-10000000_TC-CURRENT-IS-REAL equals the real output for v3 and rela
   for (const scenario of SCENARIOS) {
     const store = new RecordingStore();
     const run = scenarioRun(scenario);
-    const provider = testingModule.createScriptedProvider(run.script as never);
+    const provider: LlmProvider & { readonly requests: unknown } = testingModule.createScriptedProvider(run.script as never);
     const response = await complete(requestFixture(scenario) as LlmRequest, {
       provider,
       runStore: store,

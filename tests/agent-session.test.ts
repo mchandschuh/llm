@@ -474,7 +474,7 @@ test('WI-0050-10000000_TC-KIND-MISMATCH a chat session is not continued as an ag
         }
       }
       const records: { status: string; errorCodes: string[] }[] = [];
-      for await (const entry of runStoreAt(runsRoot).iterate()) records.push(entry.record as unknown as { status: string; errorCodes: string[] });
+      for await (const entry of runStoreAt(runsRoot).iterate()) records.push((entry as unknown as { record: { status: string; errorCodes: string[] } }).record);
       assert.deepEqual(records.map((record) => ({ status: record.status, errorCodes: record.errorCodes })), [{ status: 'configuration_error', errorCodes: ['CONFIGURATION_INVALID'] }]);
       assert.equal(asChat.exitCode, 1);
       assert.equal(asChat.stdout, '');

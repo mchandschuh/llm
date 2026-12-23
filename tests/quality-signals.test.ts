@@ -12,7 +12,7 @@ import { printHelp } from '../src/cli/help.js';
 import { LlmFailure } from '../src/errors.js';
 // Looked up at call time, so the file also loads against a source that has no signals yet.
 import * as library from '../src/index.js';
-import type { RunRecord, RunStore, RunStoreEntry } from '../src/index.js';
+import type { RunRecord, RunStore, RunStoreEntry, Signal } from '../src/index.js';
 import type { LlmProvider, LlmRequest, ProviderCompletionRequest, ProviderCompletionResponse } from '../src/types.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
@@ -77,8 +77,8 @@ class SignalStore implements RunStore {
     this.signals.push(signal);
   }
 
-  async readSignals(runId: string): Promise<readonly AnySignal[]> {
-    return this.signals.filter((signal) => signal.runId === runId);
+  async readSignals(runId: string): Promise<ReadonlyArray<AnySignal & Signal>> {
+    return this.signals.filter((signal) => signal.runId === runId) as Array<AnySignal & Signal>;
   }
 
   /** The `[metric, value]` pairs of one run, in the order appended. */
