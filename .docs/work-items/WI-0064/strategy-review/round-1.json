@@ -1,0 +1,34 @@
+{
+  "workItemId": "WI-0064",
+  "round": 1,
+  "commit": "691f9f4cda19cddef5b476d1bb96eaa25c247d44",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0064_REQ_001",
+      "problem": "REQ_001 says a counted run whose record has `attempts` 0 counts as zero cost 'whether or not its record reports a cost'. For records written before this change, `attempts` 0 does not prove that no call was made: a `complete` cancelled in flight stores `attempts` 0, and src/complete.ts records `reportOfError(error)` before the cancellation check, so such a record can hold a reported USD cost. `spendOf` in src/budgets.ts has one `spend.cost` for both `remainingOf` and `reached`, so dropping that reported amount would also change what `maxCostUsd` refuses, which the non-goal max-runs-unchanged rules out. No criterion or case asserts either behavior. The request asks for zero cost only for a run that made no provider call.",
+      "fix": "In work-item.json WI-0064_REQ_001, and in the test strategy where it repeats it (REQ-001 statement and OBJ-001), replace 'must count as zero cost, whether or not its record reports a cost' with 'must count as zero cost and must not make `costUsd` unknown; a USD cost that a record reports is still added to the spend'. No new test case."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The six planned tests were not written or run. A prototype of the two source changes and of the README.md and SKILL.md replacement, in a scratch copy, only shows that the existing tests allow them: 490 of 491 passed (.claude/.scratch/WI-0064/strategy-reviewer-suite-with-docs.txt; the source changes are in strategy-reviewer-proto.diff). The one failure, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, is an artifact of the copy: its `git diff --name-only <baseline> -- requests/` prints nothing from the git-ignored scratch directory and prints both expected files in the planning worktree.",
+    "The planner's reproductions (planner-repro.txt, planner-repro2.txt) were not re-run; the behavior they report was checked by reading src/complete.ts and src/budgets.ts.",
+    "What a real claude CLI charges or reports for a cancelled call."
+  ]
+}
