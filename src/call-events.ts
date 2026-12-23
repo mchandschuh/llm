@@ -83,7 +83,8 @@ function resultOfRejection(error: unknown, signal: AbortSignal | undefined): Att
 /** Delivers the events of one call to its observer and keeps what the final outcome depends on. */
 export class CallReporter {
   private attempts = 0;
-  private lastResult: AttemptResult | undefined;
+  /** Whether any attempt of the call ended with the result `unknown`. */
+  private anyUnknown = false;
   private lastAt = 0;
   private finished = false;
   private readonly operationId: string | null;
@@ -121,12 +122,16 @@ export class CallReporter {
     return { response };
   }
 
-  /** Deliver `call-ended`, once. */
+  /**
+   * Deliver `call-ended`, once. The first rule that applies decides the outcome: `succeeded` for status `success` or
+   * `tool_calls_pending` (a `completeRequest` that resolves ends with `success`), `unknown` when any attempt has the
+   * result `unknown`, `cancelled` for status `cancelled`, otherwise `failed`.
+   */
   async ended(call: EndedCall): Promise<void> {
     if (this.finished) return;
     this.finished = true;
-    const outcome: CallOutcome = call.status === 'success' ? 'succeeded'
-      : this.lastResult === 'unknown' ? 'unknown'
+    const outcome: CallOutcome = call.status === 'success' || call.status === 'tool_calls_pending' ? 'succeeded'
+      : this.anyUnknown ? 'unknown'
         : call.status === 'cancelled' ? 'cancelled'
           : 'failed';
     await this.emit({
@@ -142,7 +147,7 @@ export class CallReporter {
   }
 
   private async attemptEnded(attempt: number, startMark: number, result: AttemptResult, report: ProviderReport | undefined): Promise<void> {
-    this.lastResult = result;
+    if (result === 'unknown') this.anyUnknown = true;
     await this.emit({
       type: 'attempt-ended',
       attempt,

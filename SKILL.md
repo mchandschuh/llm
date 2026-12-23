@@ -591,12 +591,16 @@ with `schema`, `type`, `runId`, `operationId` (or `null`) and `at`, and no conte
 - `attempt-ended` (`attempt`, `result`, `durationMs`, `usage`, `cost`), when it settles:
   `answered` when the provider resolved; `unknown` when it rejected while the signal was
   aborted, with a non-`LlmFailure` or with `PROVIDER_REQUEST_FAILED` (the provider may
-  have performed it); `failed` for any other `LlmFailure`;
+  have performed it); `failed` for any other `LlmFailure`, and for an attempt the signal
+  stopped before it was handed over (`failed` alone does not say whether a request was
+  sent);
 - `call-ended`, last and exactly once, before the call returns or rejects (`outcome`,
-  `status`, `attempts`, `durationMs`, `usage`, `cost`, `errorCodes`). `outcome` is
-  `succeeded` for status `success` or a resolved `completeRequest`; otherwise `unknown`
-  when the last attempt is `unknown`; otherwise `cancelled` for status `cancelled`;
-  otherwise `failed` (a `tool_calls_pending` response included).
+  `status`, `attempts`, `durationMs`, `usage`, `cost`, `errorCodes`). The first rule that
+  applies decides `outcome`: `succeeded` for status `success` or `tool_calls_pending`, or
+  a resolved `completeRequest`; `unknown` when any attempt of the call is `unknown`,
+  whatever follows it and whatever the status is; `cancelled` for status `cancelled`;
+  otherwise `failed`. `succeeded` does not say that every attempt was answered: an earlier
+  lost attempt shows only in its own `attempt-ended`.
 
 A missing cost is `{ "amount": null, "currency": null, "source": "unknown" }`, never 0.
 `operationId`, a non-empty string option, is carried by every event and stored on the run

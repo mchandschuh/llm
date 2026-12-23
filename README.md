@@ -213,19 +213,33 @@ An attempt's `result` is one of:
 | --- | --- |
 | `answered` | The provider's `complete` resolved. |
 | `unknown` | It rejected while the signal was aborted, with an error that is not an `LlmFailure`, or with `PROVIDER_REQUEST_FAILED` (a transport failure, an error status, a timeout, a CLI failure or an unreadable answer): llm cannot rule out that the provider received and performed the attempt, and there is no answer from it. |
-| `failed` | It rejected with any other `LlmFailure` while the signal was not aborted, such as `CONFIGURATION_INVALID` before anything was sent. |
+| `failed` | The attempt gave no usable answer and llm is not in doubt about it: it rejected with any other `LlmFailure` while the signal was not aborted, such as `CONFIGURATION_INVALID`, or the signal aborted before the attempt was handed over. |
 
-The one final `outcome` of a call is `succeeded` when the call succeeded
-(`complete` returns status `success`, `completeRequest` resolves); otherwise
-`unknown` when the last attempt is `unknown`; otherwise `cancelled` when the
-call ends with status `cancelled`; otherwise `failed`, which includes every call
-that ended before its first attempt. A `complete` call with `autoInvoke` false
-that returns `tool_calls_pending` is therefore `failed`, although nothing went
-wrong: its `status` says which case it is. A call that ends without an
-`attempt-started` handed nothing to the provider; from an `attempt-started` on,
-the provider may have received that attempt. The one exception llm knows of: a
-signal that aborts while the observer holds `attempt-started` stops the attempt,
-which then ends as `failed` without having been handed over.
+`failed` alone does not say whether a request was sent.
+
+`outcome` says whether the caller got what the call was for and, if not, whether
+llm can rule out that a provider performed an attempt whose answer the caller
+does not have. The first rule that applies decides the one final `outcome`:
+
+1. `succeeded`: `complete` returns status `success` or `tool_calls_pending`, or
+   `completeRequest` resolves.
+2. `unknown`: any attempt of the call has the result `unknown`, whatever
+   attempts follow it and whatever the status is.
+3. `cancelled`: the call ends with status `cancelled`.
+4. `failed`: everything else, including a call that ended before its first
+   attempt.
+
+`succeeded` does not say that every attempt was answered: an earlier lost
+attempt shows only in its own `attempt-ended` with result `unknown`.
+
+At tag `0.6.0` the earlier rule applies: the last attempt decides, and
+`tool_calls_pending` is `failed`.
+
+A call that ends without an `attempt-started` handed nothing to the provider;
+from an `attempt-started` on, the provider may have received that attempt. The
+one exception llm knows of: a signal that aborts while the observer holds
+`attempt-started` stops the attempt, which then ends as `failed` without having
+been handed over, and never changes the outcome.
 
 Cancel a call with `signal`. Once it is aborted, `complete` hands no further
 attempt to the provider and returns status `cancelled` with one `CANCELLED`

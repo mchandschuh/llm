@@ -73,7 +73,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -195,4 +195,121 @@ task:
       - "In schemas/call-event/v1/call-event.schema.json change only `description` values: state the four rules in the description of `outcome`, and in the description of `result` that `failed` does not say whether a request was sent. Leave `$id`, enums, members, `examples` and `x-negativeExamples` as they are."
       - 'In README.md "Following a call: events, outcome and cancellation" and SKILL.md "Following a call", replace the old rule by the four rules, say that `succeeded` does not say that every attempt was answered (an earlier lost attempt shows only in its own `attempt-ended`), say that `failed` does not say whether a request was sent, and remove the statements that `tool_calls_pending` is `failed`. In README.md add the sentence of WI-0063_REQ_003_AC_002 about tag `0.6.0`.'
       - Record fail-before evidence for WI-0063-10000000_TC-LOST-THEN-FAILED and WI-0063-10000000_TC-TOOL-CALLS-PENDING against master. Run the gates after the final edit and record verification.tests entries for WI-0063-10000000_TC-SCHEMA-ONLY-DESCRIPTIONS and WI-0063-10000000_TC-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "CallReporter in src/call-events.ts now decides the outcome of call-ended by the first of the four rules that applies: succeeded for status success or tool_calls_pending, unknown when any attempt of the call ended with the result unknown, cancelled for status cancelled, otherwise failed. The descriptions of outcome and result in call-event/v1, README.md and SKILL.md state the rule, and README.md states the earlier rule of tag 0.6.0. New tests/call-outcome.test.ts with six marked tests. No test case was added to the strategy. The tag was checked: of the tags 0.3.0 to 0.6.0 only 0.6.0 holds call-event/v1, and its src/call-events.ts and README.md take the outcome from the last attempt and give succeeded for status success only."
+      changes:
+        - id: WI-0063-20000000_CHANGE-001
+          type: production-code
+          summary: "src/call-events.ts: CallReporter keeps whether any attempt ended with the result unknown (anyUnknown) instead of the result of the last attempt, and treats status tool_calls_pending as success. resultOfRejection, the result failed of an attempt that is never handed over, the type declarations, src/complete.ts and src/request.ts are unchanged."
+          objectiveRefs:
+            - WI-0063-20000000_OBJ-001
+          paths:
+            - src/call-events.ts
+        - id: WI-0063-20000000_CHANGE-002
+          type: production-code
+          summary: "schemas/call-event/v1/call-event.schema.json: only the description of outcome (the four rules, and that succeeded does not say that every attempt was answered) and of result (what failed means, and that it does not say whether a request was sent) changed."
+          objectiveRefs:
+            - WI-0063-20000000_OBJ-002
+          paths:
+            - schemas/call-event/v1/call-event.schema.json
+        - id: WI-0063-20000000_CHANGE-003
+          type: documentation
+          summary: "README.md \"Following a call: events, outcome and cancellation\" and SKILL.md \"Following a call\" state the four rules, that succeeded does not say that every attempt was answered and that failed does not say whether a request was sent, and no longer call tool_calls_pending failed. README.md also states the earlier rule at tag 0.6.0."
+          objectiveRefs:
+            - WI-0063-20000000_OBJ-003
+          paths:
+            - README.md
+            - SKILL.md
+        - id: WI-0063-20000000_CHANGE-004
+          type: test-code
+          summary: "New tests/call-outcome.test.ts: six provider-free tests with scripted providers and an in-memory run store. Every event of every call is validated against call-event/v1."
+          objectiveRefs:
+            - WI-0063-20000000_OBJ-001
+            - WI-0063-20000000_OBJ-002
+            - WI-0063-20000000_OBJ-003
+          paths:
+            - tests/call-outcome.test.ts
+      testImplementations:
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-FAILED
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-LOST-THEN-FAILED a lost attempt followed by a failed retry, or by an answer the call does not succeed with, ends the call as unknown"
+          traceMarker: WI-0063-10000000_TC-LOST-THEN-FAILED
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-ABORTED
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-LOST-THEN-ABORTED a lost attempt followed by a retry that is never handed over ends the call as unknown"
+          traceMarker: WI-0063-10000000_TC-LOST-THEN-ABORTED
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-TOOL-CALLS-PENDING
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-TOOL-CALLS-PENDING a complete that returns tool_calls_pending succeeded, also after a lost attempt"
+          traceMarker: WI-0063-10000000_TC-TOOL-CALLS-PENDING
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-FAILED-NEVER-UNKNOWN
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-FAILED-NEVER-UNKNOWN attempts with the result failed never make the outcome unknown"
+          traceMarker: WI-0063-10000000_TC-FAILED-NEVER-UNKNOWN
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-SCHEMA-DESCRIPTIONS
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-SCHEMA-DESCRIPTIONS call-event/v1 describes the rule and keeps its result and outcome values"
+          traceMarker: WI-0063-10000000_TC-SCHEMA-DESCRIPTIONS
+        - testCaseRef: WI-0063-10000000#test-case/WI-0063-10000000_TC-DOCUMENTATION
+          path: tests/call-outcome.test.ts
+          selector: "WI-0063-10000000_TC-DOCUMENTATION README.md and SKILL.md state the rule, and README.md the rule at tag 0.6.0"
+          traceMarker: WI-0063-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0063-20000000_OBJ-001
+        - WI-0063-20000000_OBJ-002
+        - WI-0063-20000000_OBJ-003
+        - WI-0063-20000000_OBJ-004
+      tests:
+        - id: WI-0063-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-FAILED
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-ABORTED
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-TOOL-CALLS-PENDING
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-FAILED-NEVER-UNKNOWN
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-SCHEMA-DESCRIPTIONS
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-DOCUMENTATION
+          command: "node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/call-outcome.test.ts"
+          status: passed
+          result: "Run with src/, schemas/, README.md and SKILL.md as on master: 6 tests, 1 passed, 5 failed (.claude/.scratch/WI-0063/implementer-fail-before.txt). TC-LOST-THEN-FAILED: outcome failed instead of unknown. TC-LOST-THEN-ABORTED: cancelled instead of unknown. TC-TOOL-CALLS-PENDING: failed instead of succeeded. TC-SCHEMA-DESCRIPTIONS and TC-DOCUMENTATION: the phrases of the new rule are absent. TC-FAILED-NEVER-UNKNOWN passes either way, because it guards outcomes that must not change. After the change all six pass, together with tests/call-lifecycle.test.ts (30 passed, implementer-pass-after.txt)."
+        - id: WI-0063-20000000_EXEC-SCHEMA-ONLY-DESCRIPTIONS
+          type: cli-audit
+          testCaseRefs:
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-SCHEMA-ONLY-DESCRIPTIONS
+          command: "git diff --name-status master...HEAD -- schemas/; node .claude/.scratch/WI-0063/implementer-compare-schema.mjs (parses the file at HEAD and the output of git show master:schemas/call-event/v1/call-event.schema.json, removes every description member from both and compares them with util.isDeepStrictEqual)"
+          status: passed
+          result: "The name list is exactly \"M schemas/call-event/v1/call-event.schema.json\"; the script printed \"without description members, HEAD equals master: true\" and exited 0."
+        - id: WI-0063-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-GATES
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check"
+          status: passed
+          result: "After the final edit of code, schema, documents and tests each configured gate ran through STATE gate-run and exited 0; npm test: 511 tests, 511 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0063/implementer-gate-4.txt). git diff --check exited 0."
+        - id: WI-0063-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-GATES
+          command: "git diff --name-status master...HEAD"
+          status: passed
+          result: "Besides the WI-0063 task records the branch changes only README.md, SKILL.md, schemas/call-event/v1/call-event.schema.json, src/call-events.ts and the added tests/call-outcome.test.ts, all ownedPaths of this task. tests/call-lifecycle.test.ts is unchanged."
+        - id: WI-0063-20000000_EXEC-TEST-TYPES
+          type: inspection
+          testCaseRefs:
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-FAILED
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-LOST-THEN-ABORTED
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-TOOL-CALLS-PENDING
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-FAILED-NEVER-UNKNOWN
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-SCHEMA-DESCRIPTIONS
+            - WI-0063-10000000#test-case/WI-0063-10000000_TC-DOCUMENTATION
+          command: "npx --no-install tsc -p .claude/.scratch/WI-0063/implementer-tsconfig.json (tsconfig.json with noEmit and tests/call-outcome.test.ts as the only included file)"
+          status: passed
+          result: "Exit 0: the new test file and what it imports have no type error."
+    limitations:
+      - "The tests are provider-free: they do not show whether a real provider performed a request whose answer was lost."
+      - "The results of GitHub releases, forks and other machines as readers of the events were not checked, as the request says."
+      - "WI-0061 and WI-0064, active when this was implemented, also change README.md, and WI-0061 src/call-events.ts; the one that lands second rebases."
