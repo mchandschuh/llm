@@ -688,6 +688,8 @@ test('WI-0031-10000000_TC-DOCUMENTATION README.md, SKILL.md, the completeRequest
   const skillLines = skill!.split('\n').map((line) => line.trim());
   assert.ok(skillLines.includes(`"schema": "${V3_ID}",`), 'the SKILL.md response example must name response/v3');
   assert.equal(skillLines.includes(`"schema": "${V1_ID}",`), false, 'SKILL.md must not keep a response/v1 example');
+  const referenceLines = reference!.split('\n').map((line) => line.trim());
+  assert.equal(referenceLines.includes(`"schema": "${V1_ID}",`), false, 'docs/requests-and-responses.md must not keep a response/v1 example');
   const library = skill!.slice(skill!.indexOf('Node.js library usage'));
   const entry = library.replace(/\s+/gu, ' ').match(/`completeRequest[^`]*`[^.]*\./u);
   assert.ok(entry && entry[0].includes('runId'), 'the completeRequest entry of the public exports list must name runId');

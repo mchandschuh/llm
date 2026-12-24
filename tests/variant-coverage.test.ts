@@ -406,6 +406,9 @@ test('WI-0057-10000000_TC-DOCUMENTATION the documents describe the task schema m
   assert.ok(!collapsed(readme!).includes('the task schema, and input files are not members either'), 'README.md no longer states the gap');
   assert.ok(!collapsed(readme!).includes('have the same digest'), 'README.md no longer states equal digests');
   assert.ok(!collapsed(skill!).includes('and neither is the task schema'), 'SKILL.md no longer states the gap');
+  for (const old of ['the task schema, and input files are not members either', 'have the same digest', 'and neither is the task schema']) {
+    assert.ok(!collapsed(reference!).includes(old), `docs/requests.md no longer states "${old}"`);
+  }
 
   const lines = contract!.split('\n');
   const start = lines.findIndex((line) => line.startsWith('llm req <request-name> '));

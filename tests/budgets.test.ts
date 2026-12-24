@@ -829,6 +829,8 @@ test('WI-0042-10000000_TC-DOCUMENTATION README.md, SKILL.md, requests/README.md 
   const skillLines = skill!.split('\n').map((line) => line.trim());
   assert.ok(skillLines.includes(`"schema": "${V3_ID}",`), 'the SKILL.md response example must name response/v3');
   assert.equal(skillLines.includes(`"schema": "${V2_ID}",`), false, 'SKILL.md must not keep a response/v2 example');
+  const responseLines = (await readFile(join(repositoryRoot, 'docs/requests-and-responses.md'), 'utf8')).split('\n').map((line) => line.trim());
+  assert.equal(responseLines.includes(`"schema": "${V2_ID}",`), false, 'docs/requests-and-responses.md must not keep a response/v2 example');
 
   const lines: string[] = [];
   const originalLog = console.log;

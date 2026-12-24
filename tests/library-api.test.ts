@@ -355,5 +355,7 @@ test('WI-0051-10000000_TC-LIBRARY-API-DOCS documents the stability tiers consist
 
   const skill = await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8');
   for (const name of INTERNAL_NAMES) assert.doesNotMatch(skill, new RegExp(`\\b${name}\\b`, 'u'));
+  const publicExports = section(library, '##', 'Public exports');
+  for (const name of INTERNAL_NAMES) assert.doesNotMatch(publicExports, new RegExp(`\\b${name}\\b`, 'u'), `docs/library.md "Public exports" does not name ${name}`);
   assert.match(section(skill, '##', 'Node.js library usage').replace(/\s+/gu, ' '), /`README\.md` "Library API"/u);
 });

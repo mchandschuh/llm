@@ -308,6 +308,7 @@ test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in READM
   const apiText = api.slice(0, apiEnd === -1 ? undefined : apiEnd);
   assert.doesNotMatch(apiText.replace(/\s+/gu, ' '), /declares no other subpath/u);
   const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  assert.doesNotMatch(library.replace(/\s+/gu, ' '), /declares no other subpath/u);
   const testingHeading = /^## (.*Testing exports.*)$/mu.exec(library);
   assert.ok(testingHeading, 'docs/library.md has a section of its own for the testing exports');
   const testingStart = library.indexOf(testingHeading[0]);
