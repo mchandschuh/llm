@@ -67,6 +67,7 @@ export function filterOf(list: RunsFilterArguments, now: Date): RunFilter {
     ...(list.provider === undefined ? {} : { provider: list.provider }),
     ...(list.status === undefined ? {} : { status: list.status }),
     ...(list.parent === undefined ? {} : { parentRunId: list.parent }),
+    ...(list.operation === undefined ? {} : { operationId: list.operation }),
     ...(list.tags === undefined ? {} : { tags: list.tags }),
     ...(list.metric === undefined ? {} : { metric: list.metric }),
     ...(list.since === undefined ? {} : { since: parseRunTime(list.since, now)! }),

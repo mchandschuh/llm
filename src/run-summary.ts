@@ -4,8 +4,8 @@ import type { Signal } from './signal.js';
 /** @see schemas/run-summary/v2/run-summary.schema.json */
 export const RUN_SUMMARY_SCHEMA = 'https://schemas.handschuh.dev/llm/run-summary/v2' as const;
 
-/** What the runs of a summary are grouped by: a request name, a variant digest, a model, a provider, or one tag key. */
-export type RunSummaryGrouping = 'request' | 'variant' | 'model' | 'provider' | `tag:${string}`;
+/** What the runs of a summary are grouped by: a request name, a variant digest, a model, a provider, an operation ID, or one tag key. */
+export type RunSummaryGrouping = 'request' | 'variant' | 'model' | 'provider' | 'operation' | `tag:${string}`;
 
 /**
  * The sum of a token usage member over the runs that report it, and its mean over those runs; null when none does. A run
@@ -84,6 +84,7 @@ function keyOf(record: RunRecord, by: RunSummaryGrouping): string | null {
   if (by === 'variant') return record.variant?.digest ?? null;
   if (by === 'model') return record.model;
   if (by === 'provider') return record.provider;
+  if (by === 'operation') return record.operationId ?? null;
   const tag = by.slice('tag:'.length);
   return Object.prototype.hasOwnProperty.call(record.tags, tag) ? record.tags[tag]! : null;
 }
