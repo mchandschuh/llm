@@ -554,5 +554,6 @@ test('WI-0065-10000000_TC-RELEASE-DOCUMENT the release document covers releasing
   assert.notEqual(start, -1);
   const api = readme.slice(start, readme.indexOf('\n## ', start + 1)).replace(/\s+/gu, ' ');
   assert.doesNotMatch(api, /not yet installable outside sibling checkouts/u);
-  assert.match(api, /whether sdlc uses the library or only the CLI is undecided/u);
+  const library = (await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8')).replace(/\s+/gu, ' ');
+  assert.match(library, /whether sdlc uses the library or only the CLI is undecided/u);
 });

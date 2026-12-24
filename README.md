@@ -168,8 +168,12 @@ and records are the JSON Schemas under [`schemas/`](schemas).
 The package root (`import ... from '@mchandschuh/llm'`, built as `dist/index.js` and
 `dist/index.d.ts`) is the library API. Every name it exports, values and types,
 is in exactly one of two tiers, stable or experimental. A third tier, internal,
-covers symbols that the root does not export. The separate `@mchandschuh/llm/testing`
-subpath has a section of its own (see [Testing exports](#testing-exports)).
+covers symbols that the root does not export; they are listed under
+[Internal symbols](docs/library.md#internal-symbols). The separate
+`@mchandschuh/llm/testing` subpath has a section of its own (see
+[Testing exports](docs/library.md#testing-exports)). What is still undecided about
+consuming llm is under
+[Open consumption questions](docs/library.md#open-consumption-questions).
 
 - **Stable (semver-governed):** a stable export is removed or changed
   incompatibly only in a major release. The stable promise does not cover the
@@ -256,36 +260,6 @@ carry.
 - Parameter validation functions: `ParameterValidationContext`,
   `ParameterValidationFileSystem`, `ParameterValidationResult`,
   `ParameterValidationResultError`
-
-### Testing exports
-
-The `@mchandschuh/llm/testing` subpath (`import ... from '@mchandschuh/llm/testing'`, built as
-`dist/testing.js` and `dist/testing.d.ts`) is separate from the package root. It
-is not part of the stable or experimental root lists above, and every name it
-exports is **experimental**: `createScriptedProvider`, and the types
-`ScriptedResponse`, `ScriptFunction`, `ProviderScript` and `ScriptedProvider`; and
-the fixtures `FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture`
-and `responseFixture`, and the types `FixtureScenario`, `FixtureResponseVersion`
-and `FixtureResponse`. The root does not export any of them. See
-[Scripted provider for tests](docs/testing.md#scripted-provider-for-tests-mchandschuhllmtesting) and
-[Consumer fixtures and schema compatibility](docs/testing.md#consumer-fixtures-and-schema-compatibility).
-
-### Internal symbols
-
-Neither the root nor the `@mchandschuh/llm/testing` subpath exports these. Their source
-modules still export them for this repository's own code and tests.
-
-- `normalizeRequest`, `composePrompt`, `composeRequestPrompt`,
-  `composeCorrectionPrompt`, `OpenRouterHttpProjection`
-- `NormalizedRequest`, `OpenRouterChatRequest`, `OpenRouterFunctionTool`,
-  `OpenRouterMessage`
-
-### Open consumption questions
-
-How a release of the package is built and installed is in
-[`RELEASE.md`](RELEASE.md). One question stays open: whether sdlc uses the
-library or only the CLI is undecided (an open question in `.docs/vision.md`). It
-waits for a decision by the repository owner in a follow-up work item.
 
 ## The outcome of a call
 

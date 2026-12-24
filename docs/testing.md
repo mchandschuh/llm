@@ -9,7 +9,7 @@ export is `createScriptedProvider`, so that a consumer can test its own code wit
 `complete` or `completeRequest` and no real provider. It also exports versioned
 request and response fixtures (see "Consumer fixtures and schema compatibility"). The scripted provider is
 a fake: it calls no provider, starts no CLI and uses no network, and it adds no
-usage, cost or model of its own. It is experimental (see [Library API](../README.md#library-api)).
+usage, cost or model of its own. It is experimental (see [Testing exports](library.md#testing-exports)).
 
 ```js
 import { complete } from '@mchandschuh/llm';

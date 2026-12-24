@@ -659,7 +659,7 @@ test('WI-0036-10000000_TC-DOCUMENTATION README.md, SKILL.md and llm --help descr
     }
   }
   const start = readme!.indexOf('\n### Experimental exports\n');
-  const end = readme!.indexOf('\n### Internal symbols\n');
+  const end = readme!.indexOf('\n## ', start + 1);
   assert.ok(start !== -1 && end > start);
   const experimental = readme!.slice(start, end);
   for (const name of ['recordSignal', 'SIGNAL_SCHEMA']) assert.ok(experimental.includes(`\`${name}\``), `the experimental exports list ${name}`);

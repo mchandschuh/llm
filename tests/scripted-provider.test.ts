@@ -307,17 +307,19 @@ test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in READM
   const apiEnd = api.indexOf('\n## ', 1);
   const apiText = api.slice(0, apiEnd === -1 ? undefined : apiEnd);
   assert.doesNotMatch(apiText.replace(/\s+/gu, ' '), /declares no other subpath/u);
-  const testingHeading = /^### (.*Testing exports.*)$/mu.exec(apiText);
-  assert.ok(testingHeading, 'the Library API section has a section of its own for the testing exports');
-  const testingStart = apiText.indexOf(testingHeading[0]);
-  const testingEnd = apiText.indexOf('\n### ', testingStart + 1);
-  const testingSection = apiText.slice(testingStart, testingEnd === -1 ? undefined : testingEnd);
+  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  const testingHeading = /^## (.*Testing exports.*)$/mu.exec(library);
+  assert.ok(testingHeading, 'docs/library.md has a section of its own for the testing exports');
+  const testingStart = library.indexOf(testingHeading[0]);
+  const testingEnd = library.indexOf('\n## ', testingStart + 1);
+  const testingSection = library.slice(testingStart, testingEnd === -1 ? undefined : testingEnd);
   assert.match(testingSection, /`createScriptedProvider`/u);
   assert.match(testingSection, /experimental/iu);
   for (const tier of ['Stable exports', 'Experimental exports']) {
     const tierStart = apiText.indexOf(`### ${tier}\n`);
     assert.notEqual(tierStart, -1);
-    const tierText = apiText.slice(tierStart, apiText.indexOf('\n### ', tierStart + 1));
+    const tierEnd = apiText.indexOf('\n### ', tierStart + 1);
+    const tierText = apiText.slice(tierStart, tierEnd === -1 ? undefined : tierEnd);
     assert.doesNotMatch(tierText, /createScriptedProvider/u, `${tier} do not list the testing exports`);
   }
 

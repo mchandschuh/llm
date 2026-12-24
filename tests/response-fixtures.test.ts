@@ -334,14 +334,14 @@ test('WI-0054-10000000_TC-DOCS-FIXTURES documents the fixtures and links the sam
   assert.doesNotMatch(scripted.replace(/\s+/gu, ' '), /exports one value/u, 'the one-value sentence is gone');
 
   const api = readmeSection(readme, '## Library API');
-  const testing = readmeSection(api, '### Testing exports');
+  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  const testing = readmeSection(library, '## Testing exports');
   assert.match(testing, /experimental/iu);
   for (const name of ['createScriptedProvider', 'FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(testing, new RegExp(`\`${name}\``, 'u'), `Testing exports lists ${name}`);
   for (const tier of ['### Stable exports', '### Experimental exports']) {
     assert.doesNotMatch(readmeSection(api, tier), /FIXTURE_SCENARIOS|FIXTURE_RESPONSE_VERSIONS|requestFixture|responseFixture/u, `${tier} do not list the fixtures`);
   }
 
-  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
   for (const name of ['FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(library, new RegExp(name, 'u'), `docs/library.md names ${name}`);
 });
 

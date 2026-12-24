@@ -27,8 +27,9 @@ if (result.status === 'success') {
 ## Public exports
 
 The [`README.md`](../README.md#library-api) "Library API" section lists every root export by stability tier:
-stable (semver-governed) or experimental. It also names the internal symbols,
-which the package root does not export.
+stable (semver-governed) or experimental. The internal symbols, which the
+package root does not export, are listed under [Internal symbols](#internal-symbols),
+and the exports of the testing subpath under [Testing exports](#testing-exports).
 
 The public exports also include:
 
@@ -96,6 +97,37 @@ scenarios. An unknown scenario or version throws.
 has the table of the schema versions that each tag produces and accepts, and
 [`samples/response-fixtures-adapter.mjs`](../samples/response-fixtures-adapter.mjs)
 is the adapter test against both versions.
+
+## Testing exports
+
+The `@mchandschuh/llm/testing` subpath (`import ... from '@mchandschuh/llm/testing'`, built as
+`dist/testing.js` and `dist/testing.d.ts`) is separate from the package root. It
+is not part of the stable or experimental root lists of the
+[`README.md`](../README.md#library-api) "Library API" section, and every name it
+exports is **experimental**: `createScriptedProvider`, and the types
+`ScriptedResponse`, `ScriptFunction`, `ProviderScript` and `ScriptedProvider`; and
+the fixtures `FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture`
+and `responseFixture`, and the types `FixtureScenario`, `FixtureResponseVersion`
+and `FixtureResponse`. The root does not export any of them. See
+[Scripted provider for tests](testing.md#scripted-provider-for-tests-mchandschuhllmtesting) and
+[Consumer fixtures and schema compatibility](testing.md#consumer-fixtures-and-schema-compatibility).
+
+## Internal symbols
+
+Neither the root nor the `@mchandschuh/llm/testing` subpath exports these. Their source
+modules still export them for this repository's own code and tests.
+
+- `normalizeRequest`, `composePrompt`, `composeRequestPrompt`,
+  `composeCorrectionPrompt`, `OpenRouterHttpProjection`
+- `NormalizedRequest`, `OpenRouterChatRequest`, `OpenRouterFunctionTool`,
+  `OpenRouterMessage`
+
+## Open consumption questions
+
+How a release of the package is built and installed is in
+[`RELEASE.md`](../RELEASE.md). One question stays open: whether sdlc uses the
+library or only the CLI is undecided (an open question in `.docs/vision.md`). It
+waits for a decision by the repository owner in a follow-up work item.
 
 ## Injecting a provider
 
