@@ -58,7 +58,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -125,4 +125,130 @@ task:
       - With the approval in place, run every WI-0068 test case and record one verification.tests entry for each, with the command or inspection and its outcome; record the clause-to-source table in the result and no testImplementations entry. Then mark the task implemented.
       - A later change to .docs/repository-guidelines.md, for example in rework, needs a new approval of the new blob before the task is implemented again.
       - If WI-0066 has landed first, rebase onto master; it moves README.md text into docs/. Request with STATE amend-request the wording of WI-0068_REQ_001_AC_002, WI-0068_REQ_001_AC_003 and the test cases TC-VISION-SOURCES, TC-CLAUSE-TRACE and TC-VALIDATE-AND-SHOW that must then name README.md and the docs/ pages it links, only for those whose wording no longer fits.
-  result: null
+  result:
+    status: "partially-implemented"
+    implementation:
+      summary: "Added .docs/repository-guidelines.md (version 1, owner Michael Handschuh) with 11 scope, 5 bound, 9 constraint and 2 roadmap clauses, and added to .docs/vision.md the statement that sdlc checks requests against it. The owner approval of the text (WI-0068_REQ_003_AC_002) is outstanding, so the task is not implemented yet."
+      changes:
+        - id: "WI-0068-20000000_CHANGE-001"
+          type: "documentation"
+          summary: "New guidelines file: vision Now from README.md and Direction from .docs/vision.md, scope and bounds from .docs/vision.md and README.md, the nine persistence and observability rules of the request as constraints without exceptions, two roadmap clauses and the change log."
+          objectiveRefs:
+            - "WI-0068-20000000_OBJ-001"
+            - "WI-0068-20000000_OBJ-002"
+          paths:
+            - ".docs/repository-guidelines.md"
+        - id: "WI-0068-20000000_CHANGE-002"
+          type: "documentation"
+          summary: "One added paragraph after the status paragraph of the vision document; no existing line changes."
+          objectiveRefs:
+            - "WI-0068-20000000_OBJ-003"
+          paths:
+            - ".docs/vision.md"
+      testImplementations: []
+    verification:
+      status: "partial"
+      objectiveRefs:
+        - "WI-0068-20000000_OBJ-001"
+        - "WI-0068-20000000_OBJ-002"
+        - "WI-0068-20000000_OBJ-003"
+      tests:
+        - id: "WI-0068-20000000_EXEC-VALIDATE-AND-SHOW"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-VALIDATE-AND-SHOW"
+          command: "sdlc guidelines validate && sdlc guidelines show && sdlc guidelines show --all --json"
+          status: "passed"
+          result: "Run before the approval, on a byte copy committed to master of a temporary repository under .claude/.scratch/WI-0068/; all three exit 0. The JSON holds frontMatter version 1, updated 2026-12-23 and owner Michael Handschuh, an empty escalationAreas, SCOPE-1 to SCOPE-11, BOUND-1 to BOUND-5, CONSTRAINT-1 to CONSTRAINT-9 and ROADMAP-1 and ROADMAP-2. The level-two headings are exactly Vision, Scope, Bounds, Constraints, Roadmap and Change log. Without the change sdlc guidelines show reports that .docs/repository-guidelines.md does not exist on master (seen at the start of this task), so the case fails."
+        - id: "WI-0068-20000000_EXEC-VISION-SOURCES"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-VISION-SOURCES"
+          target: "the Vision section of .docs/repository-guidelines.md compared with README.md and .docs/vision.md"
+          status: "passed"
+          result: "Vision / Now against README.md: the CLI and library (first paragraph); one-shot prompts and chat (\"One-shot prompt and process-per-turn chat\"); request bundles (\"Dynamic requests\"); the two providers (\"Providers\"); the agent (\"Agent: a bounded tool loop over a workspace\"); run records (\"Run records\"); listing, summaries and export (\"Listing runs\", \"Summarizing runs\", \"Exporting runs\"); quality signals (\"Quality signals\"); variants and evaluation cases (\"Request variants\", \"Evaluation sets\"); budgets (\"Budgets\"). Vision / Direction against .docs/vision.md: well-defined requests, declared contract, durable record and optimizers outside llm (\"Thesis\"); domain-neutral consumers and sdlc first (\"Who uses it\"); then other domains (\"Roadmap\", phase 5). No outdated gap of \"Where we are\" is stated. Fails without the change: there is no Vision section."
+        - id: "WI-0068-20000000_EXEC-CLAUSE-TRACE"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-CLAUSE-TRACE"
+          target: "the clauses of .docs/repository-guidelines.md and the clause-to-source table below; quotations checked against the sources with runs of white space collapsed"
+          status: "passed"
+          result: |-
+            All 32 quotations of the 27 identifiers were found in their sources by a script, and the identifiers of the table equal those of the file. SCOPE-1 to SCOPE-8 cover Configure, Run, Monitor, Measure, Evolve, Export, Limit and the agent; BOUND-1 to BOUND-5 are the five non-goals. SCOPE-9 to SCOPE-11 go beyond the capability table and rest on the quoted words. No roadmap clause lists something README.md documents as existing. Fails without the change: there are no clauses.
+            Sources: vision is .docs/vision.md, README is README.md, request is work-item-request.md.
+            SCOPE-1 | vision: "| Configure | Layered config.json (exists), request bundles and their defaults (exist), variants and selection policies, budgets |"
+            SCOPE-2 | vision: "| Run | `llm req`, `completeRequest` (exist), `llm agent`, every call returning its run ID |"
+            SCOPE-3 | vision: "| Monitor | `llm runs` to list and filter runs; summaries by request, variant, model, and tag over a time range: count, failure rate, tokens, cost, latency percentiles, quality |"
+            SCOPE-4 | vision: "| Measure | Run records with usage and cost; quality signals; evaluation sets |"
+            SCOPE-5 | vision: "| Evolve | Define a variant as configuration; compare variants on the same records and evaluation sets; promote a variant to the default; keep every earlier variant's identity so history stays comparable |"
+            SCOPE-6 | vision: "| Export | Runs and signals as JSON lines with a published schema, so an external optimizer can read them and write back proposed variants |"
+            SCOPE-7 | vision: "| Limit | Budgets per call, per request, and per period, which refuse a run before the provider is called |"
+            SCOPE-8 | vision: "An agent is a request with tools: a system prompt, a tool set, command allowlist, and round limits, running a bounded loop over a sandboxed workspace. Every round is part of the parent run record"
+            SCOPE-9 | vision: "Records go to a pluggable run store, in the same way chat sessions do." ; vision: "What persists (sessions, runs, signals) is explicit, versioned, and validated when read." ; README: "The package exposes the complete session-store boundary through `ChatSessionStoreFactory`"
+            SCOPE-10 | vision: "**Consumers:** supported consumption path and stable API, exported scripted provider" ; vision: "Consumers get an exported scripted provider for their own tests."
+            SCOPE-11 | vision: "Structured output validated against caller schemas, with correction retries, on the `claude` provider (Claude Code CLI sign-in) and `openrouter`." ; vision: "a provider is added when a consumer needs it."
+            BOUND-1 | vision: "Not an interactive assistant or a replacement for Claude Code as a person's tool."
+            BOUND-2 | vision: "No optimizer inside llm;" ; vision: "llm records, selects, and promotes; it does not decide what to try next."
+            BOUND-3 | vision: "no domain logic, prompts, or schemas for any consumer's process."
+            BOUND-4 | vision: "No hosted service or remote telemetry; storage is local unless a consumer plugs in another store."
+            BOUND-5 | vision: "No providers for their own sake; a provider is added when a consumer needs it."
+            CONSTRAINT-1 | request: "one small interface per kind of data, owned by the repository that owns the data"
+            CONSTRAINT-2 | request: "no file path, line number or SQL in an interface, record or error"
+            CONSTRAINT-3 | request: "every write carries an identifier chosen by the caller, so a repeated write is harmless"
+            CONSTRAINT-4 | request: "data that changes carries a version and a conflicting save is a distinct error"
+            CONSTRAINT-5 | request: "each interface ships an in-memory implementation and one shared test suite that every implementation must pass"
+            CONSTRAINT-6 | request: "every run has an identifier and links to the identifiers beneath it"
+            CONSTRAINT-7 | request: "events carry no content"
+            CONSTRAINT-8 | request: "content (prompts, outputs, transcripts) leaves the process only through an interface a host opted into"
+            CONSTRAINT-9 | request: "a missing cost is recorded as unknown, never as 0"
+            ROADMAP-1 | vision: "first sdlc step backed by llm with signals from sdlc's review"
+            ROADMAP-2 | vision: "first sdlc step backed by llm with signals from sdlc's review; then other domains."
+        - id: "WI-0068-20000000_EXEC-PERSISTENCE-RULES"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-PERSISTENCE-RULES"
+          target: "the Constraints section of .docs/repository-guidelines.md compared with the persistence rules of the request"
+          status: "passed"
+          result: "CONSTRAINT-1 to CONSTRAINT-5 state the five rules with all their parts, each prefixed Persistence, with no exception and no optional wording. Fails without the change: there is no Constraints section."
+        - id: "WI-0068-20000000_EXEC-OBSERVABILITY-RULES"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-OBSERVABILITY-RULES"
+          target: "the Constraints section of .docs/repository-guidelines.md compared with the observability rules of the request"
+          status: "passed"
+          result: "CONSTRAINT-6 to CONSTRAINT-9 state the four rules with all their parts, with no exception. Fails without the change: there is no Constraints section."
+        - id: "WI-0068-20000000_EXEC-VISION-POINTER"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-VISION-POINTER"
+          command: "git diff master...HEAD -- .docs/vision.md"
+          status: "passed"
+          result: "Read on the change before its commit (git diff -- .docs/vision.md): two added lines, the statement and a blank line, and no removed or reworded line. Fails without the change: the diff is empty."
+        - id: "WI-0068-20000000_EXEC-OWNER-APPROVAL"
+          type: "manual"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-OWNER-APPROVAL"
+          target: "the approval commit on the context branch and the blob of .docs/repository-guidelines.md at the branch tip"
+          status: "blocked"
+          result: "No approval commit exists yet. The owner is asked for it through a needs-user flag."
+        - id: "WI-0068-20000000_EXEC-CHANGED-PATHS"
+          type: "static"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-CHANGED-PATHS"
+          command: "git diff --name-only master...HEAD -- . ':(exclude).docs/work-items/WI-0068'"
+          status: "passed"
+          result: "Read on the staged change before its commit: exactly .docs/repository-guidelines.md and .docs/vision.md. Fails without the change: the list is empty."
+        - id: "WI-0068-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0068-10000000#test-case/WI-0068-10000000_TC-CHANGED-PATHS"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test"
+          status: "passed"
+          result: "The configured gates, a regression run that proves no test case by itself. Run through gate-run after the last edit of the two documents: all four exit 0; npm test ran 549 tests, 549 passed, 0 failed, 0 skipped."
+    limitations:
+      - "The owner has not approved the text. A change to the guidelines file needs a new approval of the new blob."
+      - "No scope clause names documentation-only work or work on the repository's own tooling and release, because no source states it as scope. The principles of .docs/vision.md (contracts first, provider-free tests, least authority) are not constraints, because the request names only the persistence and observability rules. The owner decides either."
+      - "Roadmap / Now and Not planned are empty: the sources do not say what is being worked on now, and the non-goals are bounds. Putting the first sdlc step in Next and other domains in Later is a reading of phase 5 of .docs/vision.md, which names no such placement."
+      - "llm does not meet every constraint today. Plainly against a rule, seen in the code: InvalidRunRecordLine and store errors name a file and a line; ChatSessionStore.save returns a path; run records hold requestDirectory and agent sessions the workspace path; the jsonl store appends a record or signal again without looking for an earlier one; sessions are overwritten without a version; src holds no in-memory store and no shared store test suite. Readings the owner may decide otherwise: whether DebugEvent, whose data holds requests, responses and tool arguments and whose sink is opt-in, is an event under CONSTRAINT-7; whether parentRunId, which links a child run to its parent, meets CONSTRAINT-6, which asks for links to the identifiers beneath a run; whether a dataPolicy in a request bundle, which lets the request author store content, is an opt-in by the host under CONSTRAINT-8; whether RunStore, which holds run records and signals, breaks CONSTRAINT-1; and whether variant files, rewritten by llm variant promote without a version, fall under CONSTRAINT-4."
+      - "The sdlc acceptance setting of this repository is off (state script, config), so sdlc runs no automatic check against the file today."
+      - "The sdlc 0.19.0 bundle has no work-item plan-currency command, so what landed since the plan was not read with it."
