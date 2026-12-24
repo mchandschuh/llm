@@ -815,8 +815,8 @@ exist holds no runs and stays absent. They start no provider.
 
 ```text
 llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
-         [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>]
-         [--format=table|jsonl]
+         [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>]
+         [--until <time>] [--limit <n>] [--format=table|jsonl]
 llm runs show <run-id>
 llm runs -h
 ```
@@ -833,6 +833,7 @@ option:
 | `--request <name>` | `requestName` equals the name |
 | `--variant <digest-or-name>` | `variant.digest` or `variant.name` equals the value |
 | `--model <m>`, `--provider <p>`, `--status <s>` | `model`, `provider` or `status` equals the value |
+| `--operation <id>` | `operationId` equals the ID: the runs of one operation (see "Runs of one operation" below); a run without `operationId` is never selected |
 | `--tag key=value` | `tags` hold that pair; repeat the option to require several pairs (split at the first `=`, the key is not empty and not repeated) |
 | `--metric <name>[<op><value>]` | have a signal of that metric (see below) |
 | `--parent <run-id>` | `parentRunId` equals the run ID: the child runs of that run, such as the rounds of an `llm agent` run (see "Child runs of an agent run"); a run without `parentRunId` is never selected |
@@ -840,7 +841,17 @@ option:
 | `--limit <n>` | only the `n` newest of the matching runs are listed; a positive integer |
 
 A run without the member an option names (no `requestName`, a `null` provider,
-no `variant`) matches no filter on that member.
+no `variant`, no `operationId`) matches no filter on that member.
+
+**Runs of one operation.** `--operation <id>` (also `--operation=<id>`) selects the runs
+whose record carries that `operationId`, the caller's option of `complete` and
+`completeRequest` (see "Following a call: events, outcome and cancellation"); `llm runs`,
+`llm runs summary` and `llm runs export` take it, combined with the other options, and
+`llm runs summary --by operation` totals each operation separately. `llm agent`, `runAgent`
+and `runAgentSession` record no `operationId`, so `--operation` selects none of their runs.
+An agent run is totalled once under an operation only when its own record and its round
+records carry that `operationId`: the record of the run itself then adds nothing to the
+tokens and the cost (see "Summarizing runs: `llm runs summary`").
 
 `--metric <name>[<op><value>]` keeps the runs that have a signal of the metric
 `<name>` (a signal metric name, [quality signals](#quality-signals)) and, when an
@@ -884,7 +895,7 @@ the same envelope, a message that names the file and the line, nothing on stdout
 even the record), or when the run store cannot be resolved (`configuration_error`,
 `CONFIGURATION_INVALID`); `2` for a usage error (the JSON error envelope on
 stderr, nothing on stdout): an unknown option, an option without a value, a
-repeated option other than `--tag` (`--parent` included), a `--limit`, `--since`, `--until`,
+repeated option other than `--tag` (`--parent` and `--operation` included), a `--limit`, `--since`, `--until`,
 `--metric`, `--parent` or `--format` value that is not accepted (`--metric` takes a metric name
 and optionally an operator and a number), a `--since` after the `--until`, a
 `--tag` value without `=` or with an empty key, a further argument, and a missing
@@ -895,7 +906,8 @@ The filter is a library function that later summaries and exports share:
 `selectRuns(store, filter)` reads `store.iterate` and resolves to `{ runs,
 invalid }`, the matching records newest first (at most `filter.limit`) and every
 invalid-line entry the store reported, whatever the filter. The members of
-`RunFilter` are `requestName`, `variant`, `model`, `provider`, `status`, `tags`,
+`RunFilter` are `requestName`, `variant`, `model`, `provider`, `status`, `operationId`
+(keeps the records whose `operationId` equals it, never a record without one), `tags`,
 `since` and `until` (Dates, inclusive, also passed to the store as its range),
 `metric` (`RunMetricFilter`: `{ name, op?, value? }`, `op` and `value` given together or
 not at all, applied before `limit`; `readSignals` is called only when `metric` is given,
@@ -1059,9 +1071,10 @@ appends no record, creates no file or directory (a root that does not exist hold
 no runs and stays absent) and starts no provider.
 
 ```text
-llm runs summary --by request|variant|model|provider|tag:<key>
+llm runs summary --by request|variant|model|provider|operation|tag:<key>
          [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
-         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
+         [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>]
+         [--format=table|json]
 ```
 
 `summary` directly after `runs` selects this command (so does `export`, see below, and
@@ -1072,11 +1085,12 @@ filter options and `--limit` take the values and forms they take for `llm runs`
 grouped.
 
 `--by` names the grouping: `request` (the `requestName` of the run), `variant` (its
-`variant.digest`), `model`, `provider`, or `tag:<key>` (the value of its `tags` entry
-`<key>`; the key is not empty). Runs that have the same value form one group. The
-runs without the value (no `requestName`, no `variant`, a `null` model or provider, no
-such tag) form one more group whose key is `null`, written `-` in the table. The
-groups are ordered by key in ascending code-unit order, the group without a key last.
+`variant.digest`), `model`, `provider`, `operation` (its `operationId`), or `tag:<key>`
+(the value of its `tags` entry `<key>`; the key is not empty). Runs that have the same
+value form one group. The runs without the value (no `requestName`, no `variant`, a
+`null` model or provider, no `operationId`, no such tag) form one more group whose key
+is `null`, written `-` in the table. The groups are ordered by key in ascending
+code-unit order, the group without a key last.
 
 For each group the summary holds:
 
@@ -1175,7 +1189,8 @@ writes is the `--output` file.
 
 ```text
 llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
-         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]
+         [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>]
+         [--output <file>]
 ```
 
 `export` directly after `runs` selects this command. The filter options take their

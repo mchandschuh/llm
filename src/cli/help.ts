@@ -170,6 +170,9 @@ export function printRunsHelp(): number {
   console.log('  --parent <run-id>         The child runs of that run: the runs whose parentRunId is that run ID, for example the rounds of');
   console.log('                            an llm agent run, whose run ID the agent-run/v1 document prints. A run without a parentRunId is');
   console.log('                            never selected; the option combines with the others.');
+  console.log('  --operation <id>          Runs of that operation: the runs whose operationId is that ID, the one a caller of complete or');
+  console.log('                            completeRequest gave the call. A run without an operationId is never selected, and llm agent,');
+  console.log('                            runAgent and runAgentSession record none.');
   console.log('  --since <time>            Runs that started at or after that time.');
   console.log('  --until <time>            Runs that started at or before that time.');
   console.log('  --limit <n>               At most n runs, the newest ones; a positive integer.');

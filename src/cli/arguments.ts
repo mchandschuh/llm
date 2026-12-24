@@ -24,13 +24,13 @@ export const EVAL_USAGE = 'llm eval <request> [--variant <v>]... [--case <id>]..
 /** The usage line of `llm runs`, shared by the help and the usage errors. */
 export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
-export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
+export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|operation|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
 /** The usage line of `llm runs prune`, shared by the help and the usage errors. */
 export const RUNS_PRUNE_USAGE = 'llm runs prune [--older-than <duration>] [--dry-run]';
 /** The usage line of `llm runs show`. */
 export const RUNS_SHOW_USAGE = 'llm runs show <run-id>';
 /** The usage line of `llm runs export`, shared by the help and the usage errors. */
-export const RUNS_EXPORT_USAGE = 'llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]';
+export const RUNS_EXPORT_USAGE = 'llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]';
 
 export type RunsFormat = 'table' | 'jsonl';
 
@@ -46,6 +46,8 @@ export interface RunsFilterArguments {
   readonly metric?: RunMetricFilter;
   /** The `--parent <run-id>` of `llm runs`; `llm runs summary` rejects it. */
   readonly parent?: string;
+  /** The `--operation <id>`: the runs of one operation. */
+  readonly operation?: string;
   readonly since?: string;
   readonly until?: string;
   readonly limit?: number;
@@ -448,7 +450,7 @@ function parseEvalArguments(args: readonly string[]): ParsedCliArguments {
   return { ...runsCommon(), command: 'eval', requestName, evalVariants: variants, evalCases: cases };
 }
 
-const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'tag', 'since', 'until', 'limit', 'format'] as const;
+const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'operation', 'tag', 'since', 'until', 'limit', 'format'] as const;
 const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric', 'parent'] as const;
 const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
 /** The filter options of `llm runs` (not `--metric`, as for `llm runs summary`), and `--output` instead of `--format`. */
@@ -549,6 +551,7 @@ function parseRunsOptions(args: readonly string[], from: number, allowed: readon
       ...(given.has('provider') ? { provider: given.get('provider')! } : {}),
       ...(given.has('status') ? { status: given.get('status')! } : {}),
       ...(given.has('parent') ? { parent: given.get('parent')! } : {}),
+      ...(given.has('operation') ? { operation: given.get('operation')! } : {}),
       ...(tags.size === 0 ? {} : { tags: Object.fromEntries(tags) }),
       ...(since === undefined ? {} : { since }),
       ...(until === undefined ? {} : { until }),
@@ -591,7 +594,7 @@ function parseRunsPruneArguments(args: readonly string[]): ParsedCliArguments {
   return { ...runsCommon(), command: 'runs-prune', runsPrune: { ...(olderThan === undefined ? {} : { olderThan }), dryRun } };
 }
 
-const RUNS_SUMMARY_GROUPING = /^(?:request|variant|model|provider|tag:.+)$/u;
+const RUNS_SUMMARY_GROUPING = /^(?:request|variant|model|provider|operation|tag:.+)$/u;
 
 /** `llm runs summary ...`: the filter options of `llm runs`, `--by` and `--format=table|json`. */
 function parseRunsSummaryArguments(args: readonly string[]): ParsedCliArguments {
@@ -599,7 +602,7 @@ function parseRunsSummaryArguments(args: readonly string[]): ParsedCliArguments 
   if (!('given' in options)) return options;
   const by = options.given.get('by');
   if (by === undefined) return runsUsageError(RUNS_SUMMARY_USAGE, '--by is required.');
-  if (!RUNS_SUMMARY_GROUPING.test(by)) return runsUsageError(RUNS_SUMMARY_USAGE, '--by must be request, variant, model, provider or tag:<key>.');
+  if (!RUNS_SUMMARY_GROUPING.test(by)) return runsUsageError(RUNS_SUMMARY_USAGE, '--by must be request, variant, model, provider, operation or tag:<key>.');
   const format = options.given.get('format') ?? 'table';
   if (format !== 'table' && format !== 'json') return runsUsageError(RUNS_SUMMARY_USAGE, '--format must be table or json.');
   return { ...runsCommon(), command: 'runs-summary', runsSummary: { ...options.filter, by: by as RunSummaryGrouping, format } };

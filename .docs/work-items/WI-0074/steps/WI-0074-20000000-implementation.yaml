@@ -85,7 +85,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -206,4 +206,114 @@ task:
       - "Help. Add `--operation <id>` to the option list of `llm runs -h` in src/cli/help.ts and keep every line that `llm --help` and `llm runs -h` print today: tests/data-policies.test.ts pins them, so the usage line of `llm runs` (RUNS_USAGE) is not changed, as WI-0049 left it for `--parent`. The usage lines of `llm runs summary` and `llm runs export`, which no test pins, gain the option and the grouping."
       - Documentation. In README.md (sections "Listing runs", "Summarizing runs" and "Exporting runs") and in SKILL.md describe `--operation <id>`, the `RunFilter` member `operationId` and the grouping `operation` with its null-key group, and say that an agent run is totalled once under an operation only when its own record and its round records carry that `operationId`. Replace every `--by request|variant|model|provider|tag:<key>` list.
       - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0074-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "RunFilter gains operationId, llm runs, llm runs summary and llm runs export take --operation <id>, summarizeRuns and llm runs summary group by operation, and run-summary/v2 admits that grouping in place. README.md, SKILL.md and the llm runs help describe both."
+      changes:
+        - id: "WI-0074-20000000_CHANGE-001"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0074-20000000_OBJ-001"
+          summary: "RunFilter has the member operationId, which selectRuns matches against the operationId of a record. The three commands share the option --operation, which filterOf passes to selectRuns. The usage lines of llm runs summary and llm runs export name the option, and the llm runs help describes it."
+          paths:
+            - "src/run-filter.ts"
+            - "src/cli/arguments.ts"
+            - "src/cli/runs-command.ts"
+            - "src/cli/help.ts"
+        - id: "WI-0074-20000000_CHANGE-002"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0074-20000000_OBJ-002"
+            - "WI-0074-20000000_OBJ-003"
+          summary: "RunSummaryGrouping admits operation, keyed by the operationId of a record and null without one, and --by accepts it. The by pattern of run-summary/v2 admits operation, its descriptions name it and one example is added. The counting of a record with aggregatesChildRuns is unchanged."
+          paths:
+            - "src/run-summary.ts"
+            - "src/cli/arguments.ts"
+            - "schemas/run-summary/v2/run-summary.schema.json"
+        - id: "WI-0074-20000000_CHANGE-003"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0074-20000000_OBJ-004"
+          summary: "The listing, summarizing and exporting passages and the library export list describe --operation, the RunFilter member and the grouping with its null-key group, when an agent run is totalled once, and that llm agent, runAgent and runAgentSession record no operationId."
+          paths:
+            - "README.md"
+            - "SKILL.md"
+        - id: "WI-0074-20000000_CHANGE-004"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0074-20000000_OBJ-001"
+            - "WI-0074-20000000_OBJ-002"
+            - "WI-0074-20000000_OBJ-003"
+            - "WI-0074-20000000_OBJ-004"
+          summary: "Six marked tests, one for each executable case of the strategy, in a new file. No existing test changes."
+          paths:
+            - "tests/runs-operation.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-FILTER"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-OPERATION-FILTER selectRuns and the three commands select the runs of one operation"
+          traceMarker: "WI-0074-10000000_TC-OPERATION-FILTER"
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-USAGE-ERRORS"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-OPERATION-USAGE-ERRORS --operation without a value or given twice is a usage error of each command"
+          traceMarker: "WI-0074-10000000_TC-OPERATION-USAGE-ERRORS"
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-GROUP-BY-OPERATION"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-GROUP-BY-OPERATION summarizeRuns and llm runs summary total the runs of each operation separately"
+          traceMarker: "WI-0074-10000000_TC-GROUP-BY-OPERATION"
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-SUMMARY-SCHEMA"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-SUMMARY-SCHEMA run-summary/v2 admits the grouping operation and keeps its identifier and its other constraints"
+          traceMarker: "WI-0074-10000000_TC-SUMMARY-SCHEMA"
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-AGENT-RUN-ONCE"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-AGENT-RUN-ONCE an agent run whose records carry one operation is selected whole and totalled once"
+          traceMarker: "WI-0074-10000000_TC-AGENT-RUN-ONCE"
+        - testCaseRef: "WI-0074-10000000#test-case/WI-0074-10000000_TC-HELP-AND-DOCUMENTATION"
+          path: "tests/runs-operation.test.ts"
+          selector: "WI-0074-10000000_TC-HELP-AND-DOCUMENTATION the help and the documentation name the option and the grouping"
+          traceMarker: "WI-0074-10000000_TC-HELP-AND-DOCUMENTATION"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0074-20000000_OBJ-001"
+        - "WI-0074-20000000_OBJ-002"
+        - "WI-0074-20000000_OBJ-003"
+        - "WI-0074-20000000_OBJ-004"
+      tests:
+        - id: "WI-0074-20000000_EXEC-RED"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-FILTER"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-USAGE-ERRORS"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-GROUP-BY-OPERATION"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-SUMMARY-SCHEMA"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-AGENT-RUN-ONCE"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-HELP-AND-DOCUMENTATION"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-operation.test.ts, through STATE gate-run, in a copy of master at 4edb7a9 (git archive) that holds the new test file, under .claude/.scratch/WI-0074/"
+          status: "passed"
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0074/implementer-fail-before.log: 6 tests, 0 passed, 6 failed. TC-OPERATION-FILTER: selectRuns with operationId op-a returns all four records. TC-OPERATION-USAGE-ERRORS: the message says unknown option --operation instead of --operation requires a value; exit status 2 and the envelope are the same on master, so only the message assertion tells them apart. TC-GROUP-BY-OPERATION: summarizeRuns by operation returns one group with the key null and 4 runs. TC-SUMMARY-SCHEMA: the by pattern rejects operation. TC-AGENT-RUN-ONCE: llm runs --operation op-a exits 2 with unknown option. TC-HELP-AND-DOCUMENTATION: llm runs -h has no line for --operation <id>. The copy was removed afterwards."
+        - id: "WI-0074-20000000_EXEC-NEW-TESTS"
+          type: "unit"
+          testCaseRefs:
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-FILTER"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-OPERATION-USAGE-ERRORS"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-GROUP-BY-OPERATION"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-SUMMARY-SCHEMA"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-AGENT-RUN-ONCE"
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-HELP-AND-DOCUMENTATION"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-operation.test.ts, through STATE gate-run, on the context branch with the production change"
+          status: "passed"
+          result: "Output in .claude/.scratch/WI-0074/implementer-focused.log: 6 tests, 6 passed, 0 failed, 0 skipped. The run followed the last source and documentation edit."
+        - id: "WI-0074-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0074-10000000#test-case/WI-0074-10000000_TC-GATES"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, in one sequence); git diff --check; git diff --name-status master...HEAD"
+          status: "passed"
+          result: "After the last source, schema, documentation and test edit, output in .claude/.scratch/WI-0074/implementer-gate-1.log to implementer-gate-4.log: the npm ci gate, npm run typecheck and npm run build exit 0; npm test exits 0 with 555 tests, 555 passed, 0 failed, 0 skipped. git diff --check exits 0. git diff --name-status master...HEAD on the task commit lists only README.md, SKILL.md, schemas/run-summary/v2/run-summary.schema.json (the only file under schemas/), src/cli/arguments.ts, src/cli/help.ts, src/cli/runs-command.ts, src/run-filter.ts, src/run-summary.ts, tests/runs-operation.test.ts (added; the only file under tests/) and this record and the test strategy record under .docs/work-items/WI-0074/."
+    limitations:
+      - "llm agent, runAgent and runAgentSession record no operationId (non-goal records-and-agent-runs-unchanged), so --operation selects none of their runs. The agent run case writes its records itself and does not run llm agent."
+      - "The usage line of llm runs (RUNS_USAGE), printed by llm runs -h and by its usage errors, does not name --operation: tests/data-policies.test.ts pins it. The option list of llm runs -h describes the option."
+      - "All evidence is local and provider-free."

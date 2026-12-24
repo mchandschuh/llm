@@ -29,6 +29,8 @@ export interface RunFilter {
   readonly status?: string;
   /** Equals the `parentRunId` of the record: the child runs of that run. A record without `parentRunId` is never kept. */
   readonly parentRunId?: string;
+  /** Equals the `operationId` of the record: the runs of one operation. A record without `operationId` is never kept. */
+  readonly operationId?: string;
   /** Every pair equals the record's `tags` entry of that key. */
   readonly tags?: Readonly<Record<string, string>>;
   /** Inclusive lower bound for the `startedAt` of a record. */
@@ -58,6 +60,7 @@ function matches(record: RunRecord, filter: RunFilter): boolean {
   if (filter.provider !== undefined && record.provider !== filter.provider) return false;
   if (filter.status !== undefined && record.status !== filter.status) return false;
   if (filter.parentRunId !== undefined && record.parentRunId !== filter.parentRunId) return false;
+  if (filter.operationId !== undefined && record.operationId !== filter.operationId) return false;
   for (const [key, value] of Object.entries(filter.tags ?? {})) {
     if (!Object.prototype.hasOwnProperty.call(record.tags, key) || record.tags[key] !== value) return false;
   }

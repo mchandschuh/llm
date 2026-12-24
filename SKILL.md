@@ -171,7 +171,7 @@ See "Run records" below.
 ### Listing runs
 
 ```text
-llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
+llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
 llm runs show <run-id>
 llm runs export [the filter options of llm runs] [--output <file>]  # see "Exporting runs"
 llm runs -h
@@ -186,13 +186,22 @@ is not a bare prompt that continues the `LLM_CHAT_ID` session. Each option takes
 value as the next argument or after `=`, and every option but `--tag` may be given
 once. A run is listed when it matches every given option: `--request` (its
 `requestName`), `--variant` (its `variant.digest` or `variant.name`), `--model`,
-`--provider`, `--status`, `--tag key=value` (repeatable, split at the first `=`,
+`--provider`, `--status`, `--operation <id>` (its `operationId`, see below), `--tag key=value` (repeatable, split at the first `=`,
 every pair must match), `--metric <name>[<op><value>]` (see below), `--since` and
 `--until` (its `startedAt`, both ends inclusive) and `--limit` (only the `n` newest, a
 positive integer). A run without
 the member an option names matches no filter on it. A time is an ISO 8601 date or
 timestamp (UTC without an offset) or a duration back from now: a positive integer
 and one unit of `s`, `m`, `h`, `d` or `w`, such as `24h` or `7d`.
+
+`--operation <id>` (or `--operation=<id>`) selects the runs of one operation: those whose
+record carries that `operationId`, the caller's option of `complete` and `completeRequest`
+(see "Following a call"). A record without `operationId` is never selected, and an
+`--operation` without a value or given twice is a usage error. `llm runs summary` and
+`llm runs export` take it too, and the `RunFilter` member `operationId` of `selectRuns` does
+the same. `llm agent`, `runAgent` and `runAgentSession` record no `operationId`, so
+`--operation` selects none of their runs. An agent run is totalled once under an operation
+only when its own record and its round records carry that `operationId`.
 
 `--metric <name>[<op><value>]` keeps the runs that have a signal of the metric `<name>` and,
 with an operator and a value, a signal whose `value` satisfies `signal.value <op> value`:
@@ -243,7 +252,7 @@ a failure. See "Quality signals" below.
 ### Summarizing runs
 
 ```text
-llm runs summary --by request|variant|model|provider|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
+llm runs summary --by request|variant|model|provider|operation|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]
 ```
 
 `llm runs summary` groups the runs that the filter of `llm runs` selects and prints a
@@ -255,7 +264,8 @@ given once, and the filter options and `--limit` (the `n` newest runs) take the 
 and forms they take for `llm runs`.
 
 `--by` groups by `request` (the `requestName`), `variant` (the `variant.digest`),
-`model`, `provider` or `tag:<key>` (the value of that tag). The runs without the value
+`model`, `provider`, `operation` (the `operationId`) or `tag:<key>` (the value of that
+tag). The runs without the value
 form one group with the key `null` (`-` in the table), listed last; the other groups
 are ordered by key in ascending code-unit order. Each group holds `runs`; `failures`
 (runs whose `status` is not `success`) and `failureRate`; `tokens` `input`, `output`,
@@ -321,7 +331,7 @@ duration at all. No failure changes a file; nothing else ever removes a record o
 ### Exporting runs
 
 ```text
-llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]
+llm runs export [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--output <file>]
 ```
 
 `llm runs export` writes the runs that the filter of `llm runs` selects, each followed
@@ -1174,14 +1184,14 @@ The public exports also include:
   records that match every member of `RunFilter`, newest first, at most `limit`, and every invalid
   line the store reported), with `parseRunTime(text, now)` for the ISO and relative times of the
   `since` and `until` members (the filter behind `llm runs`), and the `RunFilter`, `RunMetricFilter`
-  and `RunSelection` types; its `metric` member (`{ name, op?, value? }`) keeps the runs with a signal
+  and `RunSelection` types; its `operationId` member keeps the runs of one operation, and its `metric` member (`{ name, op?, value? }`) keeps the runs with a signal
   of that metric that satisfies the comparison, read with the store's `readSignals` (none for a store
   without it) before `limit` applies;
 - `recordSignal`, `SIGNAL_SCHEMA` and the `Signal`, `SignalSource`, `RecordSignalInput`
   and `RecordSignalOptions` types for quality signals (see "Quality signals");
 
 - `summarizeRuns(records, by, signals?)`, which returns the run-summary/v2 document of a list of run
-  records grouped `by` `request`, `variant`, `model`, `provider` or `tag:<key>`, with the per-metric
+  records grouped `by` `request`, `variant`, `model`, `provider`, `operation` or `tag:<key>`, with the per-metric
   `metrics` of the signals of their runs in every group, `percentile(values, p)` and
   `rate(count, total)`, the `RUN_SUMMARY_SCHEMA` constant and the `RunSummary`, `RunSummaryGroup`,
   `RunSummaryGrouping` and `RunSummaryMetric` types (the summary behind `llm runs summary`);
