@@ -1,0 +1,59 @@
+{
+  "workItemId": "WI-0073",
+  "round": 1,
+  "commit": "a332874030be9bd761f79f3a9654adc1cea893a5",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER",
+      "problem": "WI-0073_REQ_001 says every command that uses the configured store resolves the adapter. `recordingTarget` and `namedRunStore` in src/agent.ts catch a resolution failure and return undefined, and `complete` then resolves the configured store itself. If src/agent.ts kept resolving from the factory alone, `llm agent -c` would still raise the adapter's operation count and print no error, while the record of the agent run and the `parentRunId` of its round records would be lost. The case would pass, although its pass criteria say that one command still using the factory alone fails.",
+      "fix": "In the pass criteria of the case, require for `llm agent -c` that the adapter's run store holds the agent run record (`aggregatesChildRuns: true`) and at least one record whose `parentRunId` is the `runId` of that record. State the same in WI-0073_REQ_001_AC_005."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0073_REQ_005 (rule R5)",
+      "problem": "WI-0073_REQ_003 says a conflicting append must leave the stored record as it is and that the conformance suite checks this of every store. Rule R5 of WI-0073_REQ_005 asks only for the rejection with RunRecordConflictError, so a suite written to R5 would pass an adapter that replaces the stored record and then rejects.",
+      "fix": "Add to rule R5 in WI-0073_REQ_005 (and to its copy in the strategy): and `read` of the run ID still resolves the first record. No new test case is needed."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER",
+      "problem": "No case runs a budget check over an adapter that loads, although WI-0073_REQ_001 names the budget check among the uses that resolve it. TC-BUDGET-STORE-UNAVAILABLE uses a module that does not exist and the two slow-store cases inject their stores. A budget check left on the factory alone is caught only indirectly, because its message differs from the append failure and `complete` would then report two errors.",
+      "fix": "Add one step to the case: under a temporary global budget with `period` `1d` and a `maxRuns` above the number of records the earlier commands wrote, call `complete` without `runStore` over the loadable adapter; it returns `success` with no error and the adapter's `iterate` was called."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0073-10000000_TC-BUDGET-STORE-SLOW-WAITS",
+      "problem": "The pass criteria say `completeRequest` resolves the value it resolves over a store that answers at once. That value holds `runId`, `startedAt` and `durationMs` (src/request.ts returns `{ ...result, ...fields, errors }`), which differ between two calls, so whole-value equality cannot hold. WI-0073_REQ_006_AC_002 (`returns what it returns`) has the same wording. It is advisory because the intent, the same result apart from the per-call run fields, is clear.",
+      "fix": "In the case and in WI-0073_REQ_006_AC_002 name what is compared: for `complete` the status, output and errors; for `completeRequest` the content, tool calls, decision and errors."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2", "SR-3"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-4"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The test suite, typecheck and build were not run.",
+    "The planner's two reproductions (the unknown store type and the doubled jsonl line) were not re-run; the behavior was read in src/.",
+    "Which earlier requirement is in force was checked with `sdlc work-item amendments` for WI-0036_REQ_002, WI-0042_REQ_003, WI-0043_REQ_005, WI-0055_REQ_004 and WI-0055_REQ_008, not for the targets in WI-0011, WI-0037, WI-0049 and WI-0065.",
+    "The effect of WI-0066 and WI-0070 landing first was not checked beyond their records and file lists."
+  ]
+}

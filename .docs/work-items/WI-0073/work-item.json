@@ -1,0 +1,345 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0073",
+  "status": "planned",
+  "title": "Make the run and chat-session stores fully replaceable",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Run and session data will later live in another system, so each store must sit behind an interface that a later adapter can implement without a change to llm. The `llm` command and the library resolve a store adapter by a name that only user-level configuration can bind to code; store settings become an open object; a repeated append of a run record is harmless and a different record under the same run ID is a distinct error; the store interfaces hold no file path or line number; `llm/testing` ships one conformance suite for each of the two store interfaces, with in-memory stores, and the built-in stores pass them; and what a budget check does with a slow or unavailable store is defined, tested and documented.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0073-replaceable-stores",
+      "created": false,
+      "rationale": "Keeps the changed store interfaces, the adapter loading and their tests off master until the gates and the review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\nRun and session data will later live in another system (a vector instance), and consumers must not wait for that system to exist, so every store has to sit behind an interface that a later adapter can implement. Checked at commit dd92721 with scripted calls: a library caller can already register or inject a run store, and a custom store received its record. But the `llm` command cannot load another store type (`LLM_RUN_STORE=vector` gives \"Unknown run store implementation: vector.\"); store settings carry only a type and a directory; the same run ID appended twice to the `jsonl` store is stored twice; the interface reports file names and line numbers; saving a session returns a path; and there is no shared test suite an adapter could run.\n\n## Required behavior\n\n- The command and the library resolve a store adapter by a configured name. Only user-level configuration may name adapter code, never the current directory's configuration, or any checkout could run code.\n- Store settings are an open object passed to the adapter, not only a type and a directory.\n- A repeated append of the same record is harmless; a different record under the same ID is a distinct error.\n- The interfaces expose no file path or line number: an invalid stored record is reported by an opaque location the adapter supplies.\n- Ship one conformance suite for run stores and one for chat-session stores in `llm/testing`; the built-in stores pass them.\n- Budgets read the store before each call: define and test what a slow or unavailable store does.\n\n## Done when\n\n- The command runs a completion against an adapter named in user configuration, and refuses one named only in the working directory's configuration.\n- The conformance suites pass for the `jsonl`, in-memory, `file` and `tempFile` stores.\n- No public type of the store interfaces contains a path or a line number.\n\n## Scope limits\n\n- No vector adapter in this repository.\n- No migration of existing files.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0009 (chat sessions), WI-0033 (run store), WI-0036 (signals), WI-0042 (budgets), WI-0043 (pruning), WI-0050 (agent sessions), WI-0052 (testing export).\n- Queued draft `langgraph-exec-session-save-conflict` (in `requires-approval`) asks for a save conflict on sessions; it is compatible with this request and can be approved as it is.\n\n## Changes to earlier requirements\n\n- WI-0033_REQ_002 (store interface and configuration): amend openly.\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-7.\n",
+    "sha256": "17a4b0b5b7751f7c70d837f4bb7497f22e497172e13b64671751e7ee42f1b319"
+  },
+  "dependsOn": [
+    "WI-0011",
+    "WI-0033",
+    "WI-0036",
+    "WI-0042",
+    "WI-0043",
+    "WI-0050",
+    "WI-0052",
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "adapter-resolution",
+      "description": "Resolve a run store or chat-session store adapter by its configured name, in the command and in the library, from the configuration member `storeAdapters` of user-level configuration only.",
+      "reason": "Request: \"The command and the library resolve a store adapter by a configured name. Only user-level configuration may name adapter code, never the current directory's configuration, or any checkout could run code.\""
+    },
+    {
+      "name": "open-settings",
+      "description": "Pass every member of `runStore` and `chatSessionStore` to the store as its settings.",
+      "reason": "Request: \"Store settings are an open object passed to the adapter, not only a type and a directory.\""
+    },
+    {
+      "name": "repeatable-append",
+      "description": "Make a repeated append of the same run record harmless and a different record under the same run ID a distinct error.",
+      "reason": "Request: \"A repeated append of the same record is harmless; a different record under the same ID is a distinct error.\""
+    },
+    {
+      "name": "location-free-interfaces",
+      "description": "Remove file paths and line numbers from the public types of the store interfaces; an invalid stored record is reported with a location string the store supplies.",
+      "reason": "Request: \"The interfaces expose no file path or line number: an invalid stored record is reported by an opaque location the adapter supplies.\""
+    },
+    {
+      "name": "conformance-suites",
+      "description": "Export one conformance suite for run stores and one for chat-session stores from `llm/testing`, with an in-memory store of each kind, and make the built-in stores pass them.",
+      "reason": "Request: \"Ship one conformance suite for run stores and one for chat-session stores in `llm/testing`; the built-in stores pass them.\" and \"The conformance suites pass for the `jsonl`, in-memory, `file` and `tempFile` stores.\""
+    },
+    {
+      "name": "budget-store-read",
+      "description": "Define, test and document what the budget check does when the run store is slow or unavailable.",
+      "reason": "Request: \"Budgets read the store before each call: define and test what a slow or unavailable store does.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-external-adapter",
+      "description": "Add no adapter for another system (no vector adapter) and no dependency.",
+      "reason": "Request scope limit: \"No vector adapter in this repository.\"",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-migration",
+      "description": "Change no schema and no stored format: the files the `jsonl`, `file` and `tempFile` stores wrote before this change are read as they are, and nothing rewrites them.",
+      "reason": "Request scope limit: \"No migration of existing files.\"",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-session-save-conflict",
+      "description": "Add no conditional save, version or conflict error to chat sessions.",
+      "reason": "The request leaves this to the queued draft `langgraph-exec-session-save-conflict`, which it calls compatible with this request.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "signals-unchanged",
+      "description": "Do not change `appendSignal`: a signal has no identifier of its own in signal/v1, so a repeated signal is still stored again.",
+      "reason": "The request names the repeated append of a run record (\"the same run ID appended twice\"); an identifier for signals would be a new schema version, which the request does not ask for.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-time-limit-setting",
+      "description": "Add no configured time limit for store reads and no new error code or response schema version.",
+      "reason": "The request asks to define and test the behavior of a slow store, not to add a setting; a store bounds its own operations and the caller bounds the call with its `signal`.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or configuration; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0073_REQ_001",
+        "name": "adapter-resolved-by-configured-name",
+        "description": "A run store or chat-session store type that is neither built in (`jsonl`, `file`, `tempFile`) nor registered in the process with `RunStoreFactory.register` or `ChatSessionStoreFactory.register` must be resolved from the configuration member `storeAdapters`: an object whose member names are adapter names and whose values are objects with the member `module`, the absolute path of an ES module that exports `createRunStore(settings)`, `createChatSessionStore(settings)` or both, each returning the store. `storeAdapters` is read only from user-level configuration, the `config.json` in `<home>/.llm` and in the directory `LLM_CONFIG` names (the later one winning for an adapter name both hold); a `storeAdapters` member of `<working directory>/.config/config.json` is never read, and `storeAdapters` is read only when the selected type is neither built in nor registered. The store type (`runStore.type`, `chatSessionStore.type`, `LLM_RUN_STORE`, `LLM_CHAT_SESSION_STORE`) names the adapter and may come from any layer, as today. Every use of the configured store resolves it this way: the library calls `complete`, `completeRequest` and `recordSignal` without a `runStore` option, the budget check, and every `llm` command that uses the configured run store or chat-session store. The package root exports `resolveRunStore(options)` and `resolveChatSessionStore(options)`, which give the configured store and take the options of `resolveRunStoreConfig` and `resolveChatSessionStoreConfig`. A type that nothing resolves, a `storeAdapters` member or entry of another shape, and a `module` that is not an absolute path, cannot be loaded, or lacks the function for the kind of store asked for, fail with an LlmFailure of code `CONFIGURATION_INVALID`, which each caller handles as it handles a store that cannot be resolved today. No module is loaded for an adapter that user-level configuration does not name.",
+        "reason": "Request: \"The command and the library resolve a store adapter by a configured name. Only user-level configuration may name adapter code, never the current directory's configuration, or any checkout could run code.\" Done when: \"The command runs a completion against an adapter named in user configuration, and refuses one named only in the working directory's configuration.\"",
+        "amends": [
+          {
+            "ref": "WI-0043_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0043_REQ_005 is the requirement in force for WI-0033_REQ_002 (through WI-0036_REQ_002), which the request names for an open amendment. WI-0033_REQ_002 creates the configured run store from the types registered with `RunStoreFactory` alone, fails for every other type, and reads its configuration from all three layers. A type that user-level configuration names in `storeAdapters` is now resolved by loading its module, and `storeAdapters` is read from the home and `LLM_CONFIG` layers only; a type that neither the factory nor user-level configuration resolves still fails with `CONFIGURATION_INVALID`. The requirements that use the configured store of WI-0033_REQ_002 (such as WI-0034_REQ_004 and WI-0036_REQ_003) follow this resolution; `llm runs prune` and everything else WI-0043_REQ_005 states is unchanged."
+          },
+          {
+            "ref": "WI-0011_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0011_REQ_002 selects a chat-session store among the built-in and registered types and fails for an unknown type. A type that user-level configuration names in `storeAdapters` is now resolved by loading its module; any other unknown type still fails before the store is used."
+          },
+          {
+            "ref": "WI-0011_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0011_REQ_003 layers config.json from the current directory, the home directory and `LLM_CONFIG`. That holds for `chatSessionStore`; the new member `storeAdapters` is read from the home and `LLM_CONFIG` layers only and never from the current directory."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_001_AC_001",
+            "description": "With a temporary home whose `.llm/config.json` names an adapter in `storeAdapters` and no working-directory configuration, and with that adapter selected as the run store type: `llm -p <prompt>` through the fake claude CLI exits 0 and prints the answer, the store that the adapter's `createRunStore` returned received exactly one run record, no file is created under the default store root `<home>/.llm/runs`, and `llm runs` then lists that run. With an adapter whose module exports `createChatSessionStore` selected as the chat-session store type, a chat started with `llm -c <prompt>` saves its session to that adapter's store, and the next turn of that chat loads it from there."
+          },
+          {
+            "id": "WI-0073_REQ_001_AC_002",
+            "description": "With an adapter named in `storeAdapters` of `<working directory>/.config/config.json` only, the module is never loaded (it leaves no trace of having been evaluated), whether the type is selected by that file, by the home `config.json` or by `LLM_RUN_STORE` or `LLM_CHAT_SESSION_STORE`: `llm runs` exits 1 with the envelope `configuration_error`, `CONFIGURATION_INVALID`, `configuration` on stderr and nothing on stdout; `llm -p <prompt> --format=full` prints an envelope whose `errors` hold one `CONFIGURATION_INVALID` error that names the run store; and `llm -c <prompt>` with the adapter selected as the chat-session store type exits 1 with a JSON error object on stderr and makes no provider call."
+          },
+          {
+            "id": "WI-0073_REQ_001_AC_003",
+            "description": "Under a temporary home that names an adapter and selects it, `resolveRunStore` and `resolveChatSessionStore` give the stores that the adapter's `createRunStore` and `createChatSessionStore` returned, and a `complete` call without a `runStore` option appends its record to the adapter's run store. A type registered with `RunStoreFactory.register` or `ChatSessionStoreFactory.register` and the built-in types `jsonl`, `file` and `tempFile` are resolved by the two functions as the factories create them. With the adapter named in the home file and in the `LLM_CONFIG` file under the same name, the module of the `LLM_CONFIG` file is the one loaded."
+          },
+          {
+            "id": "WI-0073_REQ_001_AC_004",
+            "description": "With the selected store type `probe`, which is neither built in nor registered, each of these makes `resolveRunStore` (or `resolveChatSessionStore` for the last but one) fail with an LlmFailure of code `CONFIGURATION_INVALID`: no `storeAdapters` entry `probe`; a `storeAdapters` that is not an object; an entry `probe` whose `module` is a relative path, while a module of that relative path exists in the working directory and is not loaded; one whose `module` names no file; one whose module exports `createRunStore` only, asked for a chat-session store; and one whose module exports neither function. With the type `jsonl` selected, a `storeAdapters` that is not an object changes nothing: `resolveRunStore` gives the `jsonl` store."
+          },
+          {
+            "id": "WI-0073_REQ_001_AC_005",
+            "description": "With that home configuration and the adapter selected for both stores, each of `llm req <name>`, `llm agent -c <prompt>`, `llm eval <request>`, `llm feedback <run-id> --metric <name> --value <number>`, `llm runs show <run-id>`, `llm runs summary --by model`, `llm runs export` and `llm runs prune --older-than 1d` performs at least one operation on the adapter's run store, `llm agent -c <prompt>` saves its session to the adapter's chat-session store, and none of them reports that a store cannot be resolved or creates a file under `<home>/.llm/runs`. The library call `completeRequest` and, for a store with `appendSignal`, `recordSignal`, each without a `runStore` option, write to the adapter's run store."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_002",
+        "name": "store-settings-are-an-open-object",
+        "description": "The settings of a store must be an open object. `resolveRunStoreConfig` and `resolveChatSessionStoreConfig` return `type` and every other member of the `runStore` or `chatSessionStore` member of `config.json`, merged over the three layers (`<working directory>/.config`, `<home>/.llm`, the directory `LLM_CONFIG` names), each member taken whole from the last layer that sets it; `type` and `rootDirectory` are then resolved and overridden by the environment variables exactly as today. That object is what a factory registered with `register` and an adapter's `createRunStore` or `createChatSessionStore` receive. The types `RunStoreConfig` and `ChatSessionStoreConfig` declare `type` and admit any further member; `rootDirectory` is a setting that the built-in stores read, with the defaults they have today.",
+        "reason": "Request: \"Store settings are an open object passed to the adapter, not only a type and a directory.\"",
+        "amends": [
+          {
+            "ref": "WI-0043_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0043_REQ_005 is the requirement in force for WI-0033_REQ_002 (through WI-0036_REQ_002), which the request names for an open amendment. WI-0033_REQ_002 has `resolveRunStoreConfig` resolve `{ type, rootDirectory }` from the members `type` and `rootDirectory` of `runStore`. It now returns every member of `runStore`, merged over the same layers, and the store receives that object; `type`, `rootDirectory`, their layers, their environment variables, their defaults and their failures are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_002_AC_001",
+            "description": "With a home `config.json` whose `runStore` is `{ \"type\": \"probe\", \"url\": \"http://a\", \"options\": { \"depth\": 1 } }` and an `LLM_CONFIG` file whose `runStore` is `{ \"url\": \"http://b\", \"flag\": true }`, `resolveRunStoreConfig` returns an object whose `type` is `probe`, `url` is `http://b`, `options` is `{ depth: 1 }` and `flag` is `true`, and the `createRunStore` of the adapter `probe`, and a factory registered under that name with `RunStoreFactory.register` in its place, each receive an object with those four members. The same holds for `chatSessionStore`, `resolveChatSessionStoreConfig`, `createChatSessionStore` and `ChatSessionStoreFactory.register`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_003",
+        "name": "repeated-append-is-harmless",
+        "description": "`RunStore.append` of a record that is deep-equal to the record the store already holds under that run ID (the record `read` resolves for it) must resolve and store nothing more. `append` of a record that differs from the record the store holds under that run ID must reject with a `RunRecordConflictError`, an `Error` whose `name` is `RunRecordConflictError` and whose `runId` is the run ID, and must leave the stored record as it is. The package root exports `RunRecordConflictError`. The `jsonl` store and the in-memory run store (WI-0073_REQ_005) behave so; the conformance suite checks it of every store.",
+        "reason": "Request: \"A repeated append of the same record is harmless; a different record under the same ID is a distinct error.\" Observed need: \"the same run ID appended twice to the `jsonl` store is stored twice\".",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_004 is the requirement in force for the append rule of WI-0033_REQ_003: it has the `jsonl` store append the run-record versions under the same rules, and WI-0033_REQ_003 has it append every valid record as one line. A record deep-equal to the one stored under its run ID is no longer appended again, and a different record under a stored run ID is rejected with `RunRecordConflictError`; a record under a new run ID is appended as before, and no byte already written is rewritten or removed."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_003_AC_001",
+            "description": "On a `jsonl` store under a temporary root, appending a record and then a deep-equal copy of it resolves both times, every file under the root is byte for byte the same after the second append as after the first, and `iterate` yields the record once."
+          },
+          {
+            "id": "WI-0073_REQ_003_AC_002",
+            "description": "On that store, appending a record that has the run ID of a stored record and differs from it rejects with an error whose `name` is `RunRecordConflictError` and whose `runId` is that ID, leaves every file under the root byte for byte unchanged, and `read` of the ID still resolves the first record. `RunRecordConflictError` is a value export of the package root, and the rejection is an instance of it."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_004",
+        "name": "no-path-or-line-number-in-the-store-interfaces",
+        "description": "The public types of the store interfaces must hold no file path and no line number. The entry that `RunStore.iterate` yields for a stored record that is not valid is `{ invalid: { location, reason } }`, where `location` is a string that the store supplies to say where the record is and that callers print and never parse; `InvalidRunRecordLine` has exactly these two members. `ChatSessionStore.save` resolves no value. `RunStoreConfig` and `ChatSessionStoreConfig` declare no directory (WI-0073_REQ_002). The `location` of the `jsonl` store is `<file>:<line>` with the 1-based line number, so the lines that `llm runs`, `llm runs summary` and `llm runs export` write for an invalid line, and the messages of the store's own errors, stay as they are. The content of a stored document, such as the workspace of an agent session, is data and not part of this rule.",
+        "reason": "Request: \"The interfaces expose no file path or line number: an invalid stored record is reported by an opaque location the adapter supplies.\" Done when: \"No public type of the store interfaces contains a path or a line number.\" Observed need: \"the interface reports file names and line numbers; saving a session returns a path\".",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_004 is the requirement in force for the read rules of the `jsonl` store that WI-0033_REQ_003, WI-0039_REQ_003 and WI-0049_REQ_001 state: `iterate` yields, for a line that is not a valid record, an entry that names the file and the 1-based line number. The entry now holds `location` and `reason` in place of `file`, `line` and `reason`; the `location` of the `jsonl` store is `<file>:<line>`, so the entry still names both, in one string. The tests of those three work items that read the members `file` and `line` are re-pinned."
+          },
+          {
+            "ref": "WI-0037_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0037_REQ_002 is a requirement in force for WI-0034_REQ_001, whose `selectRuns` returns the invalid-line entries \"each still naming its file and 1-based line number\", and leaves that report unchanged. The entries are returned as the store yields them, each with `location` and `reason`; the test of WI-0034 that reads the member `line` is re-pinned."
+          },
+          {
+            "ref": "WI-0049_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0049_REQ_005 is the other requirement in force for WI-0034_REQ_001 and leaves its invalid-line rules unchanged. The entries that `selectRuns` returns hold `location` and `reason`, as stated for WI-0037_REQ_002."
+          },
+          {
+            "ref": "WI-0011_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0011_REQ_001 defines `save(session)` of `ChatSessionStore`, which the file-backed stores resolved with the path of the session file. `save` now resolves no value; the tests of tests/cli-session-store.test.ts that read the resolved value are re-pinned."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_004_AC_001",
+            "description": "In the type declarations the package emits, `InvalidRunRecordLine` declares exactly `location: string` and `reason: string`, the return type of `ChatSessionStore.save` is `Promise<void>`, and none of `RunStore`, `RunStoreEntry`, `InvalidRunRecordLine`, `RunStoreTimeRange`, `RunStorePruneOptions`, `RunStorePruneResult`, `RunStoreConfig`, `ChatSessionStore`, `ChatSessionStoreConfig` and `ChatSessionTimeRange` declares a member whose name contains `file`, `line`, `path` or `directory`, in any letter case."
+          },
+          {
+            "id": "WI-0073_REQ_004_AC_002",
+            "description": "For a `jsonl` store whose day file holds a line that is not a valid run record, the entry `iterate` yields for it has exactly the members `location` and `reason`, with `location` equal to `<path of the file>:<1-based line number>`. `save` of the `file` and of the `tempFile` store resolves `undefined`, and `load` then returns the saved session."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_005",
+        "name": "conformance-suites-and-in-memory-stores",
+        "description": "`llm/testing` (src/testing.ts) must export `runStoreConformance(createStore)` and `chatSessionStoreConformance(createStore)`. Each takes a function that gives a new empty store, or a promise of one, and returns a list of cases `{ name, run }`: `run()` resolves when the store keeps the rule the case names and rejects with an error that says what broke. The cases use no test runner, so a consumer runs them with its own. The run-store cases cover these rules: (R1) `append` then `read` resolves a deep-equal record, and `read` of an unknown ID resolves undefined; (R2) `append` of a record that is not a valid run record rejects and stores nothing; (R3) `iterate` without a range yields each stored record once, and with a range exactly those whose `startedAt` lies within its inclusive bounds; (R4) a repeated append of the same record stores it once and (R5) a different record under a stored run ID rejects with `RunRecordConflictError` (WI-0073_REQ_003); (R6) for a store with `appendSignal` and `readSignals`, `readSignals` resolves the signals of a run in the order appended and an empty list for a run without one; (R7) for a store with `prune`, it removes the records and signals before the cutoff, keeps the others, resolves the counts, and with `dryRun` changes nothing. The chat-session cases cover these rules: (S1) `save` then `load` gives the session with the saved chat ID and history, for a chat session and for an agent session, and `load` of an unknown ID resolves undefined; (S2) `save` resolves no value; (S3) a later `save` under the same chat ID replaces the earlier one; (S4) `query` without a range resolves the chat IDs of every session, sorted, and with a range those whose `updatedAt` lies within its inclusive bounds; (S5) a loaded session holds no `credentials` of the saved request, the rule WI-0011_REQ_005_AC_002 states for the file-backed stores. A store that does not implement an optional method passes the cases of that method. `llm/testing` also exports `createMemoryRunStore()` and `createMemoryChatSessionStore()`, stores that keep their data in the process and write no file; the in-memory run store implements every method of `RunStore`, the optional ones included. The built-in stores pass every case of their suite: `jsonl` and the in-memory run store, and `file`, `tempFile` and the in-memory chat-session store. The package root exports none of the four names.",
+        "reason": "Request: \"Ship one conformance suite for run stores and one for chat-session stores in `llm/testing`; the built-in stores pass them.\" Done when: \"The conformance suites pass for the `jsonl`, in-memory, `file` and `tempFile` stores.\" Observed need: \"there is no shared test suite an adapter could run\". No in-memory store exists in src/ today, so this requirement adds one for each interface.",
+        "amends": [
+          {
+            "ref": "WI-0065_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0065_REQ_004 is the requirement in force for WI-0054_REQ_001 and keeps the exports of the testing subpath as they were; WI-0054_REQ_001_AC_001 fixes the runtime exports of the testing module at five names. The module also exports `runStoreConformance`, `chatSessionStoreConformance`, `createMemoryRunStore` and `createMemoryChatSessionStore`; the five names and the package root are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_005_AC_001",
+            "description": "The runtime exports of src/testing.ts are the five it has today and `runStoreConformance`, `chatSessionStoreConformance`, `createMemoryRunStore` and `createMemoryChatSessionStore`, and the package root exports none of the four. Every case of `runStoreConformance` resolves for the `jsonl` store over a new temporary root and for `createMemoryRunStore()`, and every case of `chatSessionStoreConformance` resolves for the `file` store and the `tempFile` store over new temporary roots and for `createMemoryChatSessionStore()`; each list is not empty. A run store that implements only `append`, `read` and `iterate` passes every run-store case. The in-memory run store has `appendSignal`, `readSignals` and `prune`."
+          },
+          {
+            "id": "WI-0073_REQ_005_AC_002",
+            "description": "For each rule R1 to R7 and S1 to S5, a store that breaks that rule and keeps the others makes at least one case of its suite reject: for example a run store that stores a repeated append twice (R4), one that accepts a different record under a stored run ID (R5), a chat-session store whose `save` resolves a path (S2) and one whose `load` returns the `credentials` of the saved request (S5)."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_006",
+        "name": "budget-check-with-a-slow-or-unavailable-store",
+        "description": "What the budget check of WI-0042_REQ_003 does when the run store it reads is unavailable or slow must be defined as follows. Unavailable: when the store cannot be resolved, an adapter that cannot be loaded included, or its `iterate` rejects, the run is not started, as WI-0042_REQ_003 states: `complete` returns `configuration_error` with one error (`CONFIGURATION_INVALID` for a store that cannot be resolved, `SOURCE_RESOLUTION_FAILED` for a failed read) and `completeRequest` rejects with an LlmFailure of that code, and the provider is not called. Slow: the call waits for the read and llm sets no time limit of its own on it; no request reaches the provider while the read is pending. A store bounds its own operations, and a store that gives up rejects, which is the unavailable case. The caller bounds the wait with the `signal` of the call: when it is aborted while the read is pending, the call ends without waiting for the read and without a provider call, `complete` with status `cancelled` and one `CANCELLED` error and `completeRequest` by rejecting with an LlmFailure of code `CANCELLED`, each with the run record of a call cancelled before its provider call. A call that no budget with a spend limit applies to does not read the store before the provider call, as today.",
+        "reason": "Request: \"Budgets read the store before each call: define and test what a slow or unavailable store does.\"",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_008",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_008 is the requirement in force for WI-0042_REQ_003. WI-0042_REQ_003 defines the budget check for a store that cannot be resolved or read and says nothing about a read that does not finish. The check now also ends when the `signal` of the call is aborted while the read is pending, with the outcome of a call cancelled before its provider call; everything WI-0042_REQ_003 and WI-0055_REQ_008 state is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_006_AC_001",
+            "description": "Under a global budget with `period` `1d` and `maxRuns` 5, a call whose configured run store is an adapter that user-level configuration names and whose module cannot be loaded, and a call with an injected store whose `iterate` rejects, are not started: `complete` returns `configuration_error` with exactly one error, of code `CONFIGURATION_INVALID` for the first and `SOURCE_RESOLUTION_FAILED` for the second, `completeRequest` rejects with an LlmFailure of that code, and the provider receives no request."
+          },
+          {
+            "id": "WI-0073_REQ_006_AC_002",
+            "description": "Under that budget, with an injected store whose `iterate` does not finish until the test releases it: while the read is pending, `complete` and `completeRequest` have not returned and the provider has received no request; once it is released, each calls the provider once and returns what it returns with a store that answers at once."
+          },
+          {
+            "id": "WI-0073_REQ_006_AC_003",
+            "description": "Under that budget, with an injected store whose `iterate` never finishes, aborting the `signal` of the call while the read is pending makes `complete` return status `cancelled` with exactly one error, of code `CANCELLED`, and `completeRequest` reject with an LlmFailure of code `CANCELLED`; the provider receives no request, and the store receives one run record of each call, with status `cancelled`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_007",
+        "name": "documentation",
+        "description": "The documentation of the package (README.md, SKILL.md and, when the directory exists, the Markdown files under docs/) must describe the stores as implemented: the member `storeAdapters`, its `module`, the functions `createRunStore` and `createChatSessionStore`, and that only `~/.llm/config.json` and the `LLM_CONFIG` file may hold it; that the members of `runStore` and `chatSessionStore` are passed to the store as its settings; `resolveRunStore` and `resolveChatSessionStore`; the repeated append and `RunRecordConflictError`; the entry `{ invalid: { location, reason } }` and that `save` resolves no value; the two conformance suites and the two in-memory stores of the testing subpath; and, where budgets are described, what an unavailable and a slow store do (WI-0073_REQ_006). No passage keeps describing the replaced contracts. The \"Library API\" lists every new root export in the experimental tier and the four new testing exports with the testing exports.",
+        "reason": "Request: \"define and test what a slow or unavailable store does\"; the definition is stated where budgets are documented. The other passages describe contracts this work item changes, and tests/library-api.test.ts requires every root export to be listed in a tier. Pattern: WI-0043_REQ_007, WI-0052_REQ_004 and WI-0064_REQ_001_AC_003 document each change in the same work item.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_007_AC_001",
+            "description": "Among README.md, SKILL.md and the Markdown files under docs/ (when that directory exists), at least one document contains each of `storeAdapters`, `createRunStore`, `createChatSessionStore`, `resolveRunStore`, `resolveChatSessionStore`, `RunRecordConflictError`, `runStoreConformance`, `chatSessionStoreConformance`, `createMemoryRunStore`, `createMemoryChatSessionStore` and `{ invalid: { location, reason } }`; one contains the sentence `A storeAdapters member in the configuration of the working directory is never read.`; one contains both sentences `llm sets no time limit of its own on this read.` and `Aborting the signal of the call ends the wait without a provider call.`; none contains `{ invalid: { file, line, reason } }`; and the \"Library API\" lists `resolveRunStore`, `resolveChatSessionStore` and `RunRecordConflictError` in the experimental tier and the four testing exports in its testing exports, outside the stable and experimental root lists."
+          }
+        ]
+      },
+      {
+        "id": "WI-0073_REQ_008",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0073_REQ_001 to WI-0073_REQ_007, behavior must be unchanged: no schema and no stored format changes, so stores written before this change are read without a migration; no adapter for another system and no dependency is added; a configuration without `storeAdapters` resolves the same stores as before; the output and exit statuses of the `llm` commands are unchanged; and the existing tests pass with only the test changes the implementation task names.",
+        "reason": "Request scope limits: \"No vector adapter in this repository.\" and \"No migration of existing files.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0073_REQ_008_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0073/; no file under schemas/, requests/ or tests/support/ and neither package.json nor package-lock.json changes; and the test diff removes no test or marker and changes no assertion of an existing test except the changes the implementation task names: the re-pinned members of the invalid-line entry, the re-pinned value that `save` resolves, the type of the settings a registered factory receives, and the entries added to the pinned export lists."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0073/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds adapter loading, two root functions, an error class, two conformance suites and two in-memory stores. It also changes experimental exports incompatibly (`InvalidRunRecordLine`, `ChatSessionStore.save`, the store configuration types), which README.md \"Library API\" allows in any release; no stable export changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it to major if the owner treats the incompatible change to the experimental store types as breaking."
+  }
+}
