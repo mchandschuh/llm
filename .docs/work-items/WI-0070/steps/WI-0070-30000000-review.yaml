@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -107,4 +107,116 @@ task:
         ref: .docs/work-items/WI-0070/steps/WI-0070-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip dacdd00 (merge base ee4beb8, the tip of master when reviewed). Accepted: the three requirements and six acceptance criteria of WI-0070 are met and no high finding was found. The four configured gates pass through STATE gate-run; npm test ran 556 tests, 556 passed, 0 failed, 0 skipped, the seven marked tests of the work item among them. sdlc work-item trace reports 20 rows, 0 gaps and 0 unresolved references. work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0070_REQ_001_AC_001: withCallerLimit takes the smaller of the configured and the caller value for tokens and for costUsd and adds the caller deadline; both paths of complete and completeRequest pass the option to checkBudgets and spread the allowance into every provider request; TC-SMALLEST-LIMIT checks the four limits on the three kinds of call, and fails when the caller value or the configured value always wins or the deadline is dropped. WI-0070_REQ_001_AC_002: without a configured value the caller values reach the provider beside an unchanged maxCallCostUsd, and over a sent run without a cost costUsd is the caller value or absent (TC-CALLER-LIMIT-ALONE). WI-0070_REQ_001_AC_003: checkCallerLimit refuses a tokens or costUsd that is not finite and a deadline that is not a valid Date with REQUEST_INVALID before the configuration is read, which complete returns as input_invalid (TC-INVALID-LIMIT). A value that is not an object is refused the same way (TC-NOT-AN-OBJECT). TC-EMPTY-LIMIT passes without the change and fails when the guard for an empty limit is removed, so it is a test that can fail. The amends link on WI-0064_REQ_001, the requirement in force for the rule of WI-0055_REQ_007, is declared and sdlc work-item amendments shows no competing one."
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0070-30000000_FIND-001"
+          - "#finding/WI-0070-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0070_REQ_002_AC_001: tokens or costUsd of 0 or less and a deadline that is not after the current time throw BUDGET_EXCEEDED of phase budget in checkBudgets, the one budget check, before the configuration, the run store and the provider; the record is the existing refused record with attempts 0. TC-USED-UP-REFUSED checks the five limits with and without a budget on the three kinds of call, and fails when zero is allowed, the deadline is not checked or the check runs only under a configured budget. The amends link on WI-0042_REQ_004 is declared. With a config.json that is not JSON, a used-up limit ends as budget_exceeded and a limit with room as configuration_error. This does not contradict WI-0042_REQ_002: a call refused before the budgets are read already ends without configuration_error under the same file (probe on the branch: an unknown request member, a blank operationId and a task schema failure each return input_invalid; the order of those checks before the budget check is unchanged from master), and no provider call is made in either case, as both WI-0042_REQ_002 and WI-0070_REQ_002 require (FIND-002 is about the wording of README.md)."
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0070-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0070_REQ_003_AC_001: the four gates exit 0 at dacdd00; git diff --name-status master...HEAD lists the two task records, README.md, SKILL.md, src/budgets.ts, src/complete.ts, src/request.ts, src/types.ts and the added tests/budget-caller-limit.test.ts; no existing test file and nothing under schemas/ changes; paths-check has no finding. Without a caller limit withCallerLimit returns what remainingOf computed, and spendOf, remainingOf and the budget validation are unchanged. Chat sessions, llm agent, llm eval and the CLI pass no caller limit and no provider adapter changes. WI-0070_REQ_003_AC_002: the subsection of the README.md section Budgets names remainingBudget, tokens, costUsd and deadline and holds the three sentences, and SKILL.md names remainingBudget and deadline (TC-DOCUMENTATION). TC-GATES was reproduced by this review."
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0070-30000000_FIND-002"
+          - "#finding/WI-0070-30000000_FIND-004"
+    findings:
+      - id: "WI-0070-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. checkBudgets checks the caller's limit object before the spend is read and reads the same object again afterwards. A caller that changes it during the call sends unchecked values: with a token budget and a slow run store, a limit of costUsd 0.5 and tokens 10 that the caller changed during the read reached a scripted provider as tokens 0 and costUsd -1 with status success. No criterion asks for a copy, and the limit was not used up when the call was made."
+        requestedChange: "Outside this work item: drafted as WI-0070-reviewer-caller-limit-snapshot in requires-approval of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0070-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+      - id: "WI-0070-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. README.md says that a budgets value that breaks the rules or a config.json that cannot be read makes the call fail with configuration_error. A used-up caller limit under such a file ends as budget_exceeded, and the subsection on the caller's limit does not say which refusal wins. The implementation result records the order as a limitation."
+        requestedChange: "Outside this work item: the second item of the draft WI-0070-reviewer-caller-limit-snapshot."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0070-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+      - id: "WI-0070-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The debug event llm.provider.request shows the deadline of remainingBudget as an empty object, because the sanitizer of src/debug.ts copies the own entries of an object and a Date has none (probe: remainingBudget {\"deadline\":{}})."
+        requestedChange: "Not pursued: it affects only the diagnostic text of a debug sink, not what the provider receives, and the sanitizer treats other objects without own entries the same way."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0070-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+      - id: "WI-0070-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. Record wording: the strategy summary and the implementation intent say five marked tests and the implementation objectives do not list TC-EMPTY-LIMIT and TC-NOT-AN-OBJECT in testCaseRefs, although the result has seven tests. The two added cases are in scope, required and covered, and the trace has no gap."
+        requestedChange: "Not pursued: it changes no behavior and no trace."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0070-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0070-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0070-20000000#result/implementation"
+        claim: "git diff master...HEAD at dacdd00 changes README.md, SKILL.md, src/budgets.ts, src/complete.ts, src/request.ts, src/types.ts, the added tests/budget-caller-limit.test.ts and the two task records."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0070-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at dacdd00; npm test reports 556 tests, 556 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0070/reviewer-gate-1.log to reviewer-gate-4.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0070-20000000#result/implementation"
+        claim: "Runs of the new test file in a scratch copy through STATE gate-run. With the source, README.md and SKILL.md of master, SMALLEST-LIMIT, CALLER-LIMIT-ALONE, INVALID-LIMIT, NOT-AN-OBJECT, USED-UP-REFUSED and DOCUMENTATION fail and EMPTY-LIMIT passes, as the implementation result records. Each of ten source mutations fails at least one test: no guard for an empty limit, no deadline check, zero allowed, the caller value always wins, the configured value always wins, the deadline dropped, no object check, completeRequest or complete not passing the limit, and the check only under a configured budget."
+        tier: "unit"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "validation"
+        ref: "WI-0070-20000000#result/implementation"
+        claim: "STATE validate passes, sdlc work-item paths-check and evidence-check have no finding, and sdlc work-item trace has no gap."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence is provider-free; what a real provider, the claude CLI included, does with the limit it receives was not observed."
+      - "WI-0066, WI-0068 and WI-0069 were not merged when this was reviewed. WI-0066 moves the budget reference of README.md and SKILL.md into docs/, so a rebase after it lands conflicts and needs docs/budgets.md, which is outside ownedPaths, as the implementation result records. The gates were not run on a tree merged with those branches."
+      - "work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0070-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
