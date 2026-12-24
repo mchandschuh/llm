@@ -1,0 +1,82 @@
+{
+  "workItemId": "WI-0071",
+  "round": 1,
+  "commit": "210274ef6e42c76d541ac510fe8c4be4ae0f139c",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0071_REQ_003_AC_001, WI-0071_REQ_004_AC_001",
+      "problem": "Live delivery within a round is not proven. The request asks for events 'live and in order, one event per round and per tool call'. TC-EVENTS-LIVE looks at what the observer holds only when the provider receives a request, and TC-TRANSCRIPT-EQUALS-HISTORY has one tool call in its round. A run that holds every tool-call event and tool message until all calls of the round have ended passes all cases. The implementation step 'with the transcript on, deliver each message when it joins the history' leads there: in src/agent.ts the tool messages join the history only after performToolCalls has returned for the whole round (history.push(...performed.messages)). In a two-call round that gives tool-call, tool-call, message, message, against WI-0071_REQ_004 ('each tool message ... when its call has ended').",
+      "fix": "In AC_001 of REQ_003 and TC-EVENTS-LIVE, make the second tool call of round 1 a write_file of a new file (offer write) and require that the file does not exist when the observer receives the first tool-call event and still does not when that event's delayed promise settles. In AC_001 of REQ_004 and TC-TRANSCRIPT-EQUALS-HISTORY, give round 1 the same two calls: event types message, message, message, tool-call, message, tool-call, message, round, message, round; eight events at the second provider request; six messages in the history; and the file does not exist when the first tool message is received. In the implementation step, say that each tool-call event and tool message is delivered from inside performToolCalls when its call ends, before the next call starts."
+    },
+    {
+      "id": "SR-2",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0071_REQ_001_AC_002, WI-0071-10000000_TC-NAMED-AGENT",
+      "problem": "No case observes the round limit, the allowlist or the thinking of a definition, although the request asks to run a named or inline definition with allowlist, round limit and provider settings. AC_002 gives maxRounds 3 but asserts nothing about it; the run of AC_001 ends after 2 rounds under a limit of 5; both runs of AC_003 pass maxRounds 1; and the second run of AC_003 expects 'error' for an executable that is not on the definition's allowlist, which an empty allowlist gives too. No case asserts thinking at all. A runAgent that drops the definition's maxRounds (20 rounds), allowCommands and thinking passes all thirteen tests.",
+      "fix": "Change AC_002 and TC-NAMED-AGENT, adding no case: the definition has tools read and run, allowCommands [X], maxRounds 2 and a thinking value, and the provider answers every request with a run_command call of X. Require exactly two provider requests, each offering read_file and run_command with provider P1, model M1 and that thinking; stopReason max_rounds; outcome ok in both round records; and requestName on the three records. In AC_003 also give settings a thinking value beside model M2 and assert it on the request."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0071_REQ_002",
+      "problem": "REQ_002 says the session is saved after every run that called the provider, whatever its stop reason, and that chatId is null without sessionStore. The only cases that read a saved session end with final_answer, and none asserts a null chatId. A runAgent that saves only successful runs passes.",
+      "fix": "Give TC-SIGNAL, whose run ends with stopReason error after one provider request, an in-memory sessionStore and assert one session under the returned chatId; assert chatId null in TC-INLINE-RUN."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0071_REQ_003, WI-0071-10000000_TC-SIGNAL",
+      "problem": "No case covers the round event of a round whose completion call failed or was cancelled. A runAgent that sends round events only for rounds that answered passes, and a monitor would not see the round that ended the run.",
+      "fix": "In TC-SIGNAL, whose store holds a second round record with status cancelled, assert that the last event is a round event with round 2, that status and the roundRunId of that record."
+    },
+    {
+      "id": "SR-5",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0071_REQ_002",
+      "problem": "The plan does not say what runAgent does when the injected sessionStore.save rejects. 'A run that starts resolves' with chatId null would lose the session without a word to the host, while src/cli/agent-command.ts reports the failure and exits 1. The implementer would have to choose a behavior of a stable function.",
+      "fix": "State the behavior in one sentence of WI-0071_REQ_002: either runAgent rejects with an LlmFailure, or it resolves with chatId null."
+    },
+    {
+      "id": "SR-6",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0071_REQ_004",
+      "problem": "Nothing in the plan says that a message event carries a copy. The history holds the message objects themselves, so an observer that redacts a message in place would change what later rounds send to the provider and what is saved, against 'The option changes nothing else'.",
+      "fix": "In the implementation step for src/agent-events.ts, say that each event is given a copy of its message (structuredClone)."
+    },
+    {
+      "id": "SR-7",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0071-20000000 step for src/run-agent.ts",
+      "problem": "The step says 'no module outside src/cli/ imports from src/cli/ today'. src/cli.ts, which is outside src/cli/, imports from ./cli/ (for example line 5, runAgentCommand). What holds is that no library module does.",
+      "fix": "Write 'no module other than the command entry src/cli.ts imports from src/cli/'."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2", "SR-3", "SR-6"],
+    "2": ["SR-4", "SR-5"],
+    "3": "pass",
+    "4": ["SR-7"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "No test, typecheck or build was run: the planning worktree has no node_modules.",
+    "The planning commit's claim that 'sdlc work-item amendments' was checked for WI-0049, WI-0051 and WI-0055 was not rerun; only WI-0049_REQ_002 and WI-0055_REQ_008 were read, and both are stated for llm agent.",
+    "The content of commit 0538c32 (the owner's decision on the README 'Library API' lists) was not read; the WI-0066 branch tip 224ee4b keeps the section and both lists in README.md."
+  ]
+}

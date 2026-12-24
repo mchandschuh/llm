@@ -1,0 +1,127 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0071
+taskUid: WI-0071-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0071-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the agent library API
+objective: Independently review the WI-0071 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0071/work-item.json
+  - .docs/work-items/WI-0071/steps/WI-0071-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0071/steps/WI-0071-20000000-implementation.yaml
+  - src/agent.ts
+  - src/cli/agent-command.ts
+  - src/index.ts
+  - README.md
+  informational:
+  - .docs/work-items/WI-0055/work-item.json
+  - schemas/call-event/v1/call-event.schema.json
+  - package.json
+dependsOn:
+- WI-0071-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0071/steps/WI-0071-30000000-review.yaml
+  commitSubject: 'WI-0071: review(agent): inspect the agent library API'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0071
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the exported function, the stores and records, the agent events and their schema, the transcript opt-in, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0071-20000000
+      result:
+        ref: WI-0071-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0071_REQ_001 holds: the root exports `runAgent`, which runs a named agent and an inline definition, applies the given options over the definition, passes the signal on, and rejects before any provider call when the run cannot start.'
+      purpose: Verify the exported function.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0071_REQ_002 holds: every record and the session are in the injected stores and nothing is written to the configured ones; tags and operationId are on every record, each valid for the version it names; and a run without them records what `llm agent` records.'
+      purpose: Verify the stores and the records.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0071_REQ_003 holds: the observer receives one closed, content-free agent-event/v1 event per tool call and per round, live, in order and awaited, and a failing observer changes nothing.'
+      purpose: Verify the events.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0071_REQ_004 holds: only `transcript: true` of the call delivers `message` events, they equal the saved history, and the records and the other events are the same with and without it.'
+      purpose: Verify the transcript opt-in and that no content reaches an event or a record without it.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: CRIT-005
+      statement: 'WI-0071_REQ_005 holds: README.md "Library API" lists every new root export in the tier the requirement gives it.'
+      purpose: Verify the documentation.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: CRIT-006
+      statement: 'WI-0071_REQ_006 holds: `llm agent` keeps its options, output, exit statuses, records and sessions, no existing test changes beyond the pinned-list entries, the diff stays in ownedPaths and the gates pass.'
+      purpose: Verify scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0071-20000000#result/implementation
+      purpose: Inspect the source, the schema, README.md, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0071/steps/WI-0071-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
