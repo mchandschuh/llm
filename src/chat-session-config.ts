@@ -60,17 +60,28 @@ function configurationRoots(workingDirectory: string, homeDirectory: string, env
   return roots;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The chat-session store configuration: the member `chatSessionStore` of `config.json` in the same layers as the run
+ * store's, every member of it returned as a setting of the store, each taken whole from the last layer that sets it.
+ * `type` and `rootDirectory` are then resolved, `LLM_CHAT_SESSION_STORE` and `LLM_CHAT_SESSION_ROOT` winning.
+ */
 export function resolveChatSessionStoreConfig(options: ChatSessionStoreConfigResolutionOptions = {}): ChatSessionStoreConfig {
   const workingDirectory = resolve(options.workingDirectory ?? process.cwd());
   const homeDirectory = resolve(options.homeDirectory ?? homedir());
   const environment = options.environment ?? process.env;
   const roots = configurationRoots(workingDirectory, homeDirectory, environment);
+  let settings: Record<string, unknown> = {};
   let type = 'tempFile';
   let rootDirectory: string | undefined;
 
   for (const root of roots) {
     const configured = readConfigLayer(root)?.chatSessionStore;
     if (!configured) continue;
+    if (isObject(configured)) settings = { ...settings, ...configured };
     type = configuredString(configured.type, 'chatSessionStore.type') ?? type;
     const configuredRoot = configuredString(configured.rootDirectory, 'chatSessionStore.rootDirectory');
     if (configuredRoot !== undefined) rootDirectory = resolve(workingDirectory, configuredRoot);
@@ -84,5 +95,5 @@ export function resolveChatSessionStoreConfig(options: ChatSessionStoreConfigRes
     }
     rootDirectory = resolve(environmentRoot);
   }
-  return { type, ...(rootDirectory ? { rootDirectory } : {}) };
+  return { ...settings, type, ...(rootDirectory ? { rootDirectory } : {}) };
 }

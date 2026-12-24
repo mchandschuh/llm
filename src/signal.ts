@@ -1,6 +1,5 @@
 import { boundedMessage, LlmFailure } from './errors.js';
-import { resolveRunStoreConfig } from './run-store-config.js';
-import { RunStoreFactory, type RunStore } from './run-store.js';
+import { resolveRunStore, type RunStore } from './run-store.js';
 import { signalProblems } from './schema.js';
 
 /** @see schemas/signal/v1/signal.schema.json */
@@ -75,7 +74,7 @@ export async function recordSignal(input: RecordSignalInput, options: RecordSign
 
   let store: RunStore;
   try {
-    store = options.runStore ?? RunStoreFactory.createRunStore(resolveRunStoreConfig());
+    store = options.runStore ?? await resolveRunStore();
   } catch (error) {
     throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`The run store could not be resolved: ${reasonOf(error)}`));
   }

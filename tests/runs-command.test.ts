@@ -222,7 +222,7 @@ test('WI-0034-10000000_TC-SELECT-INVALID-LINES selectRuns returns the invalid-li
     const direct: Record_[] = [];
     for await (const entry of store.iterate()) if ('invalid' in entry) direct.push(entry.invalid);
     assert.equal(direct.length, 2);
-    assert.deepEqual(direct.map((entry) => entry.line), numbers);
+    assert.deepEqual(direct.map((entry) => entry.location), numbers.map((number) => `${join(root, '2026-06-11.jsonl')}:${number}`));
 
     const everything = await filterLibrary.selectRuns(store);
     assert.deepEqual(everything.invalid, direct);

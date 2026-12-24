@@ -66,7 +66,7 @@ export async function runRunsSummaryCommand(options: RunsSummaryCommandOptions):
   let selection;
   const signals: Signal[] = [];
   try {
-    const store = resolveStore(options);
+    const store = await resolveStore(options);
     selection = await selectRuns(store, filterOf(options.summary, options.now ?? new Date()));
     if (typeof store.readSignals === 'function') {
       for (const run of selection.runs) signals.push(...await store.readSignals(run.runId));

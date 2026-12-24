@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
+import { resolveChatSessionStoreConfig, type ChatSessionStoreConfigResolutionOptions } from './chat-session-config.js';
 import { boundedMessage, LlmFailure } from './errors.js';
+import { createAdapterStore } from './store-adapters.js';
 import type { LlmChatMessage, LlmRequest } from './types.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
@@ -70,13 +72,15 @@ export interface ChatSessionTimeRange {
 
 export interface ChatSessionStore {
   load(chatId: string): Promise<PersistedSession | undefined>;
-  save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<string>;
+  /** Keep the session under its chat ID, replacing an earlier one, without the credentials and messages of its request. */
+  save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<void>;
   query(timeRange?: ChatSessionTimeRange): Promise<readonly string[]>;
 }
 
+/** The settings of a chat-session store: its type, and any other member its store reads. */
 export interface ChatSessionStoreConfig {
   readonly type: string;
-  readonly rootDirectory?: string;
+  readonly [setting: string]: unknown;
 }
 
 export type ChatSessionStoreFactoryFunction = (config: ChatSessionStoreConfig) => ChatSessionStore;
@@ -167,7 +171,8 @@ async function isAgentSessionDocument(value: unknown, expectedChatId: string): P
   return validate(value) === true && isRecord(value) && value.chatId === expectedChatId && !Number.isNaN(Date.parse(value.updatedAt as string));
 }
 
-function validateTimeRange(timeRange: ChatSessionTimeRange | undefined): { readonly from?: number; readonly to?: number } {
+/** The bounds of a query as times; an invalid date or a start after its end is a REQUEST_INVALID failure. */
+export function validateTimeRange(timeRange: ChatSessionTimeRange | undefined): { readonly from?: number; readonly to?: number } {
   const from = timeRange?.from?.getTime();
   const to = timeRange?.to?.getTime();
   if (from !== undefined && Number.isNaN(from)) {
@@ -180,6 +185,21 @@ function validateTimeRange(timeRange: ChatSessionTimeRange | undefined): { reado
     throw new LlmFailure('REQUEST_INVALID', 'request', 'The chat session query start time must not be after its end time.');
   }
   return { ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) };
+}
+
+/**
+ * The document a store keeps for `session`: the schema of its kind, the request without its credentials and messages,
+ * and the time of the save. An invalid chat identifier or agent session is a REQUEST_INVALID failure.
+ */
+export async function persistedSession(session: ChatSessionToPersist | AgentSessionToPersist): Promise<PersistedSession> {
+  const chatId = validateChatId(session.chatId);
+  const persisted: PersistedSession = 'agent' in session
+    ? { schema: AGENT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), agent: session.agent, history: session.history, updatedAt: new Date().toISOString() }
+    : { schema: CHAT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), history: session.history, updatedAt: new Date().toISOString() };
+  if (isAgentSession(persisted) && !(await isAgentSessionDocument(JSON.parse(JSON.stringify(persisted)), chatId))) {
+    throw new LlmFailure('REQUEST_INVALID', 'request', 'The agent session does not satisfy chat-session/v2.');
+  }
+  return persisted;
 }
 
 class FileBackedChatSessionStore implements ChatSessionStore {
@@ -212,18 +232,12 @@ class FileBackedChatSessionStore implements ChatSessionStore {
     }
   }
 
-  async save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<string> {
+  async save(session: ChatSessionToPersist | AgentSessionToPersist): Promise<void> {
     const path = sessionPath(session.chatId, this.rootDirectory);
     const root = dirname(path);
     await mkdir(root, { recursive: true, mode: 0o700 });
     await chmod(root, 0o700);
-    const chatId = validateChatId(session.chatId);
-    const persisted: PersistedSession = 'agent' in session
-      ? { schema: AGENT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), agent: session.agent, history: session.history, updatedAt: new Date().toISOString() }
-      : { schema: CHAT_SESSION_SCHEMA, chatId, request: requestWithoutSecrets(session.request), history: session.history, updatedAt: new Date().toISOString() };
-    if (isAgentSession(persisted) && !(await isAgentSessionDocument(JSON.parse(JSON.stringify(persisted)), chatId))) {
-      throw new LlmFailure('REQUEST_INVALID', 'request', 'The agent session does not satisfy chat-session/v2.');
-    }
+    const persisted = await persistedSession(session);
     const content = `${JSON.stringify(persisted, null, 2)}\n`;
     if (Buffer.byteLength(content, 'utf8') > MAX_SESSION_BYTES) {
       throw new LlmFailure('REQUEST_INVALID', 'request', 'The chat session is too large to persist.');
@@ -234,7 +248,6 @@ class FileBackedChatSessionStore implements ChatSessionStore {
       await chmod(temporaryPath, 0o600);
       await rename(temporaryPath, path);
       await chmod(path, 0o600);
-      return path;
     } catch {
       await unlink(temporaryPath).catch(() => undefined);
       throw new LlmFailure('SOURCE_RESOLUTION_FAILED', 'source-resolution', 'The persisted chat session could not be written.');
@@ -268,7 +281,7 @@ class FileBackedChatSessionStore implements ChatSessionStore {
 
 function rootFromConfig(config: ChatSessionStoreConfig, defaultRoot: string): string {
   const root = config.rootDirectory ?? defaultRoot;
-  if (!root) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The chat session store root directory is invalid.');
+  if (typeof root !== 'string' || !root) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The chat session store root directory is invalid.');
   return resolve(root);
 }
 
@@ -280,15 +293,16 @@ function createPersistentFileStore(config: ChatSessionStoreConfig): ChatSessionS
   return new FileBackedChatSessionStore(rootFromConfig(config, join(homedir(), DEFAULT_PERSISTENT_CHAT_SESSION_ROOT)));
 }
 
-export class ChatSessionStoreFactory {
-  private static readonly factories = new Map<string, ChatSessionStoreFactoryFunction>([
-    ['tempFile', createTempFileStore],
-    ['file', createPersistentFileStore],
-  ]);
+/** The built-in and the registered chat-session stores, by type. */
+const factories = new Map<string, ChatSessionStoreFactoryFunction>([
+  ['tempFile', createTempFileStore],
+  ['file', createPersistentFileStore],
+]);
 
+export class ChatSessionStoreFactory {
   static register(type: string, factory: ChatSessionStoreFactoryFunction): void {
     if (!type) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'A chat session store type is required.');
-    ChatSessionStoreFactory.factories.set(type, factory);
+    factories.set(type, factory);
   }
 
   static validateChatId(chatId: string): string {
@@ -299,10 +313,27 @@ export class ChatSessionStoreFactory {
     if (!config || typeof config.type !== 'string' || !config.type) {
       throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'A chat session store type is required.');
     }
-    const factory = ChatSessionStoreFactory.factories.get(config.type);
+    const factory = factories.get(config.type);
     if (!factory) {
       throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', `Unknown chat session store implementation: ${config.type}.`);
     }
     return factory(config);
   }
+}
+/**
+ * The store of `config`: a built-in or registered type as the factory creates it, otherwise the store of the adapter
+ * user-level configuration names for the type.
+ */
+export async function createChatSessionStoreFor(config: ChatSessionStoreConfig, options: ChatSessionStoreConfigResolutionOptions = {}): Promise<ChatSessionStore> {
+  if (typeof config?.type === 'string' && config.type !== '' && !factories.has(config.type)) {
+    const adapted = await createAdapterStore('createChatSessionStore', config, options);
+    if (adapted !== undefined) return adapted as ChatSessionStore;
+  }
+  // The factory also reports a type that nothing resolves.
+  return ChatSessionStoreFactory.createChatSessionStore(config);
+}
+
+/** The chat-session store the layered configuration selects. */
+export async function resolveChatSessionStore(options: ChatSessionStoreConfigResolutionOptions = {}): Promise<ChatSessionStore> {
+  return createChatSessionStoreFor(resolveChatSessionStoreConfig(options), options);
 }

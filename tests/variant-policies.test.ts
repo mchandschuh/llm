@@ -541,8 +541,7 @@ test('WI-0039-10000000_TC-STORE-RECORD-VERSIONS the jsonl store appends, reads a
     const invalid = [];
     for await (const entry of store.iterate()) if ('invalid' in entry) invalid.push(entry.invalid);
     assert.equal(invalid.length, 1);
-    assert.equal(invalid[0]!.file, join(root, file));
-    assert.equal(invalid[0]!.line, 3);
+    assert.equal(invalid[0]!.location, `${join(root, file)}:3`);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

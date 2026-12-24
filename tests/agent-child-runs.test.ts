@@ -359,8 +359,7 @@ test('WI-0049-10000000_TC-STORE-V2 the jsonl store appends and reads v1, v2, v3 
     for await (const entry of store.iterate()) entries.push(entry as unknown as Json);
     const reported = entries.filter((entry) => 'invalid' in entry).map((entry) => entry.invalid as Json);
     assert.equal(reported.length, 1);
-    assert.equal(reported[0]!.file, file);
-    assert.equal(reported[0]!.line, existing + 1);
+    assert.equal(reported[0]!.location, `${file}:${existing + 1}`);
     assert.equal(entries.filter((entry) => 'record' in entry).length, 4);
   });
 });

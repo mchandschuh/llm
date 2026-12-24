@@ -12,6 +12,9 @@ import type {
 
 export { FIXTURE_RESPONSE_VERSIONS, FIXTURE_SCENARIOS, requestFixture, responseFixture } from './response-fixtures.js';
 export type { FixtureResponse, FixtureResponseVersion, FixtureScenario } from './response-fixtures.js';
+export { createMemoryChatSessionStore, createMemoryRunStore } from './memory-stores.js';
+export { chatSessionStoreConformance, runStoreConformance } from './store-conformance.js';
+export type { ConformanceCase } from './store-conformance.js';
 
 /**
  * One scripted answer of a provider. Every member is optional: `content` defaults to `null`, `toolCalls` to

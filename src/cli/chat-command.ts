@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { chatFactory } from '../chat.js';
-import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
-import { ChatSessionStoreFactory, isAgentSession, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
+import { ChatSessionStoreFactory, createChatSessionStoreFor, isAgentSession, resolveChatSessionStore, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
+import { LlmFailure } from '../errors.js';
 import { recordInvocationFailure, type RunStore } from '../run-store.js';
 import type { LlmChatMessage, LlmProvider, LlmRequest, LlmResponse } from '../types.js';
 import { stderrDebugSink } from '../debug.js';
@@ -66,9 +66,8 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
   const failBeforeTurn = (status: string, code: string): Promise<void> => recordInvocationFailure({ status, errorCodes: [code], tags: options.tags, runStore: options.runStore });
   let turnStarted = false;
   try {
-    const sessionStore = options.sessionStore ?? ChatSessionStoreFactory.createChatSessionStore(options.sessionStoreConfig ?? (options.rootDirectory
-      ? { type: 'tempFile', rootDirectory: options.rootDirectory }
-      : resolveChatSessionStoreConfig()));
+    const sessionConfig = options.sessionStoreConfig ?? (options.rootDirectory ? { type: 'tempFile', rootDirectory: options.rootDirectory } : undefined);
+    const sessionStore = options.sessionStore ?? await (sessionConfig === undefined ? resolveChatSessionStore() : createChatSessionStoreFor(sessionConfig));
     if (options.continuation && !process.env.LLM_CHAT_ID) {
       await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
       writeError(JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: 'No active chat session. Start one with llm -c <prompt> or llm -c --chat-id <id> <prompt>.' }] }));
@@ -112,7 +111,9 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
   } catch (error) {
     if (!turnStarted) await failBeforeTurn('input_invalid', 'REQUEST_INVALID');
     writeError(JSON.stringify({ status: 'input_invalid', errors: [{ code: 'REQUEST_INVALID', phase: 'request', message: error instanceof Error ? error.message : 'The chat session could not be processed.' }] }));
-    return error instanceof Error && error.message.includes('identifier') ? 2 : 1;
+    // Only an invalid chat identifier is a usage error; an adapter that cannot be loaded may word "identifier" too.
+    const storeUnresolved = error instanceof LlmFailure && error.code === 'CONFIGURATION_INVALID';
+    return !storeUnresolved && error instanceof Error && error.message.includes('identifier') ? 2 : 1;
   }
 }
 

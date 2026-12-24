@@ -326,7 +326,7 @@ export async function runEvaluation(options: EvaluationOptions): Promise<Evaluat
     variants.push({ name: chosen?.name, label: chosen?.name ?? DEFAULT_VARIANT_LABEL });
   }
 
-  const runStore = options.runStore ?? resolveRunStore();
+  const runStore = options.runStore ?? await resolveRunStore();
   const evaluationId = randomUUID();
   const rows: EvaluationRow[] = [];
   for (const variant of variants) {
