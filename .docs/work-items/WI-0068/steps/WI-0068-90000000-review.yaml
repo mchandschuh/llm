@@ -1,0 +1,99 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0068
+taskUid: WI-0068-90000000
+orderKey: "90000000"
+parentTaskUid: WI-0068-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the llm repository guidelines
+objective: Review .docs/repository-guidelines.md and the change to .docs/vision.md against the sources, the WI-0068 requirements and non-goals, and the owner's approval.
+references:
+  required:
+    - .docs/work-items/WI-0068/work-item.json
+    - .docs/work-items/WI-0068/work-item-request.md
+    - .docs/vision.md
+    - README.md
+    - .docs/work-items/WI-0068/steps/WI-0068-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0068/steps/WI-0068-20000000-implementation.yaml
+  informational: []
+dependsOn:
+  - WI-0068-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0068/steps/WI-0068-90000000-review.yaml
+  commitSubject: "WI-0068: review: llm repository guidelines"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: trace
+      executable: sdlc
+      arguments:
+        - work-item
+        - trace
+        - --work-item
+        - WI-0068
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the guidelines text against its sources, the owner approval, and that only the two documents changed.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0068-20000000
+      result:
+        ref: WI-0068-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: The guidelines file has the required form, sdlc validates and prints it, its vision claims and invents nothing, and its scope, bound and roadmap clauses trace to their sources.
+        purpose: Verify WI-0068_REQ_001.
+        required: true
+        evidenceRefs:
+          - WI-0068-20000000#result/implementation
+      - id: CRIT-002
+        statement: The five persistence rules and the four observability rules are constraints, in full and without exceptions.
+        purpose: Verify WI-0068_REQ_002.
+        required: true
+        evidenceRefs:
+          - WI-0068-20000000#result/implementation
+      - id: CRIT-003
+        statement: The vision points at the guidelines, the owner approved exactly the committed text, only the two documents change, and every test case has a recorded passing execution.
+        purpose: Verify WI-0068_REQ_003 and the test strategy.
+        required: true
+        evidenceRefs:
+          - WI-0068-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0068-20000000#result/implementation
+        purpose: Inspect the diff of the two documents, the clause-to-source table and the recorded test-case executions.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/vision.md
+        purpose: A source of the guidelines text.
+        required: true
+  result: null
