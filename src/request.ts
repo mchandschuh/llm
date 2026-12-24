@@ -8,8 +8,8 @@ import { substituteRequestVariables } from './request-variables.js';
 import { checkBudgets } from './budgets.js';
 import { endWithoutRecord, failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
-import { composeRequestPrompt } from './prompt.js';
-import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, VARIANT_V3_SCHEMA, type NamedRequestVariant, type RequestVariant, type TaskSchemaRequestVariant, type VariantInputs } from './variant.js';
+import { composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
+import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, VARIANT_V3_SCHEMA, VARIANT_V4_SCHEMA, hashesAttemptLimits, type LimitedRequestVariant, type NamedRequestVariant, type RequestVariant, type TaskSchemaRequestVariant, type VariantInputs } from './variant.js';
 import { chooseRequestVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
@@ -67,6 +67,27 @@ function requestSettings(defaults: JsonObject | undefined, overrides: CompleteRe
   };
 }
 
+/** The two limits of a named request on the attempts of one `completeRequest` call; each is 0 when it is not set. */
+interface AttemptLimits {
+  readonly maxProviderRetries: number;
+  readonly maxCorrectionRounds: number;
+}
+
+/**
+ * The limits from the same sources as the request settings, the later one winning. They are not members of
+ * `LlmRequest`, so `complete` never reads them.
+ */
+function attemptLimits(defaults: JsonObject | undefined, overrides: CompleteRequestOptions['settings'] = {}): AttemptLimits {
+  const value: Record<string, unknown> = { ...(defaults ?? {}), ...overrides };
+  const limit = (name: keyof AttemptLimits): number => {
+    const set = value[name];
+    if (set === undefined) return 0;
+    if (typeof set !== 'number' || !Number.isInteger(set) || set < 0 || set > 10) throw requestFailure(`defaults.${name} is invalid.`);
+    return set;
+  };
+  return { maxProviderRetries: limit('maxProviderRetries'), maxCorrectionRounds: limit('maxCorrectionRounds') };
+}
+
 function taskAndSchemas(assets: RequestDirectoryAssets, parameters: JsonObject): Pick<LlmRequest, 'task' | 'systemPrompt' | 'taskSchema' | 'outputSchema'> {
   const task = replaceValue(assets.task.value, parameters);
   const systemPrompt = assets.systemPrompt === undefined ? null : substituteRequestVariables(assets.systemPrompt.value, parameters);
@@ -98,6 +119,16 @@ function outputSatisfiesSchema(content: string | null, schema: NonNullable<LlmRe
   } catch {
     return false;
   }
+}
+
+/** Why an answer that fails the check behind `schemaValid` fails it: it does not parse, or it does not satisfy the schema. */
+function outputFailure(content: string, schema: NonNullable<LlmRequest['outputSchema']>): LlmFailure {
+  try {
+    assertMatchesSchema(JSON.parse(content), parseSchema(schema), 'OUTPUT_SCHEMA_VALIDATION_FAILED', 'output-validation');
+  } catch (error) {
+    if (error instanceof LlmFailure) return error;
+  }
+  return new LlmFailure('OUTPUT_JSON_INVALID', 'output-parsing', 'Provider output was not valid JSON.');
 }
 
 function providerFor(options: CompleteRequestOptions, providerName: string): LlmProvider {
@@ -172,11 +203,16 @@ function bundleRequest(
  * schema and the task schema are the loaded assets, before parameter
  * substitution; the settings are the ones a run would use.
  */
-export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant | NamedRequestVariant | TaskSchemaRequestVariant> {
+export async function resolveRequestVariant(options: CompleteRequestOptions): Promise<RequestVariant | NamedRequestVariant | TaskSchemaRequestVariant | LimitedRequestVariant> {
   const resolved = await loadRequest(options);
   const { assets, requestDirectory } = resolved.loaded;
   const normalized = await normalizeRequest(bundleRequest(resolved, options.settings), { configurationRoot: requestDirectory, literalPromptText: true });
-  const inputs = variantInputs(assets, normalized);
+  const inputs = variantInputs(assets, normalized, attemptLimits(resolved.defaults, { ...(resolved.variant?.settings ?? {}), ...options.settings }));
+  // A request with a limit prints variant/v4, with the name and the task schema when it has them.
+  if (hashesAttemptLimits(inputs.limits)) {
+    const name = resolved.variant === undefined ? {} : { name: resolved.variant.name };
+    return { schema: VARIANT_V4_SCHEMA, ...name, digest: variantDigest(inputs), ...inputs } as LimitedRequestVariant;
+  }
   // A bundle with a task schema prints variant/v3, with the name of the chosen variant when it has a variants file.
   if (inputs.taskSchema) {
     const name = resolved.variant === undefined ? {} : { name: resolved.variant.name };
@@ -207,11 +243,11 @@ export async function resolveVariantDigest(directory: LoadedRequestDirectory, va
     ...(chosen.toolOptions === undefined ? {} : { toolOptions: chosen.toolOptions }),
   };
   const normalized = await normalizeRequest(request, { configurationRoot: directory.requestDirectory });
-  return variantDigest(variantInputs(chosen.assets, normalized));
+  return variantDigest(variantInputs(chosen.assets, normalized, attemptLimits(defaults, chosen.settings)));
 }
 
 /** The variant inputs of a bundle's loaded assets and its normalized request: the one place that defines them. */
-function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedRequest): VariantInputs {
+function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedRequest, limits: AttemptLimits): VariantInputs {
   return {
     promptTemplate: assets.task.value,
     systemPrompt: assets.systemPrompt?.value ?? null,
@@ -227,6 +263,8 @@ function variantInputs(assets: RequestDirectoryAssets, normalized: NormalizedReq
       maxIterations: normalized.maxIterations,
       maxToolRounds: normalized.toolOptions?.maxRounds ?? null,
       maxToolCalls: normalized.toolOptions?.maxCalls ?? null,
+      // Only for a request with a limit: without one the limits, the documents and the digest have no such members.
+      ...(hashesAttemptLimits(limits) ? limits : {}),
     },
   };
 }
@@ -239,7 +277,14 @@ interface RequestCallState {
   variantName?: string;
   /** How that name was chosen; set together with `variantName`. */
   variantSelection?: VariantSelectionKind;
-  providerCalled: boolean;
+  /** The provider requests handed to the provider, the `attempts` of the record. */
+  handedRequests: number;
+  /** How many of them rejected. */
+  rejectedRequests: number;
+  /** Set when the call may make more than one provider request. */
+  limited: boolean;
+  /** The limit whose use-up ends the call: the provider retries or the correction rounds. */
+  exhausted?: 'retries' | 'corrections';
   parameters: ParameterStage;
   /** Whether the content the provider returned satisfies the output schema; null without one. */
   schemaValid: boolean | null;
@@ -262,8 +307,10 @@ function callSignals(runId: string, state: RequestCallState): readonly Signal[] 
 }
 
 /**
- * Resolve one request bundle and make exactly one raw provider delegation.
- * Runtime retries, output correction, and terminal response envelopes remain
+ * Resolve one request bundle and make one raw provider delegation, or, for a request that sets `maxProviderRetries` or
+ * `maxCorrectionRounds`, up to 1 plus both: a rejected attempt is made again, and an answer that fails the output
+ * schema is sent back for correction. A used-up limit of retries rejects with ATTEMPTS_EXHAUSTED, a used-up limit of
+ * corrections with the output code of the last answer. Terminal response envelopes remain
  * owned by `complete`; this boundary returns the provider-neutral raw result
  * (including the provider's `report`) with the run fields of the call and
  * `errors`, which is empty unless the run record or a signal could not be appended. Every
@@ -271,7 +318,8 @@ function callSignals(runId: string, state: RequestCallState): readonly Signal[] 
  * rejects with its error, which the record does not change. After the record it appends `llm.parameters_valid` for
  * a call that reached its parameters and `llm.schema_valid` for a call whose bundle has an output schema.
  * `options.observer` receives the events of the call; `call-ended` is delivered before this resolves or rejects.
- * A signal aborted before the provider call rejects with CANCELLED and makes no provider call.
+ * A signal aborted before the provider call rejects with CANCELLED and makes no provider call, and an aborted signal
+ * stops further attempts.
  */
 export async function completeRequest(options: CompleteRequestOptions): Promise<CompleteRequestResult> {
   return completeRequestOf(options);
@@ -311,7 +359,9 @@ async function completeRequestOf(options: CompleteRequestOptions, identity: { re
 async function recordedRequest(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string }, run: RunContext, reporter: CallReporter): Promise<CompleteRequestResult> {
   const state: RequestCallState = {
     requestDirectory: null,
-    providerCalled: false,
+    handedRequests: 0,
+    rejectedRequests: 0,
+    limited: false,
     parameters: 'none',
     schemaValid: null,
     ...(identity.evaluationId === undefined ? {} : { evaluationId: identity.evaluationId }),
@@ -329,8 +379,8 @@ async function recordedRequest(options: CompleteRequestOptions, identity: { read
     fields,
     status: 'success',
     errors: [],
-    attempts: 1,
-    failedAttempts: 0,
+    attempts: state.handedRequests,
+    failedAttempts: state.rejectedRequests,
     toolRounds: 0,
     toolCalls: result.toolCalls.flat().length,
     trace: run.trace,
@@ -378,25 +428,29 @@ function withContent(record: RunRecord, state: RequestCallState, output: { reado
 async function recordRejected(error: unknown, options: CompleteRequestOptions, run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<void> {
   const failure = error instanceof LlmFailure ? error : new LlmFailure('PROVIDER_REQUEST_FAILED', 'provider', 'The request failed.');
   const fields = run.fields();
+  // `complete` gives ATTEMPTS_EXHAUSTED the status `provider_error`, and a provider may reject with that code itself,
+  // so the status of used-up retries, like `schemaValid` of used-up corrections, comes from the call, not from the code.
+  const status = state.exhausted === 'retries' ? 'attempts_exhausted' : failureStatus(failure);
+  const schemaValid = state.exhausted === 'corrections' ? false : null;
   // What `call-ended` states when no record can be built.
-  let ended: EndedCall = { ...fields, status: failureStatus(failure), errorCodes: [failure.code] };
+  let ended: EndedCall = { ...fields, status, errorCodes: [failure.code] };
   try {
-    const calls = state.providerCalled ? 1 : 0;
     const record = withOperationId(withContent(withVariantChoice(buildRunRecord({
       fields,
-      status: failureStatus(failure),
+      status,
       errors: [{ code: failure.code }],
-      attempts: calls,
-      failedAttempts: calls,
+      attempts: state.handedRequests,
+      // Without a limit the one call of a rejected run counts as failed, also when the failure came after its answer.
+      failedAttempts: state.limited ? state.rejectedRequests : state.handedRequests,
       toolRounds: 0,
       toolCalls: 0,
       trace: run.trace,
-      schemaValid: null,
+      schemaValid,
       tags: options.tags,
       ...recordIdentity(options, state),
     }), state), state, undefined), options.operationId);
     ended = record;
-    await appendRunRecord(record, options.runStore, callSignals(record.runId, { ...state, schemaValid: null }));
+    await appendRunRecord(record, options.runStore, callSignals(record.runId, { ...state, schemaValid }));
   } catch {
     // A failed record of a failed call is not reported: the call rejects with its own error.
   }
@@ -428,9 +482,11 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
       literalPromptText: true,
       files: [...declaredFiles.files, ...(options.files ?? [])],
     });
+    const limits = attemptLimits(resolved.defaults, { ...(resolved.variant?.settings ?? {}), ...options.settings });
+    state.limited = hashesAttemptLimits(limits);
     run.identify(normalized.provider, normalized.model);
     run.trace.inputDigest = inputDigest(parameters, normalized.files);
-    state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized));
+    state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized, limits));
     // A refused call rejects here, before the provider is validated or called, and is recorded as a rejection.
     const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore, callerLimit: options.remainingBudget, signal: options.signal });
     const provider = providerFor(options, normalized.provider);
@@ -454,26 +510,75 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
       ...(options.signal === undefined ? {} : { signal: options.signal }),
       ...allowance,
     };
-    if (options.signal?.aborted) throw cancelledFailure();
+    return await attempts(provider, providerRequest, normalized, limits, options.signal, run, state, reporter);
+  } finally {
+    if (declaredFiles.temporaryRoot !== undefined) {
+      await rm(declaredFiles.temporaryRoot, { recursive: true, force: true });
+    }
+  }
+}
+
+/**
+ * The provider requests of one call: the first one and, up to the limits, each rejected one again and each answer that
+ * fails the output schema sent back. Every request carries what the first one does, the allowance of the one budget
+ * check included, and the two counts run over the whole call. Resolves with the last answer.
+ */
+async function attempts(
+  provider: LlmProvider,
+  first: ProviderCompletionRequest,
+  normalized: NormalizedRequest,
+  limits: AttemptLimits,
+  signal: AbortSignal | undefined,
+  run: RunContext,
+  state: RequestCallState,
+  reporter: CallReporter,
+): Promise<ProviderCompletionResult> {
+  let retries = 0;
+  let rounds = 0;
+  let prompt = first.llmPrompt;
+  /** True from the moment a correction prompt is built until it is first handed over. */
+  let correctionPending = false;
+  for (;;) {
+    // Before the first attempt and before every further one.
+    if (signal?.aborted) throw cancelledFailure();
+    // A request of its own for each attempt, so that none changes what an earlier one was handed.
+    const request = { ...first, llmPrompt: prompt };
     let sent: { readonly response: ProviderCompletionResult } | undefined;
     try {
-      sent = await reporter.attempt(options.signal, () => {
-        state.providerCalled = true;
-        return provider.complete(providerRequest);
+      sent = await reporter.attempt(signal, () => {
+        state.handedRequests += 1;
+        if (correctionPending) {
+          run.trace.correctionRetries += 1;
+          correctionPending = false;
+        }
+        return provider.complete(request);
       });
     } catch (error) {
+      state.rejectedRequests += 1;
       run.record(reportOfError(error));
-      throw error;
+      if (limits.maxProviderRetries === 0) throw error;
+      if (retries >= limits.maxProviderRetries) {
+        state.exhausted = 'retries';
+        throw new LlmFailure('ATTEMPTS_EXHAUSTED', 'retry', 'The provider failure-attempt limit was exhausted.', error);
+      }
+      retries += 1;
+      continue;
     }
     if (sent === undefined) throw cancelledFailure();
     const result = sent.response;
     run.record(result.report);
     run.trace.stopReason = stopReasonOf(result.decision);
-    if (normalized.outputSchema !== undefined) state.schemaValid = outputSatisfiesSchema(result.content, normalized.outputSchema);
-    return result;
-  } finally {
-    if (declaredFiles.temporaryRoot !== undefined) {
-      await rm(declaredFiles.temporaryRoot, { recursive: true, force: true });
+    if (normalized.outputSchema === undefined) return result;
+    state.schemaValid = outputSatisfiesSchema(result.content, normalized.outputSchema);
+    if (state.schemaValid || limits.maxCorrectionRounds === 0 || result.toolCalls.flat().length > 0) return result;
+    const answer = result.content ?? '';
+    const failure = outputFailure(answer, normalized.outputSchema);
+    if (rounds >= limits.maxCorrectionRounds) {
+      state.exhausted = 'corrections';
+      throw failure;
     }
+    rounds += 1;
+    prompt = composeCorrectionPrompt(normalized, answer, [boundedMessage(failure.message)]);
+    correctionPending = true;
   }
 }

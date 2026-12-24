@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/variant/v4",
+  "title": "LLM Request Variant v4",
+  "description": "The variant of a request that sets `maxProviderRetries` or `maxCorrectionRounds` to 1 or more: the resolved inputs that define how it is asked, those two limits among them, with their digest, the name of the chosen variant for a request that declares named variants and the task schema for a request that has one, as `llm req <request-name> --dry-run` prints them. The name is not part of the digest. A request whose two limits are both 0 still prints variant/v1, variant/v2 or variant/v3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "digest",
+    "promptTemplate",
+    "systemPrompt",
+    "outputSchema",
+    "provider",
+    "model",
+    "thinking",
+    "tools",
+    "limits"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/variant/v4",
+      "description": "Version identity of this document."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "The name of the chosen variant, as the request's variants file declares it; present exactly when the request has a variants file. It is not hashed into `digest`.",
+      "examples": [
+        "base",
+        "concise"
+      ]
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256, in lowercase hexadecimal, of the UTF-8 bytes of the canonical serialization of the members besides schema, name and digest (eight, or nine with taskSchema): object members sorted by key in ascending UTF-16 code-unit order at every depth, array elements in order, no whitespace, strings and numbers as JSON.stringify writes them."
+    },
+    "promptTemplate": {
+      "type": [
+        "string",
+        "object"
+      ],
+      "description": "The prompt template before parameter substitution: the text of <name>.prompt.md, or the parsed object of <name>.task.json."
+    },
+    "systemPrompt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The system prompt template before parameter substitution; null when the request has none."
+    },
+    "outputSchema": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The output schema before parameter substitution; null when the request has none."
+    },
+    "taskSchema": {
+      "type": "object",
+      "description": "The task schema before parameter substitution: the parsed object of <name>.taskSchema.json; present exactly when the request has one."
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]*$",
+      "description": "Provider adapter identity the request would use."
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+      "description": "Model identifier the request would use."
+    },
+    "thinking": {
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "description": "Reasoning effort the request would use."
+    },
+    "tools": {
+      "type": "array",
+      "description": "Tool definitions offered to the model, in the shape of tool-definition/v1. A variant declares them with `tools`; none otherwise.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "inputSchema"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+            "description": "Stable caller-selected tool name used to match a model request to an injected invoker.",
+            "examples": [
+              "read_record",
+              "compare_records"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Bounded human-readable explanation of the tool's purpose and safe use.",
+            "examples": [
+              "Read one bounded record by logical identifier."
+            ]
+          },
+          "inputSchema": {
+            "type": "string",
+            "minLength": 2,
+            "description": "JSON text containing the tool argument schema. It is parsed and compiled by the library without network retrieval.",
+            "examples": [
+              "https://schemas.handschuh.dev/example/read-record-input/v1"
+            ]
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxFailedAttempts",
+        "maxIterations",
+        "maxToolRounds",
+        "maxToolCalls",
+        "maxProviderRetries",
+        "maxCorrectionRounds"
+      ],
+      "description": "Runtime limits of the request. The tool-round limits are null when no tool options are given. At least one of maxProviderRetries and maxCorrectionRounds is 1 or more.",
+      "properties": {
+        "maxFailedAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "maxToolRounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxToolCalls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 128
+        },
+        "maxProviderRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "How often completeRequest hands a rejected provider request to the provider again."
+        },
+        "maxCorrectionRounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "How often completeRequest sends an answer that fails the output schema back for correction."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+      "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+      "promptTemplate": "Prepare a report for $${audience}$$.",
+      "systemPrompt": null,
+      "outputSchema": null,
+      "provider": "claude",
+      "model": "sonnet",
+      "thinking": "high",
+      "tools": [],
+      "limits": {
+        "maxFailedAttempts": 3,
+        "maxIterations": 3,
+        "maxToolRounds": null,
+        "maxToolCalls": null,
+        "maxProviderRetries": 0,
+        "maxCorrectionRounds": 2
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+      "name": "alt",
+      "digest": "9da53ef38befaac3776f976fb72a659faa1b1bf930c31e1dff1daba4a817a426",
+      "promptTemplate": {
+        "operation": "describe",
+        "topic": "$${topic}$$"
+      },
+      "systemPrompt": "Answer briefly.",
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "provider": "openrouter",
+      "model": "openai/gpt-5.6-luna",
+      "thinking": "low",
+      "tools": [
+        {
+          "name": "read_record",
+          "description": "Read one bounded record by logical identifier.",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"logicalId\":{\"type\":\"string\"}}}"
+        }
+      ],
+      "limits": {
+        "maxFailedAttempts": 3,
+        "maxIterations": 3,
+        "maxToolRounds": 3,
+        "maxToolCalls": 128,
+        "maxProviderRetries": 2,
+        "maxCorrectionRounds": 1
+      },
+      "taskSchema": {
+        "type": "object",
+        "required": [
+          "operation"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "four-limits",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null
+        }
+      },
+      "reason": "limits has six members; a request without the two is variant/v1, v2 or v3."
+    },
+    {
+      "name": "extra-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 0,
+          "maxCorrectionRounds": 2
+        },
+        "parameters": {
+          "audience": "engineering"
+        }
+      },
+      "reason": "Parameter values are not part of a variant, and no other member is allowed."
+    },
+    {
+      "name": "retries-above-ten",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 11,
+          "maxCorrectionRounds": 2
+        }
+      },
+      "reason": "maxProviderRetries is at most 10."
+    },
+    {
+      "name": "v3-identifier",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v3",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 0,
+          "maxCorrectionRounds": 2
+        }
+      },
+      "reason": "A document with the two limits is variant/v4."
+    },
+    {
+      "name": "null-task-schema",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 0,
+          "maxCorrectionRounds": 2
+        },
+        "taskSchema": null
+      },
+      "reason": "taskSchema, when present, is an object."
+    },
+    {
+      "name": "empty-name",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "ef724563c40abb1b9834a076c148110e2548949335ceedbd4743d82630a61c92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 0,
+          "maxCorrectionRounds": 2
+        },
+        "name": ""
+      },
+      "reason": "A name, when present, is a non-empty variant name."
+    },
+    {
+      "name": "uppercase-digest",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/variant/v4",
+        "digest": "EF724563C40ABB1B9834A076C148110E2548949335CEEDBD4743D82630A61C92",
+        "promptTemplate": "Prepare a report for $${audience}$$.",
+        "systemPrompt": null,
+        "outputSchema": null,
+        "provider": "claude",
+        "model": "sonnet",
+        "thinking": "high",
+        "tools": [],
+        "limits": {
+          "maxFailedAttempts": 3,
+          "maxIterations": 3,
+          "maxToolRounds": null,
+          "maxToolCalls": null,
+          "maxProviderRetries": 0,
+          "maxCorrectionRounds": 2
+        }
+      },
+      "reason": "The digest is lowercase hexadecimal."
+    }
+  ]
+}
