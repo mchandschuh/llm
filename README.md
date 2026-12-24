@@ -1077,8 +1077,8 @@ llm runs summary --by request|variant|model|provider|operation|tag:<key>
          [--format=table|json]
 ```
 
-`summary` directly after `runs` selects this command (so does `export`, see below, and
-`show`); every other further argument of `llm runs` stays a usage error. Each option takes its value as the next argument or
+`summary` directly after `runs` selects this command (so do `export` and `cache-reuse`, see below, `show` and
+`prune`); every other further argument of `llm runs` stays a usage error. Each option takes its value as the next argument or
 after `=`, `--by` is required, and every option but `--tag` may be given once. The
 filter options and `--limit` take the values and forms they take for `llm runs`
 (see above), and `--limit` keeps the `n` newest of the matching runs before they are
@@ -1251,6 +1251,73 @@ variant is then run with `llm req <request-name> --variant <variant>`, and the r
 records of later exports carry its `variant.name` and `variant.digest`, so the
 optimizer can compare it with the runs of the other variants through `--variant
 <digest-or-name>` and the signals recorded for them.
+
+### Reporting cache reuse: `llm runs cache-reuse`
+
+`llm runs cache-reuse` reports, for each request and variant, the tokens the recorded runs read from the
+provider's prompt cache against their input tokens. It computes the report from the run records as they are:
+it writes nothing, creates no file or directory, starts no provider and changes no prompt.
+
+```text
+llm runs cache-reuse [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>]
+         [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--export <file>] [--format=table|json]
+```
+
+`cache-reuse` directly after `runs` selects this command. The filter options select the runs as they do for
+`llm runs` (see above), take the same values and forms and are refused as it refuses them; `--limit` counts
+runs, not groups. `--metric`, `--parent` and `--operation` are not options of this command. Each option takes its value as the
+next argument or after `=`, and every option but `--tag` may be given once.
+
+The runs are grouped by the pair of their `requestName` and their `variant.digest`, each `null` for a run
+without it. The groups are ordered by request and then by variant, each in ascending code-unit order with
+`null` last. Each group holds:
+
+- `request` and `variant`: the pair;
+- `runs`: the number of runs of the group;
+- `measuredRuns`: the runs whose record reports both `usage.inputTokens` and `usage.cacheReadTokens` and is not
+  marked `aggregatesChildRuns` (the record of an `llm agent` run, whose counts are the sums of its rounds). A run
+  whose record reports no cache read count is not measured, which is not the same as a run that read 0 tokens
+  from the cache;
+- `inputTokens` and `cacheReadTokens`: the two members added over the measured runs;
+- `cacheReadPerInputToken`: `cacheReadTokens` divided by `inputTokens`, `null` when `inputTokens` is `0`.
+
+The counts are the ones the run records hold, and llm does not convert the counts between providers. Whether a
+provider's input tokens include its cache reads is the provider's, so the quotient is not a share of the prompt
+and can be above `1`. A group can hold runs of several providers and models; `--provider` and `--model` keep
+one.
+
+`--format=table` (the default) prints a header line (`REQUEST`, `VARIANT`, `RUNS`, `MEASURED_RUNS`,
+`INPUT_TOKENS`, `CACHE_READ_TOKENS`, `CACHE_READ_PER_INPUT_TOKEN`) and one line per group in that order, a
+number written as in the document and a null value `-`; with no run it prints the header alone.
+`--format=json` prints the cache-reuse/v1 document (`schema` and `groups`), whose closed schema is
+[`schemas/cache-reuse/v1/cache-reuse.schema.json`](schemas/cache-reuse/v1/cache-reuse.schema.json).
+
+To repeat a measurement away from the run store, export the runs and report on the file:
+
+```text
+llm runs export --output runs.jsonl
+llm runs cache-reuse --export runs.jsonl
+```
+
+`--export <file>` (or `--export=<file>`, given once) takes the runs from a file that `llm runs export` wrote
+(run-export/v1, see above) instead of the run store: the `run` of every envelope of kind `run`, while envelopes
+of kind `signal` are skipped. The filter options apply to those runs as to the runs of a store, and the
+configured run store is neither resolved nor read.
+
+The report of an export equals the report of the store it was written from. This is so for an export written
+without a filter option or `--limit`, while the store is unchanged: an export written with one holds only the
+runs it selected, so its report covers only those. Even then the two reports can differ in two cases. With
+`--limit` given to both and several runs that started at the same instant, the two can keep different ones of
+those runs, because an export does not keep the order of the store. A relative time such as `24h` counts back
+from the time of each command.
+
+Exit statuses: `0` success. `1` when the store holds a line that is not a valid run record (reported on stderr
+as `llm runs summary` reports it), or the export file holds a line that is not a run-export/v1 envelope (a line
+on stderr names the file and the line number), and then the report of the other lines is still printed; when the
+run store cannot be resolved (the JSON error envelope on stderr, `configuration_error`, `CONFIGURATION_INVALID`)
+or the export file cannot be read (`configuration_error`, `SOURCE_RESOLUTION_FAILED`, a message that names the
+file), and then nothing is printed on stdout. `2` for a usage error (the JSON error envelope with status
+`input_invalid` and code `REQUEST_INVALID` on stderr, nothing on stdout).
 
 ## Evaluation sets: `llm eval`
 

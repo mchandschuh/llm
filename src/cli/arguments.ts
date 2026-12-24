@@ -25,6 +25,8 @@ export const EVAL_USAGE = 'llm eval <request> [--variant <v>]... [--case <id>]..
 export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
 export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|operation|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
+/** The usage line of `llm runs cache-reuse`, shared by the help and the usage errors. */
+export const RUNS_CACHE_REUSE_USAGE = 'llm runs cache-reuse [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--export <file>] [--format=table|json]';
 /** The usage line of `llm runs prune`, shared by the help and the usage errors. */
 export const RUNS_PRUNE_USAGE = 'llm runs prune [--older-than <duration>] [--dry-run]';
 /** The usage line of `llm runs show`. */
@@ -73,6 +75,14 @@ export interface RunsExportArguments extends RunsFilterArguments {
   readonly output?: string;
 }
 
+export type RunsCacheReuseFormat = 'table' | 'json';
+
+/** The options of `llm runs cache-reuse`: the filter options of `llm runs`, the export file to read instead of the store and the format. */
+export interface RunsCacheReuseArguments extends RunsFilterArguments {
+  readonly exportFile?: string;
+  readonly format: RunsCacheReuseFormat;
+}
+
 /** The options of `llm runs summary`. */
 export interface RunsSummaryArguments extends RunsFilterArguments {
   readonly by: RunSummaryGrouping;
@@ -90,7 +100,7 @@ export interface ParsedCliArguments {
   readonly tags?: Readonly<Record<string, string>>;
   readonly format: ResponseFormat;
   readonly printChatId: boolean;
-  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-export' | 'runs-help' | 'feedback' | 'variant' | 'eval';
+  readonly command: 'help' | 'version' | 'config' | 'prompt' | 'chat' | 'continue' | 'summarize' | 'req' | 'req-help' | 'agent' | 'agent-help' | 'runs' | 'runs-show' | 'runs-summary' | 'runs-prune' | 'runs-export' | 'runs-cache-reuse' | 'runs-help' | 'feedback' | 'variant' | 'eval';
   readonly prompt?: string;
   readonly chatId?: string;
   readonly requestPath?: string;
@@ -128,6 +138,8 @@ export interface ParsedCliArguments {
   readonly runsList?: RunsListArguments;
   /** Set only on `llm runs export` results. */
   readonly runsExport?: RunsExportArguments;
+  /** Set only on `llm runs cache-reuse` results. */
+  readonly runsCacheReuse?: RunsCacheReuseArguments;
   /** Set only on `llm runs summary` results. */
   readonly runsSummary?: RunsSummaryArguments;
   /** Set only on `llm runs prune` results. */
@@ -456,6 +468,9 @@ const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
 /** The filter options of `llm runs` (not `--metric`, as for `llm runs summary`), and `--output` instead of `--format`. */
 const RUNS_EXPORT_OPTIONS = [...RUNS_FILTER_OPTIONS.filter((name) => name !== 'format'), 'output'] as const;
 
+/** The filter options of `llm runs` without `--operation`, `--export` and `--format`. */
+const RUNS_CACHE_REUSE_OPTIONS = [...RUNS_FILTER_OPTIONS.filter((name) => name !== 'operation'), 'export'] as const;
+
 /** The metric pattern of signal/v1, and the characters it is made of (the longest prefix of the option value that is a name). */
 const METRIC_NAME = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/u;
 const METRIC_NAME_PREFIX = /^[A-Za-z0-9_.-]*/u;
@@ -490,7 +505,7 @@ interface RunsOptions {
 }
 
 /**
- * The options of `llm runs` and `llm runs summary`, read from `args` after index `from`: each takes its value as the next
+ * The options of `llm runs` and the commands under it, read from `args` after index `from`: each takes its value as the next
  * argument or after `=`, an option may be given once (`--tag` once for each key), and the filter values are checked. The
  * result is a usage error when something is invalid; the `format` and `by` values are left to the caller.
  */
@@ -616,6 +631,16 @@ function parseRunsExportArguments(args: readonly string[]): ParsedCliArguments {
   return { ...runsCommon(), command: 'runs-export', runsExport: { ...options.filter, ...(output === undefined ? {} : { output }) } };
 }
 
+/** `llm runs cache-reuse ...`: the filter options of `llm runs`, `--export <file>` and `--format=table|json`. */
+function parseRunsCacheReuseArguments(args: readonly string[]): ParsedCliArguments {
+  const options = parseRunsOptions(args, 2, RUNS_CACHE_REUSE_OPTIONS, RUNS_CACHE_REUSE_USAGE);
+  if (!('given' in options)) return options;
+  const format = options.given.get('format') ?? 'table';
+  if (format !== 'table' && format !== 'json') return runsUsageError(RUNS_CACHE_REUSE_USAGE, '--format must be table or json.');
+  const exportFile = options.given.get('export');
+  return { ...runsCommon(), command: 'runs-cache-reuse', runsCacheReuse: { ...options.filter, ...(exportFile === undefined ? {} : { exportFile }), format } };
+}
+
 /**
  * `llm runs ...`, parsed before the common flags are, because `--format` takes `table` or `jsonl` here and `--tag`
  * is a filter. Each option takes its value as the next argument or after `=`; `-h` and `--help` count only directly
@@ -634,6 +659,7 @@ function parseRunsArguments(args: readonly string[]): ParsedCliArguments {
   if (second === 'summary') return parseRunsSummaryArguments(args);
   if (second === 'prune') return parseRunsPruneArguments(args);
   if (second === 'export') return parseRunsExportArguments(args);
+  if (second === 'cache-reuse') return parseRunsCacheReuseArguments(args);
   const options = parseRunsOptions(args, 1, RUNS_OPTIONS, RUNS_USAGE);
   if (!('given' in options)) return options;
   const format = options.given.get('format') ?? 'table';

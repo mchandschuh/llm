@@ -174,6 +174,7 @@ See "Run records" below.
 llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]
 llm runs show <run-id>
 llm runs export [the filter options of llm runs] [--output <file>]  # see "Exporting runs"
+llm runs cache-reuse [the filter options of llm runs but --operation] [--export <file>] [--format=table|json]  # see "Reporting cache reuse"
 llm runs -h
 ```
 
@@ -305,6 +306,28 @@ stdout) or when the store cannot be resolved (`configuration_error`, `CONFIGURAT
 `2` for a usage error (JSON error envelope on stderr, nothing on stdout): a missing or unlisted
 `--by` value, an unknown or repeated option, an invalid `--format`, filter or `--limit`
 value, or a further argument.
+
+### Reporting cache reuse
+
+```text
+llm runs cache-reuse [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--export <file>] [--format=table|json]
+```
+
+`llm runs cache-reuse` reports cache reads against input tokens per request and variant digest of the runs that
+the filter of `llm runs` selects. It only reads and changes no prompt. Each group holds `request`, `variant`
+(both `null` for a run without them), `runs`, `measuredRuns` (the runs that report both `usage.inputTokens` and
+`usage.cacheReadTokens`, without the `aggregatesChildRuns` record of an `llm agent` run), `inputTokens` and
+`cacheReadTokens` (their sums over the measured runs) and `cacheReadPerInputToken` (`null` when `inputTokens`
+is `0`). llm does not convert the counts between providers, so the quotient is not a share of the prompt and can
+be above `1`. `--format=json` prints cache-reuse/v1 (`schemas/cache-reuse/v1/cache-reuse.schema.json`), the
+default is a table.
+
+`--export <file>` takes the runs from a file that `llm runs export` wrote instead of the run store, which is then
+neither resolved nor read; `llm runs export --output runs.jsonl` followed by
+`llm runs cache-reuse --export runs.jsonl` repeats the measurement. An export written with a filter or `--limit`
+holds only the selected runs. Exit statuses: `0` success; `1` for a store or export line that cannot be used (the
+report of the others is printed) or a run store or export file that cannot be resolved or read; `2` for a usage
+error.
 
 ### Pruning runs
 

@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { discoverAgents, resolveAgentDirectories } from '../agent-definition.js';
 import { boundedMessage } from '../errors.js';
-import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_EXPORT_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_CACHE_REUSE_USAGE, RUNS_EXPORT_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
 const runRecordSchemaPath = join(dirname(packagePath), 'schemas/run-record/v1/run-record.schema.json');
 const runExportSchemaPath = join(dirname(packagePath), 'schemas/run-export/v1/run-export.schema.json');
 const signalSchemaPath = join(dirname(packagePath), 'schemas/signal/v1/signal.schema.json');
+const cacheReuseSchemaPath = join(dirname(packagePath), 'schemas/cache-reuse/v1/cache-reuse.schema.json');
 
 export async function packageVersion(): Promise<string> {
   const packageJson = JSON.parse(await readFile(packagePath, 'utf8')) as { version: string };
@@ -33,6 +34,7 @@ export function printHelp(): number {
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}  # remove run records and signals older than a duration`);
   console.log(`       ${RUNS_EXPORT_USAGE}  # write runs and their signals as JSON lines`);
+  console.log(`       ${RUNS_CACHE_REUSE_USAGE}  # report cache reads against input tokens`);
   console.log('       llm <prompt>  # continue the LLM_CHAT_ID session [--format=full|raw]');
   console.log('       llm --debug <request.json>');
   console.log('       llm --help');
@@ -154,6 +156,7 @@ export function printRunsHelp(): number {
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}`);
   console.log(`       ${RUNS_EXPORT_USAGE}`);
+  console.log(`       ${RUNS_CACHE_REUSE_USAGE}`);
   console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
   console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
   console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
@@ -209,5 +212,17 @@ export function printRunsHelp(): number {
   console.log('Exit status of llm runs prune: 0 on success; 1 for a run store that cannot be resolved or does not implement prune, or a');
   console.log('configured retention that is not a duration (JSON error envelope on stderr); 2 for a usage error, such as an invalid');
   console.log('--older-than, a repeated or unknown option, a further argument, or no duration at all (JSON error envelope on stderr).');
+  console.log('\nllm runs cache-reuse reports, for each request name and variant digest, the cache reads against the input tokens of the');
+  console.log('recorded runs. It only reads and changes no prompt. It takes the filter options above (not --metric, --parent or --operation), and each');
+  console.log('group holds its runs, its measured runs (those that report input tokens and cache read tokens, the record of an llm agent');
+  console.log('run left out), the two sums over the measured runs and cache reads per input token (- when the input tokens are 0).');
+  console.log('llm does not convert the counts between providers, and the quotient can be above 1.');
+  console.log('  --export <file>           Take the runs from that file, written by llm runs export, instead of the run store, which is');
+  console.log('                            then neither resolved nor read.');
+  console.log('  --format=table|json       table (default) prints a header and one line per group; json prints the cache-reuse/v1');
+  console.log('                            document.');
+  console.log(`The schema is ${cacheReuseSchemaPath}. Exit status of llm runs cache-reuse: 0 on success; 1 for a store line`);
+  console.log('or an export line that cannot be used (it is reported on stderr and the report of the others is printed), or for a run');
+  console.log('store or an export file that cannot be resolved or read (JSON error envelope on stderr); 2 for a usage error.');
   return 0;
 }
