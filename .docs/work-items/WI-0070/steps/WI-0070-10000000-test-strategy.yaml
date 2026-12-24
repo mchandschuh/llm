@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: awaiting-review
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -295,6 +295,46 @@ task:
         evidenceTier: unit
         fixtureRefs: []
         limitations: []
+      - id: WI-0070-10000000_TC-EMPTY-LIMIT
+        title: A caller limit without a value leaves the provider request as without one
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: boundary case for WI-0070_REQ_001_AC_002 and WI-0070_REQ_003. Every member of the option is optional, so a
+          caller can pass an object that gives no value."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts)
+          steps:
+            - "Call complete and completeRequest with `{}` and with every member set to undefined, without any budget and under a configured token and cost
+              budget with room left."
+        expectedOutcome: The provider receives what it receives without a caller limit.
+        passCriteria: Without a budget the provider request has no `remainingBudget` member at all; under the budget it holds what the budget leaves and no
+          `deadline` member. Sending an empty `remainingBudget`, or dropping the configured values, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0070-10000000_TC-NOT-AN-OBJECT
+        title: A caller limit that is not an object refuses the call before the provider
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: negative case for WI-0070_REQ_001_AC_003. A caller without types can pass a value that is no limit at all,
+          which would otherwise be ignored, and so leave the call unlimited, or fail with an unrelated error."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts)
+          steps:
+            - Call complete and completeRequest with null, a number, a string and an array as `remainingBudget`.
+        expectedOutcome: Each call is refused as invalid input.
+        passCriteria: "`complete` returns `input_invalid` with exactly one `REQUEST_INVALID` error, `completeRequest` rejects with code `REQUEST_INVALID`, and
+          the provider's `validate` and `complete` are not called. Ignoring the value, or failing with another code, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-REQUEST-BUNDLE
+        limitations: []
       - id: WI-0070-10000000_TC-GATES
         title: The gates pass and only owned paths change
         type: operational
@@ -348,6 +388,8 @@ task:
           - WI-0070-10000000_TC-SMALLEST-LIMIT
           - WI-0070-10000000_TC-CALLER-LIMIT-ALONE
           - WI-0070-10000000_TC-INVALID-LIMIT
+          - WI-0070-10000000_TC-EMPTY-LIMIT
+          - WI-0070-10000000_TC-NOT-AN-OBJECT
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-002
         requirementRefs:
@@ -377,6 +419,8 @@ task:
       - WI-0070-10000000_TC-SMALLEST-LIMIT
       - WI-0070-10000000_TC-CALLER-LIMIT-ALONE
       - WI-0070-10000000_TC-INVALID-LIMIT
+      - WI-0070-10000000_TC-EMPTY-LIMIT
+      - WI-0070-10000000_TC-NOT-AN-OBJECT
       - WI-0070-10000000_TC-USED-UP-REFUSED
       - WI-0070-10000000_TC-DOCUMENTATION
       - WI-0070-10000000_TC-GATES

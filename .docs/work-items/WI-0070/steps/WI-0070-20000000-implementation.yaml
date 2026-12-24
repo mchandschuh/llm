@@ -77,7 +77,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -180,4 +180,117 @@ task:
       - Do the validation, the refusal and the merge in the budget check of src/budgets.ts, so that both paths of complete (src/complete.ts) and completeRequest (src/request.ts) only pass the caller's limit to it. A call with no budget configured still gets the caller's limit and never reads the run store for it.
       - In README.md (section Budgets) and SKILL.md (section Budgets) describe the option with the sentences of WI-0070_REQ_003_AC_002, and say that the limit is checked once, before the first provider request, so the attempts of one call see the same values.
       - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0070-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "complete, on both paths, and completeRequest accept the option remainingBudget (tokens, costUsd, deadline). The budget check refuses an invalid or used-up limit before the provider and otherwise sends the provider the smallest of the limit and what the configured budgets leave. README.md and SKILL.md describe it."
+      changes:
+        - id: "WI-0070-20000000_CHANGE-001"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0070-20000000_OBJ-001"
+            - "WI-0070-20000000_OBJ-002"
+          summary: "checkBudgets takes callerLimit. It refuses a limit that is not an object or has an invalid member (REQUEST_INVALID) and a used-up one (BUDGET_EXCEEDED, phase budget) first, before it reads the configuration or the run store, and merges the limit with the allowance of the budgets. Without a caller limit the allowance is computed as before."
+          paths:
+            - "src/budgets.ts"
+        - id: "WI-0070-20000000_CHANGE-002"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0070-20000000_OBJ-001"
+          summary: "CompletionOptions has remainingBudget, typed as the member of ProviderCompletionRequest, which gains deadline; the root exports no new type. complete and completeRequest pass the option to checkBudgets."
+          paths:
+            - "src/types.ts"
+            - "src/complete.ts"
+            - "src/request.ts"
+        - id: "WI-0070-20000000_CHANGE-003"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0070-20000000_OBJ-003"
+          summary: "The section Budgets of README.md and of SKILL.md describe the option; the existing sentence on an absent costUsd is qualified as the rule without a caller limit (strategy review finding SR-2), and SKILL.md says that budget_exceeded also covers a used-up caller limit."
+          paths:
+            - "README.md"
+            - "SKILL.md"
+        - id: "WI-0070-20000000_CHANGE-004"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0070-20000000_OBJ-001"
+            - "WI-0070-20000000_OBJ-002"
+            - "WI-0070-20000000_OBJ-003"
+          summary: "Seven marked tests in the new file: five planned and two added during implementation (TC-EMPTY-LIMIT, for an object that gives no value, and TC-NOT-AN-OBJECT, for null and other values that are no object, which were otherwise ignored or failed with an unrelated error). No existing test file changes."
+          paths:
+            - "tests/budget-caller-limit.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-SMALLEST-LIMIT"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-SMALLEST-LIMIT the provider receives the smallest of the caller limit and the configured budgets"
+          traceMarker: "WI-0070-10000000_TC-SMALLEST-LIMIT"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-CALLER-LIMIT-ALONE"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-CALLER-LIMIT-ALONE the caller limit reaches the provider where no configured value is known"
+          traceMarker: "WI-0070-10000000_TC-CALLER-LIMIT-ALONE"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-EMPTY-LIMIT"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-EMPTY-LIMIT a caller limit without a value leaves the provider request as without one"
+          traceMarker: "WI-0070-10000000_TC-EMPTY-LIMIT"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-INVALID-LIMIT"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-INVALID-LIMIT an invalid caller limit refuses the call before the provider"
+          traceMarker: "WI-0070-10000000_TC-INVALID-LIMIT"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-NOT-AN-OBJECT"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-NOT-AN-OBJECT a caller limit that is not an object refuses the call before the provider"
+          traceMarker: "WI-0070-10000000_TC-NOT-AN-OBJECT"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-USED-UP-REFUSED"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-USED-UP-REFUSED a used-up caller limit refuses the call and records it as refused"
+          traceMarker: "WI-0070-10000000_TC-USED-UP-REFUSED"
+        - testCaseRef: "WI-0070-10000000#test-case/WI-0070-10000000_TC-DOCUMENTATION"
+          path: "tests/budget-caller-limit.test.ts"
+          selector: "WI-0070-10000000_TC-DOCUMENTATION the budget reference and SKILL.md describe the caller limit"
+          traceMarker: "WI-0070-10000000_TC-DOCUMENTATION"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0070-20000000_OBJ-001"
+        - "WI-0070-20000000_OBJ-002"
+        - "WI-0070-20000000_OBJ-003"
+      tests:
+        - id: "WI-0070-20000000_EXEC-RED"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-SMALLEST-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-CALLER-LIMIT-ALONE"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-EMPTY-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-INVALID-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-NOT-AN-OBJECT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-USED-UP-REFUSED"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-DOCUMENTATION"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-caller-limit.test.ts, through STATE gate-run, in a scratch copy of master (git archive of src, tests, schemas, README.md, SKILL.md, package.json and tsconfig.json) with only the new test file added"
+          status: "passed"
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0070/implementer-fail-before-final.log: 7 tests, 6 failed, 1 passed. Failed: SMALLEST-LIMIT and CALLER-LIMIT-ALONE (the caller values do not reach the provider), INVALID-LIMIT, NOT-AN-OBJECT and USED-UP-REFUSED (the call is not refused) and DOCUMENTATION (the reference does not name deadline). Passed either way: EMPTY-LIMIT, which pins that a limit without a value changes nothing."
+        - id: "WI-0070-20000000_EXEC-GREEN"
+          type: "integration"
+          testCaseRefs:
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-SMALLEST-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-CALLER-LIMIT-ALONE"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-EMPTY-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-INVALID-LIMIT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-NOT-AN-OBJECT"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-USED-UP-REFUSED"
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-DOCUMENTATION"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-caller-limit.test.ts, through STATE gate-run, after the change"
+          status: "passed"
+          result: "7 tests, 7 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0070/implementer-pass-after.log). The same tests are among the 556 of the npm test gate."
+        - id: "WI-0070-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0070-10000000#test-case/WI-0070-10000000_TC-GATES"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD"
+          status: "passed"
+          result: "After the final source, test and document edit all four gate commands exit 0; npm test ran 556 tests, 556 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0070/implementer-gate-1.log to implementer-gate-4.log). The changed paths are this record and the test strategy, README.md, SKILL.md, src/budgets.ts, src/complete.ts, src/request.ts, src/types.ts and the added tests/budget-caller-limit.test.ts: the only file under tests/ is the added one and nothing under schemas/ changes."
+    limitations:
+      - "The caller limit is checked before the budget configuration is read, so a call with an invalid or used-up caller limit ends as input_invalid or budget_exceeded also when config.json is invalid, not as configuration_error."
+      - "The limit is checked once, before the first provider request. A deadline that passes during the spend read, the provider validation or a later attempt does not refuse or end the call, and what the attempts of the call spend is not taken off the limit."
+      - "Of the built-in providers only claude acts on remainingBudget, on costUsd; none acts on tokens or deadline."
+      - "WI-0066, not merged when this was written, moves the budget reference to docs/budgets.md and removes the section Budgets of SKILL.md on its branch. If it lands first, rebasing this branch conflicts in README.md and SKILL.md and needs docs/budgets.md, which is outside ownedPaths."
+      - "The cases use scripted providers; they do not show what a real provider does with the limit it receives."

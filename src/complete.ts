@@ -145,7 +145,7 @@ export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
  */
 async function budgetGate(options: CompletionOptions, run: RunContext): Promise<{ readonly allowance: BudgetAllowance } | { readonly refusal: LlmResponse }> {
   try {
-    return { allowance: await checkBudgets({ runStore: options.runStore }) };
+    return { allowance: await checkBudgets({ runStore: options.runStore, callerLimit: options.remainingBudget }) };
   } catch (error) {
     emitDebug(options.debug, 'llm.error', { phase: 'budget', error: debugException(error) });
     const failure = error instanceof Failure ? error : new Failure('CONFIGURATION_INVALID', 'configuration', 'The budgets could not be checked.');

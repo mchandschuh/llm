@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { resolveRunStore, type RunStore } from './run-store.js';
+import type { ProviderCompletionRequest } from './types.js';
 
 const CONFIG_FILE = 'config.json';
 const ENVIRONMENT_ROOT = 'LLM_CONFIG';
@@ -39,18 +40,25 @@ export interface BudgetCheckOptions extends BudgetResolutionOptions {
   readonly runStore?: RunStore;
   /** The time the run starts; the current time when absent. */
   readonly now?: Date;
+  /** The caller's remaining limit for this call: the `remainingBudget` option of `complete` and `completeRequest`. */
+  readonly callerLimit?: RemainingBudget;
 }
+
+/** What a call may still spend: the `remainingBudget` of a provider request, and the form of a caller's limit. */
+type RemainingBudget = NonNullable<ProviderCompletionRequest['remainingBudget']>;
 
 /** What a run that no budget refuses learns from its budgets. */
 export interface BudgetAllowance {
   /** The smallest `maxCallCostUsd` of the budgets that apply to the run; absent when none sets one. */
   readonly maxCallCostUsd?: number;
   /**
-   * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run: the smallest of each.
-   * A run that made no provider call counts as zero cost. `costUsd` is absent when a run counted toward a cost
-   * budget made a provider call and has no reported USD cost; the member is absent when no such budget applies.
+   * The smallest, for each of `tokens` and `costUsd`, of what is left of the budgets with `maxTokens` or `maxCostUsd`
+   * that apply to the run and of the caller's limit, with the caller's `deadline`. A run that made no provider call
+   * counts as zero cost. What is left of the cost budgets is not known when a run counted toward one made a provider
+   * call and has no reported USD cost: `costUsd` is then the caller's, and absent without one. The member is absent
+   * when no such budget applies and the caller gives no limit.
    */
-  readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
+  readonly remainingBudget?: RemainingBudget;
 }
 
 function invalid(message: string): LlmFailure {
@@ -244,6 +252,48 @@ function remainingOf(budgets: readonly Budget[], spend: ReadonlyMap<Budget, Spen
 }
 
 /**
+ * Refuse a caller limit that a call cannot run under: REQUEST_INVALID for a limit that is not an object, a `tokens` or
+ * `costUsd` that is not a finite number or a `deadline` that is not a valid Date, and BUDGET_EXCEEDED for a limit that is used up at `now`.
+ */
+function checkCallerLimit(limit: RemainingBudget, now: Date): void {
+  const notValid = (message: string): LlmFailure => new LlmFailure('REQUEST_INVALID', 'request', message);
+  if (!isObject(limit)) throw notValid('remainingBudget must be an object.');
+  const { tokens, costUsd, deadline } = limit;
+  const amounts = Object.entries({ tokens, costUsd }).filter((entry): entry is [string, number] => entry[1] !== undefined);
+  for (const [member, value] of amounts) {
+    if (!Number.isFinite(value)) throw notValid(`remainingBudget.${member} must be a finite number.`);
+  }
+  if (deadline !== undefined && !(deadline instanceof Date && !Number.isNaN(deadline.getTime()))) throw notValid('remainingBudget.deadline must be a valid Date.');
+  const usedUp = (member: string): LlmFailure => new LlmFailure('BUDGET_EXCEEDED', 'budget', boundedMessage(`The caller's limit is used up and refuses the run: remainingBudget.${member}.`));
+  for (const [member, value] of amounts) {
+    if (value <= 0) throw usedUp(`${member} is ${value}`);
+  }
+  if (deadline !== undefined && deadline.getTime() <= now.getTime()) throw usedUp(`deadline ${deadline.toISOString()} is not after the current time`);
+}
+
+/** The smaller of the two values of one member, or the only one that is known. */
+function smallest(configured: number | undefined, caller: number | undefined): number | undefined {
+  if (configured === undefined) return caller;
+  return caller === undefined ? configured : Math.min(configured, caller);
+}
+
+/**
+ * What is left for the call: the smallest of what the configured budgets leave and the caller's limit, with the caller's
+ * deadline. Without a caller limit it is what the budgets leave.
+ */
+function withCallerLimit(configured: RemainingBudget | undefined, caller: RemainingBudget | undefined): RemainingBudget | undefined {
+  if (caller === undefined) return configured;
+  const tokens = smallest(configured?.tokens, caller.tokens);
+  const costUsd = smallest(configured?.costUsd, caller.costUsd);
+  const merged: RemainingBudget = {
+    ...(tokens === undefined ? {} : { tokens }),
+    ...(costUsd === undefined ? {} : { costUsd }),
+    ...(caller.deadline === undefined ? {} : { deadline: caller.deadline }),
+  };
+  return configured === undefined && Object.keys(merged).length === 0 ? undefined : merged;
+}
+
+/**
  * Check the budgets that apply to one run before it validates or calls the provider. A global budget applies to
  * every run; a budget with `request` applies to a `completeRequest` call of that request name only. Spend is
  * counted from the run store over the period ending now, leaving out refused runs: runs, the sum of the four
@@ -254,8 +304,14 @@ function remainingOf(budgets: readonly Budget[], spend: ReadonlyMap<Budget, Spen
  * that is reached (`maxRuns`, `maxTokens`, `maxCostUsd`; spend at or over the limit); CONFIGURATION_INVALID when
  * the budgets or the store cannot be resolved; SOURCE_RESOLUTION_FAILED when the store cannot be read. The store
  * is read only when a budget with a spend limit applies.
+ *
+ * A caller's limit for this call is checked first, so neither the configuration nor the store is read for a call it
+ * refuses: BUDGET_EXCEEDED naming the member when it is used up (`tokens` or `costUsd` of 0 or less, or a `deadline`
+ * not after the current time), REQUEST_INVALID when a member is not a finite number or a valid Date. Otherwise the
+ * allowance holds the smallest of the limit and what the budgets leave.
  */
 export async function checkBudgets(options: BudgetCheckOptions = {}): Promise<BudgetAllowance> {
+  if (options.callerLimit !== undefined) checkCallerLimit(options.callerLimit, options.now ?? new Date());
   const applicable = resolveBudgets(options).filter((budget) => appliesTo(budget, options.requestName));
   const limited = applicable.filter(hasSpendLimit);
   let remainingBudget: BudgetAllowance['remainingBudget'];
@@ -269,6 +325,7 @@ export async function checkBudgets(options: BudgetCheckOptions = {}): Promise<Bu
     }
     remainingBudget = remainingOf(limited, spend);
   }
+  remainingBudget = withCallerLimit(remainingBudget, options.callerLimit);
   const caps = applicable.flatMap((budget) => (budget.maxCallCostUsd === undefined ? [] : [budget.maxCallCostUsd]));
   return {
     ...(caps.length === 0 ? {} : { maxCallCostUsd: Math.min(...caps) }),

@@ -760,13 +760,24 @@ read while a limit applies, stops the call before the provider
 A record with `aggregatesChildRuns` counts as a run and adds no tokens and no cost.
 Each provider request of a call under a `maxTokens` or `maxCostUsd` budget carries
 `remainingBudget` (`tokens`, `costUsd`: the smallest of each left). A run that made no
-provider call counts as zero cost. `costUsd` is absent when a counted run
-made a provider call and has no reported USD cost. The claude CLI gets the smaller of the
-smallest `maxCallCostUsd` and `remainingBudget.costUsd`, of those present, as
-`--max-budget-usd`; no other provider uses either. A budget with only
+provider call counts as zero cost. Without a caller limit, `costUsd` is absent when a
+counted run made a provider call and has no reported USD cost. The claude CLI gets the
+smaller of the smallest `maxCallCostUsd` and `remainingBudget.costUsd`, of those
+present, as `--max-budget-usd`; no other provider uses either. A budget with only
 `maxCallCostUsd` never refuses a run. Nothing locks the store, so two concurrent
 processes may both start a run. `npm test` applies no budget of the developer's
 configuration (`tests/support/budget-guard.ts`).
+
+`complete` and `completeRequest` also take the option `remainingBudget`, the caller's
+limit for this call: optional `tokens`, `costUsd` (US dollars) and `deadline` (a
+`Date`). The provider request then carries, also without a configured budget, the
+smallest of the caller's and the configured `tokens` and `costUsd`, or the only one
+known, and the caller's `deadline`. A limit that is used up (`tokens` or `costUsd` of
+0 or less, or a `deadline` not after the current time) refuses the call before the
+provider, as a budget does, with a message that names the member; an invalid member
+refuses it with `REQUEST_INVALID`. It is checked once, before the first provider
+request, and llm does not stop a call in flight at the deadline (use `signal`). Chat
+sessions, `llm agent`, `llm eval` and the CLI take no caller limit.
 
 ## Request fields
 
@@ -1112,8 +1123,8 @@ Possible statuses are:
 - `output_invalid`: output was not valid JSON or did not satisfy `outputSchema`
   after the iteration limit was reached.
 - `attempts_exhausted`: provider failures reached `maxFailedAttempts`.
-- `budget_exceeded`: a budget refused the run before the provider was called (see
-  "Budgets").
+- `budget_exceeded`: a budget, or the caller's used-up limit, refused the run before
+  the provider was called (see "Budgets").
 
 Provider failures and successful iterations are counted separately. When an
 output schema is configured and a provider returns invalid output, the library
