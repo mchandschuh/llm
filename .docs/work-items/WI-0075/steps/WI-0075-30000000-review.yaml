@@ -56,7 +56,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -114,4 +114,150 @@ task:
       ref: .docs/work-items/WI-0075/steps/WI-0075-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip 7ce9bb4 (merge base a751664; master moved to b92ea9e when WI-0074 landed during the review). Accepted: the four requirements and nine acceptance criteria of WI-0075 are met and no high finding was found. The four configured gates pass through STATE gate-run; npm test ran 563 tests, 563 passed, 0 failed, 0 skipped, the seven marked tests of the work item among them. sdlc work-item trace reports 23 rows, 0 gaps and 0 unresolved references, and paths-check reports no finding. work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build. master has no .docs/repository-guidelines.md, so there is no escalation area and no escalation. The branch now conflicts with master in src/cli/arguments.ts, and a resolution that keeps both sides makes cache-reuse accept the undocumented --operation (FIND-005)."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0075_REQ_001_AC_001: reportCacheReuse groups by the pair of requestName and variant.digest, measures only runs that report both counts and are not marked aggregatesChildRuns, gives a null quotient for 0 input tokens and orders by code unit with null last (TC-GROUPS). WI-0075_REQ_001_AC_002: the schema is closed, its examples validate and its negative examples are rejected; token counts are non-negative integers in run-record v1 to v5, so printed documents satisfy its integer members; the table has the seven columns and writes null as - (TC-FORMATS). WI-0075_REQ_001_AC_003: the command parses with parseRunsOptions and selects through selectRuns and filterOf, as llm runs does (TC-FILTERS). WI-0075_REQ_001_AC_004: nothing is written, store problems are reported as llm runs summary reports them and every listed usage error exits 2 (TC-READ-ONLY-AND-ERRORS). The amends link on WI-0044_REQ_006, in force, is declared and no other requirement amends it."
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0075-30000000_FIND-001"
+          - "#finding/WI-0075-30000000_FIND-005"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0075_REQ_002_AC_001: the export is read as a read-only store whose iterate honors since and until, goes through the same selectRuns, and resolves no store; store and export stdout are byte-identical for every filter option, also under an unknown store type (TC-EXPORT-REPRODUCES). WI-0075_REQ_002_AC_002: an unreadable file gives SOURCE_RESOLUTION_FAILED naming it, each line that is no run-export/v1 envelope is reported with file and line number while the others are reported on, and a missing or repeated --export exits 2 (TC-EXPORT-FAILURES). The unconditional last sentence of WI-0075_REQ_002 does not hold with --limit over runs that started at the same instant (FIND-002, reproduced). The criteria do not ask it: WI-0075_REQ_002_AC_001 compares runs started at different times, WI-0075_REQ_001_AC_003 pins --limit to the runs llm runs lists, which keeps store order for ties, and run-export/v1 does not keep that order."
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0075-30000000_FIND-002"
+          - "#finding/WI-0075-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0075_REQ_003_AC_001: the four gates exit 0 at 7ce9bb4; git diff --name-status master...HEAD lists the two task records, README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts, src/cli/help.ts and the added src/cache-reuse.ts, src/cli/runs-cache-reuse-command.ts, schemas/cache-reuse/v1/cache-reuse.schema.json and tests/runs-cache-reuse.test.ts. No existing test or schema changes, and src/prompt.ts, src/variant.ts, src/claude-provider.ts, src/provider.ts, src/openrouter-projection.ts and src/index.ts are not in it. TC-GATES was reproduced by this review."
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-004"
+        status: "satisfied"
+        summary: "WI-0075_REQ_004_AC_001: llm -h lists the usage line and llm runs -h and --help describe the command with --export. WI-0075_REQ_004_AC_002: the README.md section names the required terms and holds both sentences, and SKILL.md names the command and --export. The documents state nothing about what a particular provider counts as input tokens; their general wording about the quotient is in FIND-001. TC-HELP-AND-DOCUMENTATION passes."
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0075-30000000_FIND-001"
+          - "#finding/WI-0075-30000000_FIND-003"
+          - "#finding/WI-0075-30000000_FIND-005"
+    findings:
+      - id: "WI-0075-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. What a built-in provider's inputTokens includes is not established, so how to read cacheReadPerInputToken is left open, while README.md and SKILL.md say for every provider alike that the quotient is not a share of the prompt and the help and the schema say it can be above 1. For a provider whose input count includes its cache reads that would not hold."
+        requestedChange: "Outside this work item, which converts nothing and checked no provider documentation: drafted as WI-0075-reviewer-input-token-meaning in requires-approval of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+          - "#criterion/CRIT-004"
+        affectedRefs:
+          - "WI-0075-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+      - id: "WI-0075-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. With --limit 1 over three runs that started at the same instant, appended in descending run ID order, the store report holds request alpha and the report of its unfiltered export holds request gamma, against the last sentence of WI-0075_REQ_002. README.md states the exception directly after the sentence the criterion requires."
+        requestedChange: "Not pursued: it needs equal start times at the limit boundary, it is documented, and closing it would change the order of llm runs or of llm runs export, both of which this work item must keep."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0075-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+      - id: "WI-0075-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. SKILL.md states that a filtered or limited export holds only the selected runs, but not that with --limit on both commands tied runs can be kept differently or that a relative --since or --until counts from the time of each command; README.md states both."
+        requestedChange: "Not pursued: SKILL.md summarizes and the reference holds the caveats."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+          - "#criterion/CRIT-004"
+        affectedRefs:
+          - "WI-0075-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+      - id: "WI-0075-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. filterRecords in tests/runs-cache-reuse.test.ts starts run-recent one hour before the wall clock, although no filter of the test is relative; the expected newest two groups hold only while the clock is after 2026-06-14."
+        requestedChange: "Not pursued: the clock is past that date, so the test does not depend on the time it runs."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0075-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+      - id: "WI-0075-30000000_FIND-005"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. WI-0074, complete on master since b92ea9e, added operation to RUNS_FILTER_OPTIONS, which this command takes its filter options from. On a copy of the merged tree with both sides of the conflict in src/cli/arguments.ts kept, llm runs cache-reuse --operation nobody exits 0 while its usage line, and with it the help and the command blocks of README.md and SKILL.md, does not list the option. The reviewed tip does not have this behavior, and the implementation plan neither requires nor refuses the option. A rebase that keeps both sides adds and removes the same lines, so rebase-compare may report it identical and it may land without a re-review."
+        requestedChange: "Outside the reviewed tip: drafted as WI-0075-reviewer-cache-reuse-operation in requires-approval of the main checkout, moot if the rebase already documents and tests the option."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+          - "#criterion/CRIT-004"
+        affectedRefs:
+          - "WI-0075-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0075-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "git diff master...HEAD at 7ce9bb4 was read in full: the source, schema, documents, the new test file and the two task records."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 7ce9bb4; npm test reports 563 tests, 563 passed, 0 failed, 0 skipped, with all seven WI-0075 titles passing (.claude/.scratch/WI-0075/reviewer-gate-1.log to reviewer-gate-4.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "On a copy outside the worktree, all seven tests fail with the source, README.md and SKILL.md of master and without the added source and schema files. Each source mutation that changes a report or an exit status fails at least one test; the two that survived change neither (dropping the kind check, whose lines the closed member set and record validation still reject with another reason text, and slicing the groups while the run limit is still applied) (reviewer-fail-without-change.log, reviewer-mutate.py, reviewer-mutate.log)."
+        tier: "unit"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "command"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "The built command over a temporary store and its export gives equal reports, reads a CRLF export, reports each line of a store file passed as --export and reproduces the tie case of FIND-002 (reviewer-smoke.sh, reviewer-smoke.log, reviewer-crlf.log)."
+        tier: "cli-audit"
+        source: "agent"
+      - id: "EVID-005"
+        kind: "test"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "A probe, not a gate of the branch: on an archive of the git merge-tree of master b92ea9e and 7ce9bb4 outside the worktree, with both sides of the src/cli/arguments.ts conflict kept, typecheck and build exit 0 and npm test reports 569 tests, 565 passed and 4 failed. The four (of WI-0022, WI-0028, WI-0029 and WI-0065) fail on git commands because the archive has no repository (reviewer-merged-probe.log, reviewer-merged-operation.log)."
+        tier: "unit"
+        source: "agent"
+      - id: "EVID-006"
+        kind: "validation"
+        ref: "WI-0075-20000000#result/implementation"
+        claim: "STATE validate passes, sdlc work-item paths-check has no finding and sdlc work-item trace has no gap."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence uses chosen run records. No recorded runs of real reviews were measured, so whether a layout change would save tokens is not established; the second part of the request is left to a later request, which nothing has filed yet."
+      - "What any provider counts as input tokens was not checked against its documentation."
+      - "git merge-tree shows content conflicts of this branch with master b92ea9e (WI-0074) in src/cli/arguments.ts and with the unmerged WI-0066 branch in README.md and SKILL.md. The gates of the branch were not run on a rebased tree. If WI-0066 lands first, the run reference moves to docs/quality-signals.md, which is outside ownedPaths."
+      - "work-item merge-check, proof-check and plan-currency are not registered in the bound sdlc 0.19.0 build."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0075-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
