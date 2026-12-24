@@ -1,0 +1,218 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0075",
+  "status": "planned",
+  "title": "Measure, then improve, prompt layout for cache reuse",
+  "type": "feature",
+  "priority": "low",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "moderate"
+  },
+  "objective": "Add the measurement the request asks for first: `llm runs cache-reuse` reports, per request and variant, the cache reads against the input tokens of the recorded runs, from the run store or from an export of it, with the same result. The prompt layout and the variant digest stay as they are: the request allows a layout change only after the measurement shows a material saving, which only recorded runs of real reviews can show, so that change is left to a later request.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0075-cache-reuse-measurement",
+      "created": false,
+      "rationale": "Isolates the new command, its schema, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\nA review runs several critics over the same contract and candidate, so most of each prompt is shared. Cache read and write tokens are already recorded per run, but nothing shows how much of a request's prompt is reused between calls, and the saving from reordering a prompt is unproven.\n\n## Required behavior\n\n- First a measurement: from existing run records, report cache reads against input tokens per request and variant.\n- Only if the measurement shows a material saving: let a request place its stable parts first, and document the effect on the variant digest.\n\n## Done when\n\n- The measurement is reproducible from an export of the run store.\n- Any layout change is covered by a test that shows identical prompt content and a recorded decision on the digest.\n\n## Scope limits\n\n- No provider-specific cache control API.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0026 (`claude` provider), WI-0031 (usage), WI-0035 (summary), WI-0057 (layout changes may affect digests).\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-6.\n",
+    "sha256": "fde5a2f373d824e5146b10fcd32b2635cc6ef5eafc2a7903c2dec36bdfc67adc"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0034",
+    "WI-0044",
+    "WI-0055"
+  ],
+  "scope": [
+    {
+      "name": "cache-reuse-report",
+      "description": "Add the read-only command `llm runs cache-reuse`, its computation and the closed schema cache-reuse/v1 of its JSON document.",
+      "reason": "Request: \"First a measurement: from existing run records, report cache reads against input tokens per request and variant.\""
+    },
+    {
+      "name": "export-input",
+      "description": "Let the command take its runs from a run-export/v1 file with `--export <file>` instead of the run store.",
+      "reason": "Request, Done when: \"The measurement is reproducible from an export of the run store.\""
+    },
+    {
+      "name": "help-documentation-and-tests",
+      "description": "List the command in `llm -h` and `llm runs -h`, describe it in the run reference and SKILL.md, and add tests/runs-cache-reuse.test.ts.",
+      "reason": "README.md and SKILL.md describe behavior as implemented (.docs/vision.md); the behavior is proven by provider-free tests."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "prompt-layout-and-digest-unchanged",
+      "description": "Do not change the order of the parts of a prompt, give a request no layout option, and do not change the variant digest, the variant inputs, the prompt schema, the variant schemas or the request bundle contract.",
+      "reason": "Request: \"Only if the measurement shows a material saving: let a request place its stable parts first\". The measurement of recorded review runs does not exist yet; a later request carries the layout change, its test of identical prompt content and its recorded decision on the digest.",
+      "forbiddenFileWrites": [
+        "src/prompt.ts",
+        "src/variant.ts",
+        "schemas/prompt/",
+        "schemas/variant/",
+        "schemas/request/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-provider-cache-control",
+      "description": "Give no provider adapter a cache control and send no provider-specific cache parameter.",
+      "reason": "Request scope limit: \"No provider-specific cache control API.\"",
+      "forbiddenFileWrites": [
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/openrouter-projection.ts",
+        "src/providers.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "records-store-summary-and-export-unchanged",
+      "description": "Do not change the run record, the run store, `summarizeRuns`, the run-summary and run-export documents, or what a run records; the report is computed from the records as they are.",
+      "reason": "Request: \"from existing run records\"; \"Cache read and write tokens are already recorded per run\".",
+      "forbiddenFileWrites": [
+        "schemas/run-record/",
+        "schemas/run-export/",
+        "schemas/run-summary/",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "src/run-summary.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-library-export",
+      "description": "Export no new value or type from the package root or from `@mchandschuh/llm/testing`; the measurement is a command.",
+      "reason": "The request asks for a report, not for a library function; the root export list is pinned by tests this work item does not change.",
+      "forbiddenFileWrites": [
+        "src/index.ts",
+        "src/testing.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-normalized-share",
+      "description": "Do not convert token counts between providers, estimate a share of the prompt or a saving in tokens or cost, or set a threshold for a material saving.",
+      "reason": "The run records hold the counts as each provider reported them, and the request defines the measurement as cache reads against input tokens; whether a saving is material is the reader's decision.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the run store or configuration of the user's HOME; do not change the test guards.",
+      "reason": "Repository rule: `npm test` never calls a real provider.",
+      "forbiddenFileWrites": [
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0075_REQ_001",
+        "name": "cache-reuse-report",
+        "description": "`llm runs cache-reuse [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--export <file>] [--format=table|json]` must report cache reads against input tokens per request and variant. `cache-reuse` as the argument directly after `runs` selects the command. It selects the runs of the configured run store through `selectRuns` with the filter options `--request`, `--variant`, `--model`, `--provider`, `--status`, `--tag`, `--since`, `--until` and `--limit`, each taken, parsed and refused as `llm runs` takes, parses and refuses it, and groups them by the pair of their `requestName` and their `variant.digest`, each null for a run without it. A run is measured when its record reports both `usage.inputTokens` and `usage.cacheReadTokens` and is not marked `aggregatesChildRuns`. Each group holds `request`, `variant`, `runs` (the number of runs of the group), `measuredRuns`, `inputTokens` and `cacheReadTokens` (the sums over the measured runs) and `cacheReadPerInputToken` (`cacheReadTokens` divided by `inputTokens`, null when `inputTokens` is 0). The counts are the ones the run records hold: llm does not convert them between providers. The groups are ordered by `request` and then by `variant`, each in ascending code-unit order with null last. `--format=json` prints one document of the new closed schema schemas/cache-reuse/v1/cache-reuse.schema.json (`$id` `https://schemas.handschuh.dev/llm/cache-reuse/v1`) with the members `schema` and `groups`; `--format=table`, the default, prints a header line and one line per group. The command only reads.",
+        "reason": "Request: \"First a measurement: from existing run records, report cache reads against input tokens per request and variant.\"",
+        "amends": [
+          {
+            "ref": "WI-0044_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0044_REQ_006 is the requirement in force that says which argument directly after `runs` selects a command and that `llm runs` otherwise keeps its behavior (WI-0034_REQ_002, which it amends, is not in force). `cache-reuse` directly after `runs` now selects `llm runs cache-reuse`, as `export` selects `llm runs export`, instead of being refused as a further argument; every other further argument after `runs` stays a usage error."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0075_REQ_001_AC_001",
+            "description": "For a temporary run store that holds, with the variant digests D1 < D2: three runs of request `a` under D1 that report input tokens 1000, 2000 and 700 and cache reads 500, 1000 and none; one run of `a` under D2 with input tokens 400 and cache reads 1200; one run of request `b` under D1 with input tokens 0 and cache reads 0; and two runs without `requestName` and `variant`, one marked `aggregatesChildRuns` with input tokens 900 and cache reads 900 and one that reports cache reads 50 and no input tokens: `llm runs cache-reuse --format=json` exits 0 and prints exactly the four groups (`a`, D1), (`a`, D2), (`b`, D1) and (null, null), in that order, with `runs` 3, 1, 1 and 2, `measuredRuns` 2, 1, 1 and 0, `inputTokens` 3000, 400, 0 and 0, `cacheReadTokens` 1500, 1200, 0 and 0, and `cacheReadPerInputToken` 0.5, 3, null and null."
+          },
+          {
+            "id": "WI-0075_REQ_001_AC_002",
+            "description": "schemas/cache-reuse/v1/cache-reuse.schema.json compiles with Ajv 2020, has the `$id` `https://schemas.handschuh.dev/llm/cache-reuse/v1`, its `examples` validate and its `x-negativeExamples` are rejected, and a document with another member at the root or in a group is rejected. Every document `--format=json` prints validates against it, and for a store without runs it is `schema` with `groups` []. The table has the header `REQUEST`, `VARIANT`, `RUNS`, `MEASURED_RUNS`, `INPUT_TOKENS`, `CACHE_READ_TOKENS`, `CACHE_READ_PER_INPUT_TOKEN` and then one line per group in the order of the document, each number written as the document writes it and a null value written `-`; for a store without runs it is the header line alone."
+          },
+          {
+            "id": "WI-0075_REQ_001_AC_003",
+            "description": "With each of `--request`, `--variant`, `--model`, `--provider`, `--status`, `--tag`, `--since`, `--until` and `--limit`, the document `llm runs cache-reuse --format=json` prints is the report of exactly the runs `llm runs --format=jsonl` lists for the same option."
+          },
+          {
+            "id": "WI-0075_REQ_001_AC_004",
+            "description": "The command changes no byte under the store root and creates nothing for a root that does not exist. A store line that is not a valid run record is reported on stderr as `llm runs summary` reports it, the report of the valid runs is still printed and the exit status is 1. A run store that cannot be resolved prints the JSON error envelope on stderr and nothing on stdout, exit status 1. `--by`, `--metric`, `--output` and any other unknown option, an option without a value, a repeated option other than `--tag`, a `--format` value other than `table` and `json`, a `--limit` value `llm runs` refuses and a further argument are usage errors: the JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`), nothing on stdout, exit status 2. `llm runs extra` stays a usage error."
+          }
+        ]
+      },
+      {
+        "id": "WI-0075_REQ_002",
+        "name": "reproducible-from-an-export",
+        "description": "With `--export <file>` (also `--export=<file>`, given once) `llm runs cache-reuse` must take its runs from that file, an export that `llm runs export` wrote, instead of the run store: the `run` of every line that is a run-export/v1 envelope of kind `run`, while an envelope of kind `signal` is skipped. The filter options apply to those runs as they apply to the runs of a store, and the configured run store is neither resolved nor read. The report of an export equals the report of the store it was written from.",
+        "reason": "Request, Done when: \"The measurement is reproducible from an export of the run store.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0075_REQ_002_AC_001",
+            "description": "For a temporary run store with runs of several requests and variants, started at different times, and with signals, and the file that `llm runs export --output <file>` wrote for it: stdout of `llm runs cache-reuse --export <file>` is byte-identical to stdout of `llm runs cache-reuse` on the store, in both formats, without a filter option and with each of `--request <name>`, `--variant <digest>` and `--since <ISO time>` given to both; and the file that `llm runs export --request <name> --output <file>` wrote gives the stdout of `llm runs cache-reuse --request <name>` on the store. Each run with `--export` exits 0 with nothing on stderr, also while the configured run store cannot be resolved (an unknown store type), and creates nothing under the store root. An empty export file gives the report of a store without runs."
+          },
+          {
+            "id": "WI-0075_REQ_002_AC_002",
+            "description": "An export file that cannot be read prints the JSON error envelope on stderr (status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, a message that names the file) and nothing on stdout, exit status 1. A line that is not a run-export/v1 envelope (not JSON, another `schema`, another `kind`, or a `run` that is not a valid run record) is reported on stderr in a line that names the file and its 1-based line number; the report of the other lines is still printed and the exit status is 1. `--export` without a value and `--export` given twice are usage errors: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2."
+          }
+        ]
+      },
+      {
+        "id": "WI-0075_REQ_003",
+        "name": "no-layout-change-and-existing-behavior",
+        "description": "This work item must make no layout change: the measurement comes first, and a request gains no way to place its stable parts first. The order in which `composePrompt` writes the parts of a prompt, the prompt schema, `variantDigest`, the variant inputs and the variant schemas stay as they are, so no variant digest changes and no decision on the digest is due. No provider adapter gains a cache control. Apart from WI-0075_REQ_001, WI-0075_REQ_002 and WI-0075_REQ_004, the commands, the library with its root export list, the run records, the run store, `llm runs summary` and `llm runs export` keep their behavior, and the existing tests pass unchanged.",
+        "reason": "Request: \"Only if the measurement shows a material saving: let a request place its stable parts first, and document the effect on the variant digest.\", \"Any layout change is covered by a test that shows identical prompt content and a recorded decision on the digest.\" and the scope limit \"No provider-specific cache control API.\" The condition is the result of the measurement over recorded runs of real reviews, which neither a plan nor a provider-free test can produce, so the layout change is left to a later request.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0075_REQ_003_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; `git diff --name-status master...HEAD` lists only the implementation task's ownedPaths and paths under .docs/work-items/WI-0075/; the only file under tests/ in it is the added tests/runs-cache-reuse.test.ts and the only path under schemas/ the added schemas/cache-reuse/v1/cache-reuse.schema.json; and src/prompt.ts, src/variant.ts, src/claude-provider.ts, src/provider.ts, src/openrouter-projection.ts and src/index.ts are not in it."
+          }
+        ]
+      },
+      {
+        "id": "WI-0075_REQ_004",
+        "name": "help-and-documentation",
+        "description": "`llm -h` must list the usage line of `llm runs cache-reuse`, `llm runs -h` must describe the command with `--export`, and the documentation must describe the command as implemented, so that a reader can take the measurement and repeat it from an export: in README.md, or in docs/quality-signals.md when the reference of `llm runs summary` has moved there, and in SKILL.md.",
+        "reason": "Request, Done when: \"The measurement is reproducible from an export of the run store.\" A reader repeats the measurement from the documented command. .docs/vision.md: \"README.md, SKILL.md, and requests/README.md stay the authoritative contracts for what is implemented today\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0075_REQ_004_AC_001",
+            "description": "`llm -h` exits 0 with nothing on stderr and prints a usage line that starts with `llm runs cache-reuse`; `llm runs -h` and `llm runs --help` exit 0 with nothing on stderr and print text that contains `llm runs cache-reuse` and `--export`."
+          },
+          {
+            "id": "WI-0075_REQ_004_AC_002",
+            "description": "The reference of the run commands, which is README.md, or docs/quality-signals.md when that file exists, has a section whose heading names `llm runs cache-reuse`; that section names `--export`, `measuredRuns`, `cacheReadPerInputToken`, `aggregatesChildRuns` and schemas/cache-reuse/v1/cache-reuse.schema.json and contains the sentences `llm does not convert the counts between providers.` and `The report of an export equals the report of the store it was written from.`; SKILL.md names `llm runs cache-reuse` and `--export`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0075/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds the command `llm runs cache-reuse` and the schema cache-reuse/v1; `cache-reuse` directly after `runs` was a usage error before, and every other command, schema and export is unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
