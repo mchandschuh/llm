@@ -188,12 +188,14 @@ export interface ProviderCompletionRequest extends ProviderCompletionRequestBase
    */
   readonly maxCallCostUsd?: number;
   /**
-   * What is left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run, taken when the call was
-   * checked: the smallest of each. A run that made no provider call counts as zero cost. `costUsd` is absent when a
-   * run counted toward a cost budget made a provider call and has no reported USD cost, so what is left is not known;
-   * the member is absent when no such budget applies.
+   * What the call may still spend, taken when the call was checked: for `tokens` and `costUsd`, the smallest of what is
+   * left of the budgets with `maxTokens` or `maxCostUsd` that apply to the run and of the caller's limit (the
+   * `remainingBudget` option), and the caller's `deadline`. A run that made no provider call counts as zero cost. What
+   * is left of the cost budgets is not known when a run counted toward one made a provider call and has no reported USD
+   * cost: `costUsd` is then the caller's, and absent without one. The member is absent when no such budget applies and
+   * the caller gives no limit.
    */
-  readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number };
+  readonly remainingBudget?: { readonly tokens?: number; readonly costUsd?: number; readonly deadline?: Date };
 }
 
 export type ProviderCompletionDecision = 'continue' | 'stop';
@@ -456,6 +458,15 @@ export interface CompletionOptions {
    * the run record stores it as a run-record/v5 document. Anything else refuses the call before the provider.
    */
   readonly operationId?: string;
+  /**
+   * The caller's remaining limit for this call: tokens, cost in US dollars and a deadline. Every provider request of the
+   * call carries, as its `remainingBudget`, the smallest of it and what is left of the configured budgets, and the
+   * deadline. A limit that is used up (`tokens` or `costUsd` of 0 or less, or a deadline that is not after the current
+   * time) refuses the call before the provider with BUDGET_EXCEEDED; a member that is not a finite number or a valid
+   * Date refuses it with REQUEST_INVALID. The limit is checked once, before the first provider request, and llm does not
+   * stop a call in flight at the deadline; use `signal` for that.
+   */
+  readonly remainingBudget?: ProviderCompletionRequest['remainingBudget'];
 }
 
 export type RequestSettingsOverrides = Partial<Pick<LlmRequest, 'provider' | 'model' | 'thinking' | 'maxFailedAttempts' | 'maxIterations'>>;

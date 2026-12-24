@@ -1594,10 +1594,10 @@ Every provider request of a call to which budgets with `maxTokens` or
 `maxCostUsd` apply carries `remainingBudget`, so that a provider can stop early:
 `tokens` is the smallest `maxTokens` less token spend, and `costUsd` the smallest
 `maxCostUsd` less cost spend. A run that made no provider call counts as zero
-cost. `costUsd` is absent when a run counted toward one of those cost budgets
-made a provider call and has no reported USD cost, because what was spent is
-then not known. Both are taken when the call is checked, so the attempts of one
-call see the same values.
+cost. Without a caller limit (below), `costUsd` is absent when a run counted
+toward one of those cost budgets made a provider call and has no reported USD
+cost, because what was spent is then not known. Both are taken when the call is
+checked, so the attempts of one call see the same values.
 
 `maxCallCostUsd` caps each provider call of the runs the budget applies to,
 where the provider has a mechanism for it. The claude provider passes the
@@ -1608,6 +1608,48 @@ claude CLI does when a call reaches the cap is its own behavior. No other
 provider has such a mechanism, so the openrouter provider sends nothing for
 either. A budget with only
 `maxCallCostUsd` needs no `period` and never refuses a run.
+
+### A caller's limit for one call
+
+`complete` and `completeRequest` take the option `remainingBudget`, for a caller
+that enforces a limit of its own, such as a workflow engine with a limit for a
+whole run: what that caller has left for this call. Its members are all
+optional: `tokens` (a number), `costUsd` (a number of US dollars) and `deadline`
+(a `Date`).
+
+```js
+const response = await complete(request, {
+  remainingBudget: { tokens: 20000, costUsd: 0.5, deadline: new Date(Date.now() + 60_000) },
+});
+```
+
+The smallest of the caller's limit and the configured budgets is sent to the
+provider. For `tokens` and for `costUsd`, every provider request of the call
+carries in `remainingBudget` the smaller of the caller's value and what is left
+of the configured budgets, or the only one of the two that is known, and it
+carries the caller's `deadline`. So with a caller limit, `remainingBudget` is
+present also without a configured token or cost budget, and `costUsd` holds the
+caller's value when what is left of a configured cost budget is not known.
+`maxCallCostUsd` stays a member of its own. llm estimates no cost from tokens.
+Of the built-in providers only the claude provider acts on these values, on
+`costUsd`, as described above; none acts on `tokens` or `deadline`.
+
+A caller limit that is used up refuses the call before the provider. It is used
+up when `tokens` or `costUsd` is 0 or less, or `deadline` is not after the
+current time, whatever the configured budgets leave. The call ends as a run that
+a budget refuses does (status `budget_exceeded`, error `BUDGET_EXCEEDED` of
+phase `budget`, recorded), and the message names the member of the caller's
+limit instead of a budget, its period and its spend. A `remainingBudget` that
+is not an object, a `tokens` or `costUsd` that is not a finite number, or a
+`deadline` that is not a valid `Date`, refuses the call as invalid input:
+`complete` returns status `input_invalid` with one `REQUEST_INVALID` error, and
+`completeRequest` rejects with that code.
+
+The limit is checked once, before the first provider request, so the attempts of
+one call see the same values. llm does not stop a call in flight at the
+deadline. A caller that has to end one passes `signal`, for example
+`AbortSignal.timeout(60_000)`. Chat sessions, `llm agent`, `llm eval` and the
+CLI take no caller limit.
 
 `npm test` keeps the budgets of the developer's configuration out of the test
 processes through `tests/support/budget-guard.ts`, which gives them a new empty
