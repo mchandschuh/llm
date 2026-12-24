@@ -1,0 +1,253 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0071",
+  "status": "planned",
+  "title": "Agent library API with injected stores and a live transcript observer",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "Make running an agent a supported library call. Until now only the command `llm agent` reaches the agent loop: WI-0047, WI-0049 and WI-0050 each excluded a library export from their own scope. This work item states that the library export is now intended. The package root exports the stable function `runAgent`, which runs a named agent or an inline agent definition in the caller's process with a workspace, a tool selection, an allowlist, a round limit, provider settings, `signal`, `tags` and `operationId`. It appends every run record to an injected run store and saves the session in an injected chat-session store. It delivers to an `observer`, live and in order, one event per round and per tool call of the new schema agent-event/v1, without content; only with the per-call option `transcript: true` does the observer also receive the messages of the run, and the run records are the same with and without it. README.md \"Library API\" lists the new exports by tier. `llm agent` keeps its output and exit statuses, and no agent capability, tool or prompt is added.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0071-agent-library-api",
+      "created": false,
+      "rationale": "Isolates the exported agent run, the agent events and their schema, the root exports, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\n`llm agent` is a command; the functions behind it are not a supported library surface. WI-0047, WI-0049 and WI-0050 each excluded library exports from their own scope, so a host such as langgraph-exec cannot run a named agent in-process, give it its own run and session stores, or follow what it is doing. The queued request draft `langgraph-exec-agent-library-api` in this repository asks for the export; this request replaces that draft and adds two things it lacks. Observability matters most here: an agent runs many rounds, and a monitor must be able to follow its transcript while it runs, not after.\n\n## Required behavior\n\n- Export a stable function that runs a named agent or an inline agent definition with: workspace, tool selection, allowlist, round limit, provider settings, `signal`, tags and `operationId`.\n- Accept injected run and chat-session stores, so that a host decides where records and sessions live.\n- Accept an observer that receives, live and in order, one event per round and per tool call. By default the events carry no content (names, digests, durations, usage, outcome), like call-event/v1.\n- With an explicit opt-in, the observer also receives the transcript: each assistant message, tool call arguments and tool result. The opt-in is per call, never a default, and the run records are unchanged by it.\n- State in this request's work item that the library export is now intended, since three earlier items excluded it.\n\n## Done when\n\n- A test runs an agent through the exported function with a scripted provider and in-memory stores and finds every record in the injected stores and none on disk.\n- The observer receives the round and tool events before the run returns, in order; without the opt-in no event contains a prompt, an argument value or a result.\n- With the opt-in, the transcript items equal the session history the run saved.\n- The export is listed in the README \"Library API\" tiers of WI-0051.\n\n## Scope limits\n\n- No new agent capability, tool or prompt.\n- No change to the `llm agent` command's output or exit statuses.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0047 to WI-0050 (agent loop, definitions, child runs, sessions), WI-0051 (public API tiers), WI-0055 and WI-0063 (call events), WI-0061 (exported types; complete).\n- Queued draft `langgraph-exec-agent-library-api` (in `requires-approval`): superseded by this request; reject it when this is filed.\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-4.\n",
+    "sha256": "a8df535ce48359f39090406771977cfa7ac561394d11e39af7c48b39144db0e6"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "library-export",
+      "description": "Export `runAgent` and the types it needs from the package root (src/index.ts). The library export of the agent run is now intended: WI-0047 (non-goal no-library-export), WI-0049 (non-goal later-and-neighbouring-items) and WI-0050 (non-goal no-further-session-features) each excluded it from their own scope, and this work item adds it.",
+      "reason": "Request: \"Export a stable function that runs a named agent or an inline agent definition with: workspace, tool selection, allowlist, round limit, provider settings, `signal`, tags and `operationId`.\" and \"State in this request's work item that the library export is now intended, since three earlier items excluded it.\""
+    },
+    {
+      "name": "injected-stores",
+      "description": "The options `runStore` and `sessionStore` of `runAgent`, and `tags` and `operationId` on the records of a run.",
+      "reason": "Request: \"Accept injected run and chat-session stores, so that a host decides where records and sessions live.\""
+    },
+    {
+      "name": "agent-events",
+      "description": "The option `observer` of `runAgent`, the content-free `tool-call` and `round` events and the new schema schemas/agent-event/v1/agent-event.schema.json.",
+      "reason": "Request: \"Accept an observer that receives, live and in order, one event per round and per tool call. By default the events carry no content (names, digests, durations, usage, outcome), like call-event/v1.\""
+    },
+    {
+      "name": "transcript-opt-in",
+      "description": "The per-call option `transcript` of `runAgent` and the `message` events it turns on.",
+      "reason": "Request: \"With an explicit opt-in, the observer also receives the transcript: each assistant message, tool call arguments and tool result. The opt-in is per call, never a default, and the run records are unchanged by it.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "List the added exports in README.md \"Library API\", add tests/run-agent.test.ts, and add the names to the pinned root exports of tests/library-api.test.ts and tests/root-export-values.test.ts.",
+      "reason": "Request: \"The export is listed in the README \\\"Library API\\\" tiers of WI-0051.\" and the done-when tests."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-new-agent-capability",
+      "description": "Add no agent capability, tool or prompt: `runAgent` runs the workspace tools of src/workspace-tools.ts and the loop of `llm agent` as they are, takes no tool definitions or tool invoker of the caller, and changes neither the completion loop nor the agent-run/v1, agent-definition/v1, run-record and chat-session contracts.",
+      "reason": "Request scope limit: \"No new agent capability, tool or prompt.\"",
+      "forbiddenFileWrites": [
+        "src/workspace-tools.ts",
+        "src/complete.ts",
+        "src/request.ts",
+        "schemas/agent-run/",
+        "schemas/agent-definition/",
+        "schemas/run-record/",
+        "schemas/chat-session/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "agent-command-unchanged",
+      "description": "Do not change the options, the output or the exit statuses of `llm agent`, its help or the tests that pin them. The command may share code with `runAgent`.",
+      "reason": "Request scope limit: \"No change to the `llm agent` command's output or exit statuses.\"",
+      "forbiddenFileWrites": [
+        "src/cli/arguments.ts",
+        "src/cli/help.ts",
+        "tests/agent-command.test.ts",
+        "tests/named-agents.test.ts",
+        "tests/agent-child-runs.test.ts",
+        "tests/agent-session.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-session-continuation-or-store-changes",
+      "description": "`runAgent` does not continue a saved session (`llm agent --continue` keeps doing that) and takes no chat ID. Do not change the `RunStore` or `ChatSessionStore` interfaces or the built-in stores, and ship no in-memory store: the tests bring their own, and making the stores fully replaceable is WI-0073.",
+      "reason": "The request names no continuation among the options of the function, and its done-when asks only for the session a run saves; WI-0073 owns the store interfaces and the stores of `llm/testing`.",
+      "forbiddenFileWrites": [
+        "src/chat-session-store.ts",
+        "src/chat-session-config.ts",
+        "src/run-store.ts",
+        "src/run-store-config.ts",
+        "src/testing.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "call-events-unchanged",
+      "description": "Do not change call-event/v1, `CallObserver` or the events of `complete` and `completeRequest`, and do not forward the call events of a round's completion call to the agent observer: the request asks for one event per round and per tool call.",
+      "reason": "Request: \"one event per round and per tool call\"; call-event/v1 is the contract of WI-0055 and WI-0063.",
+      "forbiddenFileWrites": [
+        "src/call-events.ts",
+        "schemas/call-event/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or read or write configuration, run records or sessions in the user's HOME; do not change the test guards, the fake claude CLI or the live tests.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md, \"Provider-free tests\").",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/fixtures/fake-claude.mjs",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0071_REQ_001",
+        "name": "run-agent-export",
+        "description": "The package root must export the function `runAgent(options)`, which runs one bounded agent run in the caller's process and resolves with `{ run, chatId }`: `run` is the agent-run/v1 document of the run and `chatId` is that of WI-0071_REQ_002. `options.agent` is a name or an inline definition. A name loads the definition `<dir>/<name>/agent.md` from the configured `agentDirectories` and runs it as `llm agent --agent <name>` does: the definition supplies the system prompt, the tools, the allowlist, the round limit and the provider, model and thinking (WI-0048_REQ_001, WI-0048_REQ_003), and every run record has the name as `requestName` (WI-0048_REQ_005). An inline definition is an object with the members of a definition that a run uses (`systemPrompt`, `tools`, `allowCommands`, `maxRounds` and optionally `provider`, `model` and `thinking`); it runs as a named definition with the same members does, and its records have no `requestName`. The other options are `prompt` (the task), `workspace` (the directory the workspace tools are rooted at), `tools` (the tool selection: names of `read`, `write`, `list`, `edit` and `run`), `allowCommands` (the allowlist of `run_command`), `maxRounds` (the round limit) and `settings` (`provider`, `model` and `thinking`), each of which, when given, replaces the value of the definition (`settings` member by member: a member it leaves out keeps the value of the definition); `provider`, the `LlmProvider` that receives every completion call, as `CompletionOptions.provider`; `signal`, which cancels the run as WI-0055_REQ_006 states for the agent loop; and `tags` and `operationId` (WI-0071_REQ_002). A run that starts resolves whatever its stop reason (`final_answer`, `max_rounds` or `error`). A run that cannot start, as when the definition cannot be loaded or `workspace` is not an existing directory, rejects with an `LlmFailure` before any provider call.",
+        "reason": "Request: \"Export a stable function that runs a named agent or an inline agent definition with: workspace, tool selection, allowlist, round limit, provider settings, `signal`, tags and `operationId`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_001_AC_001",
+            "description": "With an inline definition (a system prompt, `tools` `read` and `list`, `maxRounds` 5), a workspace that holds one file, no `sessionStore`, and a scripted provider (WI-0052) that answers its first request with a `read_file` call of that file and its second with a final answer, `runAgent`, imported from the root entry, resolves with `chatId` null and a `run` that validates against agent-run/v1 and has `stopReason` `final_answer`, `rounds` 2, `toolCalls` 1 and the answer as `output`; both provider requests offer exactly the tools `read_file` and `list_directory` and have the definition's system prompt as their system message; and the messages of the second request hold a tool message with the content of the file."
+          },
+          {
+            "id": "WI-0071_REQ_001_AC_002",
+            "description": "With `agent` naming a definition in a configured agent directory (a system prompt, `tools` `read` and `run`, `allowCommands` naming one executable, `maxRounds` 2, `provider` P1, `model` M1 and `thinking` `low`; `high` is the thinking of a request that names none), none of the options `tools`, `allowCommands`, `maxRounds` and `settings`, and a provider that answers every request with a `run_command` call of that executable: the provider receives exactly two requests, each of which has that system prompt as its system message, offers exactly `read_file` and `run_command` and names the provider P1, the model M1 and the thinking `low`; the run resolves with `stopReason` `max_rounds`; the `toolCallDetails` entry of the call in each of the two round records has `outcome` `ok`; and each of the three run records the run appends has the agent name as `requestName`."
+          },
+          {
+            "id": "WI-0071_REQ_001_AC_003",
+            "description": "With a definition whose `tools` are `read`, whose `allowCommands` name one executable, whose `maxRounds` is 5, whose `provider` is P1, whose `model` is M1 and whose `thinking` is `low`, the options `tools: ['list', 'run']`, `allowCommands` naming another executable, `maxRounds: 1` and `settings: { model: M2, thinking: 'medium' }`, and a provider that answers every request with a `run_command` call of that other executable: the provider receives exactly one request, which offers exactly `list_directory` and `run_command` and names the provider P1, the model M2 and the thinking `medium`; the run resolves with `stopReason` `max_rounds`; and the `toolCallDetails` entry of the call in the round record has `outcome` `ok`. The same run without the option `allowCommands` records `outcome` `error` for that call."
+          },
+          {
+            "id": "WI-0071_REQ_001_AC_004",
+            "description": "With `agent` naming a definition that no configured agent directory holds, `runAgent` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID`; with a `workspace` that is not an existing directory it rejects with an `LlmFailure`. In both cases the provider receives no request, the injected run store no record and the injected chat-session store no session."
+          },
+          {
+            "id": "WI-0071_REQ_001_AC_005",
+            "description": "A run with an in-memory `runStore`, an in-memory `sessionStore` and a `signal` that its observer aborts on the `tool-call` event of round 1 makes no further provider call: the provider receives exactly one request, and the run resolves with `stopReason` `error` and the one error code `CANCELLED`. The run store then holds three records, the second a round record with `status` `cancelled`; the observer receives exactly the event types `tool-call`, `round`, `round`, and the last has `round` 2, the `status` `cancelled` and the `runId` of that record as `roundRunId`; and the session store holds exactly one session, which loads under the returned `chatId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0071_REQ_002",
+        "name": "injected-stores",
+        "description": "`runAgent` must take `runStore` and `sessionStore`, so that the caller decides where records and sessions live. Every run record of the run, the record of each round and the run's own record (WI-0049_REQ_002, WI-0055_REQ_008), is appended to the given `runStore` and nothing is written to the configured run store; without `runStore` the records go to the configured store, as those of `llm agent` do. With `sessionStore`, the run is saved in it as a new agent session, as `llm agent -c` saves one (WI-0050_REQ_001, WI-0050_REQ_003, WI-0050_REQ_004): at the end of every run that called the provider, whatever its stop reason, with the request, the absolute workspace path, the selected tools, the allowlist and the history, under a new chat ID that the result reports as `chatId`; nothing is written to the configured chat-session store. `chatId` is null whenever no session was saved: without `sessionStore`, for a run that did not call the provider, and when `sessionStore.save` rejects, in which case `runAgent` still resolves with `run`. `tags` and `operationId`, when given, are carried by every record of the run: each has the given `tags`, and each has the given `operationId` and is therefore a run-record/v5 document (WI-0055_REQ_004). A run with neither option appends the records that `llm agent` appends.",
+        "reason": "Request: \"Accept injected run and chat-session stores, so that a host decides where records and sessions live.\" and, for the last two sentences, \"tags and `operationId`\" of the first required behavior.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_002_AC_001",
+            "description": "With the run-store root and the chat-session root of the environment set to two empty temporary directories, a two-round run (one `read_file` call, then the final answer) with a scripted provider, an in-memory `runStore` and an in-memory `sessionStore` leaves exactly three records in the run store, two with `parentRunId` equal to `run.runId` and one whose `runId` is `run.runId`; exactly one session in the session store, which loads under the returned `chatId`, whose `agent` holds the absolute workspace path, the selected tools and the allowlist, and whose `history` is, in order, the system message, the user message with the prompt, the assistant message with the tool call, the tool message with its result and the assistant message with the answer; and both temporary directories still empty."
+          },
+          {
+            "id": "WI-0071_REQ_002_AC_002",
+            "description": "With `tags` `{ team: 'core' }` and `operationId` `op-1`, each of the three records of that run has exactly those `tags` and that `operationId`, and each validates against the run-record version its `schema` names. Without both options the three records have `tags` `{}` and no `operationId`, the two round records name run-record/v4, the run's own record names run-record/v5 with `aggregatesChildRuns` true, and each validates against the version it names."
+          }
+        ]
+      },
+      {
+        "id": "WI-0071_REQ_003",
+        "name": "content-free-agent-events",
+        "description": "`runAgent` must take `observer`, a function that receives the events of the run live and in order: llm calls it with each event when the event happens and, when it returns a promise, waits for that promise to settle before the run continues, as it does for a `CallObserver` (WI-0055_REQ_001); an observer that throws or rejects changes nothing about the run. An event is a closed object of the new schema schemas/agent-event/v1/agent-event.schema.json (`$id` `https://schemas.handschuh.dev/llm/agent-event/v1`), exported from the package root as the identifier `AGENT_EVENT_SCHEMA` and the types `AgentEvent` (a union discriminated by `type`) and `AgentObserver`. Every event has `schema` (that identifier), `type`, `runId` (the `runId` of the run's document and of its own record), `operationId` (the caller's, or null) and `at` (an RFC 3339 timestamp). The run delivers one `tool-call` event for each tool call it performs, that is, for each entry of a round record's `toolCallDetails` (WI-0049_REQ_002), when the call has ended, with `round` (the number of the round, counted from 1 over the completion calls of the run) and the members of that entry: `name`, `argumentsDigest`, `outcome` and `durationMs`. It delivers one `round` event for each round, when the round has ended and after the `tool-call` events of that round, with `round`, `roundRunId` (the `runId` of the round's record) and the `status`, `durationMs`, `usage`, `cost` and `toolCalls` of that record. Neither type holds content: no prompt, system prompt, message, tool call argument, tool result, file content, output or error message.",
+        "reason": "Request: \"Accept an observer that receives, live and in order, one event per round and per tool call. By default the events carry no content (names, digests, durations, usage, outcome), like call-event/v1.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_003_AC_001",
+            "description": "In a three-round run (round 1 performs two tool calls, the second a `write_file` call that creates a new file; round 2 one; round 3 answers) whose observer returns a promise that settles after a delay, the observer receives exactly the event types `tool-call`, `tool-call`, `round`, `tool-call`, `round`, `round`, in this order, all before `runAgent` resolves; that file does not exist when the observer receives the first `tool-call` event and still does not when the promise of that event settles; when the provider receives its second request the observer has received exactly the first three events and each of their promises has settled, and when it receives its third request, exactly the first five."
+          },
+          {
+            "id": "WI-0071_REQ_003_AC_002",
+            "description": "Every event of that run validates against agent-event/v1 and has `runId` equal to `run.runId`. The `round` events have `round` 1, 2 and 3, and each has a `roundRunId` that is the `runId` of one round record in the injected run store and the `status`, `durationMs`, `usage`, `cost` and `toolCalls` of that record. Each `tool-call` event has the `round` of its round and the `name`, `argumentsDigest`, `outcome` and `durationMs` of the entry at its position in that round record's `toolCallDetails`. With `operationId` `op-1` every event has `operationId` `op-1`, and without the option null."
+          },
+          {
+            "id": "WI-0071_REQ_003_AC_003",
+            "description": "In a run without `transcript` whose system prompt, prompt, a tool call argument, a file content that a tool returns and final answer each hold a marker string of their own, the observer receives only `tool-call` and `round` events and none of the markers appears in the JSON serialization of any of them. agent-event/v1 rejects a `tool-call` event and a `round` event that has a further member (`arguments`, `result` or `message`)."
+          },
+          {
+            "id": "WI-0071_REQ_003_AC_004",
+            "description": "The same scripted run with an observer that throws on every event, and with an observer that returns a rejecting promise on every event, resolves with a `run` equal, apart from `runId`, to that of the run without an observer and appends the same number of records with the same `status` values, and each observer was called once for every event of the run."
+          }
+        ]
+      },
+      {
+        "id": "WI-0071_REQ_004",
+        "name": "transcript-opt-in",
+        "description": "`runAgent` must take `transcript`, a boolean option of the call. Only when it is `true` does the observer also receive the transcript of the run, as events of the type `message` of agent-event/v1, each with `message`, one message of the history of the run as an agent session stores it (WI-0050_REQ_003): first the messages the run starts from, the system message and the user message with the prompt, before the first provider call; then each assistant message, with its tool calls and their arguments, when its completion call has returned and before the tool calls are performed; and each tool message, with the tool result, when its call has ended, after the `tool-call` event of a call that was performed. In the order of delivery the `message` events hold exactly the history of the run, the one a `sessionStore` is given. The opt-in is per call and never a default: no configuration, environment variable or agent definition turns the transcript on, and a call without `transcript: true` delivers no `message` event. The option changes nothing else: the `tool-call` and `round` events, the run records and the saved session are those of the same run without it.",
+        "reason": "Request: \"With an explicit opt-in, the observer also receives the transcript: each assistant message, tool call arguments and tool result. The opt-in is per call, never a default, and the run records are unchanged by it.\" and the done-when sentence \"With the opt-in, the transcript items equal the session history the run saved.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_004_AC_001",
+            "description": "With `transcript: true`, an observer and an in-memory `sessionStore`, a two-round run (round 1 performs two tool calls, the second a `write_file` call that creates a new file; round 2 answers) delivers the event types `message`, `message`, `message`, `tool-call`, `message`, `tool-call`, `message`, `round`, `message`, `round`, in this order; every event validates against agent-event/v1; the `message` members of the `message` events, in the order of delivery, deep-equal the `history` of the session saved under the returned `chatId`, which holds six messages; that file does not exist when the observer receives the first tool message; the first two events were received before the provider received its first request; and when the provider receives its second request the observer has received exactly the first eight events."
+          },
+          {
+            "id": "WI-0071_REQ_004_AC_002",
+            "description": "The same scripted run made once with `transcript: true` and once with `transcript: false` appends records that are deep-equal once `runId`, `parentRunId`, `startedAt` and every `durationMs` are removed, and no record of either run contains a marker string of the system prompt, the prompt, a tool call argument, a tool result or the answer; the run with `transcript: false` delivers no `message` event, and its `tool-call` and `round` events equal those of the run with `transcript: true` once `runId`, `roundRunId`, `at` and every `durationMs` are removed."
+          }
+        ]
+      },
+      {
+        "id": "WI-0071_REQ_005",
+        "name": "library-api-tiers",
+        "description": "README.md \"Library API\" must list the function `runAgent` and the types of its options and its result, `RunAgentOptions` and `RunAgentResult`, under \"Stable exports\", and `AGENT_EVENT_SCHEMA`, `AgentEvent` and `AgentObserver` under \"Experimental exports\", as the call events are; the stable promise does not cover the shape of the experimental types (WI-0061_REQ_003). Every further type this work item adds to the root entry is listed in one of the two lists, as WI-0051_REQ_002_AC_002 requires of every root export. No document of the repository (README.md, SKILL.md, a Markdown file under docs/) says any longer that the package does not export the agent loop.",
+        "reason": "Request: \"The export is listed in the README \\\"Library API\\\" tiers of WI-0051.\" and \"Export a stable function\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_005_AC_001",
+            "description": "On the root entry `runAgent` is a function and `AGENT_EVENT_SCHEMA` is the `$id` of schemas/agent-event/v1/agent-event.schema.json. README.md \"Library API\" lists `runAgent`, `RunAgentOptions` and `RunAgentResult` under \"Stable exports\" and not under \"Experimental exports\", and lists `AGENT_EVENT_SCHEMA`, `AgentEvent` and `AgentObserver` under \"Experimental exports\" and not under \"Stable exports\". None of README.md, SKILL.md and the Markdown files under docs/, where that directory exists, contains, with its whitespace collapsed, the words \"does not export the agent loop\"."
+          }
+        ]
+      },
+      {
+        "id": "WI-0071_REQ_006",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0071_REQ_001 to WI-0071_REQ_005, behavior must be unchanged: `llm agent` keeps its options, its output, its exit statuses, its records and its sessions; no agent capability, tool or prompt is added; and the existing tests pass with only the pinned-list entries that the implementation task names.",
+        "reason": "Request scope limits: \"No new agent capability, tool or prompt.\" and \"No change to the `llm agent` command's output or exit statuses.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0071_REQ_006_AC_001",
+            "description": "On the context branch `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0071/; and under tests/ it adds tests/run-agent.test.ts and otherwise changes only the entries added to `PINNED_ROOT_EXPORTS` of tests/library-api.test.ts and to `PINNED_ROOT_VALUES` of tests/root-export-values.test.ts, so that tests/agent-command.test.ts, tests/named-agents.test.ts, tests/agent-child-runs.test.ts and tests/agent-session.test.ts, which pin the output, exit statuses, records and sessions of `llm agent`, pass unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0071/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a stable root export (`runAgent`), experimental root exports and a new published schema (agent-event/v1); nothing that exists is removed or changed, and `llm agent` keeps its behavior.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
