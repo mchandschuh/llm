@@ -1,0 +1,66 @@
+{
+  "workItemId": "WI-0074",
+  "round": 1,
+  "commit": "d5247cad583b0bcb29276db8953fb7807f166b60",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0074-10000000_TC-OPERATION-USAGE-ERRORS",
+      "problem": "The case passes on master, before any change. parseRunsOptions (src/cli/arguments.ts) answers a name it does not allow with `unknown option --operation.` through the same exit-2 envelope (`input_invalid`, `REQUEST_INVALID`) the passCriteria require; `runs --operation`, `runs --operation a --operation b`, `runs summary --by model --operation` and `runs export --operation a --operation b` run from the master source (ee4beb8, tsx on src/cli.ts) each exit 2 with that envelope, nothing on stdout, and the message ending `unknown option --operation.`; so do `runs summary --by model --operation a --operation b` and `runs export --operation`. The implementation step \"Record fail-before evidence for the executable cases against master\" therefore cannot be met for this case, and the case does not show that the two refusals are the ones of a known option.",
+      "fix": "Add to passCriteria that the error message of each invocation ends with `--operation requires a value.` (value missing) or `--operation may be given once.` (given twice), the texts parseRunsOptions already uses for every known option."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0074-10000000_TC-HELP-AND-DOCUMENTATION",
+      "problem": "`llm runs -h` prints RUNS_EXPORT_USAGE (src/cli/help.ts, printRunsHelp). The implementation step gives that usage line the new option, so stdout contains `--operation <id>` even when the option list of `llm runs` has no line for it, and the case passes with the option of `llm runs` undescribed, against WI-0074_REQ_004 (\"The help and the documentation must describe the option and the grouping as implemented\").",
+      "fix": "In passCriteria require a line of the `llm runs -h` output whose trimmed text starts with `--operation <id>` (the form of the other option-list lines), instead of `--operation <id>` anywhere in stdout."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0074-20000000 step \"Help\"",
+      "problem": "The step says to keep every line that `llm --help` and `llm runs -h` print today, and also that the usage line of `llm runs export` gains the option. Both commands print that line: RUNS_EXPORT_USAGE is printed by printHelp and by printRunsHelp in src/cli/help.ts. It cannot gain the option and stay as printed today. tests/data-policies.test.ts pins no export usage line (neither PREVIOUS_USAGE_LINES nor PREVIOUS_RUNS_HELP_LINES holds one).",
+      "fix": "Reword the step to keep the lines tests/data-policies.test.ts pins (RUNS_USAGE among them), and say that RUNS_EXPORT_USAGE, which `llm --help` and `llm runs -h` also print, gains `[--operation <id>]`."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "work-item.json dependsOn",
+      "problem": "WI-0074_REQ_001 amends WI-0049_REQ_005 (`--parent` and `RunFilter.parentRunId`), and WI-0074_REQ_003 relies on the child round records of an agent run that WI-0049 records, but WI-0049 (complete) is neither in dependsOn nor among the items the Decisions section rejects. No scheduling effect.",
+      "fix": "Add \"WI-0049\" to dependsOn with its reason in Decisions (child rounds with parentRunId; the option list and RunFilter this item amends)."
+    },
+    {
+      "id": "SR-5",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0074-20000000 step \"Documentation\"",
+      "problem": "No llm path gives an agent run an operationId (src/agent.ts and src/cli/agent-command.ts never set one; AgentRunOptions has no such member), so today `--operation` selects no run of `llm agent`, `runAgent` or `runAgentSession` that llm itself records. The step only says an agent run is totalled once under an operation when its records carry that operationId; a reader could take it that a workflow's agent spend is in the operation total.",
+      "fix": "In the documentation step, also require the statement that `llm agent`, `runAgent` and `runAgentSession` record no `operationId`, so `--operation` selects none of their runs. No code change and no new test."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-2", "SR-5"],
+    "2": ["SR-1"],
+    "3": "pass",
+    "4": ["SR-3"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": ["SR-4"],
+    "11": "pass"
+  },
+  "unverified": [
+    "npm run typecheck, npm run build and npm test were not run: the branch changes only planning records.",
+    "The interplay with WI-0066 (active) was checked against the tip of its context branch at review time; that branch can still change before it lands.",
+    "The planning commit's statement that the advisor was consulted before the requirements were fixed cannot be checked from the repository."
+  ]
+}
