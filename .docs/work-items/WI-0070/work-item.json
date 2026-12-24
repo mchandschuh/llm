@@ -1,0 +1,188 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0070",
+  "status": "active",
+  "title": "Let the caller pass a per-call spending limit",
+  "type": "feature",
+  "priority": "high",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "`complete` and `completeRequest` accept the caller's remaining limit for one call (tokens, cost in USD, deadline), send the provider the smallest of it and every configured budget as `remainingBudget`, and refuse the call before the provider, through the existing budget refusal, when the caller's limit is used up.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0070-caller-spending-limit",
+      "created": true,
+      "rationale": "Isolates the caller limit, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\nA call can be capped (WI-0042_REQ_006), but only from the `budgets` member of `config.json`. A workflow engine that enforces a limit for a whole run (calls, tokens, cost, deadline) knows what is left before each call and has no way to hand that to llm, so one call in flight can overshoot the workflow limit by its whole cost.\n\n## Required behavior\n\n- `complete` and `completeRequest` accept the caller's remaining limit for this call: tokens, cost in USD, and a deadline.\n- The effective limit of a call is the smallest of the caller's limit and every configured budget; it reaches the provider request as `remainingBudget` does today.\n- A caller limit that is already used up refuses the call before the provider, with the existing budget status and error code.\n- Do not build a second budget system: reuse the spend computation and refusal path of WI-0042 and WI-0064.\n\n## Done when\n\n- A call with a caller cost limit below the configured one sends the caller's value to the provider adapter (asserted on a scripted provider request).\n- A call with a caller limit of zero makes no provider call and is recorded as refused.\n- Without a caller limit, behaviour is unchanged for the existing budget tests.\n\n## Scope limits\n\n- No change to how budgets are declared in configuration.\n- No estimate of cost from tokens; an unknown cost stays unknown.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0042 (budgets, REQ_006 for the per-call cap), WI-0055 (cancellation and unknown outcomes), WI-0064 (the spending code this item extends; complete).\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-2.\n",
+    "sha256": "c0b77ba13552c3adceed1d375a289b92c264f24b81a9d18b32a7b8580577401e"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0042",
+    "WI-0052",
+    "WI-0055",
+    "WI-0064"
+  ],
+  "scope": [
+    {
+      "name": "caller-limit-option",
+      "description": "Accept the caller limit in `complete` and `completeRequest` and send the effective limit in `remainingBudget`.",
+      "reason": "Request: \"accept the caller's remaining limit for this call\" and \"it reaches the provider request as `remainingBudget` does today\"."
+    },
+    {
+      "name": "refusal",
+      "description": "Refuse a call whose caller limit is used up through the existing budget check.",
+      "reason": "Request: \"A caller limit that is already used up refuses the call before the provider, with the existing budget status and error code.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "Describe the caller limit in the budget documentation and add tests/budget-caller-limit.test.ts.",
+      "reason": "README.md and SKILL.md describe behavior as implemented (.docs/vision.md); the behavior is proven by provider-free tests."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "contracts-unchanged",
+      "description": "Change no schema and add no record member, status or error code.",
+      "reason": "Request: \"with the existing budget status and error code\"; the run record already holds a refused run.",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "budget-declaration-unchanged",
+      "description": "Do not change how budgets are declared in configuration, which runs count toward spend, or how spend is computed.",
+      "reason": "Request scope limit: \"No change to how budgets are declared in configuration.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-cost-estimate",
+      "description": "Estimate no cost from tokens; an unknown cost stays unknown.",
+      "reason": "Request scope limit: \"No estimate of cost from tokens; an unknown cost stays unknown.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "other-entry-points-unchanged",
+      "description": "Give chat sessions, `llm agent`, `llm eval` and the CLI no caller limit, and change no provider adapter: llm does not end a call in flight at the deadline, which a caller does with `signal`.",
+      "reason": "The request names `complete` and `completeRequest`, and asks that the limit reach the provider request and that a used-up limit refuse the call before the provider.",
+      "forbiddenFileWrites": [
+        "src/chat.ts",
+        "src/agent.ts",
+        "src/eval.ts",
+        "src/cli.ts",
+        "src/cli/",
+        "src/claude-provider.ts",
+        "src/provider.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider; requests/README.md is edited only with operator confirmation (requests/decisions.md D12), and its budget passage stays true.",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0070_REQ_001",
+        "name": "caller-limit-reaches-the-provider",
+        "description": "`complete`, on its ordinary and its tool-capable path, and `completeRequest` must accept the option `remainingBudget`, a member of `CompletionOptions` (so of `CompleteRequestOptions` too) with the optional members `tokens` (a number), `costUsd` (a number of US dollars) and `deadline` (a `Date`): the caller's remaining limit for this call. Every provider request of the call must carry `remainingBudget` with, for `tokens` and for `costUsd`, the smallest of the caller's value and what is left of the configured budgets with `maxTokens` or `maxCostUsd` that apply, or the only one of the two that is known, and with the caller's `deadline`. `maxCallCostUsd` stays a member of its own.",
+        "reason": "Request: \"`complete` and `completeRequest` accept the caller's remaining limit for this call: tokens, cost in USD, and a deadline.\" and \"The effective limit of a call is the smallest of the caller's limit and every configured budget; it reaches the provider request as `remainingBudget` does today.\"",
+        "amends": [
+          {
+            "ref": "WI-0064_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0064_REQ_001 is the requirement in force for the rule of WI-0055_REQ_007 on `remainingBudget`. With a caller limit, `remainingBudget` is present also without a configured token or cost budget, its `tokens` and `costUsd` are the smallest of the caller's and the configured values, it may hold `deadline`, and `costUsd` holds the caller's value when what is left of a configured cost budget is not known. Without a caller limit the rule is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0070_REQ_001_AC_001",
+            "description": "Under a configured budget that leaves 70 tokens and 0.75 USD, a caller `remainingBudget` of `{ tokens: 40, costUsd: 0.5 }` reaches the provider as `{ tokens: 40, costUsd: 0.5 }`, one of `{ tokens: 500, costUsd: 5 }` as `{ tokens: 70, costUsd: 0.75 }`, one of `{ tokens: 500, costUsd: 0.5 }` as `{ tokens: 70, costUsd: 0.5 }` and one of only a future `deadline` as `{ tokens: 70, costUsd: 0.75, deadline }`, on every provider request of an ordinary `complete`, of a tool-capable `complete` and of a `completeRequest`."
+          },
+          {
+            "id": "WI-0070_REQ_001_AC_002",
+            "description": "Where no configured value is known, the provider request of a `complete` and of a `completeRequest` carries the caller's values: without any budget, `remainingBudget` equals the caller's `{ tokens, costUsd, deadline }`; under a budget that sets only `maxCallCostUsd`, it does so beside the unchanged `maxCallCostUsd`; and under a cost budget whose remaining cost is unknown, `costUsd` is the caller's value, and is absent when the caller gives no `costUsd`."
+          },
+          {
+            "id": "WI-0070_REQ_001_AC_003",
+            "description": "A caller `tokens` or `costUsd` that is not a finite number, or a `deadline` that is not a valid `Date`, refuses the call without validating or calling the provider: `complete` returns status `input_invalid` with one `REQUEST_INVALID` error, and `completeRequest` rejects with an `LlmFailure` of code `REQUEST_INVALID`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0070_REQ_002",
+        "name": "used-up-caller-limit-refuses",
+        "description": "A caller limit is used up when its `tokens` or `costUsd` is 0 or less, or its `deadline` is not after the current time. A call with a used-up caller limit must neither validate nor call the provider, whatever the configured budgets leave, and must end through the budget refusal that exists: `complete` returns status `budget_exceeded` with one `BUDGET_EXCEEDED` error of phase `budget`, `completeRequest` rejects with an `LlmFailure` of that code and phase, and the run is recorded with status `budget_exceeded`. The message says that the caller's limit is used up and names the member (`tokens`, `costUsd` or `deadline`). The check is part of the budget check of WI-0042, not a second budget system.",
+        "reason": "Request: \"A caller limit that is already used up refuses the call before the provider, with the existing budget status and error code.\" and \"Do not build a second budget system: reuse the spend computation and refusal path of WI-0042 and WI-0064.\"",
+        "amends": [
+          {
+            "ref": "WI-0042_REQ_004",
+            "kind": "amends",
+            "reason": "A run is also refused, with the same status, error code and phase, when the caller's limit for the call is used up. The message of such a refusal names the caller's limit and its member, not a configured budget, its period and its spend."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0070_REQ_002_AC_001",
+            "description": "Each of the caller limits `tokens` 0, `tokens` -1, `costUsd` 0, `costUsd` -0.5 and a past `deadline`, without any budget and under a configured budget that has room left, makes an ordinary `complete` and a tool-capable `complete` return `budget_exceeded` with one `BUDGET_EXCEEDED` error of phase `budget`, and makes `completeRequest` reject with that code and phase; the provider's `validate` and `complete` are never called, the message contains the name of the used-up member, and each call appends one run record with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`] and `attempts` 0."
+          }
+        ]
+      },
+      {
+        "id": "WI-0070_REQ_003",
+        "name": "existing-behavior-and-documentation",
+        "description": "Without a caller limit, behaviour must be unchanged: the existing budget tests pass as they are, no schema and no budget configuration member changes, llm estimates no cost and an unknown cost stays unknown. The documentation must describe the caller limit as implemented.",
+        "reason": "Request: \"Without a caller limit, behaviour is unchanged for the existing budget tests.\", \"No change to how budgets are declared in configuration.\" and \"No estimate of cost from tokens; an unknown cost stays unknown.\" .docs/vision.md: README.md and SKILL.md are the authoritative contracts for what is implemented.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0070_REQ_003_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0070/; no existing test file and no file under schemas/ changes."
+          },
+          {
+            "id": "WI-0070_REQ_003_AC_002",
+            "description": "The budget reference, which is the section `Budgets` of README.md, or docs/budgets.md when the reference has moved there, names the option `remainingBudget` with its members `tokens`, `costUsd` and `deadline` and contains the sentences `The smallest of the caller's limit and the configured budgets is sent to the provider.`, `A caller limit that is used up refuses the call before the provider.` and `llm does not stop a call in flight at the deadline.`; SKILL.md names `remainingBudget` and `deadline`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0070/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an optional option to `complete` and `completeRequest` and an optional `deadline` to `remainingBudget`; existing calls behave as before.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
