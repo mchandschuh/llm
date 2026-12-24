@@ -249,7 +249,7 @@ test('WI-0064-10000000_TC-SENT-COST-STAYS-UNKNOWN a provider call without a repo
 // SDLC-TEST-CASE: WI-0064-10000000_TC-DOCUMENTATION
 test('WI-0064-10000000_TC-DOCUMENTATION README.md and SKILL.md state the remaining-cost rule', async () => {
   const replaced = ['when a run counted toward one of those cost budgets has no reported USD cost', 'when a counted run has no reported USD cost'];
-  for (const file of ['docs/budgets.md']) {
+  for (const file of ['docs/budgets.md', 'SKILL.md']) {
     const text = (await readFile(join(repositoryRoot, file), 'utf8')).replace(/\s+/gu, ' ');
     assert.ok(text.includes('A run that made no provider call counts as zero cost.'), `${file} states the rule`);
     assert.ok(text.includes('made a provider call and has no reported USD cost'), `${file} states when costUsd is absent`);

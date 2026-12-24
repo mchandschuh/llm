@@ -247,8 +247,9 @@ llm cannot look up a past call of either provider, and a repeat is a new request
   policy says otherwise. `llm runs` reads them. `llm runs`, `llm runs summary` and `llm runs export` select the runs
   of one operation with `--operation <id>`, the `operationId` of a `complete` or `completeRequest` call.
 - `budgets` in `config.json` refuse a run before the provider is called (`budget_exceeded`, `BUDGET_EXCEEDED`).
-  A run counted toward a cost budget with an unknown cost leaves the `remainingBudget.costUsd` sent to the
-  provider absent, unless the caller gives `costUsd`.
+  A run that made no provider call counts as zero cost. The `remainingBudget.costUsd` sent to the provider is
+  absent when a run counted toward a cost budget made a provider call and has no reported USD cost, unless the
+  caller gives `costUsd`.
 - `complete` and `completeRequest` take the option `remainingBudget`, the caller's limit for this call: optional
   `tokens`, `costUsd` (US dollars) and `deadline` (a `Date`). The provider request carries the smallest of it and the
   configured budgets, also without a configured budget. A used-up limit (`tokens` or `costUsd` of 0 or less, or a
