@@ -1,0 +1,135 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0069
+taskUid: WI-0069-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0069-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review opt-in retry and schema correction of named requests
+objective: Independently review the WI-0069 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0069/work-item.json
+  - .docs/work-items/WI-0069/steps/WI-0069-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0069/steps/WI-0069-20000000-implementation.yaml
+  - src/request.ts
+  - src/variant.ts
+  - src/request-variants.ts
+  - requests/README.md
+  - requests/decisions.md
+  informational:
+  - src/complete.ts
+  - .docs/work-items/WI-0057/work-item.json
+  - .docs/work-items/WI-0055/work-item.json
+  - package.json
+dependsOn:
+- WI-0069-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0069/steps/WI-0069-30000000-review.yaml
+  commitSubject: 'WI-0069: review(request): inspect opt-in retry and schema correction'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0069
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the limits, the retry and correction, the record and events, the digest, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0069-20000000
+      result:
+        ref: WI-0069-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0069_REQ_001 holds: both limits are read from defaults.json, the chosen variant of a request-variants/v3 file and the caller''s settings in that order, an invalid value fails before
+        the provider, and request-variants/v1 and v2 are unchanged.'
+      purpose: Verify the limits and where they are set.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0069_REQ_002 holds: retries and correction rounds are bounded by their own limit, the correction request carries the answer and its validation errors, used-up limits reject with `ATTEMPTS_EXHAUSTED`
+        or the output code, a limit of 0 keeps today''s behavior, and an aborted signal stops further attempts.'
+      purpose: Verify the retry and the correction.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0069_REQ_003 holds: one run record and one series of call events count every attempt with the statuses and `schemaValid` the requirement states, and every attempt carries the allowance
+        of the one budget check.'
+      purpose: Verify the record, the events and the budgets.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0069_REQ_004 holds: the limits are hashed only when one of them is 1 or more, the dry-run, the run record and the promotion agree on the digest, and variant/v4 is printed only for a
+        request with a limit.'
+      purpose: Verify the digest and the dry-run document.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    - id: CRIT-005
+      statement: 'WI-0069_REQ_005 holds: the documents describe the result as implemented, requests/README.md changed only in the three places and with a recorded operator confirmation, and requests/decisions.md
+        gained the one entry.'
+      purpose: Verify the documentation and the edit gate.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    - id: CRIT-006
+      statement: 'WI-0069_REQ_006 holds: a request without a limit and llm eval behave as before, src/complete.ts and the existing schema files are unchanged, no existing test changed beyond the confirmed
+        line ranges, the diff stays in ownedPaths and the gates pass.'
+      purpose: Verify scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0069-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0069-20000000#result/implementation
+      purpose: Inspect the source, schemas, documents, tests and the recorded fail-before runs, gate runs and operator confirmation.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0069/steps/WI-0069-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

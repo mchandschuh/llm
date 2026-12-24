@@ -1,0 +1,75 @@
+{
+  "workItemId": "WI-0069",
+  "round": 1,
+  "commit": "d1e600bbe9f6d1e1a0f49c9e7afc849c74247069",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "nonGoal no-option-for-eval-or-the-command-line",
+      "problem": "The plan weighs how `llm req` prints a call that rejects, not one that resolves. `responseFromProvider` in src/cli/request-command.ts (lines 38-39) hardcodes `failedAttempts: 0` and `iterations: 1`. `llm req` obeys limits set in defaults.json or a variant, so after a retry or a correction round `llm req <name> --format=full` prints a response/v3 whose counts are false, against the schema's descriptions of the two members, while the run record counts every attempt. The non-goal forbids writing that file.",
+      "fix": "Say in the Decisions section, open for the user like the rejection output, that `--format=full` of `llm req` keeps `failedAttempts` 0 and `iterations` 1 whatever the attempts were, and have the documentation of WI-0069_REQ_005 say it. Printing real counts instead would need src/cli/request-command.ts, the counts on the result, and a rule for `iterations`, whose response/v3 maximum is 10 while 10 correction rounds give 11 answered requests."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0069-10000000_TC-SEPARATE-COUNTS",
+      "problem": "The request says \"Every attempt is counted on the one run record\", and no case proves it for a call that rejects after more than one handed request for a reason other than a used-up limit or cancellation. With `maxCorrectionRounds` 1 and `maxProviderRetries` 0, an invalid answer followed by a thrown `Error` must be recorded with `attempts` 2, `failedAttempts` 1, `correctionRetries` 1, status `provider_error` and `schemaValid` null (WI-0069_REQ_002 and REQ_003). Today `recordRejected` in src/request.ts sets `attempts` and `failedAttempts` to 1 or 0; an implementation that uses real counts only for the used-up and cancelled paths would pass every case.",
+      "fix": "Add that script to TC-SEPARATE-COUNTS: the call rejects with the thrown `Error` itself after two requests, and its one record has the values above and no `llm.schema_valid` signal. No new test case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0069-10000000_TC-DRY-RUN-V4",
+      "problem": "WI-0069_REQ_004 has every digest use the limits as REQ_001 resolves them, which includes the caller's `settings`, but no case checks the `variant.digest` of a run whose limit comes only from `settings`. A digest taken from the bundle's limits alone would pass.",
+      "fix": "In TC-DRY-RUN-V4 add one completeRequest with `settings` `{ maxCorrectionRounds: 1 }` on the bundle without the key, and assert that the record's `variant.digest` equals the digest of the first dry-run (the same bundle with the key set to 1)."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0069_REQ_006_AC_002",
+      "problem": "The request says `llm eval` makes exactly one call per case \"unless a case opts in\". The plan reads the opt-in as the bundle's or variant's: eval cases get no member (eval-case/v1 is closed with only `schema`, `parameters` and `grader`), so a limit set in a bundle's defaults.json for production use makes `llm eval` call more than once for every case of that bundle although no case itself opted in. The reading is defensible (the request names only the bundle defaults, a variant and `CompleteRequestOptions`), but the Decisions section does not leave it open for the user, as it does for the `llm req` rejection output.",
+      "fix": "In the Decisions section say that no single eval case can opt in or out, that a bundle or variant limit applies to every case run of `llm eval`, and mark this open for the user."
+    },
+    {
+      "id": "SR-5",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "dependsOn",
+      "problem": "The strategy's FIX-SCRIPTED-PROVIDER and the request's scripted provider are `createScriptedProvider` of src/testing.ts, delivered by WI-0052 (complete). It is neither declared nor mentioned among the rejected candidates in Decisions.",
+      "fix": "Add WI-0052 to `dependsOn` with that reason."
+    }
+  ],
+  "checklist": {
+    "1": [
+      "SR-3"
+    ],
+    "2": [
+      "SR-2"
+    ],
+    "3": "pass",
+    "4": [
+      "SR-1",
+      "SR-4"
+    ],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": [
+      "SR-5"
+    ],
+    "11": "pass"
+  },
+  "unverified": [
+    "No test or gate was run; planning changes only records.",
+    "Whether `npm test -- --test-name-pattern=<id>` narrows the run with this package.json script (the same form is in the WI-0057 strategy).",
+    "How the plan combines with WI-0066 and WI-0070 once either lands; both are active and share files with this work item."
+  ]
+}

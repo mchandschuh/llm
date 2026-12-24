@@ -1,0 +1,326 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0069",
+  "status": "planned",
+  "title": "Named requests: opt-in bounded retry and schema correction",
+  "type": "feature",
+  "priority": "high",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "moderate"
+  },
+  "objective": "`completeRequest` can retry a provider attempt that failed and send an answer that fails the output schema back for correction, each up to a limit that the bundle defaults, a variant or the caller sets. Without a limit it makes one provider call, as today. All attempts are counted on the one run record and in the call events, and a call whose limit is used up rejects with a code that tells a provider failure from invalid output.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0069-request-retry-and-correction",
+      "created": false,
+      "rationale": "Isolates the limits, the two schemas, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\n`completeRequest` delegates to the provider exactly once (WI-0018_REQ_003, \"Valid input delegates once\"), while `complete` retries failed provider calls and corrects output that breaks the output schema. A workflow that runs named requests (the planned `llm.request` node of langgraph-exec, and genadv critics on top of it) therefore gets a hard failure for one malformed answer, or has to build its own retry loop outside llm, where attempts, tokens and cost would not be counted on the run record.\n\n## Required behavior\n\n- Add opt-in limits to a named request (in the bundle defaults, a variant, and `CompleteRequestOptions`): failed provider attempts, and correction rounds for output that does not satisfy the output schema.\n- The default stays one provider call, because `llm eval` relies on one call per case.\n- Every attempt is counted on the one run record and reported through the call events of WI-0055 and WI-0063.\n- When the limits are used up the call rejects with a typed failure that distinguishes provider failure from invalid output.\n- An aborted signal stops further attempts.\n\n## Done when\n\n- With the option set, a scripted provider that answers invalid, then valid, yields one successful run whose record counts both attempts and their usage.\n- With the option set and only invalid answers, the call rejects with an invalid-output code after exactly the configured rounds.\n- Without the option, behaviour and run records are byte-identical to today for the existing tests.\n- `llm eval` still makes exactly one call per case unless a case opts in.\n\n## Scope limits\n\n- No change to `complete`.\n- No new budget mechanism: the budgets of WI-0042 apply to every attempt.\n- The retry limits are variant inputs only if the digest rules of WI-0057 say so; decide and document it.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0018 (`completeRequest`), WI-0036 (schema-valid signal), WI-0040 (`llm eval`), WI-0042 (budgets), WI-0055 and WI-0063 (call events), WI-0057 (variant digest).\n\n## Changes to earlier requirements\n\n- WI-0018_REQ_003 (\"Valid input delegates once\"): amend openly through the sdlc amendment process, so that the one-call rule is the default and not an invariant.\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-1.\n",
+    "sha256": "af66077f58d8e99b4a4bbfb47ff3d80a40cee28f2ef1d2f5d5daf4bb0693db26"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0036",
+    "WI-0039",
+    "WI-0040",
+    "WI-0042",
+    "WI-0055",
+    "WI-0057",
+    "WI-0063"
+  ],
+  "scope": [
+    {
+      "name": "limits-and-where-they-are-set",
+      "description": "The limits `maxProviderRetries` and `maxCorrectionRounds` in defaults.json, in the `limits` of a variant (request-variants/v3) and in `CompleteRequestOptions.settings`.",
+      "reason": "Request: \"Add opt-in limits to a named request (in the bundle defaults, a variant, and `CompleteRequestOptions`)\"."
+    },
+    {
+      "name": "retry-and-correction-in-complete-request",
+      "description": "Retry a provider attempt that rejected and send an answer that fails the output schema back, up to the limits, and reject with `ATTEMPTS_EXHAUSTED` or an output code when a limit is used up; stop on an aborted signal.",
+      "reason": "Request: \"failed provider attempts, and correction rounds for output that does not satisfy the output schema\", \"a typed failure that distinguishes provider failure from invalid output\" and \"An aborted signal stops further attempts.\""
+    },
+    {
+      "name": "one-record-and-one-series-of-events",
+      "description": "Count every attempt on the one run record and in the call events, and give every attempt the budget allowance of the call.",
+      "reason": "Request: \"Every attempt is counted on the one run record and reported through the call events of WI-0055 and WI-0063.\" and \"the budgets of WI-0042 apply to every attempt\"."
+    },
+    {
+      "name": "variant-digest-and-dry-run",
+      "description": "Hash the limits into the variant digest when one of them is set, and print the variant/v4 document for such a request.",
+      "reason": "Request: \"The retry limits are variant inputs only if the digest rules of WI-0057 say so; decide and document it.\""
+    },
+    {
+      "name": "documentation",
+      "description": "Describe the limits in requests/README.md (with the operator's confirmation), README.md and SKILL.md, and record the digest decision in requests/decisions.md.",
+      "reason": "Request: \"decide and document it.\"; requests/decisions.md D10 and D12."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "complete-unchanged",
+      "description": "Do not change `complete`, chat sessions or `llm agent`, and do not edit src/complete.ts.",
+      "reason": "Request: \"No change to `complete`.\"",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/chat.ts",
+        "src/agent.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-budget-mechanism",
+      "description": "Add no budget member, limit or check.",
+      "reason": "Request: \"No new budget mechanism: the budgets of WI-0042 apply to every attempt.\"",
+      "forbiddenFileWrites": [
+        "src/budgets.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-contracts-unchanged",
+      "description": "Change no schema file that exists, add no member to `LlmRequest` or request/v1, no run-record or call-event version, no status, no error code and no root export.",
+      "reason": "Request: \"Without the option, behaviour and run records are byte-identical to today\"; the statuses `attempts_exhausted` and `output_invalid` and the three error codes exist.",
+      "forbiddenFileWrites": [
+        "schemas/request/",
+        "schemas/response/",
+        "schemas/run-record/",
+        "schemas/call-event/",
+        "schemas/eval-case/",
+        "schemas/request-variants/v1/",
+        "schemas/request-variants/v2/",
+        "schemas/variant/v1/",
+        "schemas/variant/v2/",
+        "schemas/variant/v3/",
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-option-for-eval-or-the-command-line",
+      "description": "Give `llm eval`, eval cases and the `llm req` command line no option for the limits, and do not change how `llm req` prints a call that rejects: it prints the rejections of this work item as it prints every rejection that is not a budget refusal.",
+      "reason": "Request: \"in the bundle defaults, a variant, and `CompleteRequestOptions`\" names the three places that set the limits, and \"the call rejects with a typed failure\" asks for the rejection of the call. `llm req` prints every rejection that is not a budget refusal as `configuration_error` today; changing that is not asked.",
+      "forbiddenFileWrites": [
+        "src/eval.ts",
+        "src/cli/request-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or configuration; do not change the test guards.",
+      "reason": "Repository rule for tests.",
+      "forbiddenFileWrites": [
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Publication is a separate, user-authorized step.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0069_REQ_001",
+        "name": "opt-in-limits",
+        "description": "A named request may set two limits, `maxProviderRetries` and `maxCorrectionRounds`, each an integer from 0 through 10 and 0 when it is not set. They can be set in three places: as top-level keys of `<name>.defaults.json`, in the `limits` of a variant of the variants file, and in the `settings` of `CompleteRequestOptions` (the type `RequestSettingsOverrides` gains both members). For each limit on its own, the caller's setting wins over the chosen variant's, which wins over defaults.json, as for the request settings that exist. A variants file whose variant sets one of the limits is a document of the new schema schemas/request-variants/v3/request-variants.schema.json (`$id` `https://schemas.handschuh.dev/llm/request-variants/v3`): request-variants/v2 with `schema` the v3 identifier and the two optional members in the `limits` of a variant. It is validated against that version and is used as a request-variants/v2 file in everything else. A new version is needed because the `limits` of request-variants/v1 and v2 is a closed object and both versions are released (tags 0.5.0 and 0.6.0). The limits are not members of `LlmRequest` or of request/v1, and `complete` does not read them. A value that is not an integer from 0 through 10 fails the call with an `LlmFailure` of code `CONFIGURATION_INVALID` before any provider call, as an invalid `maxFailedAttempts` does. `maxFailedAttempts` and `maxIterations` keep the meaning they have for a named request: none for the number of its provider calls (WI-0069_REQ_006).",
+        "reason": "Request: \"Add opt-in limits to a named request (in the bundle defaults, a variant, and `CompleteRequestOptions`): failed provider attempts, and correction rounds for output that does not satisfy the output schema.\"",
+        "amends": [
+          {
+            "ref": "WI-0039_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0039_REQ_001 is the requirement in force for WI-0038_REQ_001, which lists the four members of the `limits` of a variant, and has a variants file be a request-variants/v1 or request-variants/v2 document. A variants file may now also be a request-variants/v3 document, which is request-variants/v2 with `maxProviderRetries` and `maxCorrectionRounds` as two more members of the `limits` of a variant; v1 and v2 files stay valid and every other rule of the file and of its policy is unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_001_AC_001",
+            "description": "For a bundle with an output schema whose defaults.json sets `maxCorrectionRounds` 1 and whose request-variants/v3 file declares the variant `plain` without limits and the variant `more` with `limits.maxCorrectionRounds` 2, run through a scripted provider whose every answer fails the output schema: `completeRequest` with the variant `plain` hands the provider exactly 2 requests, with the variant `more` exactly 3, and with the variant `more` and `settings` `{ maxCorrectionRounds: 0 }` exactly 1, and that last call resolves with the answer."
+          },
+          {
+            "id": "WI-0069_REQ_001_AC_002",
+            "description": "For the same bundle with `maxProviderRetries` in the place of `maxCorrectionRounds` in all three places, run through a scripted provider whose every call throws: the three calls hand the provider exactly 2, 3 and 1 requests."
+          },
+          {
+            "id": "WI-0069_REQ_001_AC_003",
+            "description": "Each of the values -1, 11, 1.5 and `\"2\"`, for `maxProviderRetries` and for `maxCorrectionRounds`, in defaults.json and in `settings`, makes `completeRequest` reject with an `LlmFailure` of code `CONFIGURATION_INVALID`, and the provider receives no request. So does a request-variants/v2 file whose variant sets `limits.maxCorrectionRounds` 1."
+          },
+          {
+            "id": "WI-0069_REQ_001_AC_004",
+            "description": "schemas/request-variants/v3/request-variants.schema.json compiles with Ajv 2020 and has `$id` `https://schemas.handschuh.dev/llm/request-variants/v3`; its `examples`, among them a file whose variant sets both limits, validate; and its `x-negativeExamples`, among them a limit of 11, a limit of -1, a `limits` member the schema does not define, a file without `policy` and a file whose `schema` is the request-variants/v2 identifier, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0069_REQ_002",
+        "name": "bounded-retry-and-correction",
+        "description": "With `maxProviderRetries` N of 1 or more, `completeRequest` hands a provider request whose attempt rejected to the provider again, at most N times in one call. When an attempt rejects after N retries, the call rejects with an `LlmFailure` of code `ATTEMPTS_EXHAUSTED` and phase `retry` whose `cause` is that last rejection. With `maxCorrectionRounds` M of 1 or more and a bundle that has an output schema, an answer that fails the check behind `schemaValid` (its content does not parse as JSON, or does not satisfy the output schema after parameter substitution) is sent back, at most M times in one call: the next provider request is the first one with `llmPrompt` replaced by the correction prompt that `composeCorrectionPrompt` (src/prompt.ts) builds from the request, that answer and its validation errors, as `complete` builds it. When an answer fails after M correction rounds, the call rejects with an `LlmFailure` of the code of that answer's failure: `OUTPUT_JSON_INVALID` (phase `output-parsing`) when it does not parse as JSON, and `OUTPUT_SCHEMA_VALIDATION_FAILED` (phase `output-validation`) when it parses and does not satisfy the schema. The two counts are separate and each runs over the whole call, so a call makes at most 1 + N + M provider requests. An answer that satisfies the schema ends the call, which resolves with the `content`, `toolCalls` and `decision` of that attempt. An answer is not sent back when the bundle has no output schema or when the answer holds tool calls. A limit of 0 leaves its case as it is today: the rejection of the provider is thrown as it is, and an answer that fails the output schema is returned. Once the signal is aborted the call makes no further attempt: where a retry or a correction round would follow, it rejects with an `LlmFailure` of code `CANCELLED` and phase `cancellation` instead.",
+        "reason": "Request: \"failed provider attempts, and correction rounds for output that does not satisfy the output schema\", \"When the limits are used up the call rejects with a typed failure that distinguishes provider failure from invalid output.\" and \"An aborted signal stops further attempts.\"",
+        "amends": [
+          {
+            "ref": "WI-0042_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0042_REQ_004 is the requirement in force for WI-0018_REQ_003 (\"Valid input delegates once\"), which the request asks to amend: its amendment of WI-0018_REQ_003 keeps \"valid input within its budgets still delegates once\". One provider call is now the default and not an invariant: a named request that sets `maxProviderRetries` or `maxCorrectionRounds` makes up to 1 + N + M provider calls. A refused call and invalid input still make none."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_002_AC_001",
+            "description": "A bundle with an output schema and `maxCorrectionRounds` 1, run through a scripted provider whose first answer is JSON that does not satisfy the schema and whose second answer satisfies it: `completeRequest` resolves with the `content` of the second answer, and the provider receives exactly two requests. The `llmPrompt` of the second differs from that of the first and contains the first answer, written as a JSON string, and the instance path of the member that broke the schema."
+          },
+          {
+            "id": "WI-0069_REQ_002_AC_002",
+            "description": "The same bundle with `maxCorrectionRounds` 2, run through a scripted provider whose three answers are different JSON texts that do not satisfy the schema: the call rejects with an `LlmFailure` of code `OUTPUT_SCHEMA_VALIDATION_FAILED` after exactly three provider requests, and the `llmPrompt` of the third request contains the second answer, written as a JSON string, and not the first. With three different answers that are not JSON it rejects with code `OUTPUT_JSON_INVALID` after exactly three."
+          },
+          {
+            "id": "WI-0069_REQ_002_AC_003",
+            "description": "A bundle with `maxProviderRetries` 2: with a scripted provider that throws an `Error` twice and then answers, `completeRequest` resolves with that answer after exactly three provider requests that have the same `llmPrompt`; with a scripted provider that always throws, it rejects after exactly three provider requests with an `LlmFailure` of code `ATTEMPTS_EXHAUSTED` and phase `retry` whose `cause` is the third thrown error."
+          },
+          {
+            "id": "WI-0069_REQ_002_AC_004",
+            "description": "A bundle with an output schema, `maxProviderRetries` 1 and `maxCorrectionRounds` 1, run through a scripted provider that throws, then returns an answer that fails the schema, then returns one that satisfies it: the call resolves with the third answer after exactly three provider requests. With `maxCorrectionRounds` 2, a bundle without an output schema, and a bundle with an output schema whose provider answer holds a tool call and null content, each make exactly one provider request and resolve with that answer."
+          },
+          {
+            "id": "WI-0069_REQ_002_AC_005",
+            "description": "With `maxProviderRetries` 2 and a scripted provider that aborts the signal of the call and then throws, and with `maxCorrectionRounds` 2 and a scripted provider that aborts the signal of the call and then returns an answer that fails the schema, `completeRequest` makes exactly one provider request and rejects with an `LlmFailure` of code `CANCELLED` and phase `cancellation`; the record of each call has the status `cancelled`, `attempts` 1 and `errorCodes` [`CANCELLED`]."
+          }
+        ]
+      },
+      {
+        "id": "WI-0069_REQ_003",
+        "name": "one-record-events-and-budgets",
+        "description": "A call with retries or correction rounds still appends exactly one run record and delivers one series of call events. In the record, `attempts` is the number of provider requests handed to the provider, `failedAttempts` the number of them that rejected, `correctionRetries` the number of correction rounds handed over, and `usage` and `cost` follow the existing rules over all attempts; the result of a call that resolves carries the same `usage` and `cost`. The status is `success` for a call that resolves, with `schemaValid` for the answer it returns; `attempts_exhausted`, with `errorCodes` [`ATTEMPTS_EXHAUSTED`] and `schemaValid` null, for a call that rejects because its provider retries are used up; and `output_invalid`, with `errorCodes` holding the output code, `schemaValid` false and the signal `llm.schema_valid` 0, for a call that rejects because its correction rounds are used up. Every provider request is one attempt of the call events: one `attempt-started` and one `attempt-ended`, with `attempt` counted from 1 and the `result` such an attempt has today, and `call-ended` carries their number as `attempts` and the outcome by the rules of WI-0063_REQ_001. Budgets work as they do for the attempts of `complete`: they are checked once, before the first attempt, a refused call makes no attempt, every provider request of the call carries the same `maxCallCostUsd` and `remainingBudget` as the first, and the one record carries the cost of all attempts, which later calls count as spend. No budget member or mechanism is added.",
+        "reason": "Request: \"Every attempt is counted on the one run record and reported through the call events of WI-0055 and WI-0063.\", \"yields one successful run whose record counts both attempts and their usage\" and \"No new budget mechanism: the budgets of WI-0042 apply to every attempt.\"",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_006 is a requirement in force for the completeRequest record of WI-0033_REQ_005 (through WI-0043_REQ_003) and for the result of WI-0031_REQ_005. Those give a call that returns `attempts` 1 and `failedAttempts` and `correctionRetries` 0, a call whose provider call threw `attempts` and `failedAttempts` 1, every code they do not list the status `provider_error`, and the result \"its one provider call\". With a limit set, the record counts every attempt, a call whose retries are used up has the status `attempts_exhausted`, and the result is that of the last attempt. Without a limit the record and the result are as those requirements state."
+          },
+          {
+            "ref": "WI-0041_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0041_REQ_003 is the requirement in force for WI-0036_REQ_005, which leaves `schemaValid` null for every `completeRequest` call that rejects. A call that rejects because its correction rounds are used up checked its answers, so its record has `schemaValid` false and the run gets the signal `llm.schema_valid` 0. Every other rejection keeps `schemaValid` null and records no `llm.schema_valid` signal."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_003_AC_001",
+            "description": "In the call of WI-0069_REQ_002_AC_001, where the first attempt reports 10 input tokens, 5 output tokens and a cost of 0.25 USD and the second 20, 7 and 0.25 USD: the run store holds exactly one record of the call, with the status `success`, `attempts` 2, `failedAttempts` 0, `correctionRetries` 1, `schemaValid` true, `errorCodes` [], a usage of 30 input and 12 output tokens and a reported cost of 0.5 USD; the result carries the `runId`, `usage` and `cost` of that record; the run has the signal `llm.schema_valid` with value 1; and the observer receives, in this order, `call-started`, `attempt-started` with `attempt` 1, `attempt-ended` with `attempt` 1 and `result` `answered`, `attempt-started` with `attempt` 2, `attempt-ended` with `attempt` 2 and `result` `answered`, and `call-ended` with `outcome` `succeeded`, `status` `success` and `attempts` 2."
+          },
+          {
+            "id": "WI-0069_REQ_003_AC_002",
+            "description": "In each of the two rejecting calls of WI-0069_REQ_002_AC_002 the store holds exactly one record of the call, with the status `output_invalid`, `attempts` 3, `failedAttempts` 0, `correctionRetries` 2, `schemaValid` false and `errorCodes` holding exactly the code the call rejects with, and the run has the signal `llm.schema_valid` with value 0. In the calls of WI-0069_REQ_002_AC_003, the one record of the call that resolves has the status `success`, `attempts` 3 and `failedAttempts` 2, and the one record of the call that rejects has the status `attempts_exhausted`, `attempts` 3, `failedAttempts` 3, `correctionRetries` 0, `schemaValid` null and `errorCodes` [`ATTEMPTS_EXHAUSTED`]; that run has no `llm.schema_valid` signal, its observer receives three `attempt-started` and three `attempt-ended` events, and its `call-ended` has `status` `attempts_exhausted` and `attempts` 3."
+          },
+          {
+            "id": "WI-0069_REQ_003_AC_003",
+            "description": "Under a global budget with `period` `1d` and `maxCostUsd` 1 and an empty run store, the call of WI-0069_REQ_003_AC_001 hands the provider two requests that each carry `remainingBudget.costUsd` 1, and a following `completeRequest` over the same store hands the provider a request with `remainingBudget.costUsd` 0.5. Under a global budget with `period` `1d` and `maxRuns` 0, a `completeRequest` of a bundle that sets both limits to 2 makes no provider request and rejects with an `LlmFailure` of code `BUDGET_EXCEEDED`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0069_REQ_004",
+        "name": "limits-in-the-variant-digest",
+        "description": "The decision the request asks for: the two limits are variant inputs. `limits` is a member of the variant (WI-0032) and each of its four members is hashed; the two limits change how a request is asked, and two variants of one variants file may differ in nothing else, so they must not share a digest. So that every existing digest stays what it is, they are hashed only when one of them is set: `VariantInputs.limits` gains the optional members `maxProviderRetries` and `maxCorrectionRounds`. When at least one of them is 1 or more, `variantDigest` hashes `limits` with six members, the four that exist and these two, an omitted one as 0. When both are omitted or 0, it hashes the four members, so the digest is the one it was before. Every digest llm computes for a request bundle uses the limits as WI-0069_REQ_001 resolves them: the digest that `llm req <name> --dry-run` prints, the `variant.digest` of the run record that `completeRequest` appends, and the digests that `llm variant promote` prints. For a request whose resolved limits are not both 0, `llm req <name> --dry-run` prints one JSON document of the new schema schemas/variant/v4/variant.schema.json (`$id` `https://schemas.handschuh.dev/llm/variant/v4`): the members of variant/v1 with `schema` the v4 identifier and a `limits` of the six members, with `name` exactly when the bundle has a variants file and `taskSchema` exactly when it has a task schema; `digest` is `variantDigest` of the printed variant inputs, and `name` is not hashed. A new version is needed because the `limits` of variant/v1, v2 and v3 is a closed object of four members, variant/v1 and v2 are released (tag 0.5.0) and WI-0057 pins variant/v3. A request whose resolved limits are both 0 prints the variant/v1, v2 or v3 document exactly as before. No stored run record is rewritten.",
+        "reason": "Request: \"The retry limits are variant inputs only if the digest rules of WI-0057 say so; decide and document it.\"",
+        "amends": [
+          {
+            "ref": "WI-0057_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0057_REQ_001 (in force for WI-0032_REQ_001 and WI-0032_REQ_005) hashes eight members, nine with `taskSchema`, whose `limits` has four members, and describes `VariantInputs` with those. `VariantInputs.limits` also has the optional members `maxProviderRetries` and `maxCorrectionRounds`, and `limits` is hashed with six members when at least one of them is 1 or more. When both are omitted or 0 the digest is taken as WI-0057_REQ_001 states."
+          },
+          {
+            "ref": "WI-0057_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0057_REQ_002 (in force for WI-0038_REQ_003) has the dry-run print variant/v3 for a bundle with a task schema, and variant/v1 or variant/v2 otherwise. A request whose resolved limits are not both 0 now prints variant/v4 in each of these cases; a request whose limits are both 0 prints what WI-0057_REQ_002 states."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_004_AC_001",
+            "description": "For a fixed `VariantInputs` whose `limits` has `maxProviderRetries` 2 and no `maxCorrectionRounds`, `variantDigest` returns the SHA-256, as 64 lowercase hexadecimal characters, of the UTF-8 bytes of the hand-written canonical text whose `limits` has six members, with `maxCorrectionRounds` 0; the same input with `maxCorrectionRounds` 1 gives another digest. The same input without both members, and with both 0, gives the SHA-256 of the hand-written canonical text whose `limits` has four members, which differs from the first."
+          },
+          {
+            "id": "WI-0069_REQ_004_AC_002",
+            "description": "For a `prompt.md` bundle that has neither a variants file nor a task schema and whose defaults.json sets `maxCorrectionRounds` 1, `llm req <name> --dry-run` exits 0, writes nothing to stderr, calls no provider and prints one JSON document that validates against variant/v4, whose `schema` is the v4 identifier, which has no `name` and no `taskSchema`, whose `limits` has `maxProviderRetries` 0 and `maxCorrectionRounds` 1, and whose `digest` equals `variantDigest` of the printed inputs; the run record that `completeRequest` appends for that bundle has that `variant.digest`. The same bundle without the key, and with `maxCorrectionRounds` 0, prints one and the same document, which validates against variant/v1, has a `limits` of four members and another digest."
+          },
+          {
+            "id": "WI-0069_REQ_004_AC_003",
+            "description": "For a bundle with a task schema and a request-variants/v3 file whose default variant `a` sets no limit and whose variant `b` differs from it only in `limits.maxProviderRetries` 2: `llm req <name> --dry-run --variant b` prints a document that validates against variant/v4, with `name` `b` and the task schema of the bundle as `taskSchema`; `--variant a` prints a document that validates against variant/v3; the two digests differ; and `llm variant promote <name> b` prints them as `before.digest` and `after.digest`."
+          },
+          {
+            "id": "WI-0069_REQ_004_AC_004",
+            "description": "schemas/variant/v4/variant.schema.json compiles with Ajv 2020, has `$id` `https://schemas.handschuh.dev/llm/variant/v4`, requires `schema`, `digest`, the eight members that variant/v1 requires and all six members of `limits`, and allows `name`, `taskSchema` and no other member; its `examples` validate; and its `x-negativeExamples`, among them a document whose `limits` has four members, one with an extra member, one with a limit of 11 and one whose `schema` is the variant/v3 identifier, fail."
+          }
+        ]
+      },
+      {
+        "id": "WI-0069_REQ_005",
+        "name": "documentation",
+        "description": "requests/README.md, which is the contract of request bundles, README.md and SKILL.md describe the result as implemented: the two limits, the three places that set them and which one wins; what a retry and a correction round are, and how the call rejects when a limit is used up; that a request that sets neither limit makes one provider call, whatever its `maxFailedAttempts` and `maxIterations`; request-variants/v3 and variant/v4 with their schema paths; and that the limits are hashed into the variant digest only when one of them is 1 or more. README.md no longer says that `schemaValid` stays null for every call that rejects, and SKILL.md no longer describes `completeRequest` as always making one provider delegation. requests/README.md changes only in three places: its section \"Request defaults and parameter defaults\", its `--dry-run` passage, and its section \"Request variants\". Explicit human operator confirmation is required before modifying requests/README.md (requests/decisions.md D12). The request does not give that confirmation, so the implementer obtains it from the user for exactly these three places before it edits the file. requests/decisions.md gains one entry, after its last entry and under the next free decision number (D22 on master today), that cites WI-0069 and records the decision of WI-0069_REQ_004 and the operator's confirmation of the three places; nothing else in requests/decisions.md changes.",
+        "reason": "Request: \"decide and document it.\" requests/README.md is the authority on request bundles (requests/decisions.md D10), and it lists the request-setting keys of defaults.json, the `limits` of a variant and the dry-run documents, which this work item extends; README.md and SKILL.md are the contracts for what is implemented (.docs/vision.md).",
+        "amends": [
+          {
+            "ref": "WI-0057_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0057_REQ_004 (in force for WI-0039_REQ_005, WI-0042_REQ_007 and WI-0043_REQ_007) has requests/README.md change only in three passages of its own and requests/decisions.md gain only its entry. requests/README.md now also changes in its section \"Request defaults and parameter defaults\", in its `--dry-run` passage and in its section \"Request variants\", which describe the limits, request-variants/v3 and variant/v4, and requests/decisions.md gains the one entry of WI-0069_REQ_005. The passages of WI-0057_REQ_004 keep what they state."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_005_AC_001",
+            "description": "With runs of whitespace read as one space: requests/README.md, README.md and SKILL.md each contain `maxProviderRetries`, `maxCorrectionRounds` and the sentence `A request that sets neither limit makes one provider call.`; requests/README.md and README.md each contain `schemas/request-variants/v3/request-variants.schema.json`, `schemas/variant/v4/variant.schema.json` and `only when one of them is 1 or more`; README.md does not contain the text \"and for a call that rejects, `schemaValid` stays `null`\"; SKILL.md does not contain the text \"with one provider delegation; it returns\"; and requests/decisions.md has, after its entry D21, an entry whose heading starts with `## D` and that contains `WI-0069`, `maxProviderRetries`, `maxCorrectionRounds` and `confirm`."
+          },
+          {
+            "id": "WI-0069_REQ_005_AC_002",
+            "description": "requests/README.md differs from master only in the three places WI-0069_REQ_005 names, requests/decisions.md differs from master only by the one added entry, and the implementation result records the human operator's explicit confirmation of the requests/README.md edit: who confirmed it, when, and for which places."
+          }
+        ]
+      },
+      {
+        "id": "WI-0069_REQ_006",
+        "name": "default-and-existing-behavior",
+        "description": "Without the limits nothing changes. A named request that sets neither limit, whatever its `maxFailedAttempts` and `maxIterations`, makes one provider call for each `completeRequest` call and resolves, rejects, is recorded and is reported exactly as it is today. `llm eval` gets no option of its own and the eval-case schemas do not change: each case run stays one `completeRequest` call of the request as its bundle and the chosen variant define it, so it makes one provider call unless that bundle or variant sets a limit. `complete`, chat sessions and `llm agent` do not change, and src/complete.ts is not edited. No schema file that exists changes. The existing tests pass as they are; the one change to an existing test file is the list of operator-confirmed line ranges of requests/README.md in tests/request-directories.test.ts.",
+        "reason": "Request: \"The default stays one provider call, because `llm eval` relies on one call per case.\", \"Without the option, behaviour and run records are byte-identical to today for the existing tests.\", \"`llm eval` still makes exactly one call per case unless a case opts in.\" and \"No change to `complete`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0069_REQ_006_AC_001",
+            "description": "A bundle with an output schema and neither limit, and the same bundle whose defaults.json sets `maxFailedAttempts` 3 and `maxIterations` 3, each: with a scripted provider whose answer fails the output schema, make exactly one provider request and resolve with that answer, and the record has the status `success`, `attempts` 1 and `schemaValid` false; and with a scripted provider that throws an `Error`, make exactly one provider request and reject with that `Error`, which is not an `LlmFailure`, and the record has the status `provider_error`, `attempts` 1, `failedAttempts` 1 and `errorCodes` [`PROVIDER_REQUEST_FAILED`]. Each of the two bundles prints, with `llm req <name> --dry-run`, a document that validates against variant/v1."
+          },
+          {
+            "id": "WI-0069_REQ_006_AC_002",
+            "description": "`llm eval <name>` for a bundle with two cases, with a fake claude CLI whose first invocation fails and whose later invocations answer: without a limit the fake CLI is invoked exactly twice and the record of the first case run has a status other than `success`; with `maxProviderRetries` 1 in the defaults.json of the bundle it is invoked exactly three times and both case runs have records with the status `success`, the first with `attempts` 2."
+          },
+          {
+            "id": "WI-0069_REQ_006_AC_003",
+            "description": "On the context branch, `npm run typecheck`, `npm run build`, `npm test` and `git diff --check` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and paths under .docs/work-items/WI-0069/; src/complete.ts and every schema file that master holds are unchanged; and the only existing file under tests/ that changes is tests/request-directories.test.ts, in its list of confirmed line ranges only."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0069/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds two optional settings of named requests, a variants-file version and a dry-run document version; a request that sets neither behaves as before.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
