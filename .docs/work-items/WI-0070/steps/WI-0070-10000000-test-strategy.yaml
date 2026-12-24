@@ -1,0 +1,386 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0070
+taskUid: WI-0070-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the caller spending limit
+objective: Define the provider-free cases that prove what the provider receives for a caller limit, when a call is refused, the documentation and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0070/work-item.json
+    - .docs/work-items/WI-0070/work-item-request.md
+    - src/budgets.ts
+    - src/complete.ts
+    - src/request.ts
+    - tests/budget-provider-calls.test.ts
+    - tests/budgets.test.ts
+  informational:
+    - .docs/work-items/WI-0042/work-item.json
+    - .docs/work-items/WI-0055/work-item.json
+    - .docs/work-items/WI-0064/work-item.json
+    - src/types.ts
+    - src/testing.ts
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0070/steps/WI-0070-10000000-test-strategy.yaml
+  commitSubject: "WI-0070: docs(planning): plan the caller spending limit"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0070
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Five marked tests in the new file tests/budget-caller-limit.test.ts and one operational case. The tests use createScriptedProvider, in-memory run stores and budgets in temporary LLM_CONFIG directories; none reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0070-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0070#work-item.json#requirement/WI-0070_REQ_001
+        purpose: "Requirement: caller-limit-reaches-the-provider."
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_001_AC_001
+        purpose: Trace WI-0070_REQ_001_AC_001.
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_001_AC_002
+        purpose: Trace WI-0070_REQ_001_AC_002.
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_001_AC_003
+        purpose: Trace WI-0070_REQ_001_AC_003.
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0070#work-item.json#requirement/WI-0070_REQ_002
+        purpose: "Requirement: used-up-caller-limit-refuses."
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_002_AC_001
+        purpose: Trace WI-0070_REQ_002_AC_001.
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0070#work-item.json#requirement/WI-0070_REQ_003
+        purpose: "Requirement: existing-behavior-and-documentation."
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_003_AC_001
+        purpose: Trace WI-0070_REQ_003_AC_001.
+        required: true
+      - id: WI-0070-10000000_INPUT-REQ-003-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0070#work-item.json#acceptance-criterion/WI-0070_REQ_003_AC_002
+        purpose: Trace WI-0070_REQ_003_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`complete`, on its ordinary and its tool-capable path, and `completeRequest` must accept the option `remainingBudget`, a member of `CompletionOptions` (so of `CompleteRequestOptions` too) with the optional members `tokens` (a number), `costUsd` (a number of US dollars) and `deadline` (a `Date`): the caller's remaining limit for this call. Every provider request of the call must carry `remainingBudget` with, for `tokens` and for `costUsd`, the smallest of the caller's value and what is left of the configured budgets with `maxTokens` or `maxCostUsd` that apply, or the only one of the two that is known, and with the caller's `deadline`. `maxCallCostUsd` stays a member of its own."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "Under a configured budget that leaves 70 tokens and 0.75 USD, a caller `remainingBudget` of `{ tokens: 40, costUsd: 0.5 }` reaches the provider as `{ tokens: 40, costUsd: 0.5 }`, one of `{ tokens: 500, costUsd: 5 }` as `{ tokens: 70, costUsd: 0.75 }`, one of `{ tokens: 500, costUsd: 0.5 }` as `{ tokens: 70, costUsd: 0.5 }` and one of only a future `deadline` as `{ tokens: 70, costUsd: 0.75, deadline }`, on every provider request of an ordinary `complete`, of a tool-capable `complete` and of a `completeRequest`."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: "Where no configured value is known, the provider request of a `complete` and of a `completeRequest` carries the caller's values: without any budget, `remainingBudget` equals the caller's `{ tokens, costUsd, deadline }`; under a budget that sets only `maxCallCostUsd`, it does so beside the unchanged `maxCallCostUsd`; and under a cost budget whose remaining cost is unknown, `costUsd` is the caller's value, and is absent when the caller gives no `costUsd`."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: "A caller `tokens` or `costUsd` that is not a finite number, or a `deadline` that is not a valid `Date`, refuses the call without validating or calling the provider: `complete` returns status `input_invalid` with one `REQUEST_INVALID` error, and `completeRequest` rejects with an `LlmFailure` of code `REQUEST_INVALID`."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "A caller limit is used up when its `tokens` or `costUsd` is 0 or less, or its `deadline` is not after the current time. A call with a used-up caller limit must neither validate nor call the provider, whatever the configured budgets leave, and must end through the budget refusal that exists: `complete` returns status `budget_exceeded` with one `BUDGET_EXCEEDED` error of phase `budget`, `completeRequest` rejects with an `LlmFailure` of that code and phase, and the run is recorded with status `budget_exceeded`. The message says that the caller's limit is used up and names the member (`tokens`, `costUsd` or `deadline`). The check is part of the budget check of WI-0042, not a second budget system."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: Each of the caller limits `tokens` 0, `tokens` -1, `costUsd` 0, `costUsd` -0.5 and a past `deadline`, without any budget and under a configured budget that has room left, makes an ordinary `complete` and a tool-capable `complete` return `budget_exceeded` with one `BUDGET_EXCEEDED` error of phase `budget`, and makes `completeRequest` reject with that code and phase; the provider's `validate` and `complete` are never called, the message contains the name of the used-up member, and each call appends one run record with status `budget_exceeded`, `errorCodes` [`BUDGET_EXCEEDED`] and `attempts` 0.
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "Without a caller limit, behaviour must be unchanged: the existing budget tests pass as they are, no schema and no budget configuration member changes, llm estimates no cost and an unknown cost stays unknown. The documentation must describe the caller limit as implemented."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0070/; no existing test file and no file under schemas/ changes.
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-003-AC-002
+        kind: acceptanceCriterion
+        statement: The budget reference, which is the section `Budgets` of README.md, or docs/budgets.md when the reference has moved there, names the option `remainingBudget` with its members `tokens`, `costUsd` and `deadline` and contains the sentences `The smallest of the caller's limit and the configured budgets is sent to the provider.`, `A caller limit that is used up refuses the call before the provider.` and `llm does not stop a call in flight at the deadline.`; SKILL.md names `remainingBudget` and `deadline`.
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-003-AC-002
+        required: true
+    invariants:
+      - id: WI-0070-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME.
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001
+          - WI-0070-10000000_INPUT-REQ-002
+          - WI-0070-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0070-10000000_OBJ-001
+        statement: "caller-limit-reaches-the-provider: `complete`, on its ordinary and its tool-capable path, and `completeRequest` must accept the option `remainingBudget`, a member of `CompletionOptions` (so of `CompleteRequestOptions` too) with the optional members `tokens` (a number), `costUsd` (a number of US dollars) and `deadline` (a `Date`): the caller's remaining limit for this call. Every provider request of the call must carry `remainingBudget` with, for `tokens` and for `costUsd`, the smallest of the caller's value and what is left of the configured budgets with `maxTokens` or `maxCostUsd` that apply, or the only one of the two that is known, and with the caller's `deadline`. `maxCallCostUsd` stays a member of its own."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-001
+          - WI-0070-10000000_INPUT-REQ-001-AC-001
+          - WI-0070-10000000_INPUT-REQ-001-AC-002
+          - WI-0070-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+      - id: WI-0070-10000000_OBJ-002
+        statement: "used-up-caller-limit-refuses: A caller limit is used up when its `tokens` or `costUsd` is 0 or less, or its `deadline` is not after the current time. A call with a used-up caller limit must neither validate nor call the provider, whatever the configured budgets leave, and must end through the budget refusal that exists: `complete` returns status `budget_exceeded` with one `BUDGET_EXCEEDED` error of phase `budget`, `completeRequest` rejects with an `LlmFailure` of that code and phase, and the run is recorded with status `budget_exceeded`. The message says that the caller's limit is used up and names the member (`tokens`, `costUsd` or `deadline`). The check is part of the budget check of WI-0042, not a second budget system."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-002
+          - WI-0070-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+      - id: WI-0070-10000000_OBJ-003
+        statement: "existing-behavior-and-documentation: Without a caller limit, behaviour must be unchanged: the existing budget tests pass as they are, no schema and no budget configuration member changes, llm estimates no cost and an unknown cost stays unknown. The documentation must describe the caller limit as implemented."
+        inputRefs:
+          - WI-0070-10000000_INPUT-REQ-003
+          - WI-0070-10000000_INPUT-REQ-003-AC-001
+          - WI-0070-10000000_INPUT-REQ-003-AC-002
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for chat sessions, llm agent, llm eval, the CLI or the claude CLI cap, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0070-10000000_TC-SMALLEST-LIMIT
+        title: The provider receives the smallest of the caller limit and the configured budgets
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0070_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts, new)
+          steps:
+            - Under a budget with maxTokens 100 and maxCostUsd 1 and a store whose one run holds 30 tokens and 0.25 USD, make an ordinary complete, a tool-capable complete with one invoked tool round and a completeRequest, each with each of the four caller limits of the criterion, each call over a store that holds that run alone.
+        expectedOutcome: Every provider request carries the smallest value of each member.
+        passCriteria: Every recorded provider request of every call has `remainingBudget` deeply equal to the value the criterion states for that caller limit, the tool-capable call having made two requests. Sending the caller value when it is larger, the configured value when it is larger, applying only the cost or only the tokens, dropping the deadline or the configured values when a budget applies, or changing only the first request of a call, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0070-10000000_TC-CALLER-LIMIT-ALONE
+        title: The caller limit reaches the provider where no configured value is known
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0070_REQ_001_AC_002."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts, new)
+          steps:
+            - "Call complete and completeRequest with a future deadline, tokens and costUsd: without any budget, and under a budget that sets only maxCallCostUsd below the caller costUsd."
+            - Over a store whose counted run was sent and reports no cost, under a maxCostUsd budget, call both once with a caller costUsd and once with a caller tokens limit alone.
+        expectedOutcome: The provider receives the caller values and no invented cost.
+        passCriteria: Without a budget `remainingBudget` deeply equals the caller's three members; under the `maxCallCostUsd` budget it does so and `maxCallCostUsd` holds the configured value; over the unknown-cost run `costUsd` equals the caller's, and with a tokens limit alone the request has no `costUsd` member. Dropping the deadline, requiring a configured budget, or keeping `costUsd` absent despite a caller cost limit, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0070-10000000_TC-INVALID-LIMIT
+        title: An invalid caller limit refuses the call before the provider
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0070_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts, new)
+          steps:
+            - "Call complete and completeRequest with each of: tokens NaN, costUsd a string, and an invalid Date as deadline."
+        expectedOutcome: Each call is refused as invalid input.
+        passCriteria: "`complete` returns `input_invalid` with exactly one `REQUEST_INVALID` error, `completeRequest` rejects with code `REQUEST_INVALID`, and the provider's `validate` and `complete` are not called. Ignoring the invalid member, or passing it to the provider, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0070-10000000_TC-USED-UP-REFUSED
+        title: A used-up caller limit refuses the call and records it as refused
+        type: integration
+        requirementLevel: required
+        purpose: "Negative and boundary case: covers WI-0070_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit.test.ts, new)
+          steps:
+            - Call an ordinary complete, a tool-capable complete and completeRequest with each of the five caller limits of the criterion, without any budget and under a budget with room left.
+        expectedOutcome: No call reaches the provider and each is recorded as refused.
+        passCriteria: Each `complete` returns `budget_exceeded` with exactly one `BUDGET_EXCEEDED` error of phase `budget`, each `completeRequest` rejects with that code and phase, each message contains the used-up member's name, the provider's `validate` and `complete` are never called, and each call appends exactly one record with status `budget_exceeded`, `errorCodes` `["BUDGET_EXCEEDED"]` and `attempts` 0. Refusing only a zero cost, only one of the two functions, or only when a budget is configured, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDING-STORE
+          - FIX-BUDGET-CONFIG
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0070-10000000_TC-DOCUMENTATION
+        title: The documentation describes the caller limit
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0070_REQ_003_AC_002."
+        procedure:
+          executionMode: executable
+          target: The budget reference and SKILL.md, compared with whitespace collapsed (tests/budget-caller-limit.test.ts, new)
+          steps:
+            - Read docs/budgets.md when it exists and otherwise the section Budgets of README.md, and read SKILL.md.
+        expectedOutcome: Both describe the caller limit.
+        passCriteria: The budget reference contains `remainingBudget`, `tokens`, `costUsd`, `deadline` and the three sentences of the criterion, and SKILL.md contains `remainingBudget` and `deadline`.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0070-10000000_TC-GATES
+        title: The gates pass and only owned paths change
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0070_REQ_003_AC_001."
+        procedure:
+          executionMode: operational
+          target: The WI-0070 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file and no schema changes, and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0070/; the only file under tests/ in it is the added tests/budget-caller-limit.test.ts; no path under schemas/ is in it; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RECORDING-STORE
+        name: recording-run-store
+        purpose: An in-memory run store that keeps the records of the calls and returns them as spend.
+        setup: Created by the test, as tests/budget-provider-calls.test.ts does.
+        teardown: Dropped by the test.
+        sourceRefs:
+          - WI-0070#work-item.json#requirement/WI-0070_REQ_001
+      - id: FIX-BUDGET-CONFIG
+        name: temporary-budget-configuration
+        purpose: Budgets for one test without touching the user configuration.
+        setup: A config.json in a temporary directory named by LLM_CONFIG, as tests/budget-provider-calls.test.ts does.
+        teardown: LLM_CONFIG restored and the directory removed.
+        sourceRefs:
+          - WI-0070#work-item.json#requirement/WI-0070_REQ_001
+      - id: FIX-REQUEST-BUNDLE
+        name: temporary-request-bundle
+        purpose: A request bundle for completeRequest.
+        setup: Written to a temporary request directory, as tests/budget-provider-calls.test.ts does.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0070#work-item.json#requirement/WI-0070_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+        objectiveRefs:
+          - WI-0070-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0070-10000000_TC-SMALLEST-LIMIT
+          - WI-0070-10000000_TC-CALLER-LIMIT-ALONE
+          - WI-0070-10000000_TC-INVALID-LIMIT
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+        objectiveRefs:
+          - WI-0070-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0070-10000000_TC-USED-UP-REFUSED
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0070-10000000_INV-001
+        objectiveRefs:
+          - WI-0070-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0070-10000000_TC-DOCUMENTATION
+          - WI-0070-10000000_TC-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0070-10000000_TC-SMALLEST-LIMIT
+      - WI-0070-10000000_TC-CALLER-LIMIT-ALONE
+      - WI-0070-10000000_TC-INVALID-LIMIT
+      - WI-0070-10000000_TC-USED-UP-REFUSED
+      - WI-0070-10000000_TC-DOCUMENTATION
+      - WI-0070-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free; they do not establish what a real provider does with the limit it receives.
