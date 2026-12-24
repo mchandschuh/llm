@@ -1,0 +1,220 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0074",
+  "status": "active",
+  "title": "Find and total runs by operation",
+  "type": "feature",
+  "priority": "low",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "`llm runs`, `llm runs summary`, `llm runs export` and `selectRuns` select the runs of one operation by the `operationId` of their records (WI-0055), and `llm runs summary` groups by operation, so that the runs of each operation in a store are listed and totalled separately, an agent run whose records carry one operation being totalled once (WI-0059).",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0074-runs-by-operation",
+      "created": true,
+      "rationale": "Isolates the operation filter, the operation grouping, the widened run-summary/v2 schema, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\nA workflow run makes many llm calls and gives each the same `operationId` (WI-0055). `llm runs` and `llm runs summary` cannot filter or group by it, so the cost of one workflow run can be totalled only through tags, which every caller must remember to set.\n\n## Required behavior\n\n- `llm runs`, `llm runs summary`, `llm runs export` and `selectRuns` accept an operation filter; `summary` can group by operation.\n- A record that aggregates child runs is not counted twice (WI-0059).\n\n## Done when\n\n- Runs of two operations in one store are listed and totalled separately.\n- An agent run with child rounds under one operation is totalled once.\n\n## Scope limits\n\n- Optional: tags already cover the need. File it; schedule it only when a consumer asks.\n\n## Dependencies\n\nNone.\n\n## Context: existing work to read first\n\n- WI-0034 (filters), WI-0035 (summary), WI-0055 (`operationId`), WI-0059 (no double counting).\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-3.\n",
+    "sha256": "da94c48e66d85bb02a84c75a8f88e7f3bbc356f5e4c788831a75d3519c84d31a"
+  },
+  "dependsOn": [
+    "WI-0034",
+    "WI-0035",
+    "WI-0037",
+    "WI-0044",
+    "WI-0055",
+    "WI-0059"
+  ],
+  "scope": [
+    {
+      "name": "operation-filter",
+      "description": "Add the `RunFilter` member `operationId` and the option `--operation <id>` of `llm runs`, `llm runs summary` and `llm runs export`.",
+      "reason": "Request: \"`llm runs`, `llm runs summary`, `llm runs export` and `selectRuns` accept an operation filter\"."
+    },
+    {
+      "name": "operation-grouping",
+      "description": "Add the grouping `operation` to `summarizeRuns` and `llm runs summary --by`, and admit it in the `by` member of schemas/run-summary/v2/run-summary.schema.json.",
+      "reason": "Request: \"`summary` can group by operation.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "Describe the option and the grouping in the help and the documentation, and add tests/runs-operation.test.ts.",
+      "reason": "README.md and SKILL.md are the contracts for what is implemented (.docs/vision.md); the behavior is proven by provider-free tests over temporary run stores."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "records-and-agent-runs-unchanged",
+      "description": "Do not change which records carry an `operationId` or how a record is written: `llm agent`, `runAgent` and `runAgentSession` get no `operationId`, and `complete`, `completeRequest`, the run record and the call events stay as they are.",
+      "reason": "The request names only readers of the run store (`llm runs`, `llm runs summary`, `llm runs export`, `selectRuns`) and says \"Dependencies: None\"; an `operationId` for agent runs is asked for by WI-0071.",
+      "forbiddenFileWrites": [
+        "src/agent.ts",
+        "src/cli/agent-command.ts",
+        "src/complete.ts",
+        "src/request.ts",
+        "src/run-record.ts",
+        "src/call-events.ts",
+        "src/run-store.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-new-schema-version",
+      "description": "Add no run-summary/v3 and change no schema file other than schemas/run-summary/v2/run-summary.schema.json; `RUN_SUMMARY_SCHEMA` keeps naming run-summary/v2.",
+      "reason": "A new grouping value makes no run-summary/v2 document invalid and changes no document of the existing groupings, so the schema is widened in place, as run-export/v1 was for run-record/v4 (WI-0049) and run-record/v5 (WI-0055).",
+      "forbiddenFileWrites": [
+        "schemas/run-summary/v1/",
+        "schemas/run-record/",
+        "schemas/run-export/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-other-output-or-command-change",
+      "description": "Add no column to the table of `llm runs` or of `llm runs summary`, no option to `llm runs show` or `llm runs prune`, no way to set an `operationId` from the CLI, and no new root export; budgets and tags stay as they are.",
+      "reason": "Request: an operation filter and a grouping; \"Optional: tags already cover the need.\"",
+      "forbiddenFileWrites": [
+        "src/index.ts",
+        "src/budgets.ts",
+        "tests/library-api.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or run store; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider; requests/README.md is edited only with operator confirmation (requests/decisions.md D12).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0074_REQ_001",
+        "name": "operation-filter",
+        "description": "`RunFilter` must gain the optional member `operationId`, a string: with it, `selectRuns` keeps only the records whose `operationId` equals it, a record without `operationId` is never kept, and the member combines with the other members as they combine with one another. `llm runs`, `llm runs summary` and `llm runs export` must each take `--operation <id>` (also `--operation=<id>`) and select their runs through `selectRuns` with that `operationId`. `--operation` without a value and a repeated `--operation` are usage errors like those of the other options: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2.",
+        "reason": "Request: \"`llm runs`, `llm runs summary`, `llm runs export` and `selectRuns` accept an operation filter\" and \"Runs of two operations in one store are listed and totalled separately.\"",
+        "amends": [
+          {
+            "ref": "WI-0049_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0049_REQ_005 is in force for the options of `llm runs` and the members of `RunFilter` (WI-0034_REQ_001 and WI-0034_REQ_002, which it amends). The options gain `--operation <id>`, which was an unknown option and a usage error, and `RunFilter` gains `operationId`; every other option and member, the order, the limit and the invalid-line report are unchanged."
+          },
+          {
+            "ref": "WI-0037_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0037_REQ_002 is also in force for the options of `llm runs` and the members of `RunFilter`, and says that every option WI-0035_REQ_004 does not list is a usage error of `llm runs summary`. `--operation` is such an option and is now accepted by `llm runs` and `llm runs summary`; `--metric` stays as that requirement states."
+          },
+          {
+            "ref": "WI-0037_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0037_REQ_004 is in force for the options of `llm runs summary` (WI-0035_REQ_004, which it amends, and which it says are unchanged). The options gain `--operation <id>`; every other option, the formats, the invalid-line report and the exit statuses are unchanged."
+          },
+          {
+            "ref": "WI-0044_REQ_002",
+            "kind": "amends",
+            "reason": "The options of `llm runs export` gain `--operation <id>`, which was an unknown option and a usage error; the export still selects the runs `llm runs` lists for the same filter options, and its envelopes, order and `--output` are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0074_REQ_001_AC_001",
+            "description": "In a temporary run store that holds two runs of the operation `op-a` (one with status `success`, one with another status), one run of `op-b` and one run without an `operationId`, `selectRuns` with `{ operationId: 'op-a' }` returns exactly the two `op-a` records, newest first, with `{ operationId: 'op-a', status: 'success' }` only the successful one, and with an operation no record has, no record. `llm runs --operation op-a --format=jsonl` and `llm runs --operation=op-a --format=jsonl` print exactly the two `op-a` records and `llm runs --operation op-b --format=jsonl` exactly the `op-b` record, each with exit status 0; the `run` members of the run envelopes of `llm runs export --operation op-b` equal the records `llm runs --operation op-b --format=jsonl` prints; and `llm runs summary --operation op-a --by model --format=json` prints the document `summarizeRuns` returns for the two `op-a` records."
+          },
+          {
+            "id": "WI-0074_REQ_001_AC_002",
+            "description": "For each of `llm runs`, `llm runs summary --by model` and `llm runs export`, `--operation` without a value and `--operation a --operation b` exit 2 with a JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`) and nothing on stdout."
+          }
+        ]
+      },
+      {
+        "id": "WI-0074_REQ_002",
+        "name": "operation-grouping",
+        "description": "`summarizeRuns(records, 'operation', signals?)` must group the records by their `operationId`: the records with the same `operationId` form one group whose `key` is that value, the records without one form the group whose `key` is null, the groups are ordered as those of the other groupings (by key in ascending code-unit order, the null-key group last), and every value of a group is computed as for the other groupings. `RunSummaryGrouping` admits `operation`, and `llm runs summary --by operation` summarizes by it in the table and in the json form. The `by` member of schemas/run-summary/v2/run-summary.schema.json must admit `operation` beside the values it admits today; the schema keeps its identifier and every other constraint, `RUN_SUMMARY_SCHEMA` keeps naming it, and the documents of the other groupings are unchanged.",
+        "reason": "Request: \"`summary` can group by operation.\" and \"Runs of two operations in one store are listed and totalled separately.\"",
+        "amends": [
+          {
+            "ref": "WI-0059_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0059_REQ_001 is in force for the run-summary/v2 document and its schema (WI-0037_REQ_003, which it amends, for the groupings of WI-0035_REQ_002), and says that the document keeps its shape and identifier. The groupings gain `operation`, and the `by` member of the schema file, changed in place, admits it; the identifier, every other member and constraint and the counting of a record with `aggregatesChildRuns` are unchanged."
+          },
+          {
+            "ref": "WI-0037_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0037_REQ_004 is in force for `llm runs summary` (WI-0035_REQ_004, which it amends, for `--by`). `--by operation`, which was a usage error as a value outside the five groupings, summarizes by operation; every other `--by` value, and a value outside the six, is treated as before."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0074_REQ_002_AC_001",
+            "description": "For the records of two runs of `op-a` (input tokens 100 and 200, costs 0.25 and 0.5 USD), one run of `op-b` (input tokens 400, cost 1 USD) and one run without an `operationId` (input tokens 800, cost unknown), `summarizeRuns` by `operation` returns a document with `by` `operation` and exactly three groups, in the order `op-a`, `op-b`, null, with `runs` 2, 1 and 1, `tokens.input.sum` 300, 400 and 800, and `cost` `{ sums: { USD: 0.75 }, unknownRuns: 0 }`, `{ sums: { USD: 1 }, unknownRuns: 0 }` and `{ sums: {}, unknownRuns: 1 }`. With those records in a temporary run store, `llm runs summary --by operation --format=json` prints a document that deep-equals it, and `llm runs summary --by operation` prints the header and one line per group in that order, whose first cells are `op-a`, `op-b` and `-`; both exit 0 with nothing on stderr."
+          },
+          {
+            "id": "WI-0074_REQ_002_AC_002",
+            "description": "schemas/run-summary/v2/run-summary.schema.json compiles with Ajv 2020, its `$id` is `https://schemas.handschuh.dev/llm/run-summary/v2` and equals `RUN_SUMMARY_SCHEMA`, and its examples validate; the document of WI-0074_REQ_002_AC_001 and `summarizeRuns([], 'operation')` validate against it, a document of the grouping `model` still validates, and a document whose `by` is `operations` or `day` is rejected."
+          }
+        ]
+      },
+      {
+        "id": "WI-0074_REQ_003",
+        "name": "aggregate-record-counted-once",
+        "description": "Under the operation filter and in the operation grouping, a record whose `aggregatesChildRuns` is true must be counted as WI-0059_REQ_001 and WI-0059_REQ_002 state: it counts as a run and adds nothing to the tokens and the cost of its group. An agent run whose own record and whose round records carry the same `operationId` is therefore selected whole by that operation and totalled once, from its round records.",
+        "reason": "Request: \"A record that aggregates child runs is not counted twice (WI-0059).\" and \"An agent run with child rounds under one operation is totalled once.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0074_REQ_003_AC_001",
+            "description": "In a temporary run store that holds the four records of one agent run of three rounds, all with the `operationId` `op-a` (three run-record/v5 records with `parentRunId` and `toolCallDetails` that report the input tokens 100, 150 and 250 and the costs 0.25, 0.5 and 0.125 USD, and the agent run's own run-record/v5 record with `aggregatesChildRuns` true that reports their sums), and one run of `op-b` (input tokens 40, cost 0.5 USD), the five records naming one provider: `llm runs --operation op-a --format=jsonl` prints exactly those four records; `llm runs summary --by operation --format=json` prints the group `op-a` with `runs` 4, `tokens.input` `{ sum: 500, mean: 500/3 }` and `cost` `{ sums: { USD: 0.875 }, unknownRuns: 0 }` and the group `op-b` with `runs` 1, `tokens.input.sum` 40 and `cost.sums` `{ USD: 0.5 }`; and `llm runs summary --operation op-a --by provider --format=json` prints one group with the `runs`, `tokens` and `cost` of the group `op-a`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0074_REQ_004",
+        "name": "existing-behavior-and-documentation",
+        "description": "Without `--operation`, without `operationId` in a filter and with another grouping, the commands, `selectRuns` and `summarizeRuns` must return what they returned before; no record is written differently, and the existing tests pass as they are. The help and the documentation must describe the option and the grouping as implemented.",
+        "reason": "Request: the required behavior names an added filter and an added grouping only, and \"Optional: tags already cover the need.\" .docs/vision.md: README.md and SKILL.md are the authoritative contracts for what is implemented.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0074_REQ_004_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0074/; no existing test file changes; and the only file under schemas/ that changes is schemas/run-summary/v2/run-summary.schema.json."
+          },
+          {
+            "id": "WI-0074_REQ_004_AC_002",
+            "description": "`llm runs -h` exits 0 with nothing on stderr and names `--operation <id>` on stdout. The reference of `llm runs`, which is README.md, or docs/run-records.md when the reference has moved there, names `--operation <id>`, and SKILL.md names `--operation`. Among README.md, SKILL.md and the files under docs/, when that directory exists, at least one lists the groupings as `--by request|variant|model|provider|operation|tag:<key>` and none lists them as `--by request|variant|model|provider|tag:<key>`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0074/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an option to three commands, a member to `RunFilter` and a grouping value to `summarizeRuns` and run-summary/v2; existing calls, commands and documents behave as before.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
