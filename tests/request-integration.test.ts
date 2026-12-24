@@ -406,14 +406,14 @@ test('WI-0022-10000000_TC-SCOPE-REVIEW keeps the request feature generic, creden
 test('WI-0022-10000000_TC-DOCUMENTATION-CONSISTENCY keeps help, public docs, and the request contract aligned', async () => {
   const help = captureHelp();
   const [readme, skill, contract, index] = await Promise.all([
-    repositoryText('README.md'),
+    repositoryText('docs/requests.md'),
     repositoryText('SKILL.md'),
     repositoryText('requests/README.md'),
     repositoryText('src/index.ts'),
   ]);
   const requestHelp = help.split('\n').map((line) => line.trim()).find((line) => line.startsWith('llm req '));
   assert.ok(requestHelp, 'help documents llm req');
-  assert.ok(readme.includes(requestHelp), 'README.md matches the llm req help line');
+  assert.ok(readme.includes(requestHelp), 'docs/requests.md matches the llm req help line');
   assert.ok(skill.includes(requestHelp), 'SKILL.md matches the llm req help line');
   const contractForm = contract.match(/^llm req <request-name> .+$/mu)?.[0];
   assert.ok(contractForm, 'requests/README.md documents the llm req form');
@@ -433,7 +433,7 @@ test('WI-0022-10000000_TC-DOCUMENTATION-CONSISTENCY keeps help, public docs, and
   const links = [...contract.matchAll(/\]\(#([^)]+)\)/gu)].map((match) => match[1]!);
   assert.ok(links.length > 0);
   assert.deepEqual(links.filter((link) => !headings.has(link)), [], 'every requests/README.md anchor resolves');
-  assert.ok(readme.includes('[`requests/README.md`](requests/README.md)'));
+  assert.ok(readme.includes('[`requests/README.md`](../requests/README.md)'));
 
   const examples = [...readme.matchAll(/^llm req summarize (--p-(?:path|content)) (\S+|'[^']*')(?: (--format=\w+))?$/gmu)];
   assert.equal(examples.length, 2);

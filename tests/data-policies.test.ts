@@ -823,7 +823,7 @@ test('WI-0043-10000000_TC-HELP llm --help and llm runs -h document llm runs prun
 
 // SDLC-TEST-CASE: WI-0043-10000000_TC-DOCUMENTATION
 test('WI-0043-10000000_TC-DOCUMENTATION README.md, SKILL.md and requests/README.md name data policies, run-record/v3, prune and retention', async () => {
-  for (const file of ['README.md', 'SKILL.md']) {
+  for (const file of ['docs/run-records.md']) {
     const text = await readFile(join(repositoryRoot, file), 'utf8');
     for (const name of ['dataPolicy', 'storeContent', 'redact', 'dataPolicies', 'schemas/run-record/v3/run-record.schema.json', 'llm runs prune', '--older-than', '--dry-run', 'retention']) {
       assert.ok(text.includes(name), `${file} mentions ${name}`);

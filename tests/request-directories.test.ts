@@ -480,8 +480,8 @@ function changedBaselineLines(diff: string): number[] {
 
 // SDLC-TEST-CASE: WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT
 test('WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT documents both keys, the naming convention, and the confirmed contract change', async () => {
-  const [readme, skill, contract, decisions] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md', 'requests/decisions.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
-  for (const [name, surface] of [['README.md', readme], ['SKILL.md', skill]] as const) {
+  const [reference, skill, contract, decisions] = await Promise.all(['docs/requests.md', 'SKILL.md', 'requests/README.md', 'requests/decisions.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  for (const [name, surface] of [['docs/requests.md', reference]] as const) {
     assert.ok(surface.includes('`requestsDirectory`'), `${name} names requestsDirectory`);
     assert.ok(surface.includes('`requestDirectories`'), `${name} names requestDirectories`);
     assert.match(surface, /`requestsDirectory`\s+first/u, `${name} states the search order`);

@@ -107,7 +107,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -222,4 +222,160 @@ task:
       - WI-0056, WI-0057, WI-0059 and WI-0064 require text in README.md or SKILL.md and are named in the amends of WI-0066_REQ_003. Whichever has landed, its statements are part of what you move (in SKILL.md only where they belong to its five subjects, otherwise under docs/) and its tests are pointed at the new place, as the other existing tests are; request a test of its that reads either document and is not in ownedPaths with `STATE scope-request`.
       - If WI-0061 or WI-0063, which had no plan when this was planned, has landed first, rebase onto master and keep its documentation statements in the new layout, request its tests that read either document with `STATE scope-request`, and where one of its criteria names a place this work item empties, request the wording of the WI-0066 criterion or test case that no longer holds with `STATE amend-request`, naming that criterion with `--conflicts-with`. Read requests/README.md again for pointers into README.md that landed since planning and keep them leading to their description.
       - Run the gates after the final edit and record them, the diff statement and the section list in the implementation result.
-  result: null
+  result:
+    status: "partially-implemented"
+    implementation:
+      summary: "SKILL.md is rewritten for agents (227 lines below the front matter) and README.md for people (307 lines); the reference is in 14 new files under docs/; the LlmProvider contract is described as src/types.ts declares it, with an example that type-checks; the existing document checks read the files that now hold the text. Statements changed rather than moved, because the source contradicts them or they were added: (1) SKILL.md \"A request produces one JSON response envelope on stdout\" is false: the default format is raw and a non-success envelope goes to stderr (src/cli/arguments.ts, src/cli/output.ts); corrected in docs/cli.md. (2) SKILL.md \"`systemPrompt` is a required non-empty string\" is false: the request schema requires only `schema` and `task`, and an omitted system prompt becomes the default one (src/normalize.ts); corrected in docs/requests-and-responses.md. (3) The `provider_error` description now says it is returned for a provider that breaks the completion protocol (src/complete.ts). (4) The status list gained `cancelled`, `tool_calls_pending`, `unvalidated`, `tool_rounds_exhausted` and `tool_invocation_error`, which the response schema has. (5) docs/providers.md names the llm/response/v3 envelope where SKILL.md named llm/response/tool-capable. (6) The provider passage that said a provider returns raw completion text and `complete` has overloads, with an example returning a string, is replaced by the declared contract and a compiling example (docs/library.md). (7) \"validated against the run-record version ... (v1, v2 or v3)\" now says v1 to v5 (src/run-store.ts). (8) The members of `RunFilter` include `parentRunId` (src/run-filter.ts). (9) \"A library caller of `runAgentSession` or `runAgent`\" is corrected: the package does not export them (package.json exports, src/index.ts). (10) The return forms of a validation function (`true`, `false`, a message) and the chat file name `<chat-id>.json` are stated. (11) docs/library.md states what a failed `validate` does in `complete` and in `completeRequest` (src/complete.ts, src/request.ts)."
+      changes:
+        - id: "WI-0066-20000000_CHANGE-001"
+          type: "documentation"
+          summary: "New files under docs/ hold the detailed reference, moved from README.md and SKILL.md with links rewritten for the new location and cross-file references turned into links."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-001"
+          paths:
+            - "docs/agent.md"
+            - "docs/budgets.md"
+            - "docs/cli.md"
+            - "docs/development.md"
+            - "docs/evaluation.md"
+            - "docs/following-a-call.md"
+            - "docs/library.md"
+            - "docs/providers.md"
+            - "docs/quality-signals.md"
+            - "docs/requests-and-responses.md"
+            - "docs/requests.md"
+            - "docs/run-records.md"
+            - "docs/testing.md"
+            - "docs/workspace-tools.md"
+        - id: "WI-0066-20000000_CHANGE-002"
+          type: "documentation"
+          summary: "SKILL.md keeps its front matter and is organized as when to use llm, commands, inputs, outputs and errors, with short sections on providers, records, the library and the agent workflow; its links stay within itself and schemas/."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-002"
+          paths:
+            - "SKILL.md"
+        - id: "WI-0066-20000000_CHANGE-003"
+          type: "documentation"
+          summary: "README.md says what llm is, installation as RELEASE.md and scripts/install_llm.mjs deliver it, a quick start, \"Agent skill installation\" (unchanged), the list of reference files, the \"Library API\" section (unchanged apart from three section references that became links) and the outcome rule of a call."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-003"
+          paths:
+            - "README.md"
+        - id: "WI-0066-20000000_CHANGE-004"
+          type: "documentation"
+          summary: "RELEASE.md links docs/providers.md where it named the README.md section \"Providers\"."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-001"
+          paths:
+            - "RELEASE.md"
+        - id: "WI-0066-20000000_CHANGE-005"
+          type: "documentation"
+          summary: "The LlmProvider contract with both members, what each does, and a TypeScript example of an injected provider."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-004"
+          paths:
+            - "docs/library.md"
+        - id: "WI-0066-20000000_CHANGE-006"
+          type: "test-code"
+          summary: "tests/documentation.test.ts (new): one marked test for each executable case of the strategy."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-002"
+            - "WI-0066-20000000_OBJ-003"
+            - "WI-0066-20000000_OBJ-004"
+            - "WI-0066-20000000_OBJ-005"
+          paths:
+            - "tests/documentation.test.ts"
+        - id: "WI-0066-20000000_CHANGE-007"
+          type: "test-code"
+          summary: "Existing document checks read the file that now holds the text (no WI-0066 marker, titles and markers unchanged). Negative assertions that guarded README.md or SKILL.md still read them. scripts/validate-wi-0009-design.mjs reads docs/library.md for its three phrase checks. tests/library-api.test.ts, tests/release.test.ts and tests/wi-0010-coverage.test.ts needed no change."
+          objectiveRefs:
+            - "WI-0066-20000000_OBJ-005"
+          paths:
+            - "tests/agent-command.test.ts"
+            - "tests/agent-session.test.ts"
+            - "tests/budget-provider-calls.test.ts"
+            - "tests/budgets.test.ts"
+            - "tests/call-lifecycle.test.ts"
+            - "tests/claude-provider.test.ts"
+            - "tests/consumer-sample.test.ts"
+            - "tests/data-policies.test.ts"
+            - "tests/evaluation-sets.test.ts"
+            - "tests/evaluator-requests.test.ts"
+            - "tests/named-agents.test.ts"
+            - "tests/quality-signals.test.ts"
+            - "tests/request-directories.test.ts"
+            - "tests/request-help.test.ts"
+            - "tests/request-integration.test.ts"
+            - "tests/request-parameter-validation.test.ts"
+            - "tests/request-variants.test.ts"
+            - "tests/response-fixtures.test.ts"
+            - "tests/response-v2.test.ts"
+            - "tests/run-records.test.ts"
+            - "tests/scripted-provider.test.ts"
+            - "tests/variant-coverage.test.ts"
+            - "tests/variant-policies.test.ts"
+            - "tests/wi-0009-coverage.test.ts"
+            - "tests/workspace-run-command.test.ts"
+            - "tests/workspace-tools.test.ts"
+            - "scripts/validate-wi-0009-design.mjs"
+      testImplementations:
+        - testCaseRef: "WI-0066-10000000#test-case/WI-0066-10000000_TC-SKILL"
+          path: "tests/documentation.test.ts"
+          selector: "WI-0066-10000000_TC-SKILL SKILL.md is short, organized by task and complete on its own"
+          traceMarker: "SDLC-TEST-CASE: WI-0066-10000000_TC-SKILL"
+        - testCaseRef: "WI-0066-10000000#test-case/WI-0066-10000000_TC-README"
+          path: "tests/documentation.test.ts"
+          selector: "WI-0066-10000000_TC-README README.md says what llm is, how to install it and how to start"
+          traceMarker: "SDLC-TEST-CASE: WI-0066-10000000_TC-README"
+        - testCaseRef: "WI-0066-10000000#test-case/WI-0066-10000000_TC-REFERENCE"
+          path: "tests/documentation.test.ts"
+          selector: "WI-0066-10000000_TC-REFERENCE the reference files are linked from README.md and no link is broken"
+          traceMarker: "SDLC-TEST-CASE: WI-0066-10000000_TC-REFERENCE"
+        - testCaseRef: "WI-0066-10000000#test-case/WI-0066-10000000_TC-PROVIDER-CONTRACT"
+          path: "tests/documentation.test.ts"
+          selector: "WI-0066-10000000_TC-PROVIDER-CONTRACT no document describes a provider contract that src/types.ts does not declare"
+          traceMarker: "SDLC-TEST-CASE: WI-0066-10000000_TC-PROVIDER-CONTRACT"
+        - testCaseRef: "WI-0066-10000000#test-case/WI-0066-10000000_TC-PROVIDER-EXAMPLE"
+          path: "tests/documentation.test.ts"
+          selector: "WI-0066-10000000_TC-PROVIDER-EXAMPLE the documented LlmProvider examples type-check as written"
+          traceMarker: "SDLC-TEST-CASE: WI-0066-10000000_TC-PROVIDER-EXAMPLE"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0066-20000000_OBJ-001"
+        - "WI-0066-20000000_OBJ-002"
+        - "WI-0066-20000000_OBJ-003"
+        - "WI-0066-20000000_OBJ-004"
+        - "WI-0066-20000000_OBJ-005"
+      tests:
+        - id: "WI-0066-20000000_EXEC-001"
+          type: "unit"
+          testCaseRefs:
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-SKILL"
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-README"
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-REFERENCE"
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-PROVIDER-CONTRACT"
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-PROVIDER-EXAMPLE"
+          command: "npm test"
+          status: "passed"
+          result: "Exit 0; 554 tests, 554 pass, 0 fail (549 before the change, plus the 5 new ones). Without the change: the final tests/documentation.test.ts, run in a scratch tree with README.md, SKILL.md and RELEASE.md of master and no docs/, exits 1 with 5 of 5 failing (SKILL: 1415 lines below the front matter; README: 2127 lines; REFERENCE: no file under docs/; PROVIDER-CONTRACT: SKILL.md states the old contract; PROVIDER-EXAMPLE: the SKILL.md example does not type-check). None passes either way. Each stops at its first failing assertion, so the later assertions have no separate failing run."
+        - id: "WI-0066-20000000_EXEC-002"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-NOTHING-LOST"
+          status: "passed"
+          result: "Every ## and ### section of the two documents on the merge target, and the file that now states its facts. README.md: title and opening -> README.md (opening, \"Installation\"); \"Agent skill installation\" -> README.md, unchanged; \"Development\" -> docs/development.md; \"One-shot prompt and process-per-turn chat\" -> docs/cli.md; \"Providers\" -> docs/providers.md; \"Following a call: events, outcome and cancellation\" -> docs/following-a-call.md (the outcome rule also in README.md \"The outcome of a call\"); \"Dynamic requests\", \"Variant digest and `--dry-run`\", \"Request variants\" -> docs/requests.md; \"Run records\", \"The run store\", \"Data policies\", \"Tags\", \"Listing runs: `llm runs`\", \"Pruning runs: `llm runs prune`\" -> docs/run-records.md; \"Quality signals\", \"Signals in the run store\", \"Deterministic signals\", \"Summarizing runs: `llm runs summary`\", \"Reference consumer flow\", \"Exporting runs: `llm runs export`\" -> docs/quality-signals.md; \"Evaluation sets: `llm eval`\", \"The evaluator grader\" -> docs/evaluation.md; \"Scripted provider for tests: `@mchandschuh/llm/testing`\", \"Consumer fixtures and schema compatibility\", \"Schema versions of each package version\" -> docs/testing.md; \"Budgets\" -> docs/budgets.md; \"Library API\", \"Stable exports\", \"Experimental exports\", \"Testing exports\", \"Internal symbols\", \"Open consumption questions\" -> README.md \"Library API\" only (see the limitation on WI-0066_REQ_003); \"Chat-session store API\", \"Session-scoped chat\" -> docs/library.md; \"Workspace file tools\" -> docs/workspace-tools.md; \"Agent: a bounded tool loop over a workspace\", \"Named agents\", \"Resumable agent sessions\" -> docs/agent.md. SKILL.md: opening -> SKILL.md; \"Runtime and project commands\" -> docs/development.md (the Node.js requirement also in SKILL.md); \"CLI usage\" -> docs/cli.md and SKILL.md \"Commands\"; \"Listing runs\", \"Pruning runs\" -> docs/run-records.md; \"Summarizing runs\", \"Exporting runs\" -> docs/quality-signals.md; \"Dynamic requests\" -> docs/requests.md (the request-name prefix advice also stays in SKILL.md); \"Chat-session store configuration\" -> docs/cli.md; \"Run records\" -> docs/run-records.md; \"Following a call\" -> docs/following-a-call.md; \"Quality signals\" -> docs/quality-signals.md; \"Evaluation sets\", \"The evaluator grader\" -> docs/evaluation.md; \"Budgets\" -> docs/budgets.md; \"Request fields\", \"Source safety boundary\", \"Response contract and retry behavior\" -> docs/requests-and-responses.md; \"Provider and credentials\", \"The `claude` provider\", \"Tool calling with the `claude` provider\", \"The `openrouter` provider\" -> docs/providers.md; \"Node.js library usage\", \"Chat sessions\" -> docs/library.md; \"Workspace file tools\" -> docs/workspace-tools.md; \"Agent command: `llm agent`\" -> docs/agent.md; \"Agent workflow\" -> SKILL.md \"Agent workflow\". Method: docs/ was assembled from line ranges of the old files by a script, so the README.md text moved verbatim; every non-blank old README.md line outside the title is in one of those ranges. A word 4-gram comparison listed the sentences of the old documents whose wording is mostly absent from the new ones; the SKILL.md entries (parallel wording of README.md sections) were read against docs/, and the gaps found were filled or are listed as corrections."
+        - id: "WI-0066-20000000_EXEC-003"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0066-10000000#test-case/WI-0066-10000000_TC-QUALITY-GATES"
+          command: "npm run typecheck && npm run build && npm test && git diff --check && git diff master...HEAD --stat"
+          status: "passed"
+          result: "After the final edit, each through the gate runner: `[ -L node_modules ] || npm ci` exit 0, `npm run typecheck` exit 0, `npm run build` exit 0, `npm test` exit 0 (554 pass, 0 fail), `node scripts/validate-wi-0009-design.mjs` exit 0, `git diff --check` exit 0. The diff against master changes README.md, SKILL.md, RELEASE.md, 14 files under docs/, tests/ and scripts/validate-wi-0009-design.mjs; nothing under src/, bin/, schemas/, requests/, samples/, .sdlc/ or .github/, and neither package.json nor package-lock.json."
+    limitations:
+      - "Not finished: WI-0066_REQ_003 is not met for the README.md section \"Library API\". WI-0061 (complete on master, not amended by WI-0066) requires that section to stay in README.md and to hold its lists, so it was not moved and docs/ does not state those lists. An amendment of WI-0066_REQ_003 is requested; the task stays active until it is decided."
+      - "docs/ is not part of the package: package.json `files` and scripts/build_package.mjs do not include it, so in an installed package the links of README.md and RELEASE.md to docs/ lead nowhere. Both files are outside this work item (non-goals)."
+      - "README.md has the section \"The outcome of a call\" because WI-0063 requires its phrases in README.md; the full rule is in docs/following-a-call.md."
+      - "Claims in the moved text were checked against the source where this task read it (command line parsing and output, request normalization, statuses, provider and run-store code); the rest moved as it was and was not re-verified statement by statement."
+      - "No release has been published, so the installation steps in README.md repeat RELEASE.md and scripts/install_llm.mjs and were not tried against GitHub."
+      - "`sdlc work-item plan-currency` is not a command of the bound sdlc build, so the landings since planning were read with git log and git diff."

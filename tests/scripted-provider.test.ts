@@ -289,11 +289,12 @@ test('WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED returns an attempts_exhausted c
 // SDLC-TEST-CASE: WI-0052-10000000_TC-DOCS-AND-SAMPLE
 test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in README.md and SKILL.md and adds a provider-free sample', async () => {
   const readme = await readFile(join(repositoryRoot, 'README.md'), 'utf8');
-  const heading = /^## (.*llm\/testing.*)$/mu.exec(readme);
-  assert.ok(heading, 'README.md has a section whose heading names llm/testing');
-  const start = readme.indexOf(heading[0]);
-  const next = readme.indexOf('\n## ', start + 1);
-  const guide = readme.slice(start, next === -1 ? undefined : next).replace(/\s+/gu, ' ');
+  const reference = await readFile(join(repositoryRoot, 'docs/testing.md'), 'utf8');
+  const heading = /^## (.*llm\/testing.*)$/mu.exec(reference);
+  assert.ok(heading, 'docs/testing.md has a section whose heading names llm/testing');
+  const start = reference.indexOf(heading[0]);
+  const next = reference.indexOf('\n## ', start + 1);
+  const guide = reference.slice(start, next === -1 ? undefined : next).replace(/\s+/gu, ' ');
   assert.match(guide, /import \{ createScriptedProvider \} from '@mchandschuh\/llm\/testing'/u, 'shows the import');
   assert.match(guide, /array/u, 'states the list form');
   assert.match(guide, /function of the request/u, 'states the function form');

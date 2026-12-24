@@ -992,13 +992,13 @@ test('WI-0033-10000000_TC-TEST-STORE-ISOLATION npm test points the default run s
 
 // SDLC-TEST-CASE: WI-0033-10000000_TC-DOCUMENTATION
 test('WI-0033-10000000_TC-DOCUMENTATION README.md, SKILL.md, llm --help and requests/README.md describe run records and --tag', async () => {
-  const [readme, skill, contract] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
-  for (const [name, surface] of [['README.md', readme], ['SKILL.md', skill]] as const) {
+  const [reference, contract] = await Promise.all(['docs/run-records.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  for (const [name, surface] of [['docs/run-records.md', reference]] as const) {
     for (const term of ['schemas/run-record/v1/run-record.schema.json', 'RunStore', 'runStore', 'LLM_RUN_STORE_ROOT', '~/.llm/runs', '--tag']) {
       assert.ok(surface!.includes(term), `${name} mentions ${term}`);
     }
   }
-  assert.ok(readme!.includes('tags'), 'README.md mentions tags');
+  assert.ok(reference!.includes('tags'), 'docs/run-records.md mentions tags');
 
   const lines: string[] = [];
   const originalLog = console.log;

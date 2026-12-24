@@ -84,7 +84,7 @@ no registry and publishes nothing.
 ## How to install
 
 You need Node.js 22 or later with npm. A completion also needs a provider; see
-"Providers" in [`README.md`](README.md).
+[Providers](docs/providers.md).
 
 ### The `llm` command, from the GitHub Release
 

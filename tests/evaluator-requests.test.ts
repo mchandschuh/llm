@@ -529,7 +529,7 @@ test('WI-0041-10000000_TC-DOCUMENTATION README.md and SKILL.md describe the eval
     'eval.score',
     'sourceId',
   ];
-  for (const file of ['README.md', 'SKILL.md']) {
+  for (const file of ['docs/evaluation.md']) {
     const text = await readFile(join(repositoryRoot, file), 'utf8');
     for (const part of required) assert.ok(text.includes(part), `${file} contains ${part}`);
   }

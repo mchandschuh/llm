@@ -128,7 +128,7 @@ test('WI-0009 review coverage audit accounts for every requirement, acceptance c
     }
   }
 
-  const docs = `${read(join(root, 'README.md'))}\n${read(join(root, 'SKILL.md'))}`;
+  const docs = read(join(root, 'docs/library.md'));
   assert.match(docs, /callers must serialize mutations/iu);
   assert.match(docs, /Persistence, checkpointing/iu);
   assert.match(docs, /does not provide a mutex, queue/iu);

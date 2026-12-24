@@ -324,7 +324,7 @@ test('WI-0028-10000000_TC-NON-HELP-UNCHANGED keeps non-help request invocations 
 test('WI-0028-10000000_TC-HELP-DOCUMENTATION documents both help forms and keeps the request contract unchanged', async () => {
   const help = await run(['--help']);
   assert.equal(help.exitCode, 0);
-  for (const surface of [help.stdout, await readFile(join(repositoryRoot, 'README.md'), 'utf8'), await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8')]) {
+  for (const surface of [help.stdout, await readFile(join(repositoryRoot, 'docs/requests.md'), 'utf8'), await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8')]) {
     assert.ok(surface.includes('llm req -h'), 'mentions llm req -h');
     assert.ok(surface.includes('llm req <request-name> -h'), 'mentions llm req <request-name> -h');
   }

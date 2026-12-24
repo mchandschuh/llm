@@ -60,9 +60,9 @@ for (const path of [
 
 const source = ['src', 'tests', 'samples'].map((directory) => text(join(root, directory, directory === 'src' ? 'chat.ts' : directory === 'tests' ? 'chat.test.ts' : 'chat-conversation.mjs'))).join('\n');
 assert.doesNotMatch(source, /\b(checkpoint|compaction|persistence)\b/iu, 'implementation/sample code must not introduce persistence scope');
-assert.match(text(join(root, 'README.md')), /callers must serialize mutations/iu);
-assert.match(text(join(root, 'README.md')), /Persistence, checkpointing/iu);
-assert.match(text(join(root, 'SKILL.md')), /does not provide a mutex, queue/iu);
+assert.match(text(join(root, 'docs/library.md')), /callers must serialize mutations/iu);
+assert.match(text(join(root, 'docs/library.md')), /Persistence, checkpointing/iu);
+assert.match(text(join(root, 'docs/library.md')), /does not provide a mutex, queue/iu);
 
 process.stdout.write(`${JSON.stringify({
   workItemId: 'WI-0009',

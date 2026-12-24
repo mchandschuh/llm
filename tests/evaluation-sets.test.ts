@@ -544,7 +544,7 @@ test('WI-0040-10000000_TC-HARNESS-AND-USAGE-ERRORS harness errors exit 1 with a 
 // SDLC-TEST-CASE: WI-0040-10000000_TC-DOCUMENTATION
 test('WI-0040-10000000_TC-DOCUMENTATION README.md, SKILL.md and llm --help describe evaluation sets', async () => {
   const required = ['.eval/', 'schemas/eval-case/v1/eval-case.schema.json', 'equals', 'subset', EVAL_USAGE, 'evaluationId', 'eval.pass', 'deterministic', 'latency_ms', 'harness error'];
-  for (const file of ['README.md', 'SKILL.md']) {
+  for (const file of ['docs/evaluation.md']) {
     const text = await readFile(join(repositoryRoot, file), 'utf8');
     for (const part of required) assert.ok(text.includes(part), `${file} contains ${part}`);
   }
