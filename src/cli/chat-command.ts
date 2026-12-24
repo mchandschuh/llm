@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { chatFactory } from '../chat.js';
 import { ChatSessionStoreFactory, createChatSessionStoreFor, isAgentSession, resolveChatSessionStore, type ChatSessionStore, type ChatSessionStoreConfig, type PersistedChatSession } from '../chat-session-store.js';
 import { LlmFailure } from '../errors.js';
+import { newChatId } from '../run-agent.js';
 import { recordInvocationFailure, type RunStore } from '../run-store.js';
 import type { LlmChatMessage, LlmProvider, LlmRequest, LlmResponse } from '../types.js';
 import { stderrDebugSink } from '../debug.js';
@@ -27,10 +27,7 @@ export interface ChatCommandOptions {
   readonly writeHandoff?: OutputWriter;
 }
 
-/** A new chat ID, as `llm -c` and `llm agent -c` create one. */
-export function newChatId(): string {
-  return `chat-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
-}
+export { newChatId };
 
 function rawAssistantOutput(history: readonly LlmChatMessage[]): string | undefined {
   for (let index = history.length - 1; index >= 0; index -= 1) {

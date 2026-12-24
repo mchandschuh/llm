@@ -1,0 +1,802 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/agent-event/v1",
+  "title": "LLM Agent Event v1",
+  "description": "One event of an agent run of `runAgent`, delivered to the call's `observer`, live and in order: a `tool-call` event when a tool call has ended and a `round` event when a round has ended, neither with any content (no prompt, system prompt, message, tool call argument, tool result, file content, output or error message); and, only for a call with `transcript: true`, a `message` event for each message of the history of the run.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ToolCall"
+    },
+    {
+      "$ref": "#/$defs/Round"
+    },
+    {
+      "$ref": "#/$defs/Message"
+    }
+  ],
+  "$defs": {
+    "ToolCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A tool call that the run performed, delivered when the call has ended. It holds the members of the call's entry of `toolCallDetails` in the run record of its round, never the arguments or the result.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "round",
+        "name",
+        "argumentsDigest",
+        "outcome",
+        "durationMs"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/agent-event/v1"
+          ]
+        },
+        "type": {
+          "const": "tool-call",
+          "description": "Which event of the run this is.",
+          "examples": [
+            "tool-call"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The `runId` of the agent run: that of its agent-run/v1 document and of its own run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-24T10:00:00.000Z"
+          ]
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The number of the round, counted from 1 over the completion calls of the run.",
+          "examples": [
+            1
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tool the call names.",
+          "examples": [
+            "read_file"
+          ]
+        },
+        "argumentsDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The lowercase hexadecimal SHA-256 of the canonical serialization of the call's arguments.",
+          "examples": [
+            "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "ok",
+            "error"
+          ],
+          "description": "Whether the tool resolved or rejected the call.",
+          "examples": [
+            "ok",
+            "error"
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Milliseconds the call took.",
+          "examples": [
+            12
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "type": "tool-call",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-24T10:00:00.000Z",
+          "round": 1,
+          "name": "read_file",
+          "argumentsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "outcome": "ok",
+          "durationMs": 3
+        }
+      ]
+    },
+    "Round": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A round that has ended: one completion call and the tool calls its reply returned, delivered after the `tool-call` events of the round. `status`, `durationMs`, `usage`, `cost` and `toolCalls` are those of the run record of the round, which `roundRunId` names.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "round",
+        "roundRunId",
+        "status",
+        "durationMs",
+        "usage",
+        "cost",
+        "toolCalls"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/agent-event/v1"
+          ]
+        },
+        "type": {
+          "const": "round",
+          "description": "Which event of the run this is.",
+          "examples": [
+            "round"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The `runId` of the agent run: that of its agent-run/v1 document and of its own run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-24T10:00:00.000Z"
+          ]
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The number of the round, counted from 1 over the completion calls of the run.",
+          "examples": [
+            1
+          ]
+        },
+        "roundRunId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The `runId` of the run record of the round.",
+          "examples": [
+            "9b2d4e6f-1c3a-4b5d-8e7f-0a1b2c3d4e5f"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The status of the completion call of the round: a response/v3 status. A plain string, as in the run record.",
+          "examples": [
+            "tool_calls_pending",
+            "success",
+            "cancelled"
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Milliseconds from the start of the completion call to the end of the last tool call of the round, or of the completion call when the round made none.",
+          "examples": [
+            12
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "description": "The token counts of the completion call of the round.",
+          "examples": [
+            {
+              "inputTokens": 1200,
+              "outputTokens": 310
+            }
+          ]
+        },
+        "cost": {
+          "$ref": "#/$defs/Cost",
+          "description": "The cost of the completion call of the round, or unknown; a missing cost is never 0.",
+          "examples": [
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        },
+        "toolCalls": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The number of tool calls the round performed.",
+          "examples": [
+            1,
+            0
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "type": "round",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-24T10:00:00.000Z",
+          "round": 1,
+          "roundRunId": "9b2d4e6f-1c3a-4b5d-8e7f-0a1b2c3d4e5f",
+          "status": "tool_calls_pending",
+          "durationMs": 1840,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 310
+          },
+          "cost": {
+            "amount": 0.0123,
+            "currency": "USD",
+            "source": "reported"
+          },
+          "toolCalls": 1
+        }
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One message of the history of the run, as an agent session stores it. It holds content, and is delivered only to a call with `transcript: true`.",
+      "required": [
+        "schema",
+        "type",
+        "runId",
+        "operationId",
+        "at",
+        "message"
+      ],
+      "properties": {
+        "schema": {
+          "const": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "description": "Version identity of this document.",
+          "examples": [
+            "https://schemas.handschuh.dev/llm/agent-event/v1"
+          ]
+        },
+        "type": {
+          "const": "message",
+          "description": "Which event of the run this is.",
+          "examples": [
+            "message"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The `runId` of the agent run: that of its agent-run/v1 document and of its own run record.",
+          "examples": [
+            "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90"
+          ]
+        },
+        "operationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The caller's `operationId` option, or null without one.",
+          "examples": [
+            "op-42",
+            null
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 time at which the event was delivered; never earlier than that of the event before it.",
+          "examples": [
+            "2026-12-24T10:00:00.000Z"
+          ]
+        },
+        "message": {
+          "$ref": "#/$defs/ChatMessage",
+          "description": "The message: one item of `history` of chat-session/v2.",
+          "examples": [
+            {
+              "role": "assistant",
+              "content": null,
+              "toolCalls": [
+                {
+                  "id": "c1",
+                  "name": "read_file",
+                  "arguments": {
+                    "path": "README.md"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Read the notes."
+            },
+            {
+              "role": "tool",
+              "toolCallId": "c1",
+              "content": "{\"content\":\"Notes.\",\"truncated\":false}"
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+          "type": "message",
+          "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+          "operationId": "op-42",
+          "at": "2026-12-24T10:00:00.000Z",
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "c1",
+                "name": "read_file",
+                "arguments": {
+                  "path": "README.md"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ChatMessage": {
+      "description": "A message of the history of an agent run, as chat-session/v2 describes the items of `history`.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "content"
+          ],
+          "description": "A system or user message.",
+          "properties": {
+            "role": {
+              "enum": [
+                "system",
+                "user"
+              ],
+              "description": "The author of the message."
+            },
+            "content": {
+              "type": "string",
+              "description": "The text of the message."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "content",
+            "toolCalls"
+          ],
+          "description": "An assistant message: a final answer with no tool calls, or the tool calls of one round.",
+          "properties": {
+            "role": {
+              "const": "assistant",
+              "description": "The author of the message."
+            },
+            "content": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The text of the reply; null for a reply that only calls tools."
+            },
+            "toolCalls": {
+              "type": "array",
+              "description": "The tool calls of the reply, in order; empty for a final answer.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "arguments"
+                ],
+                "description": "One tool call.",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The identifier of the call, which its tool message repeats."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The tool the call names."
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "description": "The arguments of the call."
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "toolCallId",
+            "content"
+          ],
+          "description": "The result of one tool call.",
+          "properties": {
+            "role": {
+              "const": "tool",
+              "description": "The author of the message."
+            },
+            "toolCallId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The identifier of the call this message answers."
+            },
+            "content": {
+              "type": "string",
+              "description": "The result of the call as JSON text, or the bounded error object of a rejected call."
+            }
+          }
+        }
+      ]
+    },
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Token counts; each member is optional because a provider may not report it.",
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input (prompt) tokens.",
+          "examples": [
+            1200
+          ]
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Output (completion) tokens.",
+          "examples": [
+            310
+          ]
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens read from the provider's prompt cache.",
+          "examples": [
+            800
+          ]
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Input tokens written to the provider's prompt cache.",
+          "examples": [
+            0
+          ]
+        }
+      },
+      "examples": [
+        {},
+        {
+          "inputTokens": 1200,
+          "outputTokens": 310,
+          "cacheReadTokens": 800,
+          "cacheWriteTokens": 0
+        }
+      ],
+      "required": []
+    },
+    "Cost": {
+      "description": "Provider-reported cost, or unknown with a null amount and currency.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cost summed from the amounts the provider reported.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Sum of the reported amounts.",
+              "examples": [
+                0.0123
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The one currency of the reported amounts.",
+              "examples": [
+                "USD"
+              ]
+            },
+            "source": {
+              "const": "reported",
+              "description": "The provider reported every amount of the sum.",
+              "examples": [
+                "reported"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": 0.0123,
+              "currency": "USD",
+              "source": "reported"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "No cost: a provider call reported none, the calls reported different currencies, or no provider call was made.",
+          "required": [
+            "amount",
+            "currency",
+            "source"
+          ],
+          "properties": {
+            "amount": {
+              "type": "null",
+              "description": "No amount.",
+              "examples": [
+                null
+              ]
+            },
+            "currency": {
+              "type": "null",
+              "description": "No currency.",
+              "examples": [
+                null
+              ]
+            },
+            "source": {
+              "const": "unknown",
+              "description": "The cost is not known.",
+              "examples": [
+                "unknown"
+              ]
+            }
+          },
+          "examples": [
+            {
+              "amount": null,
+              "currency": null,
+              "source": "unknown"
+            }
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        {
+          "amount": null,
+          "currency": null,
+          "source": "unknown"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+      "type": "tool-call",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-24T10:00:00.000Z",
+      "round": 1,
+      "name": "read_file",
+      "argumentsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "outcome": "ok",
+      "durationMs": 3
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+      "type": "round",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-24T10:00:00.000Z",
+      "round": 1,
+      "roundRunId": "9b2d4e6f-1c3a-4b5d-8e7f-0a1b2c3d4e5f",
+      "status": "tool_calls_pending",
+      "durationMs": 1840,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 310
+      },
+      "cost": {
+        "amount": 0.0123,
+        "currency": "USD",
+        "source": "reported"
+      },
+      "toolCalls": 1
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+      "type": "message",
+      "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+      "operationId": "op-42",
+      "at": "2026-12-24T10:00:00.000Z",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "toolCalls": [
+          {
+            "id": "c1",
+            "name": "read_file",
+            "arguments": {
+              "path": "README.md"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "tool-call-with-arguments",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "tool-call",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z",
+        "round": 1,
+        "name": "read_file",
+        "argumentsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "outcome": "ok",
+        "durationMs": 3,
+        "arguments": {
+          "path": "README.md"
+        }
+      }
+    },
+    {
+      "name": "tool-call-with-result",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "tool-call",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z",
+        "round": 1,
+        "name": "read_file",
+        "argumentsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "outcome": "ok",
+        "durationMs": 3,
+        "result": "text"
+      }
+    },
+    {
+      "name": "round-with-message",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "round",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z",
+        "round": 1,
+        "roundRunId": "9b2d4e6f-1c3a-4b5d-8e7f-0a1b2c3d4e5f",
+        "status": "tool_calls_pending",
+        "durationMs": 1840,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 310
+        },
+        "cost": {
+          "amount": 0.0123,
+          "currency": "USD",
+          "source": "reported"
+        },
+        "toolCalls": 1,
+        "message": {
+          "role": "assistant",
+          "content": "the answer",
+          "toolCalls": []
+        }
+      }
+    },
+    {
+      "name": "message-without-message",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "message",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z"
+      }
+    },
+    {
+      "name": "tool-message-without-call-id",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "message",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z",
+        "message": {
+          "role": "tool",
+          "content": "{}"
+        }
+      }
+    },
+    {
+      "name": "call-event-type",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-event/v1",
+        "type": "call-started",
+        "runId": "3f8f6c1e-6a52-4c53-9d5e-2a1f6d7b8c90",
+        "operationId": "op-42",
+        "at": "2026-12-24T10:00:00.000Z"
+      }
+    }
+  ]
+}

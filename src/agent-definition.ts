@@ -30,6 +30,19 @@ export interface AgentDefinitionFrontMatter {
   readonly thinking?: Thinking;
 }
 
+/** The members of a definition that a run uses, given to `runAgent` in place of the name of a definition. */
+export interface InlineAgentDefinition {
+  /** The system prompt of every provider call of the run. */
+  readonly systemPrompt: string;
+  readonly tools: readonly AgentDefinitionTool[];
+  /** The executables that run_command may start; at least one when `tools` includes `run`. */
+  readonly allowCommands: readonly string[];
+  readonly maxRounds: number;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly thinking?: Thinking;
+}
+
 /** A loaded definition: its front matter, its system prompt and where it was found. */
 export interface AgentDefinition extends AgentDefinitionFrontMatter {
   readonly name: string;
@@ -224,11 +237,25 @@ function splitDefinition(source: string): { readonly lines: readonly string[]; r
   return { lines: lines.slice(1, closing), prompt: lines.slice(closing + 1).join('\n').trim() };
 }
 
-function schemaProblems(): string {
+function schemaProblems(document = 'the front matter'): string {
   return (validator.errors ?? []).slice(0, 5).map((error) => {
     const extra = typeof error.params?.additionalProperty === 'string' ? ` (${error.params.additionalProperty})` : '';
-    return `${error.instancePath === '' ? 'the front matter' : error.instancePath} ${error.message ?? 'is invalid'}${extra}`;
+    return `${error.instancePath === '' ? document : error.instancePath} ${error.message ?? 'is invalid'}${extra}`;
   }).join('; ');
+}
+
+/**
+ * Throws an LlmFailure CONFIGURATION_INVALID unless the members a run uses satisfy what agent-definition/v1 requires of
+ * them in a definition file, which the `description` a run does not use is filled in for.
+ */
+export function assertRunnableDefinition(definition: InlineAgentDefinition): void {
+  const invalid = (problem: string): LlmFailure => new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`The agent definition of the run is invalid: ${problem}`));
+  const { systemPrompt, tools, allowCommands, maxRounds, provider, model, thinking } = definition;
+  if (typeof systemPrompt !== 'string') throw invalid('systemPrompt must be a string.');
+  const members = { description: 'run', tools, allowCommands, maxRounds, ...(provider === undefined ? {} : { provider }), ...(model === undefined ? {} : { model }), ...(thinking === undefined ? {} : { thinking }) };
+  if (!validator(members)) throw invalid(`it does not satisfy ${AGENT_DEFINITION_SCHEMA}: ${schemaProblems('the definition')}.`);
+  // The schema takes every number without a fraction; the loop counts to a safe integer only.
+  if (!Number.isSafeInteger(maxRounds)) throw invalid('maxRounds must be a positive integer.');
 }
 
 /** The front matter of a definition file's text and its system prompt; throws an LlmFailure CONFIGURATION_INVALID that names `path` when the definition is invalid. */

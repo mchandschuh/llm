@@ -59,7 +59,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: awaiting-review
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -467,6 +467,43 @@ task:
       - FIX-SESSION-STORE
       - FIX-AGENT-DIRECTORY
       limitations: []
+    - id: WI-0071-10000000_TC-INVALID-OPTIONS
+      title: Options a run cannot start with reject before any provider call and write nothing
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: the cannot-start rule of WI-0071_REQ_001 and WI-0071_REQ_001_AC_004 also applies to values the loop or the stores would otherwise refuse later, with a plain Error or after a record.'
+      procedure:
+        executionMode: executable
+        target: '`runAgent` with one invalid option at a time, each with a scripted provider and in-memory stores (tests/run-agent.test.ts)'
+        steps:
+        - Call `runAgent` with no agent, `maxRounds` 0, the `run` tool with an emptied allowlist, an unknown tool name, an empty `operationId`, an empty `prompt`, an empty `workspace`, an unknown `thinking` level, and an inline definition without `systemPrompt` or without `maxRounds`.
+      expectedOutcome: Every call rejects with an `LlmFailure`, and nothing was called or written.
+      passCriteria: Each call rejects with an `LlmFailure`; after each, the provider's `requests` is empty, the run store holds no record and the session store no session. Resolving with an error document, rejecting with a plain Error, calling the provider or appending a record fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-RECORDING-STORE
+      - FIX-SESSION-STORE
+      - FIX-WORKSPACE
+      limitations: []
+    - id: WI-0071-10000000_TC-NO-SESSION
+      title: chatId is null when no provider was called and when the session store rejects the save
+      type: integration
+      requirementLevel: required
+      purpose: 'Added during implementation: WI-0071_REQ_002 states that `chatId` is null for a run that did not call the provider and when `sessionStore.save` rejects, and no planned case proves either.'
+      procedure:
+        executionMode: executable
+        target: '`runAgent` with a signal that is already aborted, and with a session store whose `save` rejects, each with a scripted provider and an in-memory run store (tests/run-agent.test.ts)'
+        steps:
+        - Call `runAgent` with an aborted `signal` and an in-memory session store.
+        - Call `runAgent` with a session store whose `save` rejects.
+      expectedOutcome: Both calls resolve with `chatId` null.
+      passCriteria: The first call makes no provider request, resolves with the error code `CANCELLED` and `chatId` null, and saves no session. The second calls `save` once and resolves with `stopReason` `final_answer` and `chatId` null. Saving a session for the first run, reporting a chat ID for either, or rejecting the second, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-RECORDING-STORE
+      - FIX-SESSION-STORE
+      - FIX-WORKSPACE
+      limitations: []
     - id: WI-0071-10000000_TC-SIGNAL
       title: An aborted signal stops the run before its next provider call, and the cancelled round and the session are still recorded
       type: integration
@@ -863,11 +900,35 @@ task:
       testCaseRefs:
       - WI-0071-10000000_TC-GATES
       rationale: WI-0071-10000000_TC-GATES fails when WI-0071_REQ_006_AC_001 is violated.
+    - id: COV-016
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-004
+      invariantRefs:
+      - WI-0071-10000000_INV-001
+      objectiveRefs:
+      - WI-0071-10000000_OBJ-001
+      testCaseRefs:
+      - WI-0071-10000000_TC-INVALID-OPTIONS
+      rationale: WI-0071-10000000_TC-INVALID-OPTIONS fails when an invalid option does not reject with an LlmFailure before any provider call (WI-0071_REQ_001).
+    - id: COV-017
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-001
+      invariantRefs:
+      - WI-0071-10000000_INV-001
+      objectiveRefs:
+      - WI-0071-10000000_OBJ-002
+      testCaseRefs:
+      - WI-0071-10000000_TC-NO-SESSION
+      rationale: WI-0071-10000000_TC-NO-SESSION fails when a chat ID is reported or a session saved although WI-0071_REQ_002 says that none is.
     minimumRequiredTestCaseRefs:
     - WI-0071-10000000_TC-INLINE-RUN
     - WI-0071-10000000_TC-NAMED-AGENT
     - WI-0071-10000000_TC-OPTIONS-REPLACE
     - WI-0071-10000000_TC-CANNOT-START
+    - WI-0071-10000000_TC-INVALID-OPTIONS
+    - WI-0071-10000000_TC-NO-SESSION
     - WI-0071-10000000_TC-SIGNAL
     - WI-0071-10000000_TC-INJECTED-STORES
     - WI-0071-10000000_TC-TAGS-OPERATION
