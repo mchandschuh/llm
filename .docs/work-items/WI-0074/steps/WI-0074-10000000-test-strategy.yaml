@@ -1,0 +1,444 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0074
+taskUid: WI-0074-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for finding and totalling runs by operation
+objective: Define the provider-free cases that prove the operation filter, the operation grouping, the counting of an agent run under one operation, the help and documentation, and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0074/work-item.json
+    - .docs/work-items/WI-0074/work-item-request.md
+    - src/run-filter.ts
+    - src/run-summary.ts
+    - src/cli/arguments.ts
+    - schemas/run-summary/v2/run-summary.schema.json
+    - schemas/run-record/v5/run-record.schema.json
+    - tests/runs-summary-agent-runs.test.ts
+  informational:
+    - .docs/work-items/WI-0034/work-item.json
+    - .docs/work-items/WI-0037/work-item.json
+    - .docs/work-items/WI-0044/work-item.json
+    - .docs/work-items/WI-0049/work-item.json
+    - .docs/work-items/WI-0055/work-item.json
+    - .docs/work-items/WI-0059/work-item.json
+    - tests/agent-child-runs.test.ts
+    - tests/data-policies.test.ts
+    - .docs/vision.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0074/steps/WI-0074-10000000-test-strategy.yaml
+  commitSubject: "WI-0074: docs(planning): plan finding and totalling runs by operation"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0074
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Six marked tests in the new file tests/runs-operation.test.ts and one operational case. The tests write run records to a jsonl run store in a temporary directory and run the library functions and the llm runs commands in the test process; none reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0074-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0074#work-item.json#requirement/WI-0074_REQ_001
+        purpose: "Requirement: operation-filter."
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_001_AC_001
+        purpose: Trace WI-0074_REQ_001_AC_001.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_001_AC_002
+        purpose: Trace WI-0074_REQ_001_AC_002.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0074#work-item.json#requirement/WI-0074_REQ_002
+        purpose: "Requirement: operation-grouping."
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_002_AC_001
+        purpose: Trace WI-0074_REQ_002_AC_001.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_002_AC_002
+        purpose: Trace WI-0074_REQ_002_AC_002.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0074#work-item.json#requirement/WI-0074_REQ_003
+        purpose: "Requirement: aggregate-record-counted-once."
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_003_AC_001
+        purpose: Trace WI-0074_REQ_003_AC_001.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-004
+        kind: requirement
+        ref: WI-0074#work-item.json#requirement/WI-0074_REQ_004
+        purpose: "Requirement: existing-behavior-and-documentation."
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-004-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_004_AC_001
+        purpose: Trace WI-0074_REQ_004_AC_001.
+        required: true
+      - id: WI-0074-10000000_INPUT-REQ-004-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0074#work-item.json#acceptance-criterion/WI-0074_REQ_004_AC_002
+        purpose: Trace WI-0074_REQ_004_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`RunFilter` must gain the optional member `operationId`, a string: with it, `selectRuns` keeps only the records whose `operationId` equals it, a record without `operationId` is never kept, and the member combines with the other members as they combine with one another. `llm runs`, `llm runs summary` and `llm runs export` must each take `--operation <id>` (also `--operation=<id>`) and select their runs through `selectRuns` with that `operationId`. `--operation` without a value and a repeated `--operation` are usage errors like those of the other options: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "In a temporary run store that holds two runs of the operation `op-a` (one with status `success`, one with another status), one run of `op-b` and one run without an `operationId`, `selectRuns` with `{ operationId: 'op-a' }` returns exactly the two `op-a` records, newest first, with `{ operationId: 'op-a', status: 'success' }` only the successful one, and with an operation no record has, no record. `llm runs --operation op-a --format=jsonl` and `llm runs --operation=op-a --format=jsonl` print exactly the two `op-a` records and `llm runs --operation op-b --format=jsonl` exactly the `op-b` record, each with exit status 0; the `run` members of the run envelopes of `llm runs export --operation op-b` equal the records `llm runs --operation op-b --format=jsonl` prints; and `llm runs summary --operation op-a --by model --format=json` prints the document `summarizeRuns` returns for the two `op-a` records."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: For each of `llm runs`, `llm runs summary --by model` and `llm runs export`, `--operation` without a value and `--operation a --operation b` exit 2 with a JSON usage-error envelope on stderr (`input_invalid`, `REQUEST_INVALID`) and nothing on stdout.
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "`summarizeRuns(records, 'operation', signals?)` must group the records by their `operationId`: the records with the same `operationId` form one group whose `key` is that value, the records without one form the group whose `key` is null, the groups are ordered as those of the other groupings (by key in ascending code-unit order, the null-key group last), and every value of a group is computed as for the other groupings. `RunSummaryGrouping` admits `operation`, and `llm runs summary --by operation` summarizes by it in the table and in the json form. The `by` member of schemas/run-summary/v2/run-summary.schema.json must admit `operation` beside the values it admits today; the schema keeps its identifier and every other constraint, `RUN_SUMMARY_SCHEMA` keeps naming it, and the documents of the other groupings are unchanged."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: "For the records of two runs of `op-a` (input tokens 100 and 200, costs 0.25 and 0.5 USD), one run of `op-b` (input tokens 400, cost 1 USD) and one run without an `operationId` (input tokens 800, cost unknown), `summarizeRuns` by `operation` returns a document with `by` `operation` and exactly three groups, in the order `op-a`, `op-b`, null, with `runs` 2, 1 and 1, `tokens.input.sum` 300, 400 and 800, and `cost` `{ sums: { USD: 0.75 }, unknownRuns: 0 }`, `{ sums: { USD: 1 }, unknownRuns: 0 }` and `{ sums: {}, unknownRuns: 1 }`. With those records in a temporary run store, `llm runs summary --by operation --format=json` prints a document that deep-equals it, and `llm runs summary --by operation` prints the header and one line per group in that order, whose first cells are `op-a`, `op-b` and `-`; both exit 0 with nothing on stderr."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: schemas/run-summary/v2/run-summary.schema.json compiles with Ajv 2020, its `$id` is `https://schemas.handschuh.dev/llm/run-summary/v2` and equals `RUN_SUMMARY_SCHEMA`, and its examples validate; the document of WI-0074_REQ_002_AC_001 and `summarizeRuns([], 'operation')` validate against it, a document of the grouping `model` still validates, and a document whose `by` is `operations` or `day` is rejected.
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "Under the operation filter and in the operation grouping, a record whose `aggregatesChildRuns` is true must be counted as WI-0059_REQ_001 and WI-0059_REQ_002 state: it counts as a run and adds nothing to the tokens and the cost of its group. An agent run whose own record and whose round records carry the same `operationId` is therefore selected whole by that operation and totalled once, from its round records."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: "In a temporary run store that holds the four records of one agent run of three rounds, all with the `operationId` `op-a` (three run-record/v5 records with `parentRunId` and `toolCallDetails` that report the input tokens 100, 150 and 250 and the costs 0.25, 0.5 and 0.125 USD, and the agent run's own run-record/v5 record with `aggregatesChildRuns` true that reports their sums), and one run of `op-b` (input tokens 40, cost 0.5 USD), the five records naming one provider: `llm runs --operation op-a --format=jsonl` prints exactly those four records; `llm runs summary --by operation --format=json` prints the group `op-a` with `runs` 4, `tokens.input` `{ sum: 500, mean: 500/3 }` and `cost` `{ sums: { USD: 0.875 }, unknownRuns: 0 }` and the group `op-b` with `runs` 1, `tokens.input.sum` 40 and `cost.sums` `{ USD: 0.5 }`; and `llm runs summary --operation op-a --by provider --format=json` prints one group with the `runs`, `tokens` and `cost` of the group `op-a`."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-004
+        kind: requirement
+        statement: Without `--operation`, without `operationId` in a filter and with another grouping, the commands, `selectRuns` and `summarizeRuns` must return what they returned before; no record is written differently, and the existing tests pass as they are. The help and the documentation must describe the option and the grouping as implemented.
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-004
+        required: true
+      - id: REQ-004-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0074/; no existing test file changes; and the only file under schemas/ that changes is schemas/run-summary/v2/run-summary.schema.json.
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-004-AC-001
+        required: true
+      - id: REQ-004-AC-002
+        kind: acceptanceCriterion
+        statement: "`llm runs -h` exits 0 with nothing on stderr and names `--operation <id>` on stdout. The reference of `llm runs`, which is README.md, or docs/run-records.md when the reference has moved there, names `--operation <id>`, and SKILL.md names `--operation`. Among README.md, SKILL.md and the files under docs/, when that directory exists, at least one lists the groupings as `--by request|variant|model|provider|operation|tag:<key>` and none lists them as `--by request|variant|model|provider|tag:<key>`."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-004-AC-002
+        required: true
+    invariants:
+      - id: WI-0074-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME.
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-001
+          - WI-0074-10000000_INPUT-REQ-002
+          - WI-0074-10000000_INPUT-REQ-003
+          - WI-0074-10000000_INPUT-REQ-004
+        required: true
+    objectives:
+      - id: WI-0074-10000000_OBJ-001
+        statement: "operation-filter: `RunFilter` must gain the optional member `operationId`, a string: with it, `selectRuns` keeps only the records whose `operationId` equals it, a record without `operationId` is never kept, and the member combines with the other members as they combine with one another. `llm runs`, `llm runs summary` and `llm runs export` must each take `--operation <id>` (also `--operation=<id>`) and select their runs through `selectRuns` with that `operationId`. `--operation` without a value and a repeated `--operation` are usage errors like those of the other options: the JSON usage-error envelope on stderr, nothing on stdout, exit status 2."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-001
+          - WI-0074-10000000_INPUT-REQ-001-AC-001
+          - WI-0074-10000000_INPUT-REQ-001-AC-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+      - id: WI-0074-10000000_OBJ-002
+        statement: "operation-grouping: `summarizeRuns(records, 'operation', signals?)` must group the records by their `operationId`: the records with the same `operationId` form one group whose `key` is that value, the records without one form the group whose `key` is null, the groups are ordered as those of the other groupings (by key in ascending code-unit order, the null-key group last), and every value of a group is computed as for the other groupings. `RunSummaryGrouping` admits `operation`, and `llm runs summary --by operation` summarizes by it in the table and in the json form. The `by` member of schemas/run-summary/v2/run-summary.schema.json must admit `operation` beside the values it admits today; the schema keeps its identifier and every other constraint, `RUN_SUMMARY_SCHEMA` keeps naming it, and the documents of the other groupings are unchanged."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-002
+          - WI-0074-10000000_INPUT-REQ-002-AC-001
+          - WI-0074-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+      - id: WI-0074-10000000_OBJ-003
+        statement: "aggregate-record-counted-once: Under the operation filter and in the operation grouping, a record whose `aggregatesChildRuns` is true must be counted as WI-0059_REQ_001 and WI-0059_REQ_002 state: it counts as a run and adds nothing to the tokens and the cost of its group. An agent run whose own record and whose round records carry the same `operationId` is therefore selected whole by that operation and totalled once, from its round records."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-003
+          - WI-0074-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+      - id: WI-0074-10000000_OBJ-004
+        statement: "existing-behavior-and-documentation: Without `--operation`, without `operationId` in a filter and with another grouping, the commands, `selectRuns` and `summarizeRuns` must return what they returned before; no record is written differently, and the existing tests pass as they are. The help and the documentation must describe the option and the grouping as implemented."
+        inputRefs:
+          - WI-0074-10000000_INPUT-REQ-004
+          - WI-0074-10000000_INPUT-REQ-004-AC-001
+          - WI-0074-10000000_INPUT-REQ-004-AC-002
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+          - REQ-004-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+    nonGoals:
+      - Do not plan cases that run `llm agent`, `complete` or `completeRequest`, or that cover budgets, `llm runs show` or `llm runs prune`, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0074-10000000_TC-OPERATION-FILTER
+        title: selectRuns and the three commands select the runs of one operation
+        type: integration
+        requirementLevel: required
+        purpose: "Positive and negative case: covers WI-0074_REQ_001_AC_001; an operation no record has selects nothing, and a record without an operationId is never selected."
+        procedure:
+          executionMode: executable
+          target: selectRuns, summarizeRuns and the llm runs commands over a temporary jsonl run store (tests/runs-operation.test.ts, new)
+          steps:
+            - Put the four records of the criterion into the store, with distinct start times.
+            - Call selectRuns with the three filters of the criterion and run the five commands of the criterion.
+        expectedOutcome: Each call and command returns exactly the runs of the operation it names.
+        passCriteria: The three `selectRuns` results deep-equal, in order, the two `op-a` records newest first, the successful `op-a` record alone, and no record. Each `llm runs` invocation exits 0 and its lines parse to exactly the records the criterion names, in both forms of the option. The `run` members of the run envelopes of `llm runs export --operation op-b` deep-equal the records `llm runs --operation op-b --format=jsonl` prints. The document of `llm runs summary --operation op-a --by model --format=json` deep-equals `summarizeRuns` of the two `op-a` records by `model`. Selecting the record without an `operationId`, ignoring the option on one of the three commands, accepting only one of its two forms, or dropping `status` when both members are given, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0074-10000000_TC-OPERATION-USAGE-ERRORS
+        title: --operation without a value or given twice is a usage error of each command
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0074_REQ_001_AC_002."
+        procedure:
+          executionMode: executable
+          target: selectRuns, summarizeRuns and the llm runs commands over a temporary jsonl run store (tests/runs-operation.test.ts, new)
+          steps:
+            - Run `llm runs`, `llm runs summary --by model` and `llm runs export`, each with `--operation` as the last argument and each with `--operation a --operation b`.
+        expectedOutcome: Each of the six invocations is refused as a usage error.
+        passCriteria: Each invocation exits 2, prints nothing on stdout, and prints on stderr one JSON envelope with status `input_invalid` and an error of code `REQUEST_INVALID`. Listing or summarizing every run for a missing value, or using the last of two values, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RUN-STORE
+        limitations: []
+      - id: WI-0074-10000000_TC-GROUP-BY-OPERATION
+        title: summarizeRuns and llm runs summary total the runs of each operation separately
+        type: integration
+        requirementLevel: required
+        purpose: "Positive and boundary case: covers WI-0074_REQ_002_AC_001; the records without an operationId form the null-key group."
+        procedure:
+          executionMode: executable
+          target: selectRuns, summarizeRuns and the llm runs commands over a temporary jsonl run store (tests/runs-operation.test.ts, new)
+          steps:
+            - Call `summarizeRuns` by `operation` with the four records of the criterion.
+            - Put the records into the store and run `llm runs summary --by operation --format=json` and `llm runs summary --by operation`.
+        expectedOutcome: One group for each operation and one for the run without an operation, each with its own totals.
+        passCriteria: The document has `by` equal to `operation` and exactly three groups whose keys are, in order, `op-a`, `op-b` and null, with the `runs`, `tokens.input.sum` and `cost` values of the criterion. The json form exits 0 with nothing on stderr and prints a document that deep-equals it. The table form exits 0 and prints a header line and three more lines whose first cells are `op-a`, `op-b` and `-`. Putting every record into one group, leaving out the run without an `operationId`, adding the totals of one operation to another, or refusing `--by operation`, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0074-10000000_TC-SUMMARY-SCHEMA
+        title: run-summary/v2 admits the grouping operation and keeps its identifier and its other constraints
+        type: integration
+        requirementLevel: required
+        purpose: "Positive and negative case: covers WI-0074_REQ_002_AC_002."
+        procedure:
+          executionMode: executable
+          target: schemas/run-summary/v2/run-summary.schema.json compiled with Ajv 2020 (tests/runs-operation.test.ts, new)
+          steps:
+            - Compile the schema file and validate its examples, the document of WI-0074_REQ_002_AC_001, `summarizeRuns([], 'operation')`, a `summarizeRuns` document by `model`, and copies of the first document whose `by` is `operations` and `day`.
+        expectedOutcome: The schema accepts the operation grouping and still rejects a grouping it does not name.
+        passCriteria: The schema compiles, its `$id` is `https://schemas.handschuh.dev/llm/run-summary/v2` and equals `RUN_SUMMARY_SCHEMA`, every example validates, the two `operation` documents and the `model` document validate, and the documents with `by` `operations` and `day` are rejected. Leaving `by` as it is, admitting any string in `by`, or naming another schema identifier, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RECORDS
+        limitations: []
+      - id: WI-0074-10000000_TC-AGENT-RUN-ONCE
+        title: An agent run whose records carry one operation is selected whole and totalled once
+        type: integration
+        requirementLevel: required
+        purpose: "Positive and boundary case: covers WI-0074_REQ_003_AC_001; the record that aggregates the rounds is selected and counted as a run, and its tokens and cost are not added again."
+        procedure:
+          executionMode: executable
+          target: selectRuns, summarizeRuns and the llm runs commands over a temporary jsonl run store (tests/runs-operation.test.ts, new)
+          steps:
+            - Put the five records of the criterion into the store.
+            - Run `llm runs --operation op-a --format=jsonl`, `llm runs summary --by operation --format=json` and `llm runs summary --operation op-a --by provider --format=json`.
+        expectedOutcome: The agent run is listed with its four records and its tokens and cost are those of its three rounds.
+        passCriteria: "The list holds exactly the four records of the agent run, the record with `aggregatesChildRuns` among them. In the summary by `operation`, the group `op-a` has `runs` 4, `tokens.input` deep-equal to `{ sum: 500, mean: 500/3 }` and `cost` deep-equal to `{ sums: { USD: 0.875 }, unknownRuns: 0 }`, and the group `op-b` has `runs` 1, `tokens.input.sum` 40 and `cost.sums` deep-equal to `{ USD: 0.5 }`. The summary with `--operation op-a --by provider` has exactly one group, whose `runs`, `tokens` and `cost` deep-equal those of the group `op-a`. Adding the agent run's own record to the tokens or the cost (an input sum of 1000, a cost of 1.75 USD), leaving that record or the round records out of the selection (`runs` below 4, or an input sum of 0), or counting the `op-b` run with `op-a`, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-RECORDS
+        limitations:
+          - "The records are written to the store by the test: no agent run carries an operationId today (see the non-goal records-and-agent-runs-unchanged), so this case does not run `llm agent`."
+      - id: WI-0074-10000000_TC-HELP-AND-DOCUMENTATION
+        title: The help and the documentation name the option and the grouping
+        type: integration
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0074_REQ_004_AC_002."
+        procedure:
+          executionMode: executable
+          target: "`llm runs -h`, README.md, SKILL.md and the files under docs/ when that directory exists (tests/runs-operation.test.ts, new)"
+          steps:
+            - Run `llm runs -h`.
+            - Read README.md, SKILL.md and, when the directory docs/ exists, every Markdown file directly in it.
+        expectedOutcome: The help and the documents describe the option and the grouping.
+        passCriteria: The help exits 0 with nothing on stderr and its stdout contains `--operation <id>`. docs/run-records.md when it exists, and otherwise README.md, contains `--operation <id>`, and SKILL.md contains `--operation`. At least one of the documents read contains `--by request|variant|model|provider|operation|tag:<key>` and none contains `--by request|variant|model|provider|tag:<key>`.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0074-10000000_TC-GATES
+        title: The gates pass and only owned paths change
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0074_REQ_004_AC_001."
+        procedure:
+          executionMode: operational
+          target: The WI-0074 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file changes, one schema file changes, and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0074/; the only path under tests/ in it is the added tests/runs-operation.test.ts; the only path under schemas/ in it is schemas/run-summary/v2/run-summary.schema.json; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RUN-STORE
+        name: temporary-jsonl-run-store
+        purpose: A run store for one test without touching the user's run store or configuration.
+        setup: A jsonl run store under a temporary directory, selected through the environment, with HOME pointing into that directory, as tests/runs-summary-agent-runs.test.ts does.
+        teardown: The environment restored and the directory removed.
+        sourceRefs:
+          - WI-0074#work-item.json#requirement/WI-0074_REQ_001
+      - id: FIX-RECORDS
+        name: run-records-with-operation-ids
+        purpose: Run records with and without an operationId, and the four records of one agent run of three rounds that carry one operationId.
+        setup: Built by the test as tests/runs-summary-agent-runs.test.ts builds its records; a record with an operationId is a run-record/v5 document.
+        teardown: None.
+        sourceRefs:
+          - WI-0074#work-item.json#requirement/WI-0074_REQ_003
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+        objectiveRefs:
+          - WI-0074-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0074-10000000_TC-OPERATION-FILTER
+          - WI-0074-10000000_TC-OPERATION-USAGE-ERRORS
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+        objectiveRefs:
+          - WI-0074-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0074-10000000_TC-GROUP-BY-OPERATION
+          - WI-0074-10000000_TC-SUMMARY-SCHEMA
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+        objectiveRefs:
+          - WI-0074-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0074-10000000_TC-AGENT-RUN-ONCE
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-004
+        requirementRefs:
+          - REQ-004
+          - REQ-004-AC-001
+          - REQ-004-AC-002
+        invariantRefs:
+          - WI-0074-10000000_INV-001
+        objectiveRefs:
+          - WI-0074-10000000_OBJ-004
+        testCaseRefs:
+          - WI-0074-10000000_TC-HELP-AND-DOCUMENTATION
+          - WI-0074-10000000_TC-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0074-10000000_TC-OPERATION-FILTER
+      - WI-0074-10000000_TC-OPERATION-USAGE-ERRORS
+      - WI-0074-10000000_TC-GROUP-BY-OPERATION
+      - WI-0074-10000000_TC-SUMMARY-SCHEMA
+      - WI-0074-10000000_TC-AGENT-RUN-ONCE
+      - WI-0074-10000000_TC-HELP-AND-DOCUMENTATION
+      - WI-0074-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free and write their run records themselves; they do not establish which records a caller or an agent run gives an operationId.
