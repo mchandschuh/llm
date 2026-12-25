@@ -4,13 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import { AgentReporter, type AgentObserver } from './agent-events.js';
+import { agentDigest, type AgentVariantChoice } from './agent-variants.js';
 import { complete } from './complete.js';
 import type { DebugSink } from './debug.js';
 import { boundedMessage } from './errors.js';
 import { RUN_RECORD_V4_SCHEMA, RUN_RECORD_V5_SCHEMA, withOperationId, type RunRecord, type ToolCallDetail } from './run-record.js';
-import { resolveRunStore, type RunStore } from './run-store.js';
+import { appendRunRecord, resolveRunStore, type RunStore } from './run-store.js';
+import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
 import { REQUEST_SCHEMA } from './types.js';
-import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, RunCost, TaskValue, Thinking, TokenUsage, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
+import type { InlineJsonSchema, LlmAssistantMessage, LlmChatMessage, LlmProvider, RunCost, TaskValue, Thinking, TokenUsage, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
 import { canonicalJson } from './variant.js';
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
@@ -153,6 +155,12 @@ export interface AgentSessionRunOptions {
   readonly maxRounds?: number;
   /** The provider, model and thinking of every completion call; those of a call without them when omitted. */
   readonly settings?: AgentProviderSettings;
+  /** The executables the invoker may start, which the variant digest covers; none when omitted. */
+  readonly allowCommands?: readonly string[];
+  /** The JSON Schema the final answer must satisfy; the answer is not checked when omitted. */
+  readonly outputSchema?: InlineJsonSchema;
+  /** The name and selection of the variant of the agent that runs; none for an agent without variants. */
+  readonly variant?: AgentVariantChoice;
   /** The request name of every run record the loop appends; no record has one when omitted. */
   readonly requestName?: string;
   /** The run store the records go to; the configured store when omitted. */
@@ -255,7 +263,7 @@ function agentStatus(run: AgentRun, rounds: readonly RunRecord[]): string {
  * The record of an agent run: the document's outcome and the sums of its round records, as a run-record/v5 document
  * marked `aggregatesChildRuns`, so that budgets count the tokens and cost of the rounds once.
  */
-function agentRecord(run: AgentRun, rounds: readonly RunRecord[], startedAt: string, durationMs: number, tags: Readonly<Record<string, string>> | undefined): RunRecord {
+function agentRecord(run: AgentRun, rounds: readonly RunRecord[], variant: RunRecord['variant'], startedAt: string, durationMs: number, tags: Readonly<Record<string, string>> | undefined): RunRecord {
   const first = rounds[0];
   const last = rounds.at(-1);
   return {
@@ -277,18 +285,28 @@ function agentRecord(run: AgentRun, rounds: readonly RunRecord[], startedAt: str
     usage: sumUsage(rounds),
     cost: sumCost(rounds),
     status: agentStatus(run, rounds),
-    schemaValid: null,
+    schemaValid: last?.schemaValid ?? null,
     errorCodes: run.errors.map((error) => error.code),
+    ...(variant === undefined ? {} : { variant }),
   };
 }
 
-/** Appends a record of a run; a store that rejects it never changes the run, its document, its output or its exit status. */
+/**
+ * Appends a record of a run and, when an answer was checked, its `llm.schema_valid` signal. A store that rejects either
+ * never changes the run, its document, its output or its exit status: the run reports its own outcome.
+ */
 async function appendQuietly(target: RunStore, record: RunRecord): Promise<void> {
-  try {
-    await target.append(record);
-  } catch {
-    // The run reports its own outcome; a record the store did not take is not reported.
-  }
+  const signals = record.schemaValid === null ? [] : [deterministicSignal(record.runId, SCHEMA_VALID_METRIC, record.schemaValid ? 1 : 0)];
+  await appendRunRecord(record, target, signals);
+}
+
+/**
+ * The code of an error of a round. With an output schema and tools, `complete` reports an answer that is not JSON as
+ * `OUTPUT_INVALID`; an agent reports it with the code and message a named request has for that failure.
+ */
+function roundError(error: { readonly code: string; readonly message: string }, outputSchema: InlineJsonSchema | undefined): { readonly code: string; readonly message: string } {
+  if (outputSchema !== undefined && error.code === 'OUTPUT_INVALID') return { code: 'OUTPUT_JSON_INVALID', message: 'Provider output was not valid JSON.' };
+  return { code: error.code, message: error.message };
 }
 
 /**
@@ -316,6 +334,18 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   const target = await recordingTarget(options.runStore, options.requestName);
   const roundRecords: RunRecord[] = [];
   const settings = options.settings ?? {};
+  const { outputSchema } = options;
+  // One digest for the run, of the values the loop uses; every record of the run carries it.
+  const first = options.history[0];
+  const digest = await agentDigest({
+    systemPrompt: first?.role === 'system' ? first.content : null,
+    tools: options.tools,
+    allowCommands: options.allowCommands ?? [],
+    maxRounds,
+    outputSchema: outputSchema ?? null,
+    ...settings,
+  });
+  const variant = { digest, ...(options.variant === undefined ? {} : { name: options.variant.name, selection: options.variant.selection }) };
   const reporter = new AgentReporter(options.observer, runId, options.operationId, options.transcript === true);
   /** Every message joins the history here or starts it, so that the transcript is the history. */
   const remember = async (message: LlmChatMessage): Promise<void> => {
@@ -332,7 +362,9 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
         const abortedBefore = signal.aborted;
         const response = await complete(
           // The system prompt travels in the history only, so that it is never read as the path of a file.
-          { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, ...(settings.provider === undefined ? {} : { provider: settings.provider }), ...(settings.model === undefined ? {} : { model: settings.model }), ...(settings.thinking === undefined ? {} : { thinking: settings.thinking }), toolOptions: { tools: options.tools, autoInvoke: false } },
+          { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, ...(settings.provider === undefined ? {} : { provider: settings.provider }), ...(settings.model === undefined ? {} : { model: settings.model }), ...(settings.thinking === undefined ? {} : { thinking: settings.thinking }), toolOptions: { tools: options.tools, autoInvoke: false },
+            // One iteration: an invalid answer ends the run and is never sent back for a correction.
+            ...(outputSchema === undefined ? {} : { outputSchema, maxIterations: 1 }) },
           {
             provider: options.provider,
             debug: options.debug,
@@ -354,20 +386,23 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
           const lasted = endedAt === undefined ? response.durationMs : Math.max(response.durationMs, endedAt - Date.parse(response.startedAt));
           if (record !== undefined && target !== undefined) {
             const schema = record.operationId === undefined ? RUN_RECORD_V4_SCHEMA : RUN_RECORD_V5_SCHEMA;
-            const child: RunRecord = { ...record, schema, parentRunId: runId, toolCalls: details.length, durationMs: lasted, toolCallDetails: details };
+            const errorCodes = record.errorCodes.map((code) => roundError({ code, message: '' }, outputSchema).code);
+            const child: RunRecord = { ...record, schema, parentRunId: runId, toolCalls: details.length, durationMs: lasted, toolCallDetails: details, variant, errorCodes };
             roundRecords.push(child);
             await appendQuietly(target, child);
           }
           await reporter.round({ round, roundRunId: response.runId, status: response.status, durationMs: lasted, usage: response.usage, cost: response.cost, toolCalls: details.length });
         };
-        if (response.status === 'success' && typeof response.output?.value === 'string') {
-          await remember(captured.assistant ?? { role: 'assistant', content: response.output.value, toolCalls: [] });
+        // A checked answer is returned parsed; its text is that of the message the call emits.
+        const answered = outputSchema === undefined ? response.output?.value : captured.assistant?.content;
+        if (response.status === 'success' && typeof answered === 'string') {
+          await remember(captured.assistant ?? { role: 'assistant', content: answered, toolCalls: [] });
           await finishRound([]);
-          return document(runId, 'final_answer', rounds + 1, toolCalls, response.output.value, []);
+          return document(runId, 'final_answer', rounds + 1, toolCalls, answered, []);
         }
         if (response.status !== 'tool_calls_pending') {
           await finishRound([]);
-          return failureDocument(runId, rounds, toolCalls, response.errors.map((error) => ({ code: error.code, message: error.message })), `The completion ended with status ${response.status}.`);
+          return failureDocument(runId, rounds, toolCalls, response.errors.map((error) => roundError(error, outputSchema)), `The completion ended with status ${response.status}.`);
         }
         rounds += 1;
         const calls = (response.output?.value as { readonly tool_calls: ToolCalls }).tool_calls;
@@ -386,6 +421,6 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   };
   const run = await loop();
   // The record of the run follows the records of its rounds.
-  if (target !== undefined) await appendQuietly(target, withOperationId(agentRecord(run, roundRecords, startedAt.toISOString(), Math.max(0, Date.now() - startedAt.getTime()), options.tags), options.operationId));
+  if (target !== undefined) await appendQuietly(target, withOperationId(agentRecord(run, roundRecords, variant, startedAt.toISOString(), Math.max(0, Date.now() - startedAt.getTime()), options.tags), options.operationId));
   return { run, history, reachedProvider };
 }

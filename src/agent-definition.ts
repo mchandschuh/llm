@@ -2,14 +2,19 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { readAgentVariants, type AgentVariantsFile } from './agent-variants.js';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { loadConfiguration, directoryConfigurationFailure, validatedDirectories, type DirectoryConfigurationSubject, type RequestsDirectoryResolutionOptions } from './requests-config.js';
-import type { Thinking } from './types.js';
+import { parseSchema } from './schema.js';
+import type { InlineJsonSchema, Thinking } from './types.js';
 
 export const AGENT_DEFINITION_SCHEMA = 'https://schemas.handschuh.dev/llm/agent-definition/v1' as const;
 
 /** The name of the file that defines the agent `<name>` in `<dir>/<name>/`. */
 export const AGENT_DEFINITION_FILE = 'agent.md';
+
+/** The name of the optional file beside `agent.md` that holds the output schema of the agent. */
+export const AGENT_OUTPUT_SCHEMA_FILE = 'agent.outputSchema.json';
 
 /** Guidance appended to every agent-directory configuration failure. */
 export const AGENT_DIRECTORY_GUIDANCE = 'Configure ~/.llm/config.json:agentDirectories (an array of absolute directory paths) to point to llm agent definition directories.';
@@ -41,6 +46,8 @@ export interface InlineAgentDefinition {
   readonly provider?: string;
   readonly model?: string;
   readonly thinking?: Thinking;
+  /** The JSON Schema the final answer of a run must satisfy. */
+  readonly outputSchema?: InlineJsonSchema;
 }
 
 /** A loaded definition: its front matter, its system prompt and where it was found. */
@@ -52,6 +59,10 @@ export interface AgentDefinition extends AgentDefinitionFrontMatter {
   readonly path: string;
   /** The text after the front matter, without surrounding blank lines. */
   readonly systemPrompt: string;
+  /** The schema of `agent.outputSchema.json`, when the agent has that file. */
+  readonly outputSchema?: InlineJsonSchema;
+  /** The document of `agent.variants.json`, when the agent has that file. */
+  readonly variants?: AgentVariantsFile;
 }
 
 const schemaPath = fileURLToPath(new URL('../schemas/agent-definition/v1/agent-definition.schema.json', import.meta.url));
@@ -256,6 +267,33 @@ export function assertRunnableDefinition(definition: InlineAgentDefinition): voi
   if (!validator(members)) throw invalid(`it does not satisfy ${AGENT_DEFINITION_SCHEMA}: ${schemaProblems('the definition')}.`);
   // The schema takes every number without a fraction; the loop counts to a safe integer only.
   if (!Number.isSafeInteger(maxRounds)) throw invalid('maxRounds must be a positive integer.');
+  const { outputSchema } = definition;
+  if (outputSchema === undefined) return;
+  // parseSchema also takes JSON text, which the member of a definition is not.
+  if (outputSchema === null || typeof outputSchema !== 'object' || Array.isArray(outputSchema)) throw invalid('outputSchema must be a JSON Schema object.');
+  try {
+    parseSchema(outputSchema);
+  } catch {
+    throw invalid('outputSchema is not a usable JSON Schema.');
+  }
+}
+
+/** The output schema in the directory of an agent, or undefined when it has none; throws an LlmFailure CONFIGURATION_INVALID that names the file when it cannot be used. */
+async function readOutputSchema(directory: string): Promise<InlineJsonSchema | undefined> {
+  const path = join(directory, AGENT_OUTPUT_SCHEMA_FILE);
+  const invalid = (problem: string): LlmFailure => new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`The output schema ${path} ${problem}`));
+  let source: string;
+  try {
+    source = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw invalid('could not be read.');
+  }
+  try {
+    return parseSchema(source, path).schema;
+  } catch {
+    throw invalid('is not a usable JSON Schema.');
+  }
 }
 
 /** The front matter of a definition file's text and its system prompt; throws an LlmFailure CONFIGURATION_INVALID that names `path` when the definition is invalid. */
@@ -335,7 +373,10 @@ export async function loadAgentDefinition(directories: readonly string[], name: 
     throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', `The agent definition ${path} could not be read.`);
   }
   const { frontMatter, systemPrompt } = parseAgentDefinition(source, path);
-  return { ...frontMatter, name, directory, path, systemPrompt };
+  const agentDirectory = join(directory, name);
+  const outputSchema = await readOutputSchema(agentDirectory);
+  const variants = await readAgentVariants(agentDirectory);
+  return { ...frontMatter, name, directory, path, systemPrompt, ...(outputSchema === undefined ? {} : { outputSchema }), ...(variants === undefined ? {} : { variants }) };
 }
 
 export interface AgentListingEntry {

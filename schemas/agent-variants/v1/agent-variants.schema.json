@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+  "title": "LLM Agent Variants v1",
+  "description": "The optional file `agent.variants.json` beside the `agent.md` of a named agent: named variants, each replacing any of the system prompt, tools, allowlist, round limit, provider, model and thinking of the definition, the name of the default one and the policy that selects the variant when no variant is chosen. A member a variant omits keeps the definition's value. `default` and `policy` have the form and the rules of request-variants/v2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "default",
+    "variants",
+    "policy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+      "description": "Version identity of this document."
+    },
+    "default": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "description": "The name of the variant the `fixed` policy selects. It names one declared variant.",
+      "examples": [
+        "base"
+      ]
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Variant"
+      },
+      "description": "The declared variants, keyed by name, in declaration order."
+    },
+    "policy": {
+      "type": "object",
+      "description": "How the variant is selected when the caller names none. An explicit choice (`llm agent --variant`, the `variant` option of `runAgent`) always wins over the policy.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "fixed",
+              "description": "The policy selects the variant named by `default`."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "weights"
+          ],
+          "properties": {
+            "type": {
+              "const": "split",
+              "description": "The policy selects one variant named by `weights`, with a probability proportional to its weight."
+            },
+            "weights": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "description": "The weight of each variant the policy can select, a non-negative integer. A variant of weight 0, or one that `weights` does not name, is never selected by the policy. Each name is a variant the file declares, and the weights do not all equal 0."
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "FileName": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}$)[^/\\\\\\u0000-\\u001f\\u007f]+$",
+      "description": "The name of a file directly in the directory of `agent.md`: no path separator, and not `.` or `..`."
+    },
+    "Variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One variant. Every member is optional and replaces the definition's value; an empty object runs the definition as it is.",
+      "properties": {
+        "systemPromptFile": {
+          "$ref": "#/$defs/FileName",
+          "description": "The file whose text, without surrounding blank space, is the system prompt."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "list",
+              "edit",
+              "run"
+            ]
+          },
+          "description": "The tools offered, as agent-definition/v1 `tools`."
+        },
+        "allowCommands": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The executables that run_command may start, as agent-definition/v1 `allowCommands`. A run that offers `run` needs at least one."
+        },
+        "maxRounds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most rounds of the run, as agent-definition/v1 `maxRounds`."
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The provider of every provider call, as agent-definition/v1 `provider`."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The model of every provider call, as agent-definition/v1 `model`."
+        },
+        "thinking": {
+          "enum": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "description": "The thinking level of every provider call, as agent-definition/v1 `thinking`."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+      "default": "base",
+      "variants": {
+        "base": {}
+      },
+      "policy": {
+        "type": "fixed"
+      }
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+      "default": "champion",
+      "variants": {
+        "champion": {},
+        "challenger": {
+          "systemPromptFile": "challenger.md",
+          "tools": [
+            "read",
+            "list",
+            "run"
+          ],
+          "allowCommands": [
+            "npm"
+          ],
+          "maxRounds": 30,
+          "provider": "claude",
+          "model": "haiku",
+          "thinking": "medium"
+        }
+      },
+      "policy": {
+        "type": "split",
+        "weights": {
+          "champion": 90,
+          "challenger": 10
+        }
+      }
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-policy",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {}
+        }
+      },
+      "reason": "policy is required."
+    },
+    {
+      "name": "extra-file-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {}
+        },
+        "policy": {
+          "type": "fixed"
+        },
+        "extra": true
+      },
+      "reason": "The file allows only the members it defines."
+    },
+    {
+      "name": "extra-variant-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "outputSchemaFile": "other.json"
+          }
+        },
+        "policy": {
+          "type": "fixed"
+        }
+      },
+      "reason": "A variant has no output schema of its own."
+    },
+    {
+      "name": "unknown-tool",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "tools": [
+              "shell"
+            ]
+          }
+        },
+        "policy": {
+          "type": "fixed"
+        }
+      },
+      "reason": "A tool is read, write, list, edit or run."
+    },
+    {
+      "name": "prompt-file-in-another-directory",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+        "default": "base",
+        "variants": {
+          "base": {
+            "systemPromptFile": "../base.md"
+          }
+        },
+        "policy": {
+          "type": "fixed"
+        }
+      },
+      "reason": "A prompt file lies directly in the directory of agent.md."
+    }
+  ]
+}

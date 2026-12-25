@@ -124,6 +124,9 @@ export async function printAgentHelp(): Promise<number> {
   console.log('                         the tools, allowlist, round limit, system prompt, provider, model and thinking of the run. --tools, --allow-command,');
   console.log('                         --max-rounds and --system override its values; a --allow-command list replaces the definition\'s list. The run records');
   console.log('                         have the agent name as their request name. Cannot be given with --continue.');
+  console.log('  --variant <variant>    With --agent: run this variant of the agent\'s agent.variants.json, whatever its policy selects. Without');
+  console.log('                         it the policy selects the variant. The variant\'s values replace those of the definition, and the');
+  console.log('                         options below replace what results. Cannot be given without --agent or with --continue.');
   console.log('  --workspace <dir>      Directory the tools are confined to (default: the current directory).');
   console.log('  --tools <list>         Comma-separated tools to offer: read (read_file), write (write_file), list (list_directory),');
   console.log('                         edit (edit_file), run (run_command) (default: read,list).');
@@ -145,7 +148,11 @@ export async function printAgentHelp(): Promise<number> {
   console.log('session, and when it names a chat session of llm -c; llm <prompt> in turn refuses an agent session.');
   console.log('\nAgent definitions: --agent exits 1 with a configuration_error object, before any provider call, for a name that is defined in no');
   console.log('configured directory or in more than one, a missing or invalid agentDirectories, and a definition whose front matter does not');
-  console.log('satisfy schemas/agent-definition/v1/agent-definition.schema.json.\n');
+  console.log('satisfy schemas/agent-definition/v1/agent-definition.schema.json.');
+  console.log('\nBeside agent.md, a definition may have agent.outputSchema.json, a JSON Schema the final answer must satisfy, and');
+  console.log('agent.variants.json (schemas/agent-variants/v1/agent-variants.schema.json), its named variants. An invalid final');
+  console.log('answer ends the run with OUTPUT_JSON_INVALID or OUTPUT_SCHEMA_VALIDATION_FAILED and is not sent back to the model.');
+  console.log('A file of the two that cannot be used and a --variant the agent does not declare are a configuration_error too.\n');
   for (const line of await agentListing()) console.log(line);
   return 0;
 }

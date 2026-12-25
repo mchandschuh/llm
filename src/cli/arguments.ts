@@ -14,7 +14,7 @@ export const AGENT_TOOL_NAMES = ['read', 'write', 'list', 'edit', 'run'] as cons
 export type AgentToolName = typeof AGENT_TOOL_NAMES[number];
 
 /** The usage line of `llm agent`, shared by the help and the usage errors. */
-export const AGENT_USAGE = 'llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
+export const AGENT_USAGE = 'llm agent <prompt> [--agent <name>] [--variant <variant>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]';
 
 /** The usage line of `llm variant promote`, shared by the help and the usage errors. */
 export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <variant>';
@@ -123,6 +123,8 @@ export interface ParsedCliArguments {
   readonly agentSystem?: string;
   /** Set only on `llm agent --agent <name>` results: the name of the definition that supplies the options not given. */
   readonly agentName?: string;
+  /** Set only with `agentName`: the variant of the agent that `--variant` names. */
+  readonly agentVariant?: string;
   /** Absent means the default of 20 rounds. */
   readonly agentMaxRounds?: number;
   /** Set only on `llm agent -c` results: the run is saved as a new agent session. */
@@ -320,7 +322,7 @@ function parseFeedbackArguments(args: readonly string[], common: Common): Parsed
   };
 }
 
-const AGENT_OPTIONS = ['agent', 'workspace', 'tools', 'allow-command', 'system', 'max-rounds'] as const;
+const AGENT_OPTIONS = ['agent', 'variant', 'workspace', 'tools', 'allow-command', 'system', 'max-rounds'] as const;
 type AgentOption = typeof AGENT_OPTIONS[number];
 
 function agentUsageError(common: { readonly debug: boolean; readonly format: ResponseFormat; readonly printChatId: boolean }, problem: string): ParsedCliArguments {
@@ -334,6 +336,7 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   const allowCommands: string[] = [];
   let system: string | undefined;
   let agentName: string | undefined;
+  let agentVariant: string | undefined;
   let maxRounds: number | undefined;
   let start = false;
   let continuation = false;
@@ -368,6 +371,9 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
     } else if (option === 'agent') {
       if (agentName !== undefined) return agentUsageError(common, '--agent may be given once.');
       agentName = value;
+    } else if (option === 'variant') {
+      if (agentVariant !== undefined) return agentUsageError(common, '--variant may be given once.');
+      agentVariant = value;
     } else if (option === 'workspace') {
       if (workspace !== undefined) return agentUsageError(common, '--workspace may be given once.');
       workspace = value;
@@ -391,9 +397,11 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
   if (common.printChatId && !start) return agentUsageError(common, '--print-chat-id requires -c.');
   if (prompt === undefined) return agentUsageError(common, 'a prompt is required.');
   if (continuation) {
+    if (agentVariant !== undefined) return agentUsageError(common, '--variant cannot be given with --continue; a continued session has no variant.');
     if (sessionOption !== undefined) return agentUsageError(common, `${sessionOption} cannot be given with --continue; the session stores its workspace, tools, allowlist and system prompt.`);
     return { ...common, command: 'agent', prompt, agentContinue: true, ...(maxRounds === undefined ? {} : { agentMaxRounds: maxRounds }) };
   }
+  if (agentVariant !== undefined && agentName === undefined) return agentUsageError(common, '--variant requires --agent.');
   if (agentName !== undefined) {
     // The definition supplies what is not given; the run tool's allowlist is checked once the definition is loaded.
     return {
@@ -401,6 +409,7 @@ function parseAgentArguments(args: readonly string[], common: { readonly debug: 
       command: 'agent',
       prompt,
       agentName,
+      ...(agentVariant === undefined ? {} : { agentVariant }),
       ...(tools === undefined ? {} : { agentTools: tools }),
       ...(allowCommands.length === 0 ? {} : { agentAllowCommands: allowCommands }),
       ...(workspace === undefined ? {} : { agentWorkspace: workspace }),
