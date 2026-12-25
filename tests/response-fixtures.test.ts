@@ -281,8 +281,8 @@ test('WI-0054-10000000_TC-UNKNOWN-INPUT rejects an unknown scenario or version w
 
 // SDLC-TEST-CASE: WI-0054-10000000_TC-COMPAT-TABLE
 test('WI-0054-10000000_TC-COMPAT-TABLE checks the compatibility table against the schemas and constants of the checkout', async () => {
-  const readme = await readFile(join(repositoryRoot, 'README.md'), 'utf8');
-  const section = readmeSection(readme, FIXTURE_SECTION);
+  const reference = await readFile(join(repositoryRoot, 'docs/testing.md'), 'utf8');
+  const section = readmeSection(reference, FIXTURE_SECTION);
   const rows = section.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
   assert.ok(rows.length >= 8, 'the table has a header, a delimiter and six rows');
   assert.ok(rows[0]!.length === 7, 'the table has seven columns');
@@ -315,7 +315,8 @@ test('WI-0054-10000000_TC-COMPAT-TABLE checks the compatibility table against th
 // SDLC-TEST-CASE: WI-0054-10000000_TC-DOCS-FIXTURES
 test('WI-0054-10000000_TC-DOCS-FIXTURES documents the fixtures and links the sample in the README and SKILL.md', async () => {
   const readme = await readFile(join(repositoryRoot, 'README.md'), 'utf8');
-  const section = readmeSection(readme, FIXTURE_SECTION);
+  const reference = await readFile(join(repositoryRoot, 'docs/testing.md'), 'utf8');
+  const section = readmeSection(reference, FIXTURE_SECTION);
   assert.doesNotMatch(FIXTURE_SECTION, /llm\/testing/u, 'the heading does not name llm/testing');
   const prose = section.replace(/\s+/gu, ' ');
   for (const name of ['FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(prose, new RegExp(`\`${name}`, 'u'), `names ${name}`);
@@ -326,22 +327,22 @@ test('WI-0054-10000000_TC-DOCS-FIXTURES documents the fixtures and links the sam
   assert.match(prose, /Request fixtures follow the current `request\/v1` only/u);
   assert.match(prose, /`toolOptions`/u);
   assert.match(prose, /output schema[^.]* is an object/u);
-  assert.match(prose, /\[`samples\/response-fixtures-adapter\.mjs`\]\(samples\/response-fixtures-adapter\.mjs\)/u, 'links the sample');
+  assert.match(prose, /\[`samples\/response-fixtures-adapter\.mjs`\]\(\.\.\/samples\/response-fixtures-adapter\.mjs\)/u, 'links the sample');
   assert.match(prose, /adapter test against both versions/u, 'says the sample is the adapter test against both versions');
 
-  const scripted = readme.slice(readme.indexOf('\n## Scripted provider for tests: `@mchandschuh/llm/testing`\n'), readme.indexOf('\n## Consumer fixtures'));
+  const scripted = reference.slice(reference.indexOf('\n## Scripted provider for tests: `@mchandschuh/llm/testing`\n'), reference.indexOf('\n## Consumer fixtures'));
   assert.doesNotMatch(scripted.replace(/\s+/gu, ' '), /exports one value/u, 'the one-value sentence is gone');
 
   const api = readmeSection(readme, '## Library API');
-  const testing = readmeSection(api, '### Testing exports');
+  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  const testing = readmeSection(library, '## Testing exports');
   assert.match(testing, /experimental/iu);
   for (const name of ['createScriptedProvider', 'FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(testing, new RegExp(`\`${name}\``, 'u'), `Testing exports lists ${name}`);
   for (const tier of ['### Stable exports', '### Experimental exports']) {
     assert.doesNotMatch(readmeSection(api, tier), /FIXTURE_SCENARIOS|FIXTURE_RESPONSE_VERSIONS|requestFixture|responseFixture/u, `${tier} do not list the fixtures`);
   }
 
-  const skill = await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8');
-  for (const name of ['FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(skill, new RegExp(name, 'u'), `SKILL.md names ${name}`);
+  for (const name of ['FIXTURE_SCENARIOS', 'FIXTURE_RESPONSE_VERSIONS', 'requestFixture', 'responseFixture']) assert.match(library, new RegExp(name, 'u'), `docs/library.md names ${name}`);
 });
 
 function runSample(path: string, environment: NodeJS.ProcessEnv): Promise<{ code: number | null; stdout: string; stderr: string }> {

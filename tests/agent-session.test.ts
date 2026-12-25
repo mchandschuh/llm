@@ -544,7 +544,7 @@ test('WI-0050-10000000_TC-HELP-AND-DOCUMENTATION llm agent -h, README.md and SKI
       assert.deepEqual(await fake.invocations(), []);
     });
   });
-  for (const file of ['README.md', 'SKILL.md']) {
+  for (const file of ['docs/agent.md']) {
     const text = await readFile(join(repositoryRoot, file), 'utf8');
     for (const needle of ['llm agent -c', '--print-chat-id', 'llm agent --continue', 'LLM_CHAT_ID', 'chat-session/v2']) assert.ok(text.includes(needle), `${file} describes ${needle}`);
   }

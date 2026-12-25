@@ -344,7 +344,7 @@ test('WI-0023-10000000_TC-CONTRACT-DOCUMENTATION documents the validation functi
   const [contract, decisions, readme, skill] = await Promise.all([
     readFile('requests/README.md', 'utf8'),
     readFile('requests/decisions.md', 'utf8'),
-    readFile('README.md', 'utf8'),
+    readFile('docs/requests.md', 'utf8'),
     readFile('SKILL.md', 'utf8'),
   ]);
   const start = contract.indexOf('## x-llm-req-parameter metadata\n');
@@ -581,7 +581,7 @@ test('WI-0025-10000000_TC-CONTRACT-DOCUMENTATION documents the result object, fa
   const [contract, decisions, readme, skill] = await Promise.all([
     readFile('requests/README.md', 'utf8'),
     readFile('requests/decisions.md', 'utf8'),
-    readFile('README.md', 'utf8'),
+    readFile('docs/requests.md', 'utf8'),
     readFile('SKILL.md', 'utf8'),
   ]);
   const start = contract.indexOf('### Validation functions\n');

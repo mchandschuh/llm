@@ -344,15 +344,18 @@ test('WI-0051-10000000_TC-LIBRARY-API-DOCS documents the stability tiers consist
 
   const stable = listedNames(section(api, '###', 'Stable exports'));
   const experimental = listedNames(section(api, '###', 'Experimental exports'));
-  const internal = listedNames(section(api, '###', 'Internal symbols'));
+  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  const internal = listedNames(section(library, '##', 'Internal symbols'));
   const classified = [...stable, ...experimental];
   assert.deepEqual(classified.filter((name, index) => classified.indexOf(name) !== index), [], 'no name is listed twice');
   assert.deepEqual(compareExports(classified, PINNED_ROOT_EXPORTS), { added: [], removed: [] });
   assert.deepEqual([...internal].sort(), [...INTERNAL_NAMES].sort());
 
-  assert.match(prose, /whether sdlc uses the library or only the CLI is undecided/u);
+  assert.match(section(library, '##', 'Open consumption questions').replace(/\s+/gu, ' '), /whether sdlc uses the library or only the CLI is undecided/u);
 
   const skill = await readFile(join(repositoryRoot, 'SKILL.md'), 'utf8');
   for (const name of INTERNAL_NAMES) assert.doesNotMatch(skill, new RegExp(`\\b${name}\\b`, 'u'));
+  const publicExports = section(library, '##', 'Public exports');
+  for (const name of INTERNAL_NAMES) assert.doesNotMatch(publicExports, new RegExp(`\\b${name}\\b`, 'u'), `docs/library.md "Public exports" does not name ${name}`);
   assert.match(section(skill, '##', 'Node.js library usage').replace(/\s+/gu, ' '), /`README\.md` "Library API"/u);
 });

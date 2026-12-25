@@ -397,8 +397,8 @@ function section(text: string, heading: (title: string) => boolean): string {
 
 // SDLC-TEST-CASE: WI-0057-10000000_TC-DOCUMENTATION
 test('WI-0057-10000000_TC-DOCUMENTATION the documents describe the task schema member, variant/v3 and the prompt text rule', async () => {
-  const [readme, skill, contract, decisions] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md', 'requests/decisions.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
-  for (const [name, text] of [['README.md', collapsed(readme!)], ['SKILL.md', collapsed(skill!)]] as const) {
+  const [reference, readme, skill, contract, decisions] = await Promise.all(['docs/requests.md', 'README.md', 'SKILL.md', 'requests/README.md', 'requests/decisions.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  for (const [name, text] of [['docs/requests.md', collapsed(reference!)]] as const) {
     for (const term of ['schemas/variant/v3/variant.schema.json', 'taskSchema', 'never read as a file reference']) {
       assert.ok(text.includes(term), `${name} contains ${term}`);
     }
@@ -406,6 +406,9 @@ test('WI-0057-10000000_TC-DOCUMENTATION the documents describe the task schema m
   assert.ok(!collapsed(readme!).includes('the task schema, and input files are not members either'), 'README.md no longer states the gap');
   assert.ok(!collapsed(readme!).includes('have the same digest'), 'README.md no longer states equal digests');
   assert.ok(!collapsed(skill!).includes('and neither is the task schema'), 'SKILL.md no longer states the gap');
+  for (const old of ['the task schema, and input files are not members either', 'have the same digest', 'and neither is the task schema']) {
+    assert.ok(!collapsed(reference!).includes(old), `docs/requests.md no longer states "${old}"`);
+  }
 
   const lines = contract!.split('\n');
   const start = lines.findIndex((line) => line.startsWith('llm req <request-name> '));

@@ -289,11 +289,12 @@ test('WI-0052-10000000_TC-EXHAUSTED-RUN-RECORDED returns an attempts_exhausted c
 // SDLC-TEST-CASE: WI-0052-10000000_TC-DOCS-AND-SAMPLE
 test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in README.md and SKILL.md and adds a provider-free sample', async () => {
   const readme = await readFile(join(repositoryRoot, 'README.md'), 'utf8');
-  const heading = /^## (.*llm\/testing.*)$/mu.exec(readme);
-  assert.ok(heading, 'README.md has a section whose heading names llm/testing');
-  const start = readme.indexOf(heading[0]);
-  const next = readme.indexOf('\n## ', start + 1);
-  const guide = readme.slice(start, next === -1 ? undefined : next).replace(/\s+/gu, ' ');
+  const reference = await readFile(join(repositoryRoot, 'docs/testing.md'), 'utf8');
+  const heading = /^## (.*llm\/testing.*)$/mu.exec(reference);
+  assert.ok(heading, 'docs/testing.md has a section whose heading names llm/testing');
+  const start = reference.indexOf(heading[0]);
+  const next = reference.indexOf('\n## ', start + 1);
+  const guide = reference.slice(start, next === -1 ? undefined : next).replace(/\s+/gu, ' ');
   assert.match(guide, /import \{ createScriptedProvider \} from '@mchandschuh\/llm\/testing'/u, 'shows the import');
   assert.match(guide, /array/u, 'states the list form');
   assert.match(guide, /function of the request/u, 'states the function form');
@@ -306,17 +307,20 @@ test('WI-0052-10000000_TC-DOCS-AND-SAMPLE documents the testing subpath in READM
   const apiEnd = api.indexOf('\n## ', 1);
   const apiText = api.slice(0, apiEnd === -1 ? undefined : apiEnd);
   assert.doesNotMatch(apiText.replace(/\s+/gu, ' '), /declares no other subpath/u);
-  const testingHeading = /^### (.*Testing exports.*)$/mu.exec(apiText);
-  assert.ok(testingHeading, 'the Library API section has a section of its own for the testing exports');
-  const testingStart = apiText.indexOf(testingHeading[0]);
-  const testingEnd = apiText.indexOf('\n### ', testingStart + 1);
-  const testingSection = apiText.slice(testingStart, testingEnd === -1 ? undefined : testingEnd);
+  const library = await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8');
+  assert.doesNotMatch(library.replace(/\s+/gu, ' '), /declares no other subpath/u);
+  const testingHeading = /^## (.*Testing exports.*)$/mu.exec(library);
+  assert.ok(testingHeading, 'docs/library.md has a section of its own for the testing exports');
+  const testingStart = library.indexOf(testingHeading[0]);
+  const testingEnd = library.indexOf('\n## ', testingStart + 1);
+  const testingSection = library.slice(testingStart, testingEnd === -1 ? undefined : testingEnd);
   assert.match(testingSection, /`createScriptedProvider`/u);
   assert.match(testingSection, /experimental/iu);
   for (const tier of ['Stable exports', 'Experimental exports']) {
     const tierStart = apiText.indexOf(`### ${tier}\n`);
     assert.notEqual(tierStart, -1);
-    const tierText = apiText.slice(tierStart, apiText.indexOf('\n### ', tierStart + 1));
+    const tierEnd = apiText.indexOf('\n### ', tierStart + 1);
+    const tierText = apiText.slice(tierStart, tierEnd === -1 ? undefined : tierEnd);
     assert.doesNotMatch(tierText, /createScriptedProvider/u, `${tier} do not list the testing exports`);
   }
 

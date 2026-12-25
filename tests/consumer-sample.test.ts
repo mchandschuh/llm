@@ -108,9 +108,9 @@ test('WI-0053-10000000_TC-SAMPLE-STORE-ISOLATION the consumer sample writes noth
 
 // SDLC-TEST-CASE: WI-0053-10000000_TC-README-LINK
 test('WI-0053-10000000_TC-README-LINK README.md links the sample as the reference consumer flow', async () => {
-  const readme = await readFile(join(process.cwd(), 'README.md'), 'utf8');
-  const link = /\]\(samples\/consumer-measurement\.mjs\)/u.exec(readme);
-  assert.ok(link, 'README.md must link samples/consumer-measurement.mjs');
+  const readme = await readFile(join(process.cwd(), 'docs/quality-signals.md'), 'utf8');
+  const link = /\]\(\.\.\/samples\/consumer-measurement\.mjs\)/u.exec(readme);
+  assert.ok(link, 'docs/quality-signals.md must link samples/consumer-measurement.mjs');
   const start = readme.lastIndexOf('\n\n', link.index);
   const end = readme.indexOf('\n\n', link.index);
   const passage = readme.slice(start === -1 ? 0 : start, end === -1 ? readme.length : end);

@@ -652,16 +652,16 @@ test('WI-0036-10000000_TC-SIGNAL-APPEND-FAILURE a failed signal append keeps the
 
 // SDLC-TEST-CASE: WI-0036-10000000_TC-DOCUMENTATION
 test('WI-0036-10000000_TC-DOCUMENTATION README.md, SKILL.md and llm --help describe signals, llm feedback, recordSignal and the deterministic metrics', async () => {
-  const [readme, skill] = await Promise.all(['README.md', 'SKILL.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
-  for (const [name, text] of [['README.md', readme], ['SKILL.md', skill]] as const) {
+  const [readme, reference] = await Promise.all(['README.md', 'docs/quality-signals.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  for (const [name, text] of [['docs/quality-signals.md', reference]] as const) {
     for (const term of ['schemas/signal/v1/signal.schema.json', FEEDBACK_USAGE, 'recordSignal', 'appendSignal', 'readSignals', 'llm.schema_valid', 'llm.parameters_valid']) {
       assert.ok(text.includes(term), `${name} contains ${term}`);
     }
   }
-  const start = readme.indexOf('\n### Experimental exports\n');
-  const end = readme.indexOf('\n### Internal symbols\n');
+  const start = readme!.indexOf('\n### Experimental exports\n');
+  const end = readme!.indexOf('\n## ', start + 1);
   assert.ok(start !== -1 && end > start);
-  const experimental = readme.slice(start, end);
+  const experimental = readme!.slice(start, end);
   for (const name of ['recordSignal', 'SIGNAL_SCHEMA']) assert.ok(experimental.includes(`\`${name}\``), `the experimental exports list ${name}`);
 
   let help = '';

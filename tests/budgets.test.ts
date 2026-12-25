@@ -821,14 +821,16 @@ test('WI-0042-10000000_TC-PER-CALL-CAP maxCallCostUsd reaches the claude CLI as 
 
 // SDLC-TEST-CASE: WI-0042-10000000_TC-DOCUMENTATION
 test('WI-0042-10000000_TC-DOCUMENTATION README.md, SKILL.md, requests/README.md and llm --help describe budgets and response/v3', async () => {
-  const [readme, skill, requestsReadme] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  const [reference, skill, requestsReadme] = await Promise.all(['docs/budgets.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
   const terms = ['budgets', 'maxRuns', 'maxTokens', 'maxCostUsd', 'maxCallCostUsd', '--max-budget-usd', 'budget_exceeded', 'BUDGET_EXCEEDED', 'schemas/response/v3/response.schema.json', 'Runs of unknown cost count toward run and token limits only.'];
-  for (const [name, text] of [['README.md', readme!], ['SKILL.md', skill!]] as const) {
+  for (const [name, text] of [['docs/budgets.md', reference!]] as const) {
     for (const term of terms) assert.ok(text.includes(term), `${name} must contain ${term}`);
   }
   const skillLines = skill!.split('\n').map((line) => line.trim());
   assert.ok(skillLines.includes(`"schema": "${V3_ID}",`), 'the SKILL.md response example must name response/v3');
   assert.equal(skillLines.includes(`"schema": "${V2_ID}",`), false, 'SKILL.md must not keep a response/v2 example');
+  const responseLines = (await readFile(join(repositoryRoot, 'docs/requests-and-responses.md'), 'utf8')).split('\n').map((line) => line.trim());
+  assert.equal(responseLines.includes(`"schema": "${V2_ID}",`), false, 'docs/requests-and-responses.md must not keep a response/v2 example');
 
   const lines: string[] = [];
   const originalLog = console.log;

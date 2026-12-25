@@ -459,7 +459,7 @@ test('WI-0047-10000000_TC-HELP llm agent -h and --help document the options with
 
 // SDLC-TEST-CASE: WI-0047-10000000_TC-DOCUMENTATION
 test('WI-0047-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe llm agent, its options, defaults, stop reasons and document', async () => {
-  for (const name of ['README.md', 'SKILL.md']) {
+  for (const name of ['docs/agent.md']) {
     const text = await readFile(join(repositoryRoot, name), 'utf8');
     for (const expected of ['llm agent', '--workspace', '--tools', 'read,list', '--allow-command', '--system', '--max-rounds', 'final_answer', 'max_rounds', 'agent-run/v1', 'runId']) {
       assert.ok(text.includes(expected), `${name} names ${expected}`);

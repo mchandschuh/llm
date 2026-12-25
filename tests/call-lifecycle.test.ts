@@ -729,9 +729,9 @@ test('WI-0055-10000000_TC-PROVIDER-RECOVERY PROVIDER_RECOVERY and README.md stat
     assert.ok(typeof entry.reason === 'string' && entry.reason.trim().length > 0, name);
   }
 
-  const readme = await readFile(join(repositoryRoot, 'README.md'), 'utf8');
-  const start = readme.indexOf('\n## Providers\n');
-  const section = readme.slice(start, readme.indexOf('\n## ', start + 1));
+  const reference = await readFile(join(repositoryRoot, 'docs/providers.md'), 'utf8');
+  const start = reference.indexOf('\n## Providers\n');
+  const section = reference.slice(start, reference.indexOf('\n## ', start + 1));
   const rows = section.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
   assert.ok(rows.length >= 4, 'the section has a table');
   assert.match(rows[0]![1]!, /look up a past call/u);

@@ -491,12 +491,12 @@ function section(document: string, heading: (title: string) => boolean): string 
 
 // SDLC-TEST-CASE: WI-0038-10000000_TC-DOCUMENTATION
 test('WI-0038-10000000_TC-DOCUMENTATION README.md, SKILL.md and requests/README.md describe variants', async () => {
-  const [readme, skill, contract] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  const [reference, contract] = await Promise.all(['docs/requests.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
   const common = ['variants.json', 'schemas/request-variants/v1/request-variants.schema.json', '--variant', 'schemas/variant/v2/variant.schema.json', 'variant.name'];
-  for (const [name, text] of [['README.md', readme!], ['SKILL.md', skill!]] as const) {
+  for (const [name, text] of [['docs/requests.md', reference!]] as const) {
     for (const term of common) assert.ok(text.includes(term), `${name} names ${term}`);
   }
-  assert.ok(readme!.includes('CompleteRequestOptions.variant'), 'README.md names CompleteRequestOptions.variant');
+  assert.ok(reference!.includes('CompleteRequestOptions.variant'), 'docs/requests.md names CompleteRequestOptions.variant');
 
   assert.ok(section(contract!, (title) => title === 'Request bundle layout').includes('<request-name>.variants.json'), 'the bundle layout lists the variants file');
   const assets = section(contract!, (title) => title === 'Asset mapping and optionality');

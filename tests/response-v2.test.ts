@@ -682,16 +682,18 @@ test('WI-0031-10000000_TC-CLI-RAW-UNCHANGED --format=raw prints only the model t
 
 // SDLC-TEST-CASE: WI-0031-10000000_TC-DOCUMENTATION
 test('WI-0031-10000000_TC-DOCUMENTATION README.md, SKILL.md, the completeRequest passage of requests/README.md and llm --help describe response/v2', async () => {
-  const [readme, skill, requestsReadme] = await Promise.all(['README.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
-  assert.ok(skill!.includes('schemas/response/v2/response.schema.json'));
-  for (const term of [...RUN_FIELDS, 'reported', 'unknown', 'total_cost_usd', 'price table']) assert.ok(skill!.includes(term), `SKILL.md must mention ${term}`);
+  const [reference, skill, requestsReadme] = await Promise.all(['docs/requests-and-responses.md', 'SKILL.md', 'requests/README.md'].map((path) => readFile(join(repositoryRoot, path), 'utf8')));
+  assert.ok(reference!.includes('schemas/response/v2/response.schema.json'));
+  for (const term of [...RUN_FIELDS, 'reported', 'unknown', 'total_cost_usd', 'price table']) assert.ok(reference!.includes(term), `docs/requests-and-responses.md must mention ${term}`);
   const skillLines = skill!.split('\n').map((line) => line.trim());
   assert.ok(skillLines.includes(`"schema": "${V3_ID}",`), 'the SKILL.md response example must name response/v3');
   assert.equal(skillLines.includes(`"schema": "${V1_ID}",`), false, 'SKILL.md must not keep a response/v1 example');
+  const referenceLines = reference!.split('\n').map((line) => line.trim());
+  assert.equal(referenceLines.includes(`"schema": "${V1_ID}",`), false, 'docs/requests-and-responses.md must not keep a response/v1 example');
   const library = skill!.slice(skill!.indexOf('Node.js library usage'));
   const entry = library.replace(/\s+/gu, ' ').match(/`completeRequest[^`]*`[^.]*\./u);
   assert.ok(entry && entry[0].includes('runId'), 'the completeRequest entry of the public exports list must name runId');
-  assert.ok(readme!.includes('response/v2') && readme!.includes('runId'));
+  assert.ok(reference!.includes('response/v2') && reference!.includes('runId'));
 
   const lines: string[] = [];
   const originalLog = console.log;

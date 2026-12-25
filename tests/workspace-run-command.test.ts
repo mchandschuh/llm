@@ -336,7 +336,7 @@ test('WI-0046-10000000_TC-OUTPUT-CAP stdout and stderr are each capped at maxOut
 
 // SDLC-TEST-CASE: WI-0046-10000000_TC-DOCUMENTATION
 test('WI-0046-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe run_command, its allowlist, timeout, output cap and result', () => {
-  for (const file of ['README.md', 'SKILL.md']) {
+  for (const file of ['docs/workspace-tools.md']) {
     const text = readFileSync(join(repositoryRoot, file), 'utf8');
     for (const element of ['run_command', 'argv', 'timeoutMs', '60000', 'allowCommands', 'maxOutputBytes', '65536', 'exitCode', 'timedOut', 'truncated']) {
       assert.ok(text.includes(element), `${file} names ${element}`);

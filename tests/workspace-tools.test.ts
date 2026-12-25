@@ -321,7 +321,7 @@ test('WI-0045-10000000_TC-LIVE-CHECK-USES-MODULE the live claude file-tools chec
 
 // SDLC-TEST-CASE: WI-0045-10000000_TC-DOCUMENTATION
 test('WI-0045-10000000_TC-DOCUMENTATION README.md and SKILL.md describe the workspace tools, their sandbox, the cap and the edit rule', async () => {
-  for (const name of ['README.md', 'SKILL.md']) {
+  for (const name of ['docs/workspace-tools.md']) {
     const document = await readFile(name, 'utf8');
     for (const element of ['createWorkspaceTools', 'read_file', 'write_file', 'list_directory', 'edit_file', 'oldText', 'newText', 'maxReadBytes', '65536', 'truncated', 'workspace root']) {
       assert.ok(document.includes(element), `${name}: ${element}`);

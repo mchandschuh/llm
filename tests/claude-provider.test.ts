@@ -401,7 +401,7 @@ test('WI-0026-10000000_TC-DEFAULT-PROVIDER defaults to claude with sonnet and ke
 
 // SDLC-TEST-CASE: WI-0026-10000000_TC-DOCUMENTATION-AND-ISOLATION
 test('WI-0026-10000000_TC-DOCUMENTATION-AND-ISOLATION documents the claude provider and keeps the suite off the real CLI', async () => {
-  const [skill, readme, contract] = await Promise.all([readFile('SKILL.md', 'utf8'), readFile('README.md', 'utf8'), readFile('requests/README.md', 'utf8')]);
+  const [reference, skill, contract] = await Promise.all([readFile('docs/providers.md', 'utf8'), readFile('SKILL.md', 'utf8'), readFile('requests/README.md', 'utf8')]);
   for (const statement of [
     'claude -p',
     '--safe-mode',
@@ -415,11 +415,13 @@ test('WI-0026-10000000_TC-DOCUMENTATION-AND-ISOLATION documents the claude provi
     'image attachments',
     '`provider: "openrouter"`',
   ]) {
-    assert.ok(skill.includes(statement), `SKILL.md documents ${statement}`);
+    assert.ok(reference.includes(statement), `docs/providers.md documents ${statement}`);
   }
-  assert.doesNotMatch(skill, /`provider` defaults to `openrouter`/u);
-  assert.doesNotMatch(skill, /Only the `openrouter` adapter is built in/u);
-  assert.match(readme, /`claude` provider/u);
+  for (const text of [reference, skill]) {
+    assert.doesNotMatch(text, /`provider` defaults to `openrouter`/u);
+    assert.doesNotMatch(text, /Only the `openrouter` adapter is built in/u);
+  }
+  assert.match(reference, /`claude` provider/u);
   assert.match(contract, /claude/u);
 
   // The suite-wide guard points the claude provider at the fake CLI, so no test can reach the real one.
@@ -496,8 +498,7 @@ test('WI-0027-10000000_TC-LIVE-SUITE-WIRING keeps the live claude suite opt-in a
   }
   for (const tool of ["call.name === 'read_file'", "call.name === 'write_file'"]) assert.ok(live.includes(tool), tool);
   assert.match(live, /delete process\.env\.LLM_CLAUDE_EXECUTABLE/u, 'the live suite must use the real CLI, not the test guard');
-  const [readme, skill] = await Promise.all([readFile('README.md', 'utf8'), readFile('SKILL.md', 'utf8')]);
-  for (const document of [readme, skill]) {
+  for (const document of [await readFile('docs/providers.md', 'utf8')]) {
     assert.match(document, /npm run test:live:claude/u);
     assert.match(document, /read_file/u);
   }

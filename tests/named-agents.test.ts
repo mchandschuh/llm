@@ -543,7 +543,7 @@ test('WI-0048-10000000_TC-RUN-RECORD-REQUEST-NAME every run record of a named ag
 
 // SDLC-TEST-CASE: WI-0048-10000000_TC-DOCUMENTATION
 test('WI-0048-10000000_TC-DOCUMENTATION README.md and SKILL.md each describe llm agent --agent, the definition, the schema and the request name', async () => {
-  for (const name of ['README.md', 'SKILL.md']) {
+  for (const name of ['docs/agent.md']) {
     const text = await readFile(join(repositoryRoot, name), 'utf8');
     for (const expected of ['--agent', 'agentDirectories', 'agent.md', 'description', 'allowCommands', 'maxRounds', 'thinking', 'schemas/agent-definition/v1/agent-definition.schema.json', 'configuration_error', 'requestName']) {
       assert.ok(text.includes(expected), `${name} names ${expected}`);
