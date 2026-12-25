@@ -2,8 +2,9 @@
 
 llm is a provider-agnostic structured LLM completion CLI and Node.js library. A request names a task, a system prompt
 and optionally a JSON Schema for the answer; llm runs one bounded completion through a provider, checks the answer
-against the schema, retries within limits and records every run. Named request bundles, budgets, evaluation sets and a
-sandboxed agent loop build on the same completion.
+against the schema, retries within limits and records every run. llm also has named request bundles (one provider call,
+with no retry, and no refusal of an answer that does not match), budgets, evaluation sets and an agent loop over one
+directory.
 
 ## Installation
 
@@ -156,7 +157,7 @@ This removes the registration and the command link, not the checkout.
 | Observers, outcomes and cancellation | [Following a call](docs/following-a-call.md) |
 | The Node.js library, injecting a provider, chat sessions | [The Node.js library](docs/library.md) |
 | The scripted provider and consumer fixtures | [Testing code that uses llm](docs/testing.md) |
-| Sandboxed file and command tools | [Workspace file tools](docs/workspace-tools.md) |
+| Workspace file and command tools | [Workspace file tools](docs/workspace-tools.md) |
 | `llm agent`, named agents, agent sessions | [The agent command](docs/agent.md) |
 | Working on llm itself | [Developing llm](docs/development.md) |
 

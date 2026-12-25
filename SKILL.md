@@ -105,14 +105,17 @@ llm --help
 llm --version
 ```
 
-`llm --help` prints every option. Completion commands take `--tag key=value` (repeatable) to label the run record.
+`llm --help`, `llm agent -h`, `llm runs -h` and `llm req <request-name> -h` print help. Completion commands take
+`--tag key=value` (repeatable) to label the run record.
 
 - **Chat** is one process per turn: there is no REPL or long-lived process. Every `-c` starts a new session. Hand the
   ID to the shell with `eval "$(llm -c 'Start.' --print-chat-id 2>/dev/null)"`, then `llm 'Continue.'`. `llm -p` never
   reads or writes a session. To replace the session at a chosen ID, use `llm -c --chat-id <id> <prompt>`.
-- **Agent** runs are read-only unless `--tools read,write,list,edit,run` selects more; `run` needs
-  `--allow-command <exe>`. `--workspace <dir>` confines the tools, `--max-rounds <n>` (default 20) bounds the loop,
-  `--system <file>` replaces the system prompt, and `--agent <name>` runs a named agent definition.
+- **Agent** runs offer the read and list tools unless `--tools read,write,list,edit,run` selects others. `--agent <name>`
+  runs a named agent, whose definition supplies the tools when `--tools` is not given, and `--continue` keeps the
+  session's tools. `run` needs an allowed command (`--allow-command <exe>` or the definition's list). `--workspace <dir>`
+  confines the file tools, but an allowed command can reach any file. `--max-rounds <n>` (default 20; with `--agent`, the
+  definition's) bounds the loop, and `--system <file>` replaces the system prompt.
 - **Named requests** are bundles found through `requestsDirectory` and `requestDirectories` in `config.json`
   (`.config` in the current directory, then `~/.llm`, then the `LLM_CONFIG` directory). Read `llm req <request-name> -h`
   before running one. A name found in two directories is an error. When you add a request to a repository's request
@@ -150,7 +153,10 @@ A request file is a closed JSON object that conforms to
 
 Files resolve under the directory of the request file (for the library, `configurationRoot` or
 `configurationFilePath`, otherwise the current directory). Absolute paths, `..`, symbolic links, non-regular files and
-path segments named `.env`, `.env.*`, `credentials` or `secrets` are rejected. Do not work around these checks.
+path segments named `.env`, `.env.*`, `credentials` or `secrets` are rejected. Do not work around these checks. They
+cover the files a request file names (in `files`, `task` or `systemPrompt`), not file parameters or the `files` option of
+`completeRequest`: an absolute path or a `.env` file given there is read and sent, so pass only what the provider may
+see.
 The `claude` provider does not accept image files; use `openrouter` for them.
 
 A named request takes parameters:
@@ -168,10 +174,17 @@ is set the same way, for example `llm req summarize --p-path notes.md`. On a val
 `ParameterValidationFailure`. A bundle may declare such a check in an `x-llm-req-parameter.validation.function`, which
 is trusted code. `--dry-run` resolves a request without a provider call.
 
+A named request (`llm req`, `llm summarize`, `completeRequest`) makes at most one provider call. llm does not retry or
+correct it, and returns the answer as a success also when it does not satisfy the output schema, so validate structured
+output yourself. A `llm req` or `llm summarize` call that fails has status `budget_exceeded` or, for any other failure
+(a provider failure included), `configuration_error`; a usage error (exit 2) is `input_invalid`.
+
 ## Outputs
 
-By default (`--format=raw`) a successful completion prints exactly the model's output on stdout. With `--format=full`
-it prints the response envelope. A completion that does not succeed prints the envelope on stderr in both formats.
+By default (`--format=raw`) a successful completion prints exactly the model's output on stdout (on stderr with
+`--print-chat-id`). With `--format=full` it prints the response envelope. A completion that does not succeed prints the
+envelope on stderr in both formats; a failure without a response, such as an unreadable request file, a usage error or a
+failed named request, prints a `{status, errors}` object there instead.
 The envelope conforms to [`schemas/response/v3/response.schema.json`](schemas/response/v3/response.schema.json):
 
 ```json
@@ -217,16 +230,16 @@ A response tells what happened in `status` and `errors`; do not take a command's
 
 | `status` | Meaning |
 | --- | --- |
-| `success` | Text or schema-valid output is available. |
+| `success` | Text or schema-valid output is available; a named request's output may not satisfy its schema. |
 | `input_invalid` | The request or the task failed validation. |
 | `configuration_error` | Configuration, a source file, a schema or the provider setup failed. |
-| `attempts_exhausted` | Provider calls failed `maxFailedAttempts` times. |
-| `provider_error` | The provider broke the completion protocol. |
+| `attempts_exhausted` | Provider calls failed `maxFailedAttempts` times (once when it is 0). |
+| `provider_error` | The provider broke the completion protocol, or a tool's `inputSchema` is invalid. |
 | `output_invalid` | No valid output within `maxIterations`. |
 | `budget_exceeded` | A budget, or the caller's used-up limit, refused the run before any provider call. |
 | `cancelled` | The caller aborted the call. |
 | `tool_calls_pending` | Tool calls are returned for the caller to run. |
-| `unvalidated` | A tool round or call limit would be exceeded; nothing ran. |
+| `unvalidated` | A reply's tool calls would exceed the round or call limit, so none of them ran; calls of earlier rounds may have run and are in `toolResults`. |
 | `tool_rounds_exhausted`, `tool_invocation_error` | Also in the response contract. |
 
 `errors` holds at most ten entries of `code`, `phase` and a sanitized `message` of at most 500 characters.
