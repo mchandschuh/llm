@@ -44,6 +44,9 @@ The public exports also include:
   `variant.name`;
 - `RunStore`, `RunStoreFactory`, `resolveRunStoreConfig`, `RUN_RECORD_SCHEMA` and
   the `RunRecord` type for the run store (see [Run records](run-records.md#run-records));
+- `resolveRunStore` and `resolveChatSessionStore`, which give the configured stores, adapters included (see
+  [Store adapters](run-records.md#store-adapters)), and `RunRecordConflictError`, the rejection of an append of a
+  different record under a stored run ID;
 - `selectRuns(store, filter)`, which reads a `RunStore` and resolves to `{ runs, invalid }` (the
   records that match every member of `RunFilter`, newest first, at most `limit`, and every invalid
   line the store reported), with `parseRunTime(text, now)` for the ISO and relative times of the
@@ -108,8 +111,12 @@ exports is **experimental**: `createScriptedProvider`, and the types
 `ScriptedResponse`, `ScriptFunction`, `ProviderScript` and `ScriptedProvider`; and
 the fixtures `FIXTURE_SCENARIOS`, `FIXTURE_RESPONSE_VERSIONS`, `requestFixture`
 and `responseFixture`, and the types `FixtureScenario`, `FixtureResponseVersion`
-and `FixtureResponse`. The root does not export any of them. See
-[Scripted provider for tests](testing.md#scripted-provider-for-tests-mchandschuhllmtesting) and
+and `FixtureResponse`; and the store suites `runStoreConformance` and
+`chatSessionStoreConformance`, the stores `createMemoryRunStore` and
+`createMemoryChatSessionStore`, and the type `ConformanceCase`. The root does not
+export any of them. See
+[Scripted provider for tests](testing.md#scripted-provider-for-tests-mchandschuhllmtesting),
+[Store conformance suites and in-memory stores](testing.md#store-conformance-suites-and-in-memory-stores) and
 [Consumer fixtures and schema compatibility](testing.md#consumer-fixtures-and-schema-compatibility).
 
 ## Internal symbols
@@ -188,9 +195,9 @@ console.log(result.status, result.output?.value);
 
 ## Chat-session store API
 
-The package exposes the complete session-store boundary through
-`ChatSessionStoreFactory`; module-level persistence functions are intentionally
-not exported:
+The package exposes the session-store boundary through `ChatSessionStoreFactory`
+and `resolveChatSessionStore`; module-level persistence functions are
+intentionally not exported:
 
 ```js
 import { ChatSessionStoreFactory } from '@mchandschuh/llm';
@@ -204,10 +211,15 @@ const session = await store.load('chat-1');
 const ids = await store.query({ from: new Date('2026-01-01T00:00:00Z') });
 ```
 
-`ChatSessionStore` provides `load`, `save`, and `query` operations. `query`
-accepts inclusive `from` and `to` `Date` bounds and returns sorted chat IDs.
-Custom implementations can be registered by name with
-`ChatSessionStoreFactory.register(type, factory)`.
+`ChatSessionStore` provides `load`, `save`, and `query` operations. `save`
+keeps the session under its chat ID, replacing an earlier one, and resolves no
+value. `query` accepts inclusive `from` and `to` `Date` bounds and returns sorted
+chat IDs. Custom implementations can be registered by name with
+`ChatSessionStoreFactory.register(type, factory)`, or named in configuration as
+an adapter (see [Store adapters](run-records.md#store-adapters)).
+`createChatSessionStore` knows the built-in and registered types only;
+`resolveChatSessionStore(options)` gives the configured store, an adapter's
+included.
 
 `load` returns a chat session (`schema` chat-session/v1) or an agent session of
 `llm agent -c` (`schema` chat-session/v2, with an `agent` member holding the

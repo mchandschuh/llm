@@ -56,21 +56,30 @@ directory of the request bundle it loaded (`null` when none was located).
 
 `RunStore` is the interface of a store: `append(record)`, `read(runId)` and
 `iterate(range)`, whose range holds an optional inclusive `from` and `to` that
-bound `startedAt`. Its optional methods `appendSignal(signal)` and `readSignals(runId)` store quality signals (see [Quality signals](quality-signals.md#quality-signals)), and its optional method
+bound `startedAt`. An append can be repeated: appending a record that is
+deep-equal to the record the store already holds under its run ID (the one
+`read` resolves) resolves and stores nothing more, and appending a different
+record under a stored run ID rejects with `RunRecordConflictError` (an `Error`
+of that `name` whose `runId` is the run ID) and leaves the stored record as it
+is. Its optional methods `appendSignal(signal)` and `readSignals(runId)` store quality signals (see [Quality signals](quality-signals.md#quality-signals)), and its optional method
 `prune(cutoff, options)` removes what is older than the cutoff (see "Pruning runs: `llm runs prune`"). `RunStoreFactory.register(type, factory)` adds a store type
 and `RunStoreFactory.createRunStore(config)` creates the store of a
-configuration. `resolveRunStoreConfig()` resolves the configuration like the
-chat-session store does: the `runStore` member (`type` and `rootDirectory`) of
-`config.json` in `<working directory>/.config`, then in `~/.llm`, then in the
-directory `LLM_CONFIG` names, each later layer winning (a relative
-`rootDirectory` resolves against the working directory), then the environment
+configuration; both know the built-in and the registered types only.
+`resolveRunStore(options)` gives the configured store, an adapter's included (see
+[Store adapters](#store-adapters)). `resolveRunStoreConfig()` resolves the configuration like the
+chat-session store does: the `runStore` member of `config.json` in
+`<working directory>/.config`, then in `~/.llm`, then in the directory
+`LLM_CONFIG` names, merged member by member, each member taken whole from the
+last layer that sets it. Every member is returned, and passed to the store, as
+its settings. `type` and `rootDirectory` are then resolved (a relative
+`rootDirectory` resolves against the working directory), the environment
 variables `LLM_RUN_STORE` (the type) and `LLM_RUN_STORE_ROOT` (an absolute
-directory), which win over every file. Without a setting the store is the
+directory) winning over every file. Without a setting the store is the
 default `jsonl` store under `~/.llm/runs`. The member `runStore.retention` of the
 same layers is the default duration of `llm runs prune` (see "Pruning runs: `llm runs prune`"); no
-other command reads it. A configured value that is not a
-non-empty string, a relative `LLM_RUN_STORE_ROOT` and an unregistered type fail
-with `CONFIGURATION_INVALID`.
+other command reads it. A `type` or `rootDirectory` that is not a
+non-empty string, a relative `LLM_RUN_STORE_ROOT` and a type that is neither
+built in, registered nor an adapter fail with `CONFIGURATION_INVALID`.
 
 ```json
 { "runStore": { "type": "jsonl", "rootDirectory": "/var/lib/llm/runs" } }
@@ -79,15 +88,18 @@ with `CONFIGURATION_INVALID`.
 The default `jsonl` store keeps one file per UTC day of `startedAt`,
 `<root>/<YYYY-MM-DD>.jsonl`, with one record per line. It is append-only: a
 record is validated against the run-record version its `schema` member names (v1,
-v2, v3, v4 or v5) and appended, and no byte already written is rewritten and no record is
-edited. Only `llm runs prune` removes records and signals, and only the ones
+v2, v3, v4 or v5) and appended, and no byte already written is rewritten and no
+record is edited. To keep an append repeatable it first looks for the run ID in
+every record file, so the cost of an append grows with the store, and it takes no
+lock: two appends of one run ID made at the same time may both be written. Only `llm runs prune` removes records and signals, and only the ones
 older than its cutoff. The root is created on
 the first append. Records are validated again when they are read, each against the version it names: `iterate`
 yields every valid record of its range and, for each line that is not a valid
-run record, an entry that names the file and the 1-based line number
-(`{ invalid: { file, line, reason } }`) instead of skipping it, and `read`
-rejects with an error naming the file and the line when the line that holds the
-run ID is invalid.
+run record, the entry `{ invalid: { location, reason } }` instead of skipping it.
+`location` is a string in which the store says where the record is (for the
+`jsonl` store `<file>:<line>`, the line number 1-based); callers print it and
+never parse it. `read` rejects with an error naming the file and the line when
+the line that holds the run ID is invalid.
 
 A call appends to `CompletionOptions.runStore` (or `runStore` of a chat session
 or of `completeRequest`'s options) when given, otherwise to the configured
@@ -100,6 +112,63 @@ append, each with a message that names the run store. `llm req` and
 `llm summarize` print these errors in their `--format=full` envelope and keep
 their exit status. A call that rejects keeps its rejection, so a failed append
 of its record is not reported.
+
+### Store adapters
+
+A run store or chat-session store type that is neither built in (`jsonl`, `file`,
+`tempFile`) nor registered with `RunStoreFactory.register` or
+`ChatSessionStoreFactory.register` names an adapter: an ES module of your own,
+which the command and the library load for you. The member `storeAdapters` of
+`config.json` maps the type to the absolute path of its `module`:
+
+```json
+{
+  "runStore": { "type": "database", "url": "postgres://localhost/llm" },
+  "chatSessionStore": { "type": "database" },
+  "storeAdapters": { "database": { "module": "/opt/llm/database-store.mjs" } }
+}
+```
+
+The module exports `createRunStore(settings)`, `createChatSessionStore(settings)`
+or both, each returning the store (or a promise of it):
+
+```js
+export function createRunStore(settings) {
+  return openRunStore(settings.url); // a RunStore
+}
+
+export function createChatSessionStore(settings) {
+  return openChatSessionStore(settings.url); // a ChatSessionStore
+}
+```
+
+`settings` is what `resolveRunStoreConfig()` or `resolveChatSessionStoreConfig()`
+returns: `type` and every other member of `runStore` or `chatSessionStore` (a run
+store also gets the resolved `rootDirectory`). llm calls the function each time
+it resolves the store, which can be more than once for one call, so keep a
+connection in the module, not in the store it returns.
+
+Because an adapter is code that runs in your process, only your own
+configuration may name it: `~/.llm/config.json` and the `config.json` of the
+directory `LLM_CONFIG` names, the later one winning for a name both hold.
+A storeAdapters member in the configuration of the working directory is never read.
+Its `runStore` and `chatSessionStore` members are read, though, so a checkout can
+select among the adapters you name and add settings you have not set yourself
+(your own value of a member wins over the checkout's). An adapter therefore must
+not send data to an address it takes from a setting without checking it.
+
+`resolveRunStore(options)` and `resolveChatSessionStore(options)` give the
+configured store, with the options of `resolveRunStoreConfig` and
+`resolveChatSessionStoreConfig`; `complete`, `completeRequest`, `recordSignal`,
+the budget check and the `llm` commands resolve their store the same way. A type
+that nothing resolves, a `storeAdapters` member or entry of another shape, and a
+module that is not an absolute path, cannot be loaded or lacks the function asked
+for fail with an `LlmFailure` of code `CONFIGURATION_INVALID`, which each caller
+reports as it reports a store that cannot be resolved.
+
+`@mchandschuh/llm/testing` has a conformance suite and an in-memory store for each kind of
+store, to check an adapter with (see
+[Store conformance suites and in-memory stores](testing.md#store-conformance-suites-and-in-memory-stores)).
 
 ### Data policies
 
@@ -262,14 +331,14 @@ its own `schema`). `llm runs --parent <run-id>` (also `--parent=<run-id>`) lists
 child runs with the other options, newest first. Child runs are listed one level deep.
 A store without `readSignals` has no signals. Exit statuses: `0` success; `1` when the store holds a line that
 is not a valid run record (the valid runs are still listed, and a line on stderr
-names the file and the line number of each invalid line), when `show` finds no
+names the location of each invalid line, `<file>:<line>` for the `jsonl` store), when `show` finds no
 record with the ID (the JSON error envelope with status `input_invalid`, code
 `REQUEST_INVALID`; a line that holds the ID but is invalid gives
-`configuration_error`, `SOURCE_RESOLUTION_FAILED`, with a message that names the
-file and the line), when a signal of the run that `show` or `--metric` reads cannot
-be read (a line of the signal file that holds the run's ID and is not a valid signal:
-the same envelope, a message that names the file and the line, nothing on stdout, not
-even the record), or when the run store cannot be resolved (`configuration_error`,
+`configuration_error`, `SOURCE_RESOLUTION_FAILED`, with the store's message, which for
+the `jsonl` store names the file and the line), when a signal of the run that `show` or
+`--metric` reads cannot be read (for the `jsonl` store, a line of the signal file that
+holds the run's ID and is not a valid signal: the same envelope, with the store's message,
+nothing on stdout, not even the record), or when the run store cannot be resolved (`configuration_error`,
 `CONFIGURATION_INVALID`); `2` for a usage error (the JSON error envelope on
 stderr, nothing on stdout): an unknown option, an option without a value, a
 repeated option other than `--tag` (`--parent` and `--operation` included), a `--limit`, `--since`, `--until`,

@@ -56,11 +56,25 @@ a run and adds no tokens and no cost: its child runs add them, once.
 A cost is added only when the provider reported it in USD; llm estimates no
 cost from tokens. The store is
 read only when a budget with `maxRuns`, `maxTokens` or `maxCostUsd` applies, and
-a store that does not exist yet holds no runs. A store that cannot be resolved
-or read stops such a call before the provider (`CONFIGURATION_INVALID` or
-`SOURCE_RESOLUTION_FAILED`), because the budget cannot be checked. Nothing locks
+a store that does not exist yet holds no runs. Nothing locks
 the store or reserves spend, so two processes that check a budget at the same
 time may both start their runs.
+
+What such a call does when the store is unavailable or slow:
+
+- **Unavailable.** When the store cannot be resolved, an adapter that cannot be
+  loaded included, or its `iterate` rejects, the run is not started, because the
+  budget cannot be checked: `complete` returns `configuration_error` with one
+  error (`CONFIGURATION_INVALID` for a store that cannot be resolved,
+  `SOURCE_RESOLUTION_FAILED` for a failed read), and `completeRequest` rejects
+  with an `LlmFailure` of that code. The provider is not called.
+- **Slow.** The call waits for the read, and no request reaches the provider
+  while it is pending. llm sets no time limit of its own on this read. A store
+  bounds its own operations, and a store that gives up rejects, which is the
+  unavailable case. Aborting the signal of the call ends the wait without a provider call.
+  `complete` then returns status `cancelled` with one `CANCELLED` error and
+  `completeRequest` rejects with that code, and the run is recorded as cancelled;
+  the call still waits for the store to append that record.
 
 A refused run makes no provider call. `complete` and chat turns return a
 response/v3 ([`schemas/response/v3/response.schema.json`](../schemas/response/v3/response.schema.json))
