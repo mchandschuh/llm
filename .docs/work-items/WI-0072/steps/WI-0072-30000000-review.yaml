@@ -56,7 +56,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -126,4 +126,211 @@ task:
       ref: .docs/work-items/WI-0072/steps/WI-0072-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1, branch tip 3860bb6 on master 99fa815. Accepted. Every WI-0072 acceptance criterion holds and there is no
+      high finding. The four gates pass through STATE gate-run (npm test 622 tests, 622 pass, 0 fail, 0 skipped). Trace:
+      14 rows, 0 gaps. Four lesser findings: FIND-001 and FIND-002 are drafted as requests for the user to approve,
+      FIND-003 and FIND-004 are not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0072_REQ_001_AC_001, WI-0072_REQ_001_AC_002 and WI-0072_REQ_001_AC_003 hold: their tests pass at 3860bb6.
+        src/agent.ts gives every completion call the schema with maxIterations 1, so an invalid answer is not sent back,
+        and maps OUTPUT_INVALID to OUTPUT_JSON_INVALID on the document and the round record. Probed beyond the tests:
+        array, string and null root schemas, an agent with no tools, empty content, a stop at the round limit, provider
+        failures with and without a schema. FIND-001 is a defect of the unchanged schema compiler.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0072-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0072_REQ_002_AC_001, WI-0072_REQ_002_AC_002, WI-0072_REQ_002_AC_003, WI-0072_REQ_002_AC_004,
+        WI-0072_REQ_002_AC_005 and WI-0072_REQ_002_AC_006 hold: their tests pass at 3860bb6. src/run-agent.ts and
+        src/cli/agent-command.ts apply the definition, then the chosen variant, then the options; the selection calls
+        selectVariant of named requests; every refusal happens before the loop starts.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0072-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        WI-0072_REQ_003_AC_001, WI-0072_REQ_003_AC_002 and WI-0072_REQ_003_AC_003 hold: their tests pass at 3860bb6. The
+        digest hashes exactly the eight listed values, computed once in the loop from what the run uses. Removing any one
+        of them fails TC-DIGEST-CHANGES. A budget refusal puts the variant on both records, and llm agent --continue
+        records the digest alone and sends no output schema.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0072-30000000_FIND-003'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: >-
+        WI-0072_REQ_004_AC_001 holds: TC-RUNS-VARIANT passes at 3860bb6. The filter of llm runs is unchanged and matches
+        variant.digest, which the round records and the own record of a run now carry.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-005'
+      status: satisfied
+      summary: >-
+        docs/agent.md and SKILL.md describe the two files, the order of precedence, the selection, the typed failure and
+        what the digest covers; docs/run-records.md and docs/quality-signals.md no longer limit variant or
+        llm.schema_valid to named requests and completion calls; the README.md table row points to docs/agent.md. The
+        help of llm agent describes the two files, --variant, the precedence and the typed failure, and leaves the digest
+        to the documents. No statement found that contradicts the new behavior.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-006'
+      status: satisfied
+      summary: >-
+        WI-0072_REQ_005_AC_001 holds: the four gates exit 0; of the existing tests only the llm agent usage line in
+        tests/data-policies.test.ts changes, as a re-pin; paths-check reports no finding over 18 changed paths, the three
+        docs/ files granted by f1d1a68; no forbiddenFileWrites path is in the diff.
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0072-30000000_FIND-004'
+    findings:
+    - id: WI-0072-30000000_FIND-001
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. An output schema with the Ajv keyword $async compiles to an asynchronous validator, whose promise
+        assertMatchesSchema reads as success. A probe of runAgent with an inline outputSchema of $async true and type
+        object, answered with a JSON string, resolved final_answer with no error and left an unhandled rejection. The same
+        happens on complete, and without a rejection handler that process exits 1. It predates this work item: src/schema.ts
+        and src/complete.ts are not in the diff, and src/complete.ts is forbidden to it.
+      requestedChange: >-
+        Not fixed here. Drafted as the request llm-WI-0072-reviewer-async-output-schema in requires-approval/ of the main
+        checkout, for the user to approve.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0072-20000000#result/implementation
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: WI-0072-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. A variant that offers run to a definition without an allowlist is accepted as a file and refused only when
+        it is chosen: llm agent exits 2 with the usage error about --allow-command, which names neither the variant nor the
+        file, and runAgent rejects with CONFIGURATION_INVALID. No provider call is made either way, and no acceptance
+        criterion covers the case. The implementation result states it as a limitation.
+      requestedChange: >-
+        Not fixed here. Drafted as the request llm-WI-0072-reviewer-variant-run-allowlist in requires-approval/ of the
+        main checkout, for the user to approve.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0072-20000000#result/implementation
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: WI-0072-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. No test fails when src/cli/agent-command.ts does not pass the allowlist to the loop, so that the digest of
+        llm agent would not cover it (13 of 13 pass under that mutation). The code passes it, and a probe showed that
+        --allow-command changes the digest and that the digest of llm agent equals that of runAgent for the same
+        definition. TC-DIGEST-CHANGES targets runAgent, as its case specifies.
+      requestedChange: >-
+        Not pursued: the behavior is right, the criterion and its case do not ask for the command path, and one line of
+        the command passes the value.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0072-20000000#result/implementation
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: WI-0072-30000000_FIND-004
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. In the test strategy, the intent copies of the statements of WI-0072_REQ_002_AC_002 and
+        WI-0072_REQ_002_AC_005 are shorter than the wording of work-item.json: the first names only --system for llm
+        agent, the second omits the run without --variant and the selection on the records. The steps and passCriteria of
+        TC-OPTIONS-OVER-VARIANT and TC-VARIANT-COMMAND cover the full wording, and the tests implement them.
+      requestedChange: 'Not pursued: planning text; the criteria and the cases in force are complete.'
+      criterionRefs:
+      - '#criterion/CRIT-006'
+      affectedRefs:
+      - WI-0072-20000000#result/implementation
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0072-20000000#result/implementation
+      claim: >-
+        Read git diff 99fa815...3860bb6: the source, the schema, the documents, the new test file, the re-pinned line and
+        the record changes. Read the implementation result and its fail-before log, in which the 13 tests fail on 99fa815
+        (.claude/.scratch/WI-0072/implementer-fail-before.log). The log was read, not reproduced.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0072-20000000#result/implementation
+      claim: >-
+        At 3860bb6, through STATE gate-run: the npm ci check, npm run typecheck, npm run build and npm test each exit 0;
+        npm test 622 tests, 622 pass, 0 fail, 0 cancelled, 0 skipped, the 13 WI-0072 tests among them by name. TC-GATES
+        was reproduced by these runs, git diff --name-status and the diff of tests/data-policies.test.ts
+        (.claude/.scratch/WI-0072/reviewer-gate-1.log to reviewer-gate-4.log).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: command
+      ref: WI-0072-20000000#result/implementation
+      claim: >-
+        sdlc work-item trace: 14 rows, 0 gaps, 0 unresolved references; 13 markers. paths-check: 18 changed paths, no
+        finding. evidence-check before this record: no finding. STATE validate: valid. amendments: the WI-0072
+        requirements are in force. The repository guidelines declare no escalation area. merge-check is not a command of
+        the bound sdlc 0.19.0 build.
+      tier: cli-audit
+      source: agent
+    - id: EVID-004
+      kind: test
+      ref: WI-0072-20000000#result/implementation
+      claim: >-
+        22 mutations of a scratch copy, each over tests/agent-variants.test.ts: 21 fail at least one test (the iteration
+        limit, both error code mappings, the variant on either record, schemaValid, the signals, each of the eight digest
+        values, the explicit choice, the all-zero weights, the precedence in runAgent and in llm agent, the schema in llm
+        agent and the allowlist in runAgent); one survives, FIND-003 (.claude/.scratch/WI-0072/reviewer-mutate.log).
+      tier: integration
+      source: agent
+    - id: EVID-005
+      kind: test
+      ref: WI-0072-20000000#result/implementation
+      claim: >-
+        Scripted-provider and fake-claude probes under a scratch HOME: the edge cases named under CRIT-001 and CRIT-003, a
+        boolean outputSchema and a non-string variant (CONFIGURATION_INVALID, no request), -c then --continue, the
+        allowlist in the digest of llm agent, the variant of FIND-002 and the schema of FIND-001
+        (.claude/.scratch/WI-0072/reviewer-probe.log, reviewer-probe-cli-allowlist.log, reviewer-probe-async.log,
+        reviewer-probe-async-request.log, reviewer-probe-async-nohandler.log).
+      tier: integration
+      source: agent
+    limitations:
+    - 'No live provider was called; the tests and probes use scripted providers and the fake claude CLI.'
+    - 'The fail-without-change proof is the recorded one of the implementation result; it was not rerun.'
+    - 'sdlc work-item merge-check is not a command of the bound sdlc 0.19.0 build, so no merge result is recorded.'
+    - 'That llm agent -h lists a definition with an unusable output schema or variants file as unavailable was checked by reading the code; no marked test covers it and no criterion asks for it.'
+    - 'A rejected final answer appears in no document, record, session or message event; no requirement asks for it.'
+    - 'WI-0069 is active and also owns README.md and SKILL.md; the work item that lands second reconciles any overlap.'
+    nonClaims:
+    - This review does not claim production readiness, a release or behavior against a real provider.
+    - This decision does not authorize integration or deployment.
+    executionReceipt:
+      executionId: WI-0072-30000000_EXEC-REVIEW-001
+      status: succeeded

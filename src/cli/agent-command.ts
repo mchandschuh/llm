@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { loadAgentDefinition, resolveAgentDirectories, type AgentDefinition } from '../agent-definition.js';
+import { chooseAgentVariant, type ChosenAgentVariant } from '../agent-variants.js';
 import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentProviderSettings, type AgentRun } from '../agent.js';
 import { ChatSessionStoreFactory, createChatSessionStoreFor, isAgentSession, resolveChatSessionStore, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
 import { boundedMessage } from '../errors.js';
@@ -16,6 +17,8 @@ export interface AgentCommandOptions {
   readonly prompt: string;
   /** The name of the definition `<dir>/<name>/agent.md` of `agentDirectories` that supplies the options not given; not used with `session: 'continue'`. */
   readonly agent?: string;
+  /** The variant of `agent` to run, in place of the one the policy of its variants file selects. */
+  readonly variant?: string;
   /** The workspace directory; the current directory when omitted. */
   readonly workspace?: string;
   /** The tools to offer; `read` and `list` when omitted. Not used with `session: 'continue'`, which reuses the stored ones. */
@@ -75,6 +78,9 @@ async function openStore(options: AgentCommandOptions): Promise<ChatSessionStore
  * run has the agent name as its request name. A definition that cannot be loaded is a configuration_error before
  * any provider call.
  *
+ * For an agent with variants, `variant` or the policy of its file selects one, whose values replace those of the
+ * definition before the options given are applied.
+ *
  * With `session: 'start'` the run is saved as a new agent session at its end, and with
  * `session: 'continue'` it continues the session named by LLM_CHAT_ID with the workspace,
  * tools and allowlist that session stored, and extends it.
@@ -103,6 +109,8 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
   let tools: ToolDefinition[];
   let invoker;
   let providerSettings: AgentProviderSettings | undefined;
+  let outputSchema: AgentDefinition['outputSchema'];
+  let chosen: ChosenAgentVariant | undefined;
   let rounds = options.maxRounds;
   if (continuation) {
     const requested = process.env.LLM_CHAT_ID;
@@ -125,13 +133,15 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     history = [...persisted.history, { role: 'user', content: composePrompt({ task: options.prompt, files: [] }) }];
   } else {
     let definition: AgentDefinition | undefined;
-    if (options.agent !== undefined) {
-      try {
-        definition = await loadAgentDefinition(await resolveAgentDirectories(), options.agent);
-      } catch (error) {
-        return configurationError(error instanceof Error ? error.message : 'The agent definition could not be loaded.', writeError);
-      }
+    try {
+      const loaded = options.agent === undefined ? undefined : await loadAgentDefinition(await resolveAgentDirectories(), options.agent);
+      chosen = await chooseAgentVariant(loaded?.variants === undefined ? undefined : { directory: dirname(loaded.path), file: loaded.variants }, options.variant);
+      // The chosen variant replaces values of the definition; the options given replace what results.
+      definition = loaded === undefined ? undefined : { ...loaded, ...chosen?.values };
+    } catch (error) {
+      return configurationError(error instanceof Error ? error.message : 'The agent definition could not be loaded.', writeError);
     }
+    outputSchema = definition?.outputSchema;
     const root = resolve(options.workspace ?? process.cwd());
     try {
       if (!(await stat(root)).isDirectory()) return usage('--workspace is not a directory.', writeError);
@@ -173,6 +183,9 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     invoker,
     ...(rounds === undefined ? {} : { maxRounds: rounds }),
     ...(providerSettings === undefined ? {} : { settings: providerSettings }),
+    allowCommands: settings.allowCommands,
+    ...(outputSchema === undefined ? {} : { outputSchema }),
+    ...(chosen === undefined ? {} : { variant: chosen.choice }),
     ...(options.agent === undefined || continuation ? {} : { requestName: options.agent }),
     ...(options.runStore === undefined ? {} : { runStore: options.runStore }),
     provider: options.provider,

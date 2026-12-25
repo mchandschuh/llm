@@ -116,6 +116,23 @@ llm --version
   session's tools. `run` needs an allowed command (`--allow-command <exe>` or the definition's list). `--workspace <dir>`
   confines the file tools, but an allowed command can reach any file. `--max-rounds <n>` (default 20; with `--agent`, the
   definition's) bounds the loop, and `--system <file>` replaces the system prompt.
+- **Agent output schema.** A named agent may have a JSON Schema in `agent.outputSchema.json` beside its `agent.md` (an
+  inline `runAgent` definition: `outputSchema`). Every provider call carries it and the final answer, which is JSON
+  text, must validate. An invalid one is not sent back: the run ends with `stopReason` `error`, no output and the one
+  error `OUTPUT_JSON_INVALID` or `OUTPUT_SCHEMA_VALIDATION_FAILED`, with status `output_invalid` on the last round's
+  record and the run's own. A checked answer sets `schemaValid` and the signal `llm.schema_valid` on those two records.
+- **Agent variants.** `agent.variants.json` beside `agent.md`
+  ([`schemas/agent-variants/v1/agent-variants.schema.json`](schemas/agent-variants/v1/agent-variants.schema.json))
+  declares `variants`, a `default` and a `policy`: `fixed`, or `split` with weights. A variant may replace the system
+  prompt (`systemPromptFile`, a file beside `agent.md`), `tools`, `allowCommands`, `maxRounds`, `provider`, `model` and
+  `thinking`. The definition applies first, then the variant, then the options of the call. `--variant <v>` (with
+  `--agent`) or the `variant` option of `runAgent` wins over the policy. An unusable output schema or variants file, or
+  an undeclared variant, fails the run before any provider call.
+- **Agent run digests.** Every record of an agent run, with or without a named agent, carries `variant.digest`, a
+  SHA-256 over the system prompt, the offered tool definitions, the allowlist, the round limit, the output schema and
+  the provider, model and thinking the run used; with variants it also carries `variant.name` and `variant.selection`.
+  It is not the digest of `llm req --dry-run`. `llm runs --variant <digest>` lists those records. `--continue` uses no
+  output schema and no variant.
 - **Named requests** are bundles found through `requestsDirectory` and `requestDirectories` in `config.json`
   (`.config` in the current directory, then `~/.llm`, then the `LLM_CONFIG` directory). Read `llm req <request-name> -h`
   before running one. A name found in two directories is an error. When you add a request to a repository's request

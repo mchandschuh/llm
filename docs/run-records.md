@@ -30,7 +30,7 @@ which holds every member of the versions before it and adds `operationId` and
 
 | Group | Members |
 | --- | --- |
-| Identity | `runId` (the `runId` of the response/v3 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle with a variants file), `parentRunId` and `evaluationId` |
+| Identity | `runId` (the `runId` of the response/v3 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle or a named agent with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
 | Operation | only in run-record/v5: `operationId`, the caller's option (see [Following a call](following-a-call.md)), and `aggregatesChildRuns`, `true` on the record of an `llm agent` run, whose usage and cost are the sums of its child runs |
@@ -51,6 +51,8 @@ carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
 the same options, `variant.name` when the bundle has a variants file (the name
 of the chosen variant, the default included; see [Request variants](requests.md#request-variants)), and the
 directory of the request bundle it loaded (`null` when none was located).
+Every record of an agent run carries a `variant.digest` over the values that run used; it is not the digest of
+`llm req --dry-run` (see [The variant digest](agent.md#the-variant-digest)).
 
 ### The run store
 

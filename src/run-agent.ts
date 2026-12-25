@@ -2,9 +2,10 @@
 // inline definition, with the caller's stores, observer and settings. `llm agent` shares the helpers of this module.
 import { randomBytes } from 'node:crypto';
 import { stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { AgentObserver } from './agent-events.js';
 import { assertRunnableDefinition, loadAgentDefinition, resolveAgentDirectories, type AgentDefinitionTool, type InlineAgentDefinition } from './agent-definition.js';
+import { chooseAgentVariant, type DeclaredAgentVariants } from './agent-variants.js';
 import { runAgentSession, type AgentProviderSettings, type AgentRun } from './agent.js';
 import { isOperationId } from './call-events.js';
 import type { ChatSessionStore } from './chat-session-store.js';
@@ -18,6 +19,8 @@ export interface RunAgentOptions {
   readonly agent: string | InlineAgentDefinition;
   /** The task of the run. */
   readonly prompt: string;
+  /** The variant of a named agent to run, in place of the one the policy of its `agent.variants.json` selects. */
+  readonly variant?: string;
   /** The existing directory the workspace tools are rooted at and confined to. */
   readonly workspace: string;
   /** The tools to offer, in place of those of the definition. */
@@ -109,23 +112,31 @@ async function prepare(options: RunAgentOptions) {
   if (options.operationId !== undefined && !isOperationId(options.operationId)) throw new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.');
   // The run store would refuse every record of the run, and a failed append of an agent run is not reported.
   if (options.tags !== undefined && !isTags(options.tags)) throw new LlmFailure('REQUEST_INVALID', 'request', 'tags must be a plain object with non-empty names and string values.');
+  if (options.variant !== undefined && typeof options.variant !== 'string') throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'variant must be the name of a variant.');
   let definition: InlineAgentDefinition;
   let requestName: string | undefined;
+  let variants: DeclaredAgentVariants | undefined;
   if (typeof options.agent === 'string') {
-    definition = await loadAgentDefinition(await resolveAgentDirectories(), options.agent);
+    const loaded = await loadAgentDefinition(await resolveAgentDirectories(), options.agent);
+    definition = loaded;
     requestName = options.agent;
+    if (loaded.variants !== undefined) variants = { directory: dirname(loaded.path), file: loaded.variants };
   } else if (typeof options.agent === 'object' && options.agent !== null) {
     definition = options.agent;
     assertRunnableDefinition(definition);
   } else {
     throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'agent must be the name of a definition or an inline definition.');
   }
+  // The definition, then the chosen variant, then the options of the call.
+  const chosen = await chooseAgentVariant(variants, options.variant);
+  const selected: InlineAgentDefinition = { ...definition, ...chosen?.values };
   const merged: InlineAgentDefinition = {
-    systemPrompt: definition.systemPrompt,
-    tools: options.tools ?? definition.tools,
-    allowCommands: options.allowCommands ?? definition.allowCommands,
-    maxRounds: options.maxRounds ?? definition.maxRounds,
-    ...providerSettingsOf(definition, options.settings ?? {}),
+    systemPrompt: selected.systemPrompt,
+    tools: options.tools ?? selected.tools,
+    allowCommands: options.allowCommands ?? selected.allowCommands,
+    maxRounds: options.maxRounds ?? selected.maxRounds,
+    ...providerSettingsOf(selected, options.settings ?? {}),
+    ...(definition.outputSchema === undefined ? {} : { outputSchema: definition.outputSchema }),
   };
   assertRunnableDefinition(merged);
   // An agent session stores each tool once.
@@ -135,7 +146,7 @@ async function prepare(options: RunAgentOptions) {
   const root = resolve(options.workspace);
   const workspace = await openWorkspaceTools(root, allowCommands);
   if (!workspace) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`workspace is not an existing directory: ${root}`));
-  return { definition: merged, requestName, workspace, session: { workspace: root, tools: names, allowCommands } };
+  return { definition: merged, variant: chosen?.choice, requestName, workspace, session: { workspace: root, tools: names, allowCommands } };
 }
 
 /**
@@ -144,7 +155,7 @@ async function prepare(options: RunAgentOptions) {
  * rejects with an `LlmFailure` before any provider call.
  */
 export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult> {
-  const { definition, requestName, workspace, session } = await prepare(options);
+  const { definition, variant, requestName, workspace, session } = await prepare(options);
   const { run, history, reachedProvider } = await runAgentSession({
     task: options.prompt,
     history: [
@@ -155,6 +166,9 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
     invoker: workspace.invoker,
     maxRounds: definition.maxRounds,
     settings: providerSettingsOf(definition),
+    allowCommands: session.allowCommands,
+    ...(definition.outputSchema === undefined ? {} : { outputSchema: definition.outputSchema }),
+    ...(variant === undefined ? {} : { variant }),
     ...(requestName === undefined ? {} : { requestName }),
     ...(options.runStore === undefined ? {} : { runStore: options.runStore }),
     ...(options.provider === undefined ? {} : { provider: options.provider }),
