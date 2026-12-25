@@ -339,8 +339,11 @@ task:
   result:
     status: partially-implemented
     implementation:
-      summary: 'Code, schemas, README.md, SKILL.md and the fifteen tests are done. The requests/README.md edit, the requests/decisions.md entry and the new confirmed line ranges are not made: they need the
-        human operator''s explicit confirmation (D12), which has not been obtained. TC-DOCUMENTATION therefore fails.'
+      summary: 'Code, schemas, README.md, SKILL.md, the fifteen tests, the operator-confirmed requests/README.md edit, the decision entry D22 and the two confirmed line ranges are done, on the branch rebased
+        onto master 8dbf308. Operator confirmation (WI-0069_REQ_005_AC_002): the human operator, Michael Handschuh (author of the commit), confirmed the requests/README.md edit on 2026-12-25 17:55:06 -0500
+        in the empty commit 23c0933 (70b5011 before the rebase), whose body reads: "I confirm the three-place edit. I am also revoking the human-confirmation rule (D12)." Places: the section "Request defaults
+        and parameter defaults", the --dry-run passage and the section "Request variants"; the edit applied is the patch this result had proposed, unchanged. Not done: WI-0066, now on master, moved the detailed
+        reference to docs/, so five docs/ files and the wording of WI-0069_REQ_005, WI-0069_REQ_005_AC_001 and TC-DOCUMENTATION need a scope extension and an amendment. TC-DOCUMENTATION fails until then.'
       changes:
       - id: WI-0069-20000000_CHANGE-001
         type: production-code
@@ -387,11 +390,13 @@ task:
         type: documentation
         objectiveRefs:
         - WI-0069-20000000_OBJ-005
-        summary: 'Both describe the two limits, where they are set, the rejections, the record and the digest, and no longer say that schemaValid stays null for every rejecting call or that completeRequest
-          always makes one provider delegation. requests/README.md and requests/decisions.md are NOT changed: see limitations.'
+        summary: README.md names the two limits in its account of named requests. SKILL.md describes them, where they are set and the rejections, and no longer says that a named request never makes more than
+          one provider call. requests/README.md changes in the three confirmed places and requests/decisions.md gains D22, which also quotes the operator's revocation of D12; D12 itself is unchanged.
         paths:
         - README.md
         - SKILL.md
+        - requests/README.md
+        - requests/decisions.md
       - id: WI-0069-20000000_CHANGE-006
         type: test-code
         objectiveRefs:
@@ -401,11 +406,18 @@ task:
         - WI-0069-20000000_OBJ-004
         - WI-0069-20000000_OBJ-005
         - WI-0069-20000000_OBJ-006
-        summary: 'Fifteen marked tests, one for each executable case of the strategy. No existing test file changes. No test case was added: the extra checks of strategy review findings SR-2 and SR-3 are
-          assertions inside TC-SEPARATE-COUNTS and TC-DRY-RUN-V4, and TC-DEFAULT-ONE-CALL and TC-ABORT-STOPS-ATTEMPTS also check a provider that rejects with ATTEMPTS_EXHAUSTED and an abort while the observer
-          holds the second attempt-started.'
+        summary: 'Fifteen marked tests, one for each executable case of the strategy. No test case was added: the extra checks of strategy review findings SR-2 and SR-3 are assertions inside TC-SEPARATE-COUNTS
+          and TC-DRY-RUN-V4, and TC-DEFAULT-ONE-CALL and TC-ABORT-STOPS-ATTEMPTS also check a provider that rejects with ATTEMPTS_EXHAUSTED and an abort while the observer holds the second attempt-started.'
         paths:
         - tests/request-retry.test.ts
+      - id: WI-0069-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-005
+        - WI-0069-20000000_OBJ-006
+        summary: The list of operator-confirmed line ranges of requests/README.md gains [99, 100] and [109, 109]. Nothing else in the test changes; it keeps its WI-0029 marker and title.
+        paths:
+        - tests/request-directories.test.ts
       testImplementations:
       - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-LIMIT-SOURCES
         path: tests/request-retry.test.ts
@@ -507,138 +519,27 @@ task:
         testCaseRefs:
         - WI-0069-10000000#test-case/WI-0069-10000000_TC-QUALITY-GATES
         status: failed
-        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, after the final edit of source, tests and documents)'
-        result: 'npm ci exit 0, typecheck exit 0, build exit 0, npm test exit 1: 571 tests, 570 passed, 1 failed. The failure is WI-0069-10000000_TC-DOCUMENTATION (requests/README.md does not yet name maxCorrectionRounds),
-          which stays red until the operator confirms the contract edit.'
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check (each through STATE gate-run, after the rebase onto 8dbf308 and the final edit)'
+        result: 'npm ci exit 0, typecheck exit 0, build exit 0, npm test exit 1: 637 tests, 636 passed, 1 failed, git diff --check exit 0. The failure is WI-0069-10000000_TC-DOCUMENTATION, which still reads
+          the wording of before WI-0066 (README.md must hold the whole description). Output in .claude/.scratch/WI-0069/implementer-resume-gates.log.'
       - id: WI-0069-20000000_EXEC-REHEARSAL
         type: cli-audit
         testCaseRefs:
         - WI-0069-10000000#test-case/WI-0069-10000000_TC-DOCUMENTATION
         status: inconclusive
-        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-retry.test.ts tests/request-directories.test.ts,
-          through STATE gate-run, in a scratch clone of the worktree with the proposed requests/README.md patch, the proposed D22 entry and the ranges [99, 100] and [109, 109] added
-        result: '31 tests, 31 passed in the scratch clone. Inconclusive for this branch: none of the three changes is in it, so TC-DOCUMENTATION fails here (see EXEC-GATES). Output in .claude/.scratch/WI-0069/implementer-rehearsal.log.'
+        command: npm run typecheck && npm run build && npm test && git diff --check, through STATE gate-run, in a scratch clone of the rebased branch (node_modules linked to the worktree's) with the owned
+          edits, the proposed docs/ edits and TC-DOCUMENTATION changed to the wording of the amendment request
+        result: '637 tests, 637 passed. A sentence of SKILL.md about maxFailedAttempts and maxIterations was added after this run and is covered by EXEC-GATES only. Inconclusive for this branch: the docs/
+          edits and the changed test are not in it. The proposed edits are .claude/.scratch/WI-0069/implementer-docs-proposed.patch (git apply); output in .claude/.scratch/WI-0069/implementer-resume-rehearsal.log.'
     limitations:
-    - |
-      OPEN, blocks completion: requests/decisions.md D12 requires the human operator's explicit confirmation before requests/README.md is modified. None has been given. Proposed edit, for exactly the three places of WI-0069_REQ_005 (section 'Request defaults and parameter defaults', the --dry-run passage, section 'Request variants'):
-
-      --- a/requests/README.md
-      +++ b/requests/README.md
-      @@ -105,7 +105,8 @@
-       ```
-
-       The supported request-setting keys are `provider`, `model`, `thinking`,
-      -`maxFailedAttempts`, and `maxIterations`. Without a `provider` setting, a
-      +`maxFailedAttempts`, `maxIterations`, `maxProviderRetries`, and
-      +`maxCorrectionRounds`. Without a `provider` setting, a
-       request uses the default `claude` provider. Without a `model` setting, it uses
-       that provider's default model: `sonnet` for claude and `openai/gpt-5.6-luna`
-       for openrouter. The bundled `summarize` request sets only `thinking`.
-      @@ -116,6 +117,24 @@
-       credentials are rejected. Parameter defaults are validated against
-       `parameters.schema.json` together with caller-supplied values.
-
-      +The limits `maxProviderRetries` and `maxCorrectionRounds`, each an integer from
-      +0 through 10 and 0 when not set, opt a request in to more than one provider call. A request that sets neither limit makes one provider call.
-      +Its `maxFailedAttempts` and `maxIterations` do not change that. They can be set
-      +in `<request-name>.defaults.json`, in the `limits` of a variant and in
-      +`CompleteRequestOptions.settings`; for each limit the caller's setting wins over
-      +the chosen variant's, which wins over `defaults.json`.
-      +
-      +With a limit, the single delegation of step 11 of [Processing
-      +order](#processing-order) is up to 1 + `maxProviderRetries` +
-      +`maxCorrectionRounds` provider calls, on one run record. A retry hands the
-      +provider a rejected request again. A correction round sends an answer that does
-      +not parse as JSON or does not satisfy the output schema, and holds no tool calls,
-      +back with its validation error. Used-up retries reject with an `LlmFailure` of
-      +code `ATTEMPTS_EXHAUSTED` whose cause is the last rejection; used-up correction
-      +rounds reject with `OUTPUT_JSON_INVALID` or `OUTPUT_SCHEMA_VALIDATION_FAILED`.
-      +An aborted signal stops further attempts. Budgets are checked once, before the
-      +first attempt.
-      +
-       Request-setting precedence is runtime normalizer defaults, then values from
-       `defaults.json`, then explicit completion/CLI settings. Parameter precedence is
-       `defaults.parameters`, then the complete object supplied by `--parameters`,
-      @@ -592,7 +611,10 @@
-       hashed when the request has one: the digest of a request without a task schema
-       is unchanged, while the digest of a request with one differs from the digest
-       computed before the task schema became a member, so its run records stored
-      -before and after carry different digests. For a request without a task schema
-      +before and after carry different digests. The limits `maxProviderRetries` and
-      +`maxCorrectionRounds` are hashed into the digest only when one of them is 1 or more,
-      +and such a request prints a `variant/v4` document
-      +(`schemas/variant/v4/variant.schema.json`). Otherwise, for a request without a task schema
-       the document conforms to `schemas/variant/v1/variant.schema.json`, or, with a
-       variants file, is the `variant/v2` document of [Request
-       variants](#request-variants); for a request with a task schema it is the
-      @@ -619,9 +641,12 @@
-       `schemas/request-variants/v1/request-variants.schema.json`
-       (`https://schemas.handschuh.dev/llm/request-variants/v1`), or, for a file that
-       declares a `policy`, `schemas/request-variants/v2/request-variants.schema.json`
-      -(`https://schemas.handschuh.dev/llm/request-variants/v2`): a closed object with
-      +(`https://schemas.handschuh.dev/llm/request-variants/v2`), or, for a file whose
-      +variants set `maxProviderRetries` or `maxCorrectionRounds`,
-      +`schemas/request-variants/v3/request-variants.schema.json`
-      +(`https://schemas.handschuh.dev/llm/request-variants/v3`): a closed object with
-       `schema`, `default` (the name of one declared variant) and `variants` (at least
-      -one, keyed by name), and in v2 the required `policy`.
-      +one, keyed by name), and in v2 and v3 the required `policy`.
-
-       A variant is a closed object whose optional members override the bundle; a member
-       it omits keeps the bundle's value, so `{}` asks as the bundle does:
-      @@ -633,7 +658,7 @@
-       | `outputSchemaFile` | `<request-name>.outputSchema.json` |
-       | `provider`, `model`, `thinking` | the same settings of `<request-name>.defaults.json` |
-       | `tools` | tool definitions in the shape of `tool-definition/v1`; with a tool limit they become the request's `toolOptions`, without `autoInvoke` |
-      -| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls` |
-      +| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls`, and in v3 `maxProviderRetries`, `maxCorrectionRounds` |
-
-       Each file member names a file directly in the request's bundle directory (no path
-       separator, not `.` or `..`) and is loaded with the rules of the asset it replaces.
-      @@ -659,9 +684,12 @@
-       `variantDigest` of the chosen variant's resolved inputs and does not include the
-       name. The run record that `completeRequest` appends carries `variant.name`
-       beside `variant.digest`; a bundle without a variants file records no
-      -`variant.name`, and prints `variant/v1` when it also has no task schema.
-      +`variant.name`, and prints `variant/v1` when it also has no task schema. A request
-      +whose `maxProviderRetries` or `maxCorrectionRounds` is 1 or more prints a
-      +`variant/v4` document (`schemas/variant/v4/variant.schema.json`) in place of any
-      +of these: those two members join `limits`, with `name` and `taskSchema` as above.
-
-      -The `policy` of a request-variants/v2 file selects the variant when the caller
-      +The `policy` of a request-variants/v2 or v3 file selects the variant when the caller
-       names none: `{ "type": "fixed" }` selects `default` (as a request-variants/v1
-       file does), and `{ "type": "split", "weights": { "<variant>": <weight> } }` selects
-       one variant that `weights` names at random, with a probability proportional to its
-      @@ -669,7 +697,7 @@
-       policy, and each call that selects by `split` draws a new seed. An explicit
-       `--variant` or `CompleteRequestOptions.variant` always wins over the policy. A
-       `split` that names a variant the file does not declare, whose weights are all 0,
-      -or a v2 file without a `policy` is a `configuration_error` before any provider call.
-      +or a v2 or v3 file without a `policy` is a `configuration_error` before any provider call.
-
-       For a bundle with a variants file the run record is a `run-record/v2` document
-       (`schemas/run-record/v2/run-record.schema.json`) whose `variant.selection`
-    - |-
-      After confirmation, apply the patch above, append this entry to requests/decisions.md under the next free number (D22 when this was written), record who confirmed it and when (WI-0069_REQ_005_AC_002), and add [99, 100], [109, 109] to the confirmed ranges in tests/request-directories.test.ts:
-
-      ## D22 — Opt-in retry and correction of named requests
-
-      Requested for WI-0069
-      (`/home/michael/src/github/llm/.docs/work-items/WI-0069/work-item-request.md`).
-      The human operator explicitly confirmed this `requests/README.md` edit, as D12
-      requires, for three places only: the section "Request defaults and parameter
-      defaults", the `--dry-run` passage, and the section "Request variants".
-
-      A named request makes one provider call unless it sets `maxProviderRetries` or
-      `maxCorrectionRounds`. The two limits are variant inputs: they are hashed into
-      the variant digest only when one of them is 1 or more, so every digest computed
-      before stays what it was, and a request with such a limit prints variant/v4.
-    - WI-0066 (the rewrite of README.md and SKILL.md) is complete on its branch and was not merged into master (a751664) when this was recorded. If it lands first, the resuming implementer rebases, moves
-      the README.md and SKILL.md text to where the rewrite describes named requests, and, as the task's steps say, requests a scope extension for those files and an amendment of WI-0069_REQ_005, WI-0069_REQ_005_AC_001
-      and TC-DOCUMENTATION.
-    - Processing order step 11 of requests/README.md ('Delegate once to the existing complete function') is outside the three places and stays as it is; the proposed text in the first place says what step
-      11 becomes with a limit.
+    - 'OPEN, blocks completion: docs/requests.md, docs/quality-signals.md, docs/library.md, docs/requests-and-responses.md and docs/run-records.md are outside the task''s ownedPaths, so the branch does not
+      yet change them. For a request with a limit the first four state things that are now false (single provider delegation; schemaValid stays null for every rejecting call; an answer that fails the schema
+      is never refused), and docs/run-records.md says nothing about such a record. A scope request asks for the five files and an amendment request changes the wording that names README.md.'
+    - The operator revoked the rule of requests/decisions.md D12 in commit 23c0933. The text of D12 still stands, and the range list of tests/request-directories.test.ts (WI-0029) still admits only confirmed
+      lines of requests/README.md; this work item adds only its one decision entry and its ranges, so retiring either is follow-up work.
+    - The fail-without-change proof (EXEC-RED) was taken against 632619e, the base before the rebase, and has not been repeated against 8dbf308.
+    - Processing order step 11 of requests/README.md ('Delegate once to the existing complete function') is outside the three places and stays as it is; the text added in the first place says what step 11
+      becomes with a limit.
     - 'Existing inaccuracy, not changed: requests/README.md says ''Unknown top-level settings and credentials are rejected'', but llm req x --dry-run exited 0 for a bundle whose defaults.json held only the
       unknown keys nonsense and apiKey. A misspelled limit key is therefore ignored without an error.'
     - Every attempt carries the whole allowance of the one budget check, as WI-0069_REQ_003 states, so the attempts of one call can together spend more than a cost or token budget allows.

@@ -191,10 +191,15 @@ is set the same way, for example `llm req summarize --p-path notes.md`. On a val
 `ParameterValidationFailure`. A bundle may declare such a check in an `x-llm-req-parameter.validation.function`, which
 is trusted code. `--dry-run` resolves a request without a provider call.
 
-A named request (`llm req`, `llm summarize`, `completeRequest`) makes at most one provider call. llm does not retry or
-correct it, and returns the answer as a success also when it does not satisfy the output schema, so validate structured
-output yourself. A `llm req` or `llm summarize` call that fails has status `budget_exceeded` or, for any other failure
-(a provider failure included), `configuration_error`; a usage error (exit 2) is `input_invalid`.
+A request that sets neither limit makes one provider call. Its `maxFailedAttempts` and `maxIterations` do not change
+that. A named request (`llm req`, `llm summarize`, `completeRequest`) is then not retried or corrected, and an answer
+that does not satisfy the output schema is returned as a success, so validate structured output yourself.
+`maxProviderRetries` (a rejected provider attempt is made again) and `maxCorrectionRounds` (an invalid answer without
+tool calls is sent back), each 0-10, opt a request in: set them in its `<request-name>.defaults.json`, in the `limits`
+of a variant of a request-variants/v3 file or in the `settings` of `completeRequest`, the later winning. Used-up retries
+reject with `ATTEMPTS_EXHAUSTED`, used-up correction rounds with `OUTPUT_JSON_INVALID` or
+`OUTPUT_SCHEMA_VALIDATION_FAILED`. A `llm req` or `llm summarize` call that fails has status `budget_exceeded` or, for
+any other failure (a provider failure included), `configuration_error`; a usage error (exit 2) is `input_invalid`.
 
 ## Outputs
 
@@ -316,12 +321,12 @@ else console.error(result.errors);
 ```
 
 The repository's `README.md` "Library API" section lists every root export by stability tier.
-`completeRequest({ requestName, parameters, assignments, files, settings, provider })` runs a named bundle with one
-provider delegation and returns the provider's result with the run fields (`runId`, `provider`, `model`, `startedAt`,
-`durationMs`, `usage`, `cost`). `chatFactory` keeps a session in memory, `createWorkspaceTools` gives the
-sandboxed file tools, and the `provider` option takes an injected `LlmProvider` (its `complete` resolves to a
-`ProviderCompletionResponse`). `@mchandschuh/llm/testing` exports `createScriptedProvider` for tests. Callers must
-serialize mutations of one chat session.
+`completeRequest({ requestName, parameters, assignments, files, settings, provider })` runs a named bundle, with one
+provider delegation unless the request sets an attempt limit, and returns the provider's result with the run fields
+(`runId`, `provider`, `model`, `startedAt`, `durationMs`, `usage`, `cost`). `chatFactory` keeps a session in memory,
+`createWorkspaceTools` gives the sandboxed file tools, and the `provider` option takes an injected `LlmProvider` (its
+`complete` resolves to a `ProviderCompletionResponse`). `@mchandschuh/llm/testing` exports `createScriptedProvider` for
+tests. Callers must serialize mutations of one chat session.
 
 `resolveRunStore()` and `resolveChatSessionStore()` give the configured stores, adapters included. Appending a run
 record equal to the stored one of its run ID stores nothing more, and a different record under a stored run ID rejects

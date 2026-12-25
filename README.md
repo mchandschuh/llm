@@ -3,8 +3,8 @@
 llm is a provider-agnostic structured LLM completion CLI and Node.js library. A request names a task, a system prompt
 and optionally a JSON Schema for the answer; llm runs one bounded completion through a provider, checks the answer
 against the schema, retries within limits and records every run. llm also has named request bundles (one provider call,
-with no retry, and no refusal of an answer that does not match), budgets, evaluation sets and an agent loop over one
-directory.
+with no retry, and no refusal of an answer that does not match, unless the request opts in with `maxProviderRetries` or
+`maxCorrectionRounds`), budgets, evaluation sets and an agent loop over one directory.
 
 ## Installation
 
