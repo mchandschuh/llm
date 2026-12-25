@@ -133,11 +133,11 @@ export interface AgentProviderSettings {
  * store. When the configured store cannot be resolved this returns undefined, so that the completion call reports
  * that failure as it does without a name.
  */
-export function namedRunStore(store: RunStore | undefined, requestName: string): RunStore | undefined {
+export async function namedRunStore(store: RunStore | undefined, requestName: string): Promise<RunStore | undefined> {
   let inner = store;
   if (inner === undefined) {
     try {
-      inner = resolveRunStore();
+      inner = await resolveRunStore();
     } catch {
       return undefined;
     }
@@ -192,11 +192,11 @@ const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWrit
  * undefined when the configured store cannot be resolved, so that each completion call reports that failure as it does
  * without a run record of the run.
  */
-function recordingTarget(store: RunStore | undefined, requestName: string | undefined): RunStore | undefined {
+async function recordingTarget(store: RunStore | undefined, requestName: string | undefined): Promise<RunStore | undefined> {
   if (requestName !== undefined) return namedRunStore(store, requestName);
   if (store !== undefined) return store;
   try {
-    return resolveRunStore();
+    return await resolveRunStore();
   } catch {
     return undefined;
   }
@@ -316,7 +316,7 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   let rounds = 0;
   let toolCalls = 0;
   let reachedProvider = false;
-  const target = recordingTarget(options.runStore, options.requestName);
+  const target = await recordingTarget(options.runStore, options.requestName);
   const roundRecords: RunRecord[] = [];
   const settings = options.settings ?? {};
   const loop = async (): Promise<AgentRun> => {

@@ -2,8 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadAgentDefinition, resolveAgentDirectories, type AgentDefinition } from '../agent-definition.js';
 import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentProviderSettings, type AgentRun } from '../agent.js';
-import { resolveChatSessionStoreConfig } from '../chat-session-config.js';
-import { ChatSessionStoreFactory, isAgentSession, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
+import { ChatSessionStoreFactory, createChatSessionStoreFor, isAgentSession, resolveChatSessionStore, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
 import { boundedMessage } from '../errors.js';
 import { composePrompt } from '../prompt.js';
 import type { RunStore } from '../run-store.js';
@@ -85,8 +84,9 @@ function selectTools(workspace: NonNullable<Awaited<ReturnType<typeof workspaceT
   return workspace.tools.filter((tool) => selected.has(tool.name));
 }
 
-function openStore(options: AgentCommandOptions): ChatSessionStore {
-  return options.sessionStore ?? ChatSessionStoreFactory.createChatSessionStore(options.sessionStoreConfig ?? resolveChatSessionStoreConfig());
+async function openStore(options: AgentCommandOptions): Promise<ChatSessionStore> {
+  if (options.sessionStore !== undefined) return options.sessionStore;
+  return options.sessionStoreConfig === undefined ? resolveChatSessionStore() : createChatSessionStoreFor(options.sessionStoreConfig);
 }
 
 /** The first message of an agent run and the request every provider call of the session is built from. */
@@ -119,7 +119,7 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
   let store: ChatSessionStore | undefined;
   if (saving) {
     try {
-      store = openStore(options);
+      store = await openStore(options);
     } catch (error) {
       return configurationError(error instanceof Error ? error.message : 'The chat session store could not be opened.', writeError);
     }

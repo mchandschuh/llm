@@ -396,9 +396,9 @@ test('WI-0033-10000000_TC-JSONL-INVALID-LINES the jsonl store reports invalid li
 
     const entries = await collect(store);
     assert.deepEqual(entries.filter((entry) => 'record' in entry).map((entry) => (entry as { record: RunRecord }).record), valid);
-    const invalid = entries.filter((entry) => 'invalid' in entry).map((entry) => (entry as { invalid: { file: string; line: number } }).invalid);
+    const invalid = entries.filter((entry) => 'invalid' in entry).map((entry) => (entry as { invalid: { location: string } }).invalid);
     assert.equal(invalid.length, 2);
-    assert.deepEqual(invalid.map(({ file, line }) => [file, line]), [[path, 3], [path, 4]]);
+    assert.deepEqual(invalid.map(({ location }) => location), [`${path}:3`, `${path}:4`]);
 
     await assert.rejects(() => store.read('broken-run'), (error: Error) => error.message.includes(path) && /line 4\b/u.test(error.message));
     assert.deepEqual(await store.read('run-a'), valid[0]);

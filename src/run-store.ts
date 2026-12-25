@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { boundedMessage, LlmFailure } from './errors.js';
-import { resolveRunStoreConfig } from './run-store-config.js';
+import { resolveRunStoreConfig, type RunStoreConfigResolutionOptions } from './run-store-config.js';
 import { runRecordProblems, runRecordVersion, signalProblems } from './schema.js';
 import { buildRunRecord, newRunTrace, type RunRecord } from './run-record.js';
+import { createAdapterStore } from './store-adapters.js';
 import type { Signal } from './signal.js';
 import type { LlmError } from './types.js';
 
@@ -24,16 +26,14 @@ export interface RunStoreTimeRange {
   readonly to?: Date;
 }
 
-/** A line of a store that is not a valid run record, reported in place of a record. */
+/** A stored record that is not a valid run record, reported in place of a record. */
 export interface InvalidRunRecordLine {
-  /** The file that holds the line. */
-  readonly file: string;
-  /** The 1-based number of the line in that file. */
-  readonly line: number;
+  /** Where the record is, as its store words it; callers print it and never parse it. */
+  readonly location: string;
   readonly reason: string;
 }
 
-/** What `iterate` yields: a valid record, or the report of a line that is not one. */
+/** What `iterate` yields: a valid record, or the report of a stored record that is not one. */
 export type RunStoreEntry =
   | { readonly record: RunRecord }
   | { readonly invalid: InvalidRunRecordLine };
@@ -50,13 +50,26 @@ export interface RunStorePruneResult {
   readonly signals: number;
 }
 
+/** The rejection of an `append` whose record differs from the record the store holds under its run ID. */
+export class RunRecordConflictError extends Error {
+  readonly name = 'RunRecordConflictError';
+
+  constructor(readonly runId: string) {
+    super(`The run store already holds a different record under the run ID ${runId}.`);
+  }
+}
+
 /** An append-only store of run records: a record is never edited, and is deleted only by the optional `prune`. */
 export interface RunStore {
-  /** Validate the record against the run-record version its `schema` names (v1, v2, v3, v4 or v5) and append it; rejects an invalid record without writing. */
+  /**
+   * Validate the record against the run-record version its `schema` names (v1, v2, v3, v4 or v5) and append it; rejects
+   * an invalid record without writing. A record equal to the one stored under its run ID stores nothing more; a
+   * different record under a stored run ID rejects with `RunRecordConflictError` and leaves the stored one as it is.
+   */
   append(record: RunRecord): Promise<void>;
-  /** The valid record with that run ID, or undefined; rejects when the line that holds the run ID is not a valid record. */
+  /** The valid record with that run ID, or undefined; rejects when what is stored under the run ID is not a valid record. */
   read(runId: string): Promise<RunRecord | undefined>;
-  /** Every valid record whose `startedAt` lies within the range (all without one), and a report for each invalid line. */
+  /** Every valid record whose `startedAt` lies within the range (all without one), and a report for each invalid one. */
   iterate(range?: RunStoreTimeRange): AsyncIterable<RunStoreEntry>;
   /**
    * Optional. Validate the signal against signal/v1 and append it as a record of its own, never changing a run
@@ -67,20 +80,22 @@ export interface RunStore {
   readSignals?(runId: string): Promise<readonly Signal[]>;
   /**
    * Optional. Remove every run record whose `startedAt` and every signal whose `recordedAt` lies before `cutoff`, and keep
-   * everything else unchanged, lines that are not valid records or signals included; with `dryRun` change nothing. Resolves
+   * everything else unchanged, what is not a valid record or signal included; with `dryRun` change nothing. Resolves
    * the counts of what was (or would be) removed. A store without it cannot be pruned.
    */
   prune?(cutoff: Date, options?: RunStorePruneOptions): Promise<RunStorePruneResult>;
 }
 
+/** The settings of a run store: its type, and any other member its store reads. */
 export interface RunStoreConfig {
   readonly type: string;
-  readonly rootDirectory?: string;
+  readonly [setting: string]: unknown;
 }
 
 export type RunStoreFactoryFunction = (config: RunStoreConfig) => RunStore;
 
-function validateRange(range: RunStoreTimeRange | undefined): { readonly from?: number; readonly to?: number } {
+/** The bounds of a query as times; an invalid date or a start after its end is a REQUEST_INVALID failure. */
+export function validateRange(range: RunStoreTimeRange | undefined): { readonly from?: number; readonly to?: number } {
   const from = range?.from?.getTime();
   const to = range?.to?.getTime();
   if (from !== undefined && Number.isNaN(from)) throw new LlmFailure('REQUEST_INVALID', 'request', 'The run store query start time must be a valid date.');
@@ -126,15 +141,36 @@ function recordedAtOf(text: string): number | undefined {
   return signalProblems(value).length === 0 ? Date.parse((value as Signal).recordedAt) : undefined;
 }
 
+/** Fails a record that does not satisfy the run-record version it names. */
+export function assertRunRecord(record: RunRecord): void {
+  const problems = runRecordProblems(record);
+  if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The run record is not a valid run-record/${runRecordVersion(record)} document: ${problems.join('; ')}`));
+}
+
+/** Fails a signal that is not a signal/v1 document. */
+export function assertSignal(signal: Signal): void {
+  const problems = signalProblems(signal);
+  if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The signal is not a valid signal/v1 document: ${problems.join('; ')}`));
+}
+
+/** Whether `record` is the record `stored`, compared as the JSON documents a store keeps. */
+export function isStoredRecord(stored: RunRecord, record: RunRecord): boolean {
+  return isDeepStrictEqual(stored, JSON.parse(JSON.stringify(record)));
+}
+
 /** One file per UTC day of `startedAt`, one record per line, only ever appended to. */
 class JsonlRunStore implements RunStore {
   constructor(private readonly rootDirectory: string) {}
 
   async append(record: RunRecord): Promise<void> {
-    const problems = runRecordProblems(record);
-    if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The run record is not a valid run-record/${runRecordVersion(record)} document: ${problems.join('; ')}`));
+    assertRunRecord(record);
     const day = new Date(record.startedAt).toISOString().slice(0, 10);
     await mkdir(this.rootDirectory, { recursive: true, mode: 0o700 });
+    const stored = await this.read(record.runId);
+    if (stored !== undefined) {
+      if (isStoredRecord(stored, record)) return;
+      throw new RunRecordConflictError(record.runId);
+    }
     const path = join(this.rootDirectory, `${day}.jsonl`);
     // A line cut short by a crash must not swallow the next record: start a new line when the file does not end with one.
     const prefix = await this.endsMidLine(path) ? '\n' : '';
@@ -146,6 +182,8 @@ class JsonlRunStore implements RunStore {
       const lines = (await readFile(file.path, 'utf8')).split('\n');
       for (const [index, text] of lines.entries()) {
         if (text === '' && index === lines.length - 1) continue;
+        // A line without an escape that does not hold the ID as written cannot name this run, so it is not validated.
+        if (!text.includes(runId) && !text.includes('\\')) continue;
         const parsed = parseLine(text);
         if ('record' in parsed) {
           if (parsed.record.runId === runId) return parsed.record;
@@ -167,7 +205,7 @@ class JsonlRunStore implements RunStore {
         if (text === '' && index === lines.length - 1) continue;
         const parsed = parseLine(text);
         if (!('record' in parsed)) {
-          yield { invalid: { file: file.path, line: index + 1, reason: parsed.reason } };
+          yield { invalid: { location: `${file.path}:${index + 1}`, reason: parsed.reason } };
           continue;
         }
         const startedAt = Date.parse(parsed.record.startedAt);
@@ -179,8 +217,7 @@ class JsonlRunStore implements RunStore {
   }
 
   async appendSignal(signal: Signal): Promise<void> {
-    const problems = signalProblems(signal);
-    if (problems.length > 0) throw new LlmFailure('REQUEST_INVALID', 'request', boundedMessage(`The signal is not a valid signal/v1 document: ${problems.join('; ')}`));
+    assertSignal(signal);
     // The file is named by the day of the append, not by `recordedAt`, so that files read back in append order.
     const directory = join(this.rootDirectory, SIGNAL_DIRECTORY);
     await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -287,22 +324,25 @@ class JsonlRunStore implements RunStore {
 }
 
 function createJsonlStore(config: RunStoreConfig): RunStore {
-  return new JsonlRunStore(resolve(config.rootDirectory ?? join(homedir(), DEFAULT_RUN_STORE_DIRECTORY)));
+  const rootDirectory = config.rootDirectory ?? join(homedir(), DEFAULT_RUN_STORE_DIRECTORY);
+  if (typeof rootDirectory !== 'string') throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The run store root directory is invalid.');
+  return new JsonlRunStore(resolve(rootDirectory));
 }
 
-export class RunStoreFactory {
-  private static readonly factories = new Map<string, RunStoreFactoryFunction>([[DEFAULT_RUN_STORE_TYPE, createJsonlStore]]);
+/** The built-in and the registered run stores, by type. */
+const factories = new Map<string, RunStoreFactoryFunction>([[DEFAULT_RUN_STORE_TYPE, createJsonlStore]]);
 
+export class RunStoreFactory {
   static register(type: string, factory: RunStoreFactoryFunction): void {
     if (!type) throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'A run store type is required.');
-    RunStoreFactory.factories.set(type, factory);
+    factories.set(type, factory);
   }
 
   static createRunStore(config: RunStoreConfig): RunStore {
     if (!config || typeof config.type !== 'string' || !config.type) {
       throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'A run store type is required.');
     }
-    const factory = RunStoreFactory.factories.get(config.type);
+    const factory = factories.get(config.type);
     if (!factory) {
       throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', `Unknown run store implementation: ${config.type}.`);
     }
@@ -314,9 +354,18 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown error';
 }
 
-/** The store a call without a `runStore` option appends to, from the layered configuration. */
-export function resolveRunStore(): RunStore {
-  return RunStoreFactory.createRunStore(resolveRunStoreConfig());
+/**
+ * The store the layered configuration selects, which a call without a `runStore` option uses: a built-in or registered
+ * type as the factory creates it, otherwise the store of the adapter user-level configuration names for the type.
+ */
+export async function resolveRunStore(options: RunStoreConfigResolutionOptions = {}): Promise<RunStore> {
+  const config = resolveRunStoreConfig(options);
+  if (!factories.has(config.type)) {
+    const adapted = await createAdapterStore('createRunStore', config, options);
+    if (adapted !== undefined) return adapted as RunStore;
+  }
+  // The factory also reports a type that nothing resolves.
+  return RunStoreFactory.createRunStore(config);
 }
 
 /**
@@ -327,9 +376,9 @@ export function resolveRunStore(): RunStore {
 export async function appendRunRecord(record: RunRecord, runStore: RunStore | undefined, signals: readonly Signal[] = []): Promise<LlmError | undefined> {
   let store: RunStore;
   try {
-    store = runStore ?? resolveRunStore();
+    store = runStore ?? await resolveRunStore();
   } catch (error) {
-    return { code: 'CONFIGURATION_INVALID', phase: 'configuration', message: boundedMessage(`The run store could not be resolved: ${reasonOf(error)}`) };
+    return { code: 'CONFIGURATION_INVALID', phase: 'configuration', message: boundedMessage(`${UNRESOLVED_RUN_STORE}${reasonOf(error)}`) };
   }
   try {
     await store.append(record);
@@ -347,11 +396,16 @@ export async function appendRunRecord(record: RunRecord, runStore: RunStore | un
   return undefined;
 }
 
+/** How a response words a run store that cannot be resolved, followed by the reason. */
+export const UNRESOLVED_RUN_STORE = 'The run store could not be resolved: ';
+
 /** The error list of a response with the store error added: at most 10 entries, the store error in the last place. */
 export function withStoreError(errors: readonly LlmError[], storeError: LlmError | undefined): readonly LlmError[] {
   if (storeError === undefined) return errors;
-  // The same failure is reported once: a budget check that could not resolve the store has already named it.
-  if (errors.some((error) => error.code === storeError.code && error.phase === storeError.phase && error.message === storeError.message)) return errors;
+  // The same failure is reported once: a budget check that could not resolve the store has already named it. An adapter
+  // may word the reason of a second attempt differently.
+  const unresolved = (error: LlmError): boolean => error.message.startsWith(UNRESOLVED_RUN_STORE);
+  if (errors.some((error) => error.code === storeError.code && error.phase === storeError.phase && (error.message === storeError.message || (unresolved(error) && unresolved(storeError))))) return errors;
   return errors.length >= 10 ? [...errors.slice(0, 9), storeError] : [...errors, storeError];
 }
 

@@ -89,7 +89,7 @@ const FIXTURE_SECTION = '## Consumer fixtures and schema compatibility';
 // SDLC-TEST-CASE: WI-0054-10000000_TC-EXPORTS
 test('WI-0054-10000000_TC-EXPORTS exports the scripted provider and the four fixture names from the testing module and keeps them off the root', async () => {
   assert.ok(testingModule, 'src/testing.ts can be imported');
-  assert.deepEqual(Object.keys(testingModule).sort(), ['FIXTURE_RESPONSE_VERSIONS', 'FIXTURE_SCENARIOS', 'createScriptedProvider', 'requestFixture', 'responseFixture']);
+  assert.deepEqual(Object.keys(testingModule).sort(), ['FIXTURE_RESPONSE_VERSIONS', 'FIXTURE_SCENARIOS', 'chatSessionStoreConformance', 'createMemoryChatSessionStore', 'createMemoryRunStore', 'createScriptedProvider', 'requestFixture', 'responseFixture', 'runStoreConformance']);
   assert.equal(typeof testingModule.createScriptedProvider, 'function');
   assert.equal(typeof testingModule.requestFixture, 'function');
   assert.equal(typeof testingModule.responseFixture, 'function');

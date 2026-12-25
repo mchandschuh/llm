@@ -259,6 +259,14 @@ llm cannot look up a past call of either provider, and a repeat is a new request
   `LLM_RUN_STORE_ROOT` or `runStore` in `config.json` moves it). Records hold digests, not content, unless a data
   policy says otherwise. `llm runs` reads them. `llm runs`, `llm runs summary` and `llm runs export` select the runs
   of one operation with `--operation <id>`, the `operationId` of a `complete` or `completeRequest` call.
+- The run store and the chat-session store can be replaced. A `type` that is neither built in (`jsonl`, `file`,
+  `tempFile`) nor registered in the process names an adapter: `storeAdapters` in `config.json` maps it to the absolute
+  path of an ES `module` that exports `createRunStore(settings)`, `createChatSessionStore(settings)` or both. Only
+  `~/.llm/config.json` and the `config.json` of the `LLM_CONFIG` directory may hold it.
+  A storeAdapters member in the configuration of the working directory is never read.
+  That configuration can still select the type and set settings: every member of `runStore` and `chatSessionStore`
+  is passed to the store. An adapter that cannot be resolved is a store that cannot be resolved
+  (`CONFIGURATION_INVALID`). See `docs/run-records.md` "Store adapters".
 - `budgets` in `config.json` refuse a run before the provider is called (`budget_exceeded`, `BUDGET_EXCEEDED`).
   A run that made no provider call counts as zero cost. The `remainingBudget.costUsd` sent to the provider is
   absent when a run counted toward a cost budget made a provider call and has no reported USD cost, unless the
@@ -271,6 +279,9 @@ llm cannot look up a past call of either provider, and a repeat is a new request
   `signal`). Chat sessions, `llm agent`, `llm eval` and the CLI take no caller limit.
 - `llm feedback` attaches a signal to a run ID; `llm eval` records pass or score signals; `llm runs summary`
   compares runs.
+- With a limiting budget, an unavailable store stops the run before the provider and a slow one is waited for:
+  llm sets no time limit of its own on this read. Aborting the signal of the call ends the wait without a provider call.
+  The call then ends `cancelled`, after the store has appended its record.
 
 ## Node.js library usage
 
@@ -294,6 +305,13 @@ provider delegation and returns the provider's result with the run fields (`runI
 sandboxed file tools, and the `provider` option takes an injected `LlmProvider` (its `complete` resolves to a
 `ProviderCompletionResponse`). `@mchandschuh/llm/testing` exports `createScriptedProvider` for tests. Callers must
 serialize mutations of one chat session.
+
+`resolveRunStore()` and `resolveChatSessionStore()` give the configured stores, adapters included. Appending a run
+record equal to the stored one of its run ID stores nothing more, and a different record under a stored run ID rejects
+with `RunRecordConflictError`. An invalid stored line is yielded as `{ invalid: { location, reason } }`, and `save` of
+a chat-session store resolves no value. To check a store of your own, `@mchandschuh/llm/testing` exports
+`runStoreConformance` and `chatSessionStoreConformance`, and the in-memory `createMemoryRunStore` and
+`createMemoryChatSessionStore`.
 
 A `CallObserver` receives each event of a call. The first rule that applies decides the `outcome`: `succeeded` for
 status `success` or `tool_calls_pending`, or a resolved `completeRequest`; `unknown` when any attempt of the call is

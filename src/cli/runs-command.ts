@@ -2,8 +2,8 @@ import { boundedMessage, LlmFailure } from '../errors.js';
 import { parseRunDuration, parseRunTime, selectRuns, type RunFilter } from '../run-filter.js';
 import type { RunRecord } from '../run-record.js';
 import type { Signal } from '../signal.js';
-import { RunStoreFactory, type InvalidRunRecordLine, type RunStore } from '../run-store.js';
-import { resolveRunStoreConfig, resolveRunStoreRetention } from '../run-store-config.js';
+import { resolveRunStore, type InvalidRunRecordLine, type RunStore } from '../run-store.js';
+import { resolveRunStoreRetention } from '../run-store-config.js';
 import type { ErrorCode, ErrorPhase } from '../types.js';
 import { RUNS_PRUNE_USAGE, type RunsFilterArguments, type RunsListArguments, type RunsPruneArguments } from './arguments.js';
 import { printUsageError, type OutputWriter } from './output.js';
@@ -55,8 +55,8 @@ export function printFailure(failure: Failure, writeError: OutputWriter): number
   return 1;
 }
 
-export function resolveStore(options: RunsCommandOptions): RunStore {
-  return options.store ?? RunStoreFactory.createRunStore(resolveRunStoreConfig());
+export async function resolveStore(options: RunsCommandOptions): Promise<RunStore> {
+  return options.store ?? await resolveRunStore();
 }
 
 export function filterOf(list: RunsFilterArguments, now: Date): RunFilter {
@@ -90,10 +90,10 @@ function table(runs: readonly RunRecord[]): string {
   return rows.map((row) => row.map((value, index) => (index === row.length - 1 ? value : value.padEnd(widths[index]!))).join('  ')).join('\n') + '\n';
 }
 
-/** Write each invalid store line to stderr, naming its file and line number; the exit status is 1 when there is one. */
+/** Write each invalid stored record to stderr, naming where its store says it is; the exit status is 1 when there is one. */
 export function reportInvalidLines(invalid: readonly InvalidRunRecordLine[], writeError: OutputWriter): number {
   for (const entry of invalid) {
-    writeError(`Invalid run record line ${entry.file}:${entry.line}: ${entry.reason}\n`);
+    writeError(`Invalid run record line ${entry.location}: ${entry.reason}\n`);
   }
   return invalid.length === 0 ? 0 : 1;
 }
@@ -104,7 +104,7 @@ export async function runRunsListCommand(options: RunsListCommandOptions): Promi
   const writeError = options.writeError ?? stderrWriter;
   let selection;
   try {
-    selection = await selectRuns(resolveStore(options), filterOf(options.list, options.now ?? new Date()));
+    selection = await selectRuns(await resolveStore(options), filterOf(options.list, options.now ?? new Date()));
   } catch (error) {
     return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);
   }
@@ -127,7 +127,7 @@ export async function runRunsShowCommand(options: RunsShowCommandOptions): Promi
   let children: readonly RunRecord[] = [];
   let signals: readonly Signal[] = [];
   try {
-    const store = resolveStore(options);
+    const store = await resolveStore(options);
     record = await store.read(options.runId);
     // Nothing else is read for a run the store does not hold; a store without `readSignals` has no signals.
     if (record !== undefined) {
@@ -177,7 +177,7 @@ export async function runRunsPruneCommand(options: RunsPruneCommandOptions): Pro
   }
   let result;
   try {
-    const store = resolveStore(options);
+    const store = await resolveStore(options);
     if (typeof store.prune !== 'function') {
       throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'The configured run store does not implement prune, so it cannot be pruned.');
     }

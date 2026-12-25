@@ -27,7 +27,7 @@ test('chat session store safely validates IDs and contains paths', async () => {
 test('chat session store atomically persists bounded provider-neutral state without credentials', async () => {
   const root = await mkdtemp(join(tmpdir(), 'llm-session-store-'));
   const store = tempFileStore(root);
-  const path = await store.save({
+  const saved = await store.save({
     chatId: 'chat-1',
     request: { ...request, credentials: { apiKey: 'must-not-persist' } },
     history: [
@@ -37,7 +37,8 @@ test('chat session store atomically persists bounded provider-neutral state with
     ],
   });
   const loaded = await store.load('chat-1');
-  assert.equal(path, join(root, 'chat-1.json'));
+  const path = join(root, 'chat-1.json');
+  assert.equal(saved, undefined);
   assert.equal(loaded?.chatId, 'chat-1');
   assert.equal(loaded?.history.length, 3);
   assert.equal(JSON.stringify(loaded).includes('must-not-persist'), false);
@@ -110,14 +111,14 @@ test('factory selects both built-in implementations and supports registration', 
   const persistent = ChatSessionStoreFactory.createChatSessionStore({ type: 'file', rootDirectory: root });
   assert.deepEqual(await persistent.query(), []);
   const registeredType = `test-${process.pid}-${Date.now()}`;
-  let receivedRoot: string | undefined;
+  let receivedRoot: unknown;
   ChatSessionStoreFactory.register(registeredType, (config) => {
     receivedRoot = config.rootDirectory;
-    return { load: async () => undefined, save: async () => 'registered', query: async () => [] };
+    return { load: async () => undefined, save: async () => undefined, query: async () => [] };
   });
   const registered = ChatSessionStoreFactory.createChatSessionStore({ type: registeredType, rootDirectory: root });
   assert.equal(receivedRoot, root);
-  assert.equal(await registered.save({ chatId: 'chat-1', request, history: [] }), 'registered');
+  assert.equal(await registered.save({ chatId: 'chat-1', request, history: [] }), undefined);
 });
 
 test('factory rejects missing and unknown implementation names', () => {

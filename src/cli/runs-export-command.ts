@@ -41,7 +41,7 @@ export async function runRunsExportCommand(options: RunsExportCommandOptions): P
   let selection;
   let store;
   try {
-    store = resolveStore(options);
+    store = await resolveStore(options);
     selection = await selectRuns(store, filter);
   } catch (error) {
     return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);

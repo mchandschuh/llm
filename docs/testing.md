@@ -1,6 +1,7 @@
 # Testing code that uses llm
 
-The scripted provider and the consumer fixtures of the `@mchandschuh/llm/testing` subpath.
+The scripted provider, the store conformance suites with their in-memory stores, and the consumer fixtures of the
+`@mchandschuh/llm/testing` subpath.
 
 ## Scripted provider for tests: `@mchandschuh/llm/testing`
 
@@ -60,6 +61,34 @@ The module also exports the types `ScriptedResponse`, `ScriptFunction`,
 `ProviderScript` and `ScriptedProvider`. The runnable sample
 [`samples/scripted-provider.mjs`](../samples/scripted-provider.mjs) is run by
 `tests/samples.test.ts`.
+
+## Store conformance suites and in-memory stores
+
+The same subpath checks a store of your own, an adapter's included (see
+[Store adapters](run-records.md#store-adapters)), against the rules llm relies on.
+`runStoreConformance(createStore)` and
+`chatSessionStoreConformance(createStore)` take a function that gives a new empty
+store, or a promise of one, and return a list of cases `{ name, run }`. `run()`
+resolves when the store keeps the rule in `name` and rejects with an error that
+says what broke. The cases use no test runner, so run them with yours:
+
+```js
+import test from 'node:test';
+import { chatSessionStoreConformance, runStoreConformance } from '@mchandschuh/llm/testing';
+
+for (const { name, run } of runStoreConformance(() => openEmptyRunStore())) test(name, run);
+for (const { name, run } of chatSessionStoreConformance(() => openEmptyChatSessionStore())) test(name, run);
+```
+
+The run-store cases cover `append` with `read`, the refusal of an invalid record,
+`iterate` with and without a range, the repeated and the conflicting append, and,
+for a store that has them, the signal methods and `prune`. The chat-session cases
+cover `save` with `load` for a chat and an agent session, `save` resolving no
+value, replacement, `query` and that no `credentials` of a request are loaded.
+
+`createMemoryRunStore()`, which has every method of `RunStore`, and
+`createMemoryChatSessionStore()` keep their data in the process and write no
+file, for tests that need a store.
 
 ## Consumer fixtures and schema compatibility
 

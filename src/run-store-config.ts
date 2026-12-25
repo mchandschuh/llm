@@ -68,22 +68,29 @@ function configurationRoots(workingDirectory: string, homeDirectory: string, env
   return roots;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
- * The run store configuration: the member `runStore` (`type`, `rootDirectory`) of `config.json` in
- * `<working directory>/.config`, then `<home>/.llm`, then the directory `LLM_CONFIG` names, each later layer
- * winning, then `LLM_RUN_STORE` and `LLM_RUN_STORE_ROOT`. Without a setting: type `jsonl`, root `<home>/.llm/runs`.
+ * The run store configuration: the member `runStore` of `config.json` in `<working directory>/.config`, then
+ * `<home>/.llm`, then the directory `LLM_CONFIG` names. Every member of it is returned as a setting of the store, each
+ * taken whole from the last layer that sets it. `type` and `rootDirectory` are then resolved, `LLM_RUN_STORE` and
+ * `LLM_RUN_STORE_ROOT` winning. Without a setting: type `jsonl`, root `<home>/.llm/runs`.
  */
 export function resolveRunStoreConfig(options: RunStoreConfigResolutionOptions = {}): RunStoreConfig & { readonly rootDirectory: string } {
   const workingDirectory = resolve(options.workingDirectory ?? process.cwd());
   const homeDirectory = resolve(options.homeDirectory ?? homedir());
   const environment = options.environment ?? process.env;
   const roots = configurationRoots(workingDirectory, homeDirectory, environment);
+  let settings: Record<string, unknown> = {};
   let type = 'jsonl';
   let rootDirectory = resolve(homeDirectory, '.llm', 'runs');
 
   for (const root of roots) {
     const configured = readConfigLayer(root)?.runStore;
     if (!configured) continue;
+    if (isObject(configured)) settings = { ...settings, ...configured };
     type = configuredString(configured.type, 'runStore.type') ?? type;
     const configuredRoot = configuredString(configured.rootDirectory, 'runStore.rootDirectory');
     if (configuredRoot !== undefined) rootDirectory = resolve(workingDirectory, configuredRoot);
@@ -97,7 +104,23 @@ export function resolveRunStoreConfig(options: RunStoreConfigResolutionOptions =
     }
     rootDirectory = resolve(environmentRoot);
   }
-  return { type, rootDirectory };
+  return { ...settings, type, rootDirectory };
+}
+
+/** The configuration directories of a call, the working directory's first. */
+function rootsOf(options: RunStoreConfigResolutionOptions): string[] {
+  const workingDirectory = resolve(options.workingDirectory ?? process.cwd());
+  const homeDirectory = resolve(options.homeDirectory ?? homedir());
+  return configurationRoots(workingDirectory, homeDirectory, options.environment ?? process.env);
+}
+
+function layersAt(roots: readonly string[]): readonly ConfigurationLayer[] {
+  const layers: ConfigurationLayer[] = [];
+  for (const root of roots) {
+    const value = readConfigLayer(root);
+    if (value !== undefined) layers.push({ path: join(root, CONFIG_FILE), value: value as Readonly<Record<string, unknown>> });
+  }
+  return layers;
 }
 
 /**
@@ -106,15 +129,15 @@ export function resolveRunStoreConfig(options: RunStoreConfigResolutionOptions =
  * object, or an invalid `LLM_CONFIG` is a CONFIGURATION_INVALID failure.
  */
 export function readConfigurationLayers(options: RunStoreConfigResolutionOptions = {}): readonly ConfigurationLayer[] {
-  const workingDirectory = resolve(options.workingDirectory ?? process.cwd());
-  const homeDirectory = resolve(options.homeDirectory ?? homedir());
-  const environment = options.environment ?? process.env;
-  const layers: ConfigurationLayer[] = [];
-  for (const root of configurationRoots(workingDirectory, homeDirectory, environment)) {
-    const value = readConfigLayer(root);
-    if (value !== undefined) layers.push({ path: join(root, CONFIG_FILE), value: value as Readonly<Record<string, unknown>> });
-  }
-  return layers;
+  return layersAt(rootsOf(options));
+}
+
+/**
+ * The layers of `readConfigurationLayers` that belong to the user: `<home>/.llm` and the directory `LLM_CONFIG` names,
+ * without the configuration of the working directory.
+ */
+export function readUserConfigurationLayers(options: RunStoreConfigResolutionOptions = {}): readonly ConfigurationLayer[] {
+  return layersAt(rootsOf(options).slice(1));
 }
 
 /**

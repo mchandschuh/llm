@@ -63,7 +63,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: complete
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result"
@@ -772,6 +772,42 @@ task:
           - FIX-GATED-STORE
           - FIX-SCRIPTED-PROVIDER
         limitations: []
+      - id: WI-0073-10000000_TC-BUDGET-STORE-UNRESOLVED-ONCE
+        title: A store that fails to resolve with another message each time is reported once
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: covers WI-0073_REQ_006_AC_001 for an adapter whose function fails differently on each call, so that the budget check and the append of the record word the failure differently."
+        procedure:
+          executionMode: executable
+          target: "`complete` with a counting provider, an adapter named in user configuration whose `createRunStore` throws a message with its call count, and a temporary budget (tests/budget-store-read.test.ts, new)"
+          steps:
+            - "Under the budget, call `complete` without a `runStore` option while the adapter is the configured run store."
+        expectedOutcome: The run is refused with one error.
+        passCriteria: "`complete` returns status `configuration_error` with exactly one error, of code `CONFIGURATION_INVALID` with the message of the first call, and the provider counted no request. Two errors for the one store fail."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUDGET-CONFIG
+          - FIX-SCRIPTED-PROVIDER
+        limitations: []
+      - id: WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER
+        title: llm runs cache-reuse reads the run store adapter
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: covers WI-0073_REQ_001, every llm command that uses the configured run store, for llm runs cache-reuse (WI-0075), which landed on master after the plan and is not in the command list of WI-0073_REQ_001_AC_005."
+        procedure:
+          executionMode: executable
+          target: "`llm runs cache-reuse` without `--export`, run in process through `main` of src/cli.ts after `llm -p` through the fake claude CLI (tests/store-adapters.test.ts, new)"
+          steps:
+            - "With a temporary home that names an adapter and selects it as the run store, run `llm -p <prompt>`, then `llm runs cache-reuse --format=json`."
+            - "Remove `storeAdapters` from the home configuration, keep the type selected, and run `llm runs cache-reuse`."
+        expectedOutcome: The report is made from the adapter's run store, and a store that nothing resolves is a configuration error.
+        passCriteria: "The report holds one group with one run, the operation count of the adapter's run store rises and no entry exists under `<home>/.llm/runs`. Without the adapter entry the command exits 1 with nothing on stdout and one `CONFIGURATION_INVALID` error of phase `configuration` in the envelope on stderr."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-TEMP-CONFIG
+          - FIX-ADAPTER-MODULE
+          - FIX-FAKE-CLAUDE
+        limitations: []
       - id: WI-0073-10000000_TC-DOCUMENTATION
         title: The documentation describes the replaceable stores as implemented
         type: integration
@@ -880,6 +916,7 @@ task:
           - WI-0073-10000000_TC-LIBRARY-RESOLVES-ADAPTER
           - WI-0073-10000000_TC-ADAPTER-CONFIGURATION-FAILURES
           - WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER
+          - WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-002
         requirementRefs:
@@ -946,6 +983,7 @@ task:
           - WI-0073-10000000_TC-BUDGET-STORE-UNAVAILABLE
           - WI-0073-10000000_TC-BUDGET-STORE-SLOW-WAITS
           - WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT
+          - WI-0073-10000000_TC-BUDGET-STORE-UNRESOLVED-ONCE
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-007
         requirementRefs:
@@ -976,6 +1014,7 @@ task:
       - WI-0073-10000000_TC-LIBRARY-RESOLVES-ADAPTER
       - WI-0073-10000000_TC-ADAPTER-CONFIGURATION-FAILURES
       - WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER
+      - WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER
       - WI-0073-10000000_TC-OPEN-SETTINGS
       - WI-0073-10000000_TC-JSONL-REPEATED-APPEND
       - WI-0073-10000000_TC-JSONL-CONFLICTING-APPEND
@@ -987,6 +1026,7 @@ task:
       - WI-0073-10000000_TC-BUDGET-STORE-UNAVAILABLE
       - WI-0073-10000000_TC-BUDGET-STORE-SLOW-WAITS
       - WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT
+      - WI-0073-10000000_TC-BUDGET-STORE-UNRESOLVED-ONCE
       - WI-0073-10000000_TC-DOCUMENTATION
       - WI-0073-10000000_TC-GATES
     recommendedTestCaseRefs: []

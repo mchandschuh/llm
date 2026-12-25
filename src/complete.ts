@@ -145,8 +145,15 @@ export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
  */
 async function budgetGate(options: CompletionOptions, run: RunContext): Promise<{ readonly allowance: BudgetAllowance } | { readonly refusal: LlmResponse }> {
   try {
-    return { allowance: await checkBudgets({ runStore: options.runStore, callerLimit: options.remainingBudget }) };
+    return { allowance: await checkBudgets({ runStore: options.runStore, callerLimit: options.remainingBudget, signal: options.signal }) };
   } catch (error) {
+    // Aborted while the budgets were read: the outcome of a call cancelled before its provider call.
+    if (error instanceof Failure && error.code === 'CANCELLED') {
+      observeCancellation(options, 'before-provider-request', 0, 0, 0);
+      const refusal = cancelledResponse(run, [], 0, 0, 0, 0);
+      completeCancellation(options, 'before-provider-request', 0, 0, 0);
+      return { refusal };
+    }
     emitDebug(options.debug, 'llm.error', { phase: 'budget', error: debugException(error) });
     const failure = error instanceof Failure ? error : new Failure('CONFIGURATION_INVALID', 'configuration', 'The budgets could not be checked.');
     return { refusal: response(run, failureStatus(failure), null, 0, 0, [errorFromFailure(failure)]) };

@@ -89,7 +89,10 @@ The built-in `tempFile` store is the default and uses `/tmp/.llm/chat`, one
 `<chat-id>.json` file for each chat. The
 persistent `file` store defaults to `~/.llm/chat`. `LLM_CHAT_SESSION_STORE` and
 the absolute `LLM_CHAT_SESSION_ROOT` environment variable override file
-configuration.
+configuration. A type other than these two is a store you register in your own
+process or one that an adapter provides (see
+[Store adapters](run-records.md#store-adapters)), and every member of
+`chatSessionStore` is passed to it as a setting.
 
 Continuation is a separate subsequent `llm <prompt>` process. It requires the
 active `LLM_CHAT_ID` and rehydrates the corresponding validated JSON session.
@@ -111,8 +114,8 @@ start.
 
 ## Chat-session store configuration
 
-The process-per-turn chat mode uses `ChatSessionStoreFactory` and supports two
-built-in store types:
+The process-per-turn chat mode uses the configured store, the one
+`resolveChatSessionStore()` gives, and has two built-in store types:
 
 - `tempFile` (default): validated temporary JSON files under `/tmp/.llm/chat`;
 - `file`: persistent validated JSON files under `~/.llm/chat` by default.
@@ -132,8 +135,13 @@ configuration object is:
 ```
 
 `LLM_CHAT_SESSION_STORE` and absolute `LLM_CHAT_SESSION_ROOT` environment
-variables override the layered JSON settings. Library consumers can create a
-store directly with `ChatSessionStoreFactory.createChatSessionStore({ type })`.
+variables override the layered JSON settings. Every member of `chatSessionStore`
+is passed to the store as its settings. Library consumers can create a built-in
+or registered store directly with
+`ChatSessionStoreFactory.createChatSessionStore({ type })`, or get the configured
+one, an adapter's included, with `resolveChatSessionStore()` (see
+[Store adapters](run-records.md#store-adapters)). `save` of a chat-session store
+resolves no value.
 The public `ChatSessionStore` interface has `load`, `save`, and inclusive
 time-range `query` methods; persistence is not exposed through module-level
 functions.

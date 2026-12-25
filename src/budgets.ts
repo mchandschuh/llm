@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { boundedMessage, LlmFailure } from './errors.js';
-import { resolveRunStore, type RunStore } from './run-store.js';
+import { resolveRunStore, UNRESOLVED_RUN_STORE, type RunStore } from './run-store.js';
 import type { ProviderCompletionRequest } from './types.js';
 
 const CONFIG_FILE = 'config.json';
@@ -42,6 +42,8 @@ export interface BudgetCheckOptions extends BudgetResolutionOptions {
   readonly now?: Date;
   /** The caller's remaining limit for this call: the `remainingBudget` option of `complete` and `completeRequest`. */
   readonly callerLimit?: RemainingBudget;
+  /** The `signal` of the call: aborting it ends the wait for the run store. */
+  readonly signal?: AbortSignal;
 }
 
 /** What a call may still spend: the `remainingBudget` of a provider request, and the form of a caller's limit. */
@@ -196,13 +198,29 @@ function reached(budget: Budget, spend: Spend): { readonly limit: string; readon
   return undefined;
 }
 
-async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefined, now: Date): Promise<Map<Budget, Spend>> {
+/**
+ * The result of the read `start` begins, or a CANCELLED failure as soon as `signal` aborts, without waiting for the
+ * read; no read is started for a signal that is already aborted.
+ */
+function untilAborted<T>(signal: AbortSignal | undefined, start: () => Promise<T>): Promise<T> {
+  if (signal === undefined) return start();
+  const cancelled = (): LlmFailure => new LlmFailure('CANCELLED', 'cancellation', 'The completion was cancelled.');
+  if (signal.aborted) return Promise.reject(cancelled());
+  return new Promise<T>((resolvePromise, reject) => {
+    const abort = (): void => reject(cancelled());
+    signal.addEventListener('abort', abort, { once: true });
+    // A rejection of an abandoned read is handled here too.
+    void start().then(resolvePromise, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefined, now: Date, signal: AbortSignal | undefined): Promise<Map<Budget, Spend>> {
   let store: RunStore;
   try {
-    store = runStore ?? resolveRunStore();
+    store = runStore ?? await resolveRunStore();
   } catch (error) {
     // The message of the run store failure that `appendRunRecord` reports, so a response carries it once.
-    throw invalid(`The run store could not be resolved: ${error instanceof Error ? error.message : 'unknown error'}`);
+    throw invalid(`${UNRESOLVED_RUN_STORE}${error instanceof Error ? error.message : 'unknown error'}`);
   }
   const nowMs = now.getTime();
   const windows = new Map(budgets.map((budget) => [budget, new Date(Math.max(nowMs - budget.period!.milliseconds, MIN_TIME_MS)).getTime()] as const));
@@ -210,6 +228,8 @@ async function spendOf(budgets: readonly Budget[], runStore: RunStore | undefine
   const spend = new Map<Budget, Spend>(budgets.map((budget) => [budget, { runs: 0, tokens: 0, cost: 0, unsentCost: 0, costUnknown: false }]));
   try {
     for await (const entry of store.iterate({ from, to: now })) {
+      // An aborted call has stopped waiting; leave the store's read at its next entry.
+      if (signal?.aborted) break;
       if (!('record' in entry)) continue;
       const { record } = entry;
       // A refused run is not spend: it started no provider call.
@@ -303,7 +323,8 @@ function withCallerLimit(configured: RemainingBudget | undefined, caller: Remain
  * Throws BUDGET_EXCEEDED naming the budget, its period, the limit and the current spend for the first limit
  * that is reached (`maxRuns`, `maxTokens`, `maxCostUsd`; spend at or over the limit); CONFIGURATION_INVALID when
  * the budgets or the store cannot be resolved; SOURCE_RESOLUTION_FAILED when the store cannot be read. The store
- * is read only when a budget with a spend limit applies.
+ * is read only when a budget with a spend limit applies. The read has no time limit of its own; CANCELLED when
+ * `signal` is aborted before it ends.
  *
  * A caller's limit for this call is checked first, so neither the configuration nor the store is read for a call it
  * refuses: BUDGET_EXCEEDED naming the member when it is used up (`tokens` or `costUsd` of 0 or less, or a `deadline`
@@ -316,7 +337,7 @@ export async function checkBudgets(options: BudgetCheckOptions = {}): Promise<Bu
   const limited = applicable.filter(hasSpendLimit);
   let remainingBudget: BudgetAllowance['remainingBudget'];
   if (limited.length > 0) {
-    const spend = await spendOf(limited, options.runStore, options.now ?? new Date());
+    const spend = await untilAborted(options.signal, () => spendOf(limited, options.runStore, options.now ?? new Date(), options.signal));
     for (const budget of limited) {
       const hit = reached(budget, spend.get(budget)!);
       if (hit !== undefined) {

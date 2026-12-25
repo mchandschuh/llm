@@ -432,7 +432,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
     run.trace.inputDigest = inputDigest(parameters, normalized.files);
     state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized));
     // A refused call rejects here, before the provider is validated or called, and is recorded as a rejection.
-    const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore, callerLimit: options.remainingBudget });
+    const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore, callerLimit: options.remainingBudget, signal: options.signal });
     const provider = providerFor(options, normalized.provider);
     if (provider.validate) {
       const validation = await provider.validate({ provider: normalized.provider, credentials: normalized.credentials });

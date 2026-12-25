@@ -63,7 +63,7 @@ function exportSource(file: string, text: string): RunStore {
       for (const [index, line] of lines.entries()) {
         const parsed = parseExportLine(line);
         if ('reason' in parsed) {
-          yield { invalid: { file, line: index + 1, reason: parsed.reason } };
+          yield { invalid: { location: `${file}:${index + 1}`, reason: parsed.reason } };
           continue;
         }
         if (parsed.record === undefined) continue;
@@ -109,7 +109,7 @@ export async function runRunsCacheReuseCommand(options: RunsCacheReuseCommandOpt
   try {
     let source: RunStore;
     if (exportFile === undefined) {
-      source = resolveStore(options);
+      source = await resolveStore(options);
     } else {
       let text: string;
       try {
@@ -127,6 +127,6 @@ export async function runRunsCacheReuseCommand(options: RunsCacheReuseCommandOpt
   const report = reportCacheReuse(selection.runs);
   write(format === 'json' ? `${JSON.stringify(report, null, 2)}\n` : table(report));
   if (exportFile === undefined) return reportInvalidLines(selection.invalid, writeError);
-  for (const entry of selection.invalid) writeError(`Invalid run export line ${entry.file}:${entry.line}: ${entry.reason}\n`);
+  for (const entry of selection.invalid) writeError(`Invalid run export line ${entry.location}: ${entry.reason}\n`);
   return selection.invalid.length === 0 ? 0 : 1;
 }
