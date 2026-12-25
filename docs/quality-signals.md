@@ -289,7 +289,8 @@ their signals) and proposes a variant by writing it into the request bundle's
 `<request-name>.variants.json` itself, as configuration: a new entry under `variants`
 of the file described in [Request variants](requests.md#request-variants), which conforms to
 [`schemas/request-variants/v1/request-variants.schema.json`](../schemas/request-variants/v1/request-variants.schema.json)
-(or request-variants/v2 when the file declares a selection policy). The proposed
+(or request-variants/v2 when the file declares a selection policy, or request-variants/v3, which requires the
+`policy` too, when a variant sets an [attempt limit](requests.md#retry-and-correction)). The proposed
 variant is then run with `llm req <request-name> --variant <variant>`, and the run
 records of later exports carry its `variant.name` and `variant.digest`, so the
 optimizer can compare it with the runs of the other variants through `--variant
