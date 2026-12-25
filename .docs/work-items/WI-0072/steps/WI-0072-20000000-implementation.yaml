@@ -108,7 +108,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -295,11 +295,11 @@ task:
     - Export no new name from src/index.ts. tests/root-type-exports.test.ts fails when a declaration of `runAgent` refers to a type the root does not export; `InlineJsonSchema` is exported already.
     - Record fail-before evidence for the thirteen executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0072-10000000_TC-GATES.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: 'Named agents take an output schema and variants, and every run record of an agent run carries the variant digest.
-        Source, schema, tests and SKILL.md are done. The reference documentation under docs/ (and one README.md table row) is
-        not: docs/ is outside ownedPaths, and a scope request follows this commit.'
+      summary: Named agents take an output schema and variants, and every run record of an agent run carries the variant digest.
+        Source, schema, tests, SKILL.md, the three reference documents under docs/ and the README.md table row are done. docs/
+        was added to ownedPaths by the approved scope request (commit f1d1a68).
       changes:
       - id: WI-0072-20000000_CHANGE-001
         type: schema
@@ -355,9 +355,16 @@ task:
         - WI-0072-20000000_OBJ-002
         - WI-0072-20000000_OBJ-003
         - WI-0072-20000000_OBJ-004
-        summary: Three bullets on the output schema, the variants and the digest of agent runs.
+        summary: 'The output schema, the variants, their selection, the digest of agent runs, `variant` on the records, `--variant`
+          and the runAgent options, in SKILL.md, docs/agent.md, docs/run-records.md, the llm.schema_valid row of docs/quality-signals.md
+          and the reference table of README.md. Inspected: no broken relative link or anchor in these files, and the agent-variants
+          example of docs/agent.md validates against the schema.'
         paths:
         - SKILL.md
+        - docs/agent.md
+        - docs/run-records.md
+        - docs/quality-signals.md
+        - README.md
       - id: WI-0072-20000000_CHANGE-007
         type: test-code
         objectiveRefs:
@@ -430,7 +437,7 @@ task:
         selector: WI-0072-10000000_TC-RUNS-VARIANT llm runs --variant selects the records of agent runs by their digest
         traceMarker: WI-0072-10000000_TC-RUNS-VARIANT
     verification:
-      status: partial
+      status: passed
       objectiveRefs:
       - WI-0072-20000000_OBJ-001
       - WI-0072-20000000_OBJ-002
@@ -481,25 +488,22 @@ task:
           --test tests/agent-variants.test.ts, after the change
         status: passed
         result: 13 tests, 13 passed (.claude/.scratch/WI-0072/implementer-new-tests.log); they also pass inside the npm test
-          run of EXEC-GATES-INTERIM.
-      - id: WI-0072-20000000_EXEC-GATES-INTERIM
+          run of EXEC-GATES.
+      - id: WI-0072-20000000_EXEC-GATES
         type: operational
         testCaseRefs:
         - WI-0072-10000000#test-case/WI-0072-10000000_TC-GATES
-        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run)'
-        status: inconclusive
-        result: 'Interim run on the tree of this commit: the four commands exit 0, npm test with 622 tests, 622 passed, 0 failed,
-          0 skipped (.claude/.scratch/WI-0072/implementer-gate-4.log). TC-GATES is not established: the documentation under
-          docs/ is still to be written, so the gates and the two git diff steps of the case must run again after the final edit.'
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git
+          diff --name-status master; git diff master -- tests/data-policies.test.ts'
+        status: passed
+        result: 'Run on master 99fa815 after the last source, test and document edit: the four gate commands exit 0; npm test
+          ran 622 tests, 622 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0072/implementer-final-gate-1.log to implementer-final-gate-4.log).
+          Every changed path is in the task''s ownedPaths or under .docs/work-items/WI-0072/. Under tests/ the diff adds agent-variants.test.ts
+          and modifies data-policies.test.ts, where only the `llm agent <prompt>` entry of PREVIOUS_USAGE_LINES changes.'
     limitations:
-    - docs/agent.md, docs/run-records.md and docs/quality-signals.md do not yet describe the change, and the llm.schema_valid
-      row of docs/quality-signals.md lists no agent run; a scope request asks for the three files. A patch for them and for
-      the llm agent row of the README.md reference table is in .claude/.scratch/WI-0072/implementer-docs.patch (git apply --check
-      passed; no gate has run with it applied).
-    - The README.md sections the task step names moved to docs/agent.md with WI-0066, so README.md gets only the reference table
-      row, which is in that patch.
     - 'All executable cases are provider-free: they do not prove that a real model follows an output schema.'
     - No marked test proves that llm agent -h lists an agent with an unusable agent.outputSchema.json or agent.variants.json
-      as unavailable; it follows from discoverAgents calling loadAgentDefinition, which reads both files.
+      as unavailable. An unmarked probe of discoverAgents, which the help lists from, showed both cases listed as unavailable
+      with a reason that names the file (.claude/.scratch/WI-0072/implementer-listing-probe.mjs).
     - 'A variant whose tools include run while the resulting allowlist is empty is refused as a definition is today: a usage
       error (exit 2) from llm agent and CONFIGURATION_INVALID from runAgent.'

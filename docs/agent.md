@@ -5,7 +5,7 @@
 ## Agent: a bounded tool loop over a workspace
 
 ```text
-llm agent <prompt> [--agent <name>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
+llm agent <prompt> [--agent <name>] [--variant <variant>] [--workspace <dir>] [--tools read,write,list,edit,run] [--allow-command <exe>]... [--system <file>] [--max-rounds <n>] [--format=full|raw]
 llm agent -c <prompt> [--print-chat-id] [the options of llm agent]
 llm agent --continue <prompt> [--max-rounds <n>] [--format=full|raw]
 ```
@@ -19,6 +19,7 @@ round. The model is offered exactly the selected tools and nothing else.
 | Option | Meaning |
 | --- | --- |
 | `--agent <name>` | Run the [named agent](#named-agents) `<name>`: its definition supplies the options below that are not given. May be given once; cannot be given with `--continue`. |
+| `--variant <variant>` | With `--agent`: run this [variant](#variants) of the agent, whatever its policy selects. May be given once; needs `--agent` and cannot be given with `--continue`. |
 | `--workspace <dir>` | The directory the tools are confined to. Default: the current directory. It must be an existing directory. |
 | `--tools <list>` | Comma-separated `read` (`read_file`), `write` (`write_file`), `list` (`list_directory`), `edit` (`edit_file`) and `run` (`run_command`). Default: `read,list`, so a run is read-only unless you select more. |
 | `--allow-command <exe>` | An executable that `run_command` may start; repeat the option for each one. `run` requires at least one, and without `run` the option has no effect. |
@@ -28,8 +29,9 @@ round. The model is offered exactly the selected tools and nothing else.
 
 A missing prompt, an unknown tool name, a `--max-rounds` that is not a positive
 integer, a `run` without `--allow-command`, a `--workspace` that is not an
-existing directory and a `--system` file that cannot be read are usage errors:
-exit status 2, a JSON error object on stderr, and no provider call.
+existing directory, a `--system` file that cannot be read and a `--variant`
+without `--agent` or with `--continue` are usage errors: exit status 2, a JSON
+error object on stderr, and no provider call.
 
 The loop stops in one of three ways, reported as `stopReason` of the
 agent-run/v1 document:
@@ -38,7 +40,7 @@ agent-run/v1 document:
 | --- | --- | --- | --- |
 | `final_answer` | The model gave its final answer. | 0 | The answer on stdout with `--format=raw`; the document on stdout with `--format=full`. |
 | `max_rounds` | `--max-rounds` rounds were made without a final answer. The tool calls of the last round are performed first. | 1 | The document on stderr, in both formats. |
-| `error` | A failure ended the run, such as a provider call that failed on every attempt, or a model reply the tools were not offered for. | 1 | The document on stderr, in both formats. |
+| `error` | A failure ended the run, such as a provider call that failed on every attempt, a model reply the tools were not offered for, or a final answer that does not satisfy the [output schema](#output-schema). | 1 | The document on stderr, in both formats. |
 
 The agent-run/v1 document (`schemas/agent-run/v1/agent-run.schema.json`, a
 closed schema) has seven members: `schema`, `runId` (a new string for every
@@ -84,7 +86,8 @@ a [`run-record/v5`](../schemas/run-record/v5/run-record.schema.json) document wi
   its `cost` is `reported` with the sum of the rounds' amounts only when every round
   reported a cost in one currency, otherwise `unknown`; `status` is `success`,
   `tool_rounds_exhausted` (`max_rounds`) or the status of the failure, `toolCalls` is the
-  document's `toolCalls`, and `startedAt` and `durationMs` cover the whole run.
+  document's `toolCalls`, `schemaValid` is that of the last round record, and `startedAt` and `durationMs` cover
+  the whole run. Every record of the run, the rounds included, carries [`variant`](#the-variant-digest).
   Budgets count it as a run and leave its tokens and cost out, which the round records add.
 - `llm runs show <agent-run-id>` prints the agent record and then its round records, and
   `llm runs --parent <agent-run-id>` lists the rounds. A run store that cannot be resolved
@@ -164,8 +167,10 @@ A definition that cannot be used is a `configuration_error`, printed on stderr
 as the JSON object `llm req` prints, with exit status 1 and no provider call: a
 name defined in more than one directory (the message names every directory that
 defines it), a name defined in none, a missing, malformed or relative
-`agentDirectories`, and an invalid definition (no front matter, or front matter
-that cannot be read or does not satisfy the schema; the message names the file).
+`agentDirectories`, an invalid definition (no front matter, or front matter
+that cannot be read or does not satisfy the schema; the message names the file),
+an unusable `agent.outputSchema.json` or `agent.variants.json`, and a
+`--variant` the agent does not declare.
 
 `llm agent -h` documents `--agent` and lists the available agents, one line each
 with the name and the `description`, in name order. An agent whose name is in
@@ -177,7 +182,57 @@ that says why no agents are listed.
 `--agent` also works with `-c`, which saves the session as it does for any run,
 but not with `--continue`, which is a usage error: a continued session uses the
 workspace, tools and allowlist it stored and the provider settings of a run
-without `--agent`, and its run records have no `requestName`.
+without `--agent`, uses no output schema and no variant, and its run records
+have no `requestName` and a `variant` with the `digest` alone.
+
+### Output schema
+
+A definition may have the file `agent.outputSchema.json` beside `agent.md`, a JSON Schema; an inline definition of
+`runAgent` takes the same object as `outputSchema`. Every provider call of the run carries it, and the final answer is
+validated against it. A valid answer ends the run as `final_answer`, and the `output` is its text, which is JSON. An
+answer that does not satisfy the schema is not sent back to the model: `stopReason` is `error`, `output` is null and
+`errors` holds one entry, `OUTPUT_JSON_INVALID` when the answer does not parse as JSON and
+`OUTPUT_SCHEMA_VALIDATION_FAILED` when it parses and does not satisfy the schema. The completion call that returned it
+adds nothing to `rounds`. The record of that round and the record of the run then have `status` `output_invalid` and
+that code in `errorCodes`. A checked answer sets `schemaValid` on those two records, and each of them is followed by its
+signal `llm.schema_valid` (see [Quality signals](quality-signals.md)). A file that is not JSON or not a usable JSON
+Schema makes the definition invalid.
+
+### Variants
+
+A definition may have the file `agent.variants.json` beside `agent.md`, described by the closed schema
+[`schemas/agent-variants/v1/agent-variants.schema.json`](../schemas/agent-variants/v1/agent-variants.schema.json):
+
+```json
+{
+  "schema": "https://schemas.handschuh.dev/llm/agent-variants/v1",
+  "default": "champion",
+  "variants": {
+    "champion": {},
+    "challenger": { "systemPromptFile": "challenger.md", "model": "haiku" }
+  },
+  "policy": { "type": "split", "weights": { "champion": 90, "challenger": 10 } }
+}
+```
+
+A variant may hold `systemPromptFile` (a file directly beside `agent.md`, whose text is the system prompt), `tools`,
+`allowCommands`, `maxRounds`, `provider`, `model` and `thinking`; a member it omits keeps the value of the definition,
+and a variant has no output schema of its own. `default` and `policy` have the form and rules of
+[request variants](requests.md#request-variants): `fixed` selects the default and `split` selects by weight. The values
+of a run are those of the definition, then of the chosen variant, then of the options of the call (`--tools`,
+`--allow-command`, `--max-rounds`, `--system`, and for `runAgent` `tools`, `allowCommands`, `maxRounds` and
+`settings`). A variant named with `--variant` or the `variant` option of `runAgent` wins over the policy. An invalid
+file, a prompt file of the chosen variant that cannot be read, and a variant that is not declared, which includes any
+variant of an agent without the file and of an inline definition, fail the run before any provider call.
+
+### The variant digest
+
+Every record of every agent run, with a named agent, an inline definition or neither, carries `variant.digest`: the
+SHA-256 of the canonical serialization of the system prompt, the definitions of the tools offered, the allowlist, the
+round limit, the output schema (null without one), the provider, the model and the thinking the run used. The task, the
+workspace, the names of the agent and of the variant and the description are not part of it. With a variants file the
+records also carry `variant.name` and `variant.selection` (`fixed`, `split` or `explicit`). This digest is not the one
+`llm req --dry-run` prints for a request. `llm runs --variant <digest>` lists the records of the runs that have it.
 
 ### Resumable agent sessions
 
@@ -251,7 +306,8 @@ const { run, chatId } = await runAgent({
 
 `agent`, `prompt` and `workspace` are required. `tools`, `allowCommands`,
 `maxRounds` and `settings` (`provider`, `model`, `thinking`) replace the values
-of the definition; `provider`, `signal`, `tags` and `operationId` are those of a
+of the definition and of its chosen variant; `variant` names the [variant](#variants) to run, an inline
+definition may hold `outputSchema`, and `provider`, `signal`, `tags` and `operationId` are those of a
 completion. The call resolves with the agent-run/v1 document whatever its stop
 reason, and rejects with an `LlmFailure`, before any provider call, when the run
 cannot start. With `sessionStore` a run that called the provider is saved as a new

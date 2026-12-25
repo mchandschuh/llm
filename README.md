@@ -158,7 +158,7 @@ This removes the registration and the command link, not the checkout.
 | The Node.js library, injecting a provider, chat sessions | [The Node.js library](docs/library.md) |
 | The scripted provider, consumer fixtures and store conformance suites | [Testing code that uses llm](docs/testing.md) |
 | Workspace file and command tools | [Workspace file tools](docs/workspace-tools.md) |
-| `llm agent`, named agents, agent sessions | [The agent command](docs/agent.md) |
+| `llm agent`, named agents, their output schemas and variants, agent sessions | [The agent command](docs/agent.md) |
 | Working on llm itself | [Developing llm](docs/development.md) |
 
 The request-bundle contract is in [`requests/README.md`](requests/README.md), and the contracts of requests, responses

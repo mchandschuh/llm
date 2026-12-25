@@ -85,7 +85,7 @@ metric names `llm` defines.
 | Metric | Recorded for | Value |
 | --- | --- | --- |
 | `llm.parameters_valid` | every `completeRequest` call (so `llm req` and `llm summarize`) that reached the construction of its parameters | 1 when the parameters were constructed and passed the parameter schema and the request's validation functions; 0 when constructing or validating them failed (the call still rejects as before) |
-| `llm.schema_valid` | every run whose record has a `schemaValid` that is not `null`: a `complete` call or chat turn with an output schema, and a `completeRequest` call whose bundle has an output schema | 1 when `schemaValid` is true, 0 when it is false |
+| `llm.schema_valid` | every run whose record has a `schemaValid` that is not `null`: a `complete` call or chat turn with an output schema, a `completeRequest` call whose bundle has an output schema, and, for an agent run whose final answer was checked against an [output schema](agent.md#output-schema), both the record of its last round and the record of the run | 1 when `schemaValid` is true, 0 when it is false |
 
 When a `completeRequest` call returns and its bundle has an output schema, the
 record's `schemaValid` is true when the returned content parses as JSON and
