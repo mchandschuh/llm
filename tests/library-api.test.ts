@@ -18,6 +18,18 @@ const rootEntry = join(repositoryRoot, 'src/index.ts');
  * changes the library API: update the tiers in README.md "Library API" too.
  */
 const PINNED_ROOT_EXPORTS: readonly string[] = [
+  'AGENT_EVENT_SCHEMA',
+  'AgentDefinitionTool',
+  'AgentEvent',
+  'AgentEventBase',
+  'AgentObserver',
+  'AgentProviderSettings',
+  'AgentRun',
+  'AgentStopReason',
+  'InlineAgentDefinition',
+  'RunAgentOptions',
+  'RunAgentResult',
+  'runAgent',
   'AgentSessionSettings',
   'AgentSessionToolName',
   'AgentSessionToPersist',

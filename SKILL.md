@@ -258,7 +258,7 @@ llm cannot look up a past call of either provider, and a repeat is a new request
 - Every completion, a failed one included, appends a run record to the run store (`~/.llm/runs` by default;
   `LLM_RUN_STORE_ROOT` or `runStore` in `config.json` moves it). Records hold digests, not content, unless a data
   policy says otherwise. `llm runs` reads them. `llm runs`, `llm runs summary` and `llm runs export` select the runs
-  of one operation with `--operation <id>`, the `operationId` of a `complete` or `completeRequest` call.
+  of one operation with `--operation <id>`, the `operationId` of a `complete`, `completeRequest` or `runAgent` call.
 - The run store and the chat-session store can be replaced. A `type` that is neither built in (`jsonl`, `file`,
   `tempFile`) nor registered in the process names an adapter: `storeAdapters` in `config.json` maps it to the absolute
   path of an ES `module` that exports `createRunStore(settings)`, `createChatSessionStore(settings)` or both. Only

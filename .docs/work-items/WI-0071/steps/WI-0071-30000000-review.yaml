@@ -54,7 +54,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -124,4 +124,338 @@ task:
       ref: .docs/work-items/WI-0071/steps/WI-0071-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 3, re-review of the rebased branch, tip 973bb9b on master 7e95550. Accepted. The rebase onto WI-0073 stopped twice, on conflicts in src/cli/agent-command.ts, src/cli/chat-command.ts and SKILL.md. Every source, schema, document and pinned-list change is line for line the accepted one; only the fake chat-session store of tests/run-agent.test.ts changed, as WI-0073_REQ_004 requires. Every WI-0071 acceptance criterion holds, and no high finding is open. The four gates pass through STATE gate-run (npm test 609 tests, 609 pass, 0 fail, 0 skipped). Trace: 17 rows, 0 gaps. Two new lesser findings, FIND-007 and FIND-008, are not pursued.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: 'WI-0071_REQ_001_AC_001, WI-0071_REQ_001_AC_002, WI-0071_REQ_001_AC_003, WI-0071_REQ_001_AC_004 and WI-0071_REQ_001_AC_005 hold: their tests pass at 973bb9b and src/run-agent.ts adds and removes the same lines as at the accepted tip. WI-0072_REQ_002 declares an amendment of WI-0071_REQ_001; WI-0072 is planned, so WI-0071_REQ_001 is in force.'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'WI-0071_REQ_002_AC_001 and WI-0071_REQ_002_AC_002 hold: their tests pass at 973bb9b. Against what WI-0073 brought, probed: a run aborted while the budget read of its first round is pending makes no provider call and saves no session (chatId null), the in-memory stores of llm/testing take its records and session, and without runStore its records go to a configured store adapter (WI-0073_REQ_001, WI-0073_REQ_006). FIND-001 stays resolved.'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0071-30000000_FIND-001'
+      - '#finding/WI-0071-30000000_FIND-007'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: 'WI-0071_REQ_003_AC_001, WI-0071_REQ_003_AC_002, WI-0071_REQ_003_AC_003 and WI-0071_REQ_003_AC_004 hold: their tests pass at 973bb9b and the code and schema are the accepted ones.'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: 'WI-0071_REQ_004_AC_001 and WI-0071_REQ_004_AC_002 hold: their tests pass at 973bb9b; no test pins the copy of each event (FIND-002).'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0071-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-005'
+      status: satisfied
+      summary: 'WI-0071_REQ_005_AC_001 holds: TC-LIBRARY-API-TIERS passes and README.md lists the names in their tiers beside those WI-0073 added. The merged SKILL.md keeps the store-adapter text of WI-0073_REQ_007 and names runAgent in the --operation sentence. The documents WI-0073 changed hold no statement this branch makes false that was not already recorded (FIND-006, FIND-008).'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0071-30000000_FIND-003'
+      - '#finding/WI-0071-30000000_FIND-005'
+      - '#finding/WI-0071-30000000_FIND-006'
+      - '#finding/WI-0071-30000000_FIND-008'
+    - criterionRef: '#criterion/CRIT-006'
+      status: satisfied
+      summary: 'WI-0071_REQ_006_AC_001 holds: the four gates exit 0; paths-check reports no finding over 20 changed paths; under tests/ the diff adds run-agent.test.ts and adds entries only to the two pinned lists; llm agent, its help and the tests that pin them are unchanged by this branch. The merged src/cli/agent-command.ts and src/cli/chat-command.ts keep the store resolution of WI-0073_REQ_001. src/cli/help.ts changes under the grant of 631187c (80d9a93 before the rebase).'
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0071-30000000_FIND-004'
+    findings:
+    - id: WI-0071-30000000_FIND-001
+      severity: required
+      status: resolved
+      message: 'High. prepare() of src/run-agent.ts checks prompt and operationId but not tags. With tags holding an empty
+        name (which the declared type Readonly<Record<string, string>> allows) or, from JavaScript, a number value, runAgent
+        calls the provider and resolves with stopReason final_answer and errors [], and both records it hands to the injected
+        store are invalid against the run-record version they name. Over the built-in JSONL store (RunStoreFactory) the
+        run leaves 0 records, against 2 with valid tags; appendQuietly swallows the refusal, so the caller learns nothing.
+        complete with the same tags leaves no record either but reports SOURCE_RESOLUTION_FAILED in its errors. WI-0071_REQ_002
+        says that every run record of the run is appended to the given runStore and carries the given tags, and CRIT-002
+        that each is valid for the version it names. The test case TC-INVALID-OPTIONS, added during implementation, states
+        that values the stores would refuse later must reject before any provider call; tags is such a value. A tags value
+        that is not an object is not refused either: a string is spread into records as numbered tags and null becomes no
+        tags. No acceptance criterion names invalid tags. That the finding is high is the decision of this review: the hidden
+        append failure of an agent run is meant for a store that fails, and here runAgent builds the record the store refuses.
+        Resolved, checked in round 2 at 8286485: isTags of src/run-agent.ts refuses such tags with REQUEST_INVALID before
+        anything is read or called (EVID-003, EVID-004).'
+      requestedChange: In prepare() of src/run-agent.ts, when options.tags is given, reject with an LlmFailure REQUEST_INVALID
+        before anything is read or called unless it is a plain object whose names are non-empty and whose values are strings.
+        Extend TC-INVALID-OPTIONS of tests/run-agent.test.ts with an empty name, a non-string value and a value that is
+        not an object, and name them in its steps in the test strategy. Both source files are in the ownedPaths of WI-0071-20000000.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: Lesser. No test fails when AgentReporter delivers the event without structuredClone (15 of 15 pass under
+        that mutation), although the implementation step asks for a copy of each message so that an observer cannot change
+        a later provider request or the saved session.
+      requestedChange: 'Not pursued: the code makes the copy and says why beside it, and no acceptance criterion or requirement
+        sentence speaks of an observer that changes what it receives.'
+      criterionRefs:
+      - '#criterion/CRIT-004'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: 'Lesser. SKILL.md still names a library caller of runAgentSession, which the package does not export, beside
+        runAgent, and does not describe the new function. Round 3, at ac3d347: the first part no longer holds, because WI-0066
+        rewrote SKILL.md, and no occurrence of runAgentSession is left in README.md, SKILL.md or docs/. SKILL.md still does
+        not describe runAgent, which no requirement asks of it.'
+      requestedChange: 'Not pursued: WI-0066 has since rewritten SKILL.md, and no requirement asks it to describe runAgent.'
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-004
+      severity: informational
+      status: waived
+      message: Lesser. The intent summaries of the test strategy and of the implementation task still say thirteen marked
+        tests; there are fifteen since TC-INVALID-OPTIONS and TC-NO-SESSION, which the implementation result states. Both
+        added cases are justified by WI-0071_REQ_001 and WI-0071_REQ_002, are in scope and are covered.
+      requestedChange: 'Not pursued: planning text; the results give the count.'
+      criterionRefs:
+      - '#criterion/CRIT-006'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-005
+      severity: required
+      status: resolved
+      message: 'High. Merging this branch makes statements of master false. master at f10ad34 says at README.md lines 850-851
+        and SKILL.md lines 203-204 that `llm agent`, `runAgent` and `runAgentSession` record no `operationId`, so `--operation`
+        selects none of their runs, and src/cli/help.ts lines 177-178 (the help of llm runs) says that llm agent, runAgent
+        and runAgentSession record none. WI-0071_REQ_002 has runAgent put the given operationId on every record of its run,
+        and on the merged tree of master f75c389 and 8286485 a runAgent run given operationId op-probe is selected by selectRuns
+        with that operationId. WI-0074_REQ_004, complete on master and in force, says that the help and the documentation
+        must describe the option and the grouping as implemented. WI-0071_REQ_002 and WI-0074_REQ_004 do not conflict, since
+        correcting the text meets both, so no amendment is needed; the work item that lands second makes the correction,
+        as WI-0074-30000000_FIND-003 already records. The statement about llm agent stays true: src/cli/agent-command.ts
+        passes no operationId. The branch itself holds none of these sentences, the merge is textually clean, and a clean
+        rebase is merged without a re-review, so nothing later would catch it. Resolved, checked in round 3 at ac3d347:
+        the statements are corrected in docs/run-records.md ("Runs of one operation"), in SKILL.md and in the llm runs help
+        of src/cli/help.ts, a search of README.md, SKILL.md, docs/ and src/cli/help.ts finds no statement left that runAgent
+        records no operationId, and docs/agent.md no longer says that the package does not export the agent loop (EVID-008,
+        EVID-009).'
+      requestedChange: 'Rebase the branch onto the current master. Correct every statement that runAgent or runAgentSession
+        records no operationId, wherever it then is: README.md is owned by WI-0071-20000000; SKILL.md and src/cli/help.ts
+        need a scope request, and src/cli/help.ts is also a forbiddenFileWrites entry of the non-goal agent-command-unchanged,
+        so the request must name it as forbidden. Keep what is still true about llm agent. If WI-0066 has landed by then,
+        look in docs/ too, and correct there also the sentence of docs/agent.md that the package does not export the agent
+        loop.'
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-006
+      severity: informational
+      status: waived
+      message: 'Lesser. This branch makes one sentence of the reference inaccurate, and rounds 1 and 2 did not record it.
+        docs/run-records.md lines 45-48 say that llm fills parentRunId only for the evaluator runs of llm eval "and for
+        the records of an `llm agent` run (...), and no other record carries either." The round records of a runAgent run
+        also carry parentRunId (src/agent.ts; TC-INJECTED-STORES asserts it). Other places name only llm agent and are incomplete:
+        docs/run-records.md lines 23-27 and 36, docs/budgets.md line 54, docs/quality-signals.md lines 161 and 317, docs/requests-and-responses.md
+        line 152, the export list of docs/library.md and the description of run-record/v5. That it is not high is the decision
+        of this review, after consulting the advisor: no WI-0071 criterion covers the sentence, and none of the documentation
+        requirements read (WI-0033_REQ_011, WI-0040_REQ_005, WI-0041_REQ_005 as amended, WI-0049_REQ_006, and WI-0074_REQ_004,
+        on which FIND-005 rested) asks for it; what each asks to be stated stays true. docs/agent.md says on this branch
+        that a runAgent run appends the same child records as llm agent.'
+      requestedChange: Not fixed here. Drafted as the request llm-WI-0071-reviewer-agent-record-docs in requires-approval/
+        of the main checkout, for the user to approve.
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-007
+      severity: informational
+      status: waived
+      message: 'Lesser. Every runAgent call of tests/run-agent.test.ts gives a runStore, so no test case covers the sentence of WI-0071_REQ_002 that without runStore the records go to the configured store. The code meets it: runAgentSession resolves the store as llm agent does, and a probe with a configured adapter received the three records of an inline and of a named run (EVID-013). No acceptance criterion asks for that case.'
+      requestedChange: 'Not pursued: no acceptance criterion asks for the case, the probe shows the behavior (EVID-013), and runAgentSession resolves the store for llm agent too, which tests/agent-child-runs.test.ts runs against the configured jsonl store. The request WI-0073-reviewer-agent-record-adapter-test, awaiting approval, concerns llm agent over an adapter, not runAgent.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    - id: WI-0071-30000000_FIND-008
+      severity: informational
+      status: waived
+      message: 'Lesser. Sentences that list callers do not name runAgent: docs/run-records.md "Store adapters" says which calls resolve the configured store the same way, and docs/budgets.md and SKILL.md say which entry points take no caller limit. Each sentence stays true; runAgent resolves adapters and takes no caller limit option.'
+      requestedChange: 'Not pursued: nothing stated is false, and the list of callers adds little. The record-reference wording of the same kind is already drafted (FIND-006).'
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0071-20000000#result/implementation
+      evidenceRefs:
+      - WI-0071-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 2, at 8286485. Read git diff d5ea694..8286485 over src, schemas, README.md and tests: only src/run-agent.ts
+        (isTags and its use in prepare) and tests/run-agent.test.ts (five rows of TC-INVALID-OPTIONS), with the changes
+        of the strategy and implementation records.'
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 2, at 8286485. Through STATE gate-run at 8286485: the npm ci check, npm run typecheck, npm run build
+        and npm test each exit 0; npm test 571 tests, 571 pass, 0 fail, 0 skipped, the fifteen WI-0071 tests among them
+        by name. TC-GATES was reproduced by these runs and by git diff --name-status and the diff of the two pinned lists
+        (.claude/.scratch/WI-0071/reviewer-r2-gate-1.log to reviewer-r2-gate-4.log).'
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: Round 2, at 8286485. Scripted-provider probe over the built-in JSONL run store. No tags, {}, an empty value,
+        a blank name, an own __proto__ name, a null prototype, an object of another realm, an object inheriting from a null
+        prototype, a symbol key and a blank operationId each resolve final_answer with 3 records, none invalid. An empty
+        name, a number, undefined or boxed String value, a Map, a number, boolean or function as tags and a numeric operationId
+        each reject REQUEST_INVALID, and an empty model or provider setting rejects CONFIGURATION_INVALID, all with no provider
+        request. The accepted values agree with the tags and operationId rules of the run-record schemas (reviewer-r2-probe.log).
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 2, at 8286485. Mutations of a scratch copy, each over tests/run-agent.test.ts: removing the name, value,
+        prototype or null check, removing the tags check or changing its error code each fails 1 of 15 tests. Removing the
+        typeof check fails none, an equivalent mutant: the prototype check refuses the same values (reviewer-r2-mutate.log).'
+      tier: integration
+      source: agent
+    - id: EVID-005
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 2, at 8286485. Tree 28c77461d259f9594998b667f1f7838006bb0d6e, the merge of master f75c389 and 8286485:
+        typecheck and build pass; npm test on a git archive copy 583 of 584. The one failure, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT,
+        runs git diff in its own directory, which in that copy was not a repository; its file passes 16 of 16 in a shared
+        clone of the same tree. The full suite was not rerun in the clone. In that clone a runAgent run with operationId
+        op-probe is selected by selectRuns (reviewer-r2-merged.log, reviewer-r2-merged-rerun.log, reviewer-r2-merged-probe.log).'
+      tier: integration
+      source: agent
+    - id: EVID-006
+      kind: command
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 2, at 8286485. sdlc work-item trace: 17 rows, 0 gaps, 0 unresolved references; 15 markers, none twice.
+        paths-check: no finding over 15 changed paths. evidence-check before this record: one finding, evidence-stale for
+        the round 1 result. STATE validate and sdlc work-item validate: valid. sdlc 0.19.0 does not register merge-check
+        (Unknown arguments). master at f10ad34 has .docs/repository-guidelines.md (WI-0068, landed during this review) with
+        no escalation area, so nothing escalates. git merge-tree of master f10ad34, which adds only .docs files to f75c389,
+        and 8286485 reports no conflict.'
+      tier: cli-audit
+      source: agent
+    - id: EVID-007
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 3, at ac3d347, which is master dfd5185 plus the branch: through STATE gate-run the npm ci check, npm
+        run typecheck, npm run build and npm test each exit 0; npm test 589 tests, 589 pass, 0 fail, 0 skipped, the fifteen
+        WI-0071 tests among them by name. git merge-tree of master and the tip gives the tree of the tip. TC-GATES was reproduced
+        by these runs, by git diff --name-status and by the diff of the two pinned lists, which only adds entries (.claude/.scratch/WI-0071/reviewer-r3-gate-1.log
+        to reviewer-r3-gate-4.log).'
+      tier: integration
+      source: agent
+    - id: EVID-008
+      kind: diff
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 3: the added and removed lines of src/run-agent.ts, src/agent.ts, src/agent-events.ts, src/agent-definition.ts,
+        src/index.ts, src/cli/agent-command.ts, src/cli/chat-command.ts, the agent-event schema, tests/run-agent.test.ts
+        and the two pinned lists are the same against master at ac3d347 as against its base at 8286485; README.md differs,
+        and src/cli/help.ts, docs/agent.md, docs/run-records.md and SKILL.md are changed only since then. Read the source
+        diff, the schema without its descriptions and examples, the test file, the strategy diff and the document diffs.
+        The commit 80d9a93 only adds four paths to the two ownedPaths lists; the diff of help.ts is the three --operation
+        lines of the llm runs help, and the llm agent help is unchanged. The import of the new section names the package
+        as package.json does. Searched README.md, SKILL.md, docs/ and src/cli/help.ts for operationId, --operation, runAgent,
+        runAgentSession and parentRunId.'
+      tier: inspection
+      source: repository
+    - id: EVID-009
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 3: with the sentence that the package does not export the agent loop put back into docs/agent.md in
+        a scratch copy, TC-LIBRARY-API-TIERS fails on that file (.claude/.scratch/WI-0071/reviewer-r3-mutate-docs.log).'
+      tier: unit
+      source: agent
+    - id: EVID-010
+      kind: command
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Round 3: sdlc work-item trace: 17 rows, 0 gaps, 0 unresolved references; 15 markers, none twice. paths-check:
+        19 changed paths, no finding, src/cli/help.ts granted by 80d9a93. evidence-check before this record: one finding,
+        evidence-stale for the round 2 result. STATE validate and sdlc work-item validate: valid. sdlc 0.19.0 registers
+        neither merge-check nor plan-currency (Unknown arguments). The repository guidelines of master declare no escalation
+        area.'
+      tier: cli-audit
+      source: agent
+    - id: EVID-011
+      kind: diff
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Re-review at 973bb9b. STATE rebase-compare of dfd5185..1709387 (accepted) with master 7e95550..973bb9b reports different, in the implementation record and tests/run-agent.test.ts only. Compared per file, the added and removed lines outside .docs are identical except two lines of the fake SessionStore.save (Promise<string> to Promise<void>). The files both sides changed, and why master changed them: WI-0073 made store resolution asynchronous (src/agent.ts, src/cli/agent-command.ts, src/cli/chat-command.ts; WI-0073_REQ_001), added root exports with their tiers (src/index.ts, README.md, the two pinned lists) and documented the stores (SKILL.md, docs/run-records.md; WI-0073_REQ_007). The merged files hold both. Master has no history of tests/run-agent.test.ts; the branch changed it because WI-0073_REQ_004 lets ChatSessionStore.save resolve no value, and without that change typecheck fails (rebaser-gate-2.txt).'
+      tier: inspection
+      source: repository
+    - id: EVID-012
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Re-review at 973bb9b: through STATE gate-run the npm ci check, npm run typecheck, npm run build and npm test each exit 0; npm test 609 tests, 609 pass, 0 fail, 0 skipped, the fifteen WI-0071 tests among them. TC-GATES was reproduced by these runs, paths-check and the diff of the two pinned lists, which only adds entries (.claude/.scratch/WI-0071/reviewer-r3b-gate-1.log to reviewer-r3b-gate-4.log).'
+      tier: integration
+      source: agent
+    - id: EVID-013
+      kind: test
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Re-review at 973bb9b, scripted-provider probe under a scratch HOME and LLM_CONFIG. With a limiting budget, aborting while the read of round 1 is pending gives CANCELLED, no provider request, chatId null and no session; while the read of round 2 is pending, one request and a saved session; a failing read and a used-up budget give no request and no session. createMemoryRunStore with createMemoryChatSessionStore, and with the file session store, take the three records and the session, whose history equals the message events. Without runStore, an adapter run store receives the three records of an inline and of a named agent, no default store root is created, and an adapter session store saves and loads the session (.claude/.scratch/WI-0071/reviewer-r3b-probe/probe.mts, reviewer-r3b-probe.log).'
+      tier: integration
+      source: agent
+    - id: EVID-014
+      kind: command
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Re-review at 973bb9b: sdlc 0.19.0 work-item trace: 17 rows, 0 gaps, 0 unresolved references; 15 markers, none twice. paths-check: 20 changed paths, no finding, src/cli/help.ts granted by 631187c. evidence-check before this record: one finding, evidence-stale for the accepted result. STATE validate and sdlc work-item validate: valid. merge-check, plan-currency and proof-check are not registered (Unknown arguments). The repository guidelines of master (version 1) declare no escalation area.'
+      tier: cli-audit
+      source: agent
+    - id: EVID-015
+      kind: diff
+      ref: WI-0071-20000000#result/implementation
+      claim: 'Re-review at 973bb9b: searched README.md, SKILL.md, docs/ and src/cli/help.ts for operationId, --operation, runAgent, parentRunId, agent loop, llm agent, caller limit and the store resolution sentences, the text WI-0073 added included. No statement says that runAgent records no operationId or that the package does not export the agent loop.'
+      tier: inspection
+      source: repository
+    limitations:
+    - 'No provider was called and no store adapter of a host was run; the tests and the probe use scripted providers and local stores.'
+    - 'The mutations and probes of rounds 1 to 3 were not repeated; the source and schema lines they exercise are the same at 973bb9b, on a base that WI-0073 changed.'
+    - 'sdlc work-item merge-check, plan-currency and proof-check are not commands of the bound sdlc 0.19.0 build. The fail-without-change proof is the recorded one of the implementation result; it was not rerun.'
+    - 'WI-0072 is planned and WI-0069 is active; neither is complete on master, so the one that lands second reconciles any overlap.'
+    nonClaims:
+    - This review does not claim production readiness, a release or behavior against a real provider.
+    - This decision does not authorize integration or deployment.
+    executionReceipt:
+      executionId: WI-0071-30000000_EXEC-REVIEW-004
+      status: succeeded

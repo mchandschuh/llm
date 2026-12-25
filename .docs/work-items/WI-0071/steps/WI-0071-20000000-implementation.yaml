@@ -57,6 +57,10 @@ governance:
   - tests/run-agent.test.ts
   - tests/library-api.test.ts
   - tests/root-export-values.test.ts
+  - docs/agent.md
+  - docs/run-records.md
+  - SKILL.md
+  - src/cli/help.ts
   commitSubject: 'WI-0071: feat(agent): export runAgent with injected stores and agent events'
   commitBody:
     requiredSections:
@@ -97,7 +101,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -273,6 +277,10 @@ task:
     - tests/run-agent.test.ts
     - tests/library-api.test.ts
     - tests/root-export-values.test.ts
+    - docs/agent.md
+    - docs/run-records.md
+    - SKILL.md
+    - src/cli/help.ts
     nonGoals:
     - 'Add no agent capability, tool or prompt: `runAgent` runs the workspace tools of src/workspace-tools.ts and the loop of `llm agent` as they are, takes no tool definitions or tool invoker of the caller, and changes neither the completion loop nor the agent-run/v1, agent-definition/v1, run-record and chat-session contracts.'
     - Do not change the options, the output or the exit statuses of `llm agent`, its help or the tests that pin them. The command may share code with `runAgent`.
@@ -290,4 +298,215 @@ task:
     - 'Add src/run-agent.ts (new) with the exported `runAgent`: load the named definition with `resolveAgentDirectories` and `loadAgentDefinition`, or take the inline definition (its type belongs in src/agent-definition.ts); apply the given options over the definition as src/cli/agent-command.ts does for the command, except that a given `allowCommands` replaces the allowlist of the definition also when it is empty (WI-0071_REQ_001), where the command falls back to the definition; a run whose tools include `run` and whose allowlist is empty cannot start, as the command refuses it; check the workspace and reject with an `LlmFailure` before any provider call when the run cannot start; create the workspace tools; run the loop; and save the session to `sessionStore` under a new chat ID as the command saves one for `-c`; when `sessionStore.save` rejects, resolve with `run` and `chatId` null (WI-0071_REQ_002), while the command keeps reporting that failure as it does. The chat ID is made as `newChatId` of src/cli/chat-command.ts makes one; no module other than the command entry src/cli.ts imports from src/cli/ today, so, if `runAgent` is to use that function, move it to an owned module outside src/cli/ (src/run-agent.ts, for example; src/chat-session-store.ts is not owned) and let src/cli/chat-command.ts keep exporting it. src/cli/agent-command.ts may share the code of `runAgent`, but its output, its exit statuses and `--continue` stay as they are.'
     - 'In src/index.ts export `runAgent`, `AGENT_EVENT_SCHEMA` and every type their declarations refer to: tests/root-type-exports.test.ts (WI-0061) fails for a referred type that the root does not export. Add every new name to `PINNED_ROOT_EXPORTS` of tests/library-api.test.ts and the two values to `PINNED_ROOT_VALUES` of tests/root-export-values.test.ts; these entries get no marker, and nothing else in the two files changes. List every new name in README.md "Library API": the six names of WI-0071_REQ_005 in their tiers, a further type that the declaration of `runAgent` refers to otherwise than through `AgentObserver` under "Stable exports", and a further type that only the events refer to under "Experimental exports". README.md "Agent: a bounded tool loop over a workspace" says today that a library caller of `runAgentSession` or `runAgent` can cancel a run with `signal`: make that sentence name the exported `runAgent`. SKILL.md holds the same sentence, is not owned and stays as it is.'
     - Record fail-before evidence for the thirteen executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0071-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "The package root exports runAgent with injected run and chat-session stores, an observer of the new agent-event/v1 events and a transcript opt-in. llm agent shares the helpers of the new module and behaves as before."
+      changes:
+      - id: "WI-0071-20000000_CHANGE-001"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-001"
+        - "WI-0071-20000000_OBJ-002"
+        summary: "src/run-agent.ts holds runAgent: it loads a named definition or takes an inline one, applies the options over it, rejects with an LlmFailure before any provider call when the run cannot start, runs the loop of llm agent over the workspace tools and saves the session in the given store under a new chat ID. InlineAgentDefinition and the check of its members against agent-definition/v1 are in src/agent-definition.ts. Since the rework of review round 1 (WI-0071-30000000_FIND-001), tags that are not a plain object with non-empty names and string values reject with REQUEST_INVALID before anything is read or called."
+        paths:
+        - "src/run-agent.ts"
+        - "src/agent-definition.ts"
+      - id: "WI-0071-20000000_CHANGE-002"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-002"
+        - "WI-0071-20000000_OBJ-003"
+        - "WI-0071-20000000_OBJ-004"
+        summary: "The agent loop takes tags, operationId, observer and transcript. It delivers each tool-call event and tool message as its call ends and each round event after the round record is appended. A round record with an operationId is run-record/v5. A call cancelled before its first attempt no longer counts as having reached the provider. The unused prompt-based runAgent and AgentRunOptions of src/agent.ts are removed."
+        paths:
+        - "src/agent.ts"
+        - "src/agent-events.ts"
+      - id: "WI-0071-20000000_CHANGE-003"
+        type: "schema"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-003"
+        - "WI-0071-20000000_OBJ-004"
+        summary: "agent-event/v1: a closed object for each of the tool-call, round and message events, with examples and negative examples."
+        paths:
+        - "schemas/agent-event/v1/agent-event.schema.json"
+      - id: "WI-0071-20000000_CHANGE-004"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-001"
+        - "WI-0071-20000000_OBJ-006"
+        summary: "The workspace, tool selection, provider settings, session request and chat ID helpers moved from the two command modules into src/run-agent.ts; the commands import them and chat-command.ts still exports newChatId. The rebase onto master 7e95550 (WI-0073) conflicted in both command modules: they keep the asynchronous store resolution of WI-0073 (resolveChatSessionStore and createChatSessionStoreFor) and take the helpers from src/run-agent.ts."
+        paths:
+        - "src/cli/agent-command.ts"
+        - "src/cli/chat-command.ts"
+        - "src/run-agent.ts"
+      - id: "WI-0071-20000000_CHANGE-005"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-001"
+        - "WI-0071-20000000_OBJ-003"
+        - "WI-0071-20000000_OBJ-005"
+        summary: "The root exports runAgent, AGENT_EVENT_SCHEMA and the types their declarations refer to."
+        paths:
+        - "src/index.ts"
+      - id: "WI-0071-20000000_CHANGE-006"
+        type: "documentation"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-001"
+        - "WI-0071-20000000_OBJ-005"
+        summary: "README.md lists the new exports in their tiers. WI-0066 moved the detailed reference to docs/, so the rest is there: docs/agent.md has the section \"Running an agent from a library\" and says that a library caller of runAgent cancels a run with signal, in place of the sentence that the package does not export the agent loop. The statements of WI-0071-30000000_FIND-005 are corrected in docs/run-records.md (the paragraph \"Runs of one operation\"), SKILL.md (the --operation sentence) and the --operation lines of the help of llm runs in src/cli/help.ts; llm agent still records no operationId. The four files were added to ownedPaths by the approval commit 631187c (80d9a93 before the rebase onto master 7e95550), which grants src/cli/help.ts although the non-goal agent-command-unchanged forbids it: the help of llm agent is unchanged."
+        paths:
+        - "README.md"
+        - "docs/agent.md"
+        - "docs/run-records.md"
+        - "SKILL.md"
+        - "src/cli/help.ts"
+      - id: "WI-0071-20000000_CHANGE-007"
+        type: "test-code"
+        objectiveRefs:
+        - "WI-0071-20000000_OBJ-001"
+        - "WI-0071-20000000_OBJ-002"
+        - "WI-0071-20000000_OBJ-003"
+        - "WI-0071-20000000_OBJ-004"
+        - "WI-0071-20000000_OBJ-005"
+        - "WI-0071-20000000_OBJ-006"
+        summary: "Fifteen marked tests in the new file: the thirteen planned and two added during implementation (TC-INVALID-OPTIONS and TC-NO-SESSION). The rework of review round 1 added five rows of invalid tags to TC-INVALID-OPTIONS and names them in its steps in the test strategy. The two pinned export lists gain the new names; nothing else in them changes. After the rebase onto master 7e95550 the in-memory chat-session store of the new file resolves no value from save, as WI-0073_REQ_004 declares ChatSessionStore.save; no test, marker or assertion changed."
+        paths:
+        - "tests/run-agent.test.ts"
+        - "tests/library-api.test.ts"
+        - "tests/root-export-values.test.ts"
+      testImplementations:
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-INLINE-RUN"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-INLINE-RUN runAgent runs an inline definition over the workspace tools and resolves with the agent-run/v1 document"
+        traceMarker: "WI-0071-10000000_TC-INLINE-RUN"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-NAMED-AGENT"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-NAMED-AGENT runAgent runs a named agent from the configured agent directories"
+        traceMarker: "WI-0071-10000000_TC-NAMED-AGENT"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-OPTIONS-REPLACE"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-OPTIONS-REPLACE the options tools, allowCommands, maxRounds and settings replace the values of the definition"
+        traceMarker: "WI-0071-10000000_TC-OPTIONS-REPLACE"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-CANNOT-START"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-CANNOT-START a run that cannot start rejects before any provider call and writes nothing"
+        traceMarker: "WI-0071-10000000_TC-CANNOT-START"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-INVALID-OPTIONS"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-INVALID-OPTIONS options a run cannot start with reject before any provider call and write nothing"
+        traceMarker: "WI-0071-10000000_TC-INVALID-OPTIONS"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-SIGNAL"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-SIGNAL an aborted signal stops the run before its next provider call, and the cancelled round and the session are still recorded"
+        traceMarker: "WI-0071-10000000_TC-SIGNAL"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-INJECTED-STORES"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-INJECTED-STORES every record and the session are in the injected stores and none is on disk"
+        traceMarker: "WI-0071-10000000_TC-INJECTED-STORES"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-NO-SESSION"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-NO-SESSION chatId is null when no provider was called and when the session store rejects the save"
+        traceMarker: "WI-0071-10000000_TC-NO-SESSION"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-TAGS-OPERATION"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-TAGS-OPERATION tags and operationId are on every record of the run, and a run without them records what llm agent records"
+        traceMarker: "WI-0071-10000000_TC-TAGS-OPERATION"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-LIVE"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-EVENTS-LIVE the observer receives one event per tool call and per round, live, in order and equal to the round records"
+        traceMarker: "WI-0071-10000000_TC-EVENTS-LIVE"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-NO-CONTENT"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-EVENTS-NO-CONTENT without the opt-in no event holds a prompt, an argument value, a result or an answer"
+        traceMarker: "WI-0071-10000000_TC-EVENTS-NO-CONTENT"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-OBSERVER-FAILURE"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-OBSERVER-FAILURE an observer that throws or rejects changes neither the run nor its records"
+        traceMarker: "WI-0071-10000000_TC-OBSERVER-FAILURE"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY with transcript true the message events equal the session history the run saved"
+        traceMarker: "WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY without transcript true there is no message event, and the opt-in leaves the records and the other events as they are"
+        traceMarker: "WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY"
+      - testCaseRef: "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
+        path: "tests/run-agent.test.ts"
+        selector: "WI-0071-10000000_TC-LIBRARY-API-TIERS the root exports runAgent and AGENT_EVENT_SCHEMA, and README.md \"Library API\" lists the new names in their tiers"
+        traceMarker: "WI-0071-10000000_TC-LIBRARY-API-TIERS"
+    verification:
+      status: "passed"
+      objectiveRefs:
+      - "WI-0071-20000000_OBJ-001"
+      - "WI-0071-20000000_OBJ-002"
+      - "WI-0071-20000000_OBJ-003"
+      - "WI-0071-20000000_OBJ-004"
+      - "WI-0071-20000000_OBJ-005"
+      - "WI-0071-20000000_OBJ-006"
+      tests:
+      - id: "WI-0071-20000000_EXEC-RED"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INLINE-RUN"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-NAMED-AGENT"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-OPTIONS-REPLACE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-CANNOT-START"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INVALID-OPTIONS"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-SIGNAL"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INJECTED-STORES"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-NO-SESSION"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TAGS-OPERATION"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-LIVE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-NO-CONTENT"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-OBSERVER-FAILURE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
+        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, in a copy of master (git archive of src, tests, schemas, README.md, SKILL.md, package.json and the two tsconfig files) with only the new test file added"
+        status: "passed"
+        result: "Fail-without-change proof, output in .claude/.scratch/WI-0071/implementer-fail-before-final.log: 15 tests, 0 passed, 15 failed. The root of master exports no runAgent (TypeError: library.runAgent is not a function) and has no agent-event schema (ENOENT) or README entries."
+      - id: "WI-0071-20000000_EXEC-RED-TAGS"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INVALID-OPTIONS"
+        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts, through STATE gate-run, with --test tests/run-agent.test.ts and with .claude/.scratch/WI-0071/implementer-r2-probe-tags.mts, at eb07cc5 with only the extended test changed"
+        status: "passed"
+        result: "Fail-without-change proof of the rework. The test run has 15 tests, 14 passed, 1 failed: TC-INVALID-OPTIONS, the call must reject (implementer-r2-fail-before.log). The test stops at its first failing row, so the probe runs each value alone (implementer-r2-probe-before.log): an empty name, a number value, a string, null, an array and a Map each resolve with final_answer after one provider request; after the change each of the six rejects with REQUEST_INVALID, with no provider request and no record, and valid and empty tags still run (implementer-r2-probe-after.log)."
+      - id: "WI-0071-20000000_EXEC-GREEN"
+        type: "integration"
+        testCaseRefs:
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INLINE-RUN"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-NAMED-AGENT"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-OPTIONS-REPLACE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-CANNOT-START"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INVALID-OPTIONS"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-SIGNAL"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INJECTED-STORES"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-NO-SESSION"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TAGS-OPERATION"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-LIVE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-EVENTS-NO-CONTENT"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-OBSERVER-FAILURE"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY"
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
+        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, after the change"
+        status: "passed"
+        result: "All 15 pass in the npm test gate on the final tree, rebased onto master 7e95550 (.claude/.scratch/WI-0071/implementer-r6-gate-4.log). Before docs/agent.md was corrected, TC-LIBRARY-API-TIERS failed on the sentence that the package does not export the agent loop (implementer-r4-gate-4.log), which is its fail-without-change proof for that file."
+      - id: "WI-0071-20000000_EXEC-GATES"
+        type: "operational"
+        testCaseRefs:
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-GATES"
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD; git diff master...HEAD -- tests/library-api.test.ts tests/root-export-values.test.ts"
+        status: "passed"
+        result: "On the branch rebased onto master 7e95550, after the last source, test and document edit, the four gate commands exit 0 through STATE gate-run; npm test ran 609 tests, 609 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r6-gate-1.log to implementer-r6-gate-4.log). Before the change to the fake chat-session store, npm run typecheck failed on the rebased tree in tests/run-agent.test.ts (rebaser-gate-2.txt). Every changed path is in the task's ownedPaths or under .docs/work-items/WI-0071/. Under tests/ the diff adds run-agent.test.ts and only adds entries to PINNED_ROOT_EXPORTS and PINNED_ROOT_VALUES. src/cli/help.ts is a forbiddenFileWrites entry of the non-goal agent-command-unchanged, granted to this task by the approval commit 631187c (80d9a93 before the rebase); its diff is the three --operation lines of the help of llm runs, so the options, output, exit statuses and help of llm agent and the tests that pin them are unchanged."
+    limitations:
+    - "runAgent requires workspace: the requirement names no default, and a required member can become optional later without breaking a caller."
+    - "runAgent has no debug option."
+    - "An invalid operationId, invalid tags or an empty prompt reject with an LlmFailure REQUEST_INVALID before anything is read; a completion reports an invalid operationId as input_invalid instead, and checks no tags: with tags no record can hold it calls the provider and reports SOURCE_RESOLUTION_FAILED (WI-0071-30000000_FIND-001, probe EVID-004). That behavior of complete is outside this work item."
+    - "A tool the model calls but was not offered has no tool-call event, as it has no toolCallDetails entry; with transcript true its error tool message is delivered."
+    - "When the run store cannot be resolved, a round event is still delivered; its durationMs then has no record to equal."
+    - "A round event is delivered after its record is appended; a store that rejects the append does not stop the event, as append failures are hidden today."
+    - "All cases use scripted providers and in-memory stores; no real provider or store adapter was run."

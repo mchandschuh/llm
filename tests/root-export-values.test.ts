@@ -12,6 +12,7 @@ import * as root from '../src/index.js';
  * all exports, type-only ones included, which does not change when an export loses or gains its value.
  */
 const PINNED_ROOT_VALUES: readonly string[] = [
+  'AGENT_EVENT_SCHEMA',
   'CALL_EVENT_SCHEMA',
   'CLAUDE_EXECUTABLE_ENV',
   'ChatSessionStoreFactory',
@@ -53,6 +54,7 @@ const PINNED_ROOT_VALUES: readonly string[] = [
   'resolveChatSessionStoreConfig',
   'resolveRunStore',
   'resolveRunStoreConfig',
+  'runAgent',
   'selectRuns',
   'stderrDebugSink',
   'summarizeRuns',

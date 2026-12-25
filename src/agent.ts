@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
+import { AgentReporter, type AgentObserver } from './agent-events.js';
 import { complete } from './complete.js';
 import type { DebugSink } from './debug.js';
 import { boundedMessage } from './errors.js';
-import { RUN_RECORD_V4_SCHEMA, RUN_RECORD_V5_SCHEMA, type RunRecord, type ToolCallDetail } from './run-record.js';
+import { RUN_RECORD_V4_SCHEMA, RUN_RECORD_V5_SCHEMA, withOperationId, type RunRecord, type ToolCallDetail } from './run-record.js';
 import { resolveRunStore, type RunStore } from './run-store.js';
 import { REQUEST_SCHEMA } from './types.js';
 import type { LlmAssistantMessage, LlmChatMessage, LlmProvider, RunCost, TaskValue, Thinking, TokenUsage, ToolCall, ToolCalls, ToolDefinition, ToolInvoker } from './types.js';
@@ -42,23 +43,6 @@ export interface AgentRun {
   readonly errors: readonly { readonly code: string; readonly message: string }[];
 }
 
-export interface AgentRunOptions {
-  /** The task of the run, given as the prompt of the first completion call. */
-  readonly prompt: string;
-  /** The system prompt of every completion call; `DEFAULT_AGENT_SYSTEM_PROMPT` when omitted. */
-  readonly systemPrompt?: string;
-  /** The tools the model is offered, and the only ones the loop performs. */
-  readonly tools: readonly ToolDefinition[];
-  /** Performs the tool calls the model returns. */
-  readonly invoker: ToolInvoker;
-  /** The most rounds to run; `DEFAULT_MAX_ROUNDS` when omitted. */
-  readonly maxRounds?: number;
-  readonly provider?: LlmProvider;
-  readonly debug?: DebugSink;
-  /** Cancels the run: passed to every completion call and every tool invocation. */
-  readonly signal?: AbortSignal;
-}
-
 /** Throws when the document breaks agent-run/v1: a defect of this module, never of the run. */
 export function assertAgentRun(run: AgentRun): AgentRun {
   if (!agentRunValidator(run)) {
@@ -92,33 +76,38 @@ function argumentsDigest(call: ToolCall): string {
 }
 
 /**
- * Performs every call of every batch, in order, and returns one tool message for each, and for each call passed to the
- * invoker its name, the digest of its arguments, whether it resolved or rejected and how long it took: never its
- * arguments or its result.
+ * Performs every call of every batch, in order. `ended` is called as each call ends, before the next one starts, with
+ * its tool message and, for a call passed to the invoker, its name, the digest of its arguments, whether it resolved
+ * or rejected and how long it took: never its arguments or its result. Returns those entries, their number and when
+ * the last of those calls ended, before `ended` was called for it.
  */
-async function performToolCalls(calls: ToolCalls, tools: ReadonlySet<string>, invoker: ToolInvoker, round: number, signal: AbortSignal): Promise<{ readonly messages: LlmChatMessage[]; readonly count: number; readonly details: ToolCallDetail[] }> {
-  const messages: LlmChatMessage[] = [];
+async function performToolCalls(calls: ToolCalls, tools: ReadonlySet<string>, invoker: ToolInvoker, round: number, signal: AbortSignal, ended: (message: LlmChatMessage, detail?: ToolCallDetail) => Promise<void>): Promise<{ readonly count: number; readonly details: ToolCallDetail[]; readonly endedAt: number | undefined }> {
   const details: ToolCallDetail[] = [];
   let count = 0;
+  let endedAt: number | undefined;
   for (const [batchIndex, batch] of calls.entries()) {
     for (const call of batch) {
       if (!tools.has(call.name)) {
-        messages.push(toolMessage(call, { error: new Error(`The tool ${call.name} is not offered.`) }));
+        await ended(toolMessage(call, { error: new Error(`The tool ${call.name} is not offered.`) }));
         continue;
       }
       count += 1;
       const started = Date.now();
       let outcome: ToolCallDetail['outcome'] = 'ok';
+      let message: LlmChatMessage;
       try {
-        messages.push(toolMessage(call, { value: await invoker.invoke(call, { callId: call.id, toolName: call.name, round, batchIndex, signal }) }));
+        message = toolMessage(call, { value: await invoker.invoke(call, { callId: call.id, toolName: call.name, round, batchIndex, signal }) });
       } catch (error) {
         outcome = 'error';
-        messages.push(toolMessage(call, { error }));
+        message = toolMessage(call, { error });
       }
-      details.push({ name: call.name, argumentsDigest: argumentsDigest(call), outcome, durationMs: Math.max(0, Date.now() - started) });
+      endedAt = Date.now();
+      const detail: ToolCallDetail = { name: call.name, argumentsDigest: argumentsDigest(call), outcome, durationMs: Math.max(0, endedAt - started) };
+      details.push(detail);
+      await ended(message, detail);
     }
   }
-  return { messages, count, details };
+  return { count, details, endedAt };
 }
 
 /** The provider settings of every completion call of a run; a member left out is the default of a call without it. */
@@ -172,6 +161,14 @@ export interface AgentSessionRunOptions {
   readonly debug?: DebugSink;
   /** Cancels the run: passed to every completion call and every tool invocation. */
   readonly signal?: AbortSignal;
+  /** Carried by every record of the run. */
+  readonly tags?: Readonly<Record<string, string>>;
+  /** The caller's operation ID, carried by every record and every event of the run. */
+  readonly operationId?: string;
+  /** Receives the events of the run, live and in order. */
+  readonly observer?: AgentObserver;
+  /** Only when true does the observer also receive each message of the history, as it joins it. */
+  readonly transcript?: boolean;
 }
 
 export interface AgentSessionRun {
@@ -258,14 +255,14 @@ function agentStatus(run: AgentRun, rounds: readonly RunRecord[]): string {
  * The record of an agent run: the document's outcome and the sums of its round records, as a run-record/v5 document
  * marked `aggregatesChildRuns`, so that budgets count the tokens and cost of the rounds once.
  */
-function agentRecord(run: AgentRun, rounds: readonly RunRecord[], startedAt: string, durationMs: number): RunRecord {
+function agentRecord(run: AgentRun, rounds: readonly RunRecord[], startedAt: string, durationMs: number, tags: Readonly<Record<string, string>> | undefined): RunRecord {
   const first = rounds[0];
   const last = rounds.at(-1);
   return {
     schema: RUN_RECORD_V5_SCHEMA,
     aggregatesChildRuns: true,
     runId: run.runId,
-    tags: {},
+    tags: { ...(tags ?? {}) },
     inputDigest: first?.inputDigest ?? null,
     provider: last?.provider ?? null,
     model: last?.model ?? null,
@@ -319,11 +316,20 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   const target = await recordingTarget(options.runStore, options.requestName);
   const roundRecords: RunRecord[] = [];
   const settings = options.settings ?? {};
+  const reporter = new AgentReporter(options.observer, runId, options.operationId, options.transcript === true);
+  /** Every message joins the history here or starts it, so that the transcript is the history. */
+  const remember = async (message: LlmChatMessage): Promise<void> => {
+    history.push(message);
+    await reporter.message(message);
+  };
   const loop = async (): Promise<AgentRun> => {
     try {
+      for (const message of history) await reporter.message(message);
       while (rounds < maxRounds) {
+        const round = rounds + 1;
         const captured: { assistant?: LlmAssistantMessage } = {};
         const capture = target === undefined ? undefined : capturingStore(target);
+        const abortedBefore = signal.aborted;
         const response = await complete(
           // The system prompt travels in the history only, so that it is never read as the path of a file.
           { schema: REQUEST_SCHEMA, task: options.task, systemPrompt: null, ...(settings.provider === undefined ? {} : { provider: settings.provider }), ...(settings.model === undefined ? {} : { model: settings.model }), ...(settings.thinking === undefined ? {} : { thinking: settings.thinking }), toolOptions: { tools: options.tools, autoInvoke: false } },
@@ -333,23 +339,29 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
             ...(capture === undefined ? {} : { runStore: capture.store }),
             conversationHistory: history.slice(),
             ...(options.signal === undefined ? {} : { signal: options.signal }),
+            ...(options.tags === undefined ? {} : { tags: options.tags }),
+            ...(options.operationId === undefined ? {} : { operationId: options.operationId }),
             messageSink: (message) => {
               if (message.role === 'assistant') captured.assistant = message;
             },
           },
         );
-        if (!BEFORE_PROVIDER.has(response.status)) reachedProvider = true;
-        // The round ends when its last tool call has ended, or with its completion call when it has none.
         const record = capture?.captured();
-        const finishRound = async (details: readonly ToolCallDetail[]): Promise<void> => {
-          if (record === undefined || target === undefined) return;
-          const lasted = details.length === 0 ? record.durationMs : Math.max(record.durationMs, Date.now() - Date.parse(record.startedAt));
-          const child: RunRecord = { ...record, schema: RUN_RECORD_V4_SCHEMA, parentRunId: runId, toolCalls: details.length, durationMs: lasted, toolCallDetails: details };
-          roundRecords.push(child);
-          await appendQuietly(target, child);
+        // A call cancelled before its first attempt never reached the provider either.
+        if (!BEFORE_PROVIDER.has(response.status) && !(response.status === 'cancelled' && (abortedBefore || record?.attempts === 0))) reachedProvider = true;
+        // The round ends when its last tool call has ended, or with its completion call when it has none.
+        const finishRound = async (details: readonly ToolCallDetail[], endedAt?: number): Promise<void> => {
+          const lasted = endedAt === undefined ? response.durationMs : Math.max(response.durationMs, endedAt - Date.parse(response.startedAt));
+          if (record !== undefined && target !== undefined) {
+            const schema = record.operationId === undefined ? RUN_RECORD_V4_SCHEMA : RUN_RECORD_V5_SCHEMA;
+            const child: RunRecord = { ...record, schema, parentRunId: runId, toolCalls: details.length, durationMs: lasted, toolCallDetails: details };
+            roundRecords.push(child);
+            await appendQuietly(target, child);
+          }
+          await reporter.round({ round, roundRunId: response.runId, status: response.status, durationMs: lasted, usage: response.usage, cost: response.cost, toolCalls: details.length });
         };
         if (response.status === 'success' && typeof response.output?.value === 'string') {
-          history.push(captured.assistant ?? { role: 'assistant', content: response.output.value, toolCalls: [] });
+          await remember(captured.assistant ?? { role: 'assistant', content: response.output.value, toolCalls: [] });
           await finishRound([]);
           return document(runId, 'final_answer', rounds + 1, toolCalls, response.output.value, []);
         }
@@ -359,11 +371,13 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
         }
         rounds += 1;
         const calls = (response.output?.value as { readonly tool_calls: ToolCalls }).tool_calls;
-        history.push(captured.assistant ?? { role: 'assistant', content: null, toolCalls: calls.flat() });
-        const performed = await performToolCalls(calls, offered, options.invoker, rounds, signal);
+        await remember(captured.assistant ?? { role: 'assistant', content: null, toolCalls: calls.flat() });
+        const performed = await performToolCalls(calls, offered, options.invoker, rounds, signal, async (message, detail) => {
+          if (detail !== undefined) await reporter.toolCall(round, detail);
+          await remember(message);
+        });
         toolCalls += performed.count;
-        history.push(...performed.messages);
-        await finishRound(performed.details);
+        await finishRound(performed.details, performed.endedAt);
       }
       return document(runId, 'max_rounds', rounds, toolCalls, null, []);
     } catch (error) {
@@ -372,24 +386,6 @@ export async function runAgentSession(options: AgentSessionRunOptions): Promise<
   };
   const run = await loop();
   // The record of the run follows the records of its rounds.
-  if (target !== undefined) await appendQuietly(target, agentRecord(run, roundRecords, startedAt.toISOString(), Math.max(0, Date.now() - startedAt.getTime())));
+  if (target !== undefined) await appendQuietly(target, withOperationId(agentRecord(run, roundRecords, startedAt.toISOString(), Math.max(0, Date.now() - startedAt.getTime()), options.tags), options.operationId));
   return { run, history, reachedProvider };
-}
-
-/** Runs the bounded loop of one agent run, from the prompt, and reports it as an agent-run/v1 document. */
-export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
-  const { run } = await runAgentSession({
-    task: options.prompt,
-    history: [
-      { role: 'system', content: options.systemPrompt ?? DEFAULT_AGENT_SYSTEM_PROMPT },
-      { role: 'user', content: options.prompt },
-    ],
-    tools: options.tools,
-    invoker: options.invoker,
-    ...(options.maxRounds === undefined ? {} : { maxRounds: options.maxRounds }),
-    provider: options.provider,
-    debug: options.debug,
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-  });
-  return run;
 }

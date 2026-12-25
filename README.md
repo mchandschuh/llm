@@ -192,6 +192,9 @@ updating both.
 ### Stable exports
 
 - Completion: `complete`, `completeRequest`
+- Agent run: `runAgent`, `RunAgentOptions`, `RunAgentResult`,
+  `InlineAgentDefinition`, `AgentDefinitionTool`, `AgentProviderSettings`,
+  `AgentRun`, `AgentStopReason`
 - Errors: `LlmFailure`, `ParameterValidationFailure`, `ParameterValidationIssue`,
   `LlmError`, `ErrorCode`, `ErrorPhase`
 - Schema identifiers: `REQUEST_SCHEMA`, `RESPONSE_SCHEMA`,
@@ -229,6 +232,8 @@ carry.
   `DEFAULT_PROVIDER`, `DEFAULT_MODELS`
 - Call lifecycle events: `CALL_EVENT_SCHEMA`, `CallEvent`, `CallObserver`,
   `CallEventBase`, `AttemptResult`, `CallOutcome`
+- Agent run events: `AGENT_EVENT_SCHEMA`, `AgentEvent`, `AgentObserver`,
+  `AgentEventBase`
 - Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
   `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
 - Chat-session stores: `ChatSessionStoreFactory`, `resolveChatSessionStore`,

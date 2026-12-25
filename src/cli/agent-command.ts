@@ -5,11 +5,11 @@ import { DEFAULT_AGENT_SYSTEM_PROMPT, runAgentSession, type AgentProviderSetting
 import { ChatSessionStoreFactory, createChatSessionStoreFor, isAgentSession, resolveChatSessionStore, type AgentSessionSettings, type ChatSessionStore, type ChatSessionStoreConfig } from '../chat-session-store.js';
 import { boundedMessage } from '../errors.js';
 import { composePrompt } from '../prompt.js';
+import { newChatId, openWorkspaceTools, providerSettingsOf, selectTools, sessionRequest } from '../run-agent.js';
 import type { RunStore } from '../run-store.js';
-import { REQUEST_SCHEMA, type LlmChatMessage, type LlmProvider, type LlmRequest, type ToolDefinition } from '../types.js';
-import { createWorkspaceTools } from '../workspace-tools.js';
+import type { LlmChatMessage, LlmProvider, LlmRequest, ToolDefinition } from '../types.js';
 import { AGENT_USAGE, type AgentToolName, type ResponseFormat } from './arguments.js';
-import { configurationErrorLine, newChatId } from './chat-command.js';
+import { configurationErrorLine } from './chat-command.js';
 import { debugSink, printUsageError, type OutputWriter } from './output.js';
 
 export interface AgentCommandOptions {
@@ -40,15 +40,6 @@ export interface AgentCommandOptions {
   readonly writeHandoff?: OutputWriter;
 }
 
-/** The tool each `--tools` name selects. */
-const TOOL_NAMES: Readonly<Record<AgentToolName, string>> = {
-  read: 'read_file',
-  write: 'write_file',
-  list: 'list_directory',
-  edit: 'edit_file',
-  run: 'run_command',
-};
-
 function usage(problem: string, writeError: OutputWriter | undefined): number {
   return printUsageError(`Usage: ${AGENT_USAGE}: ${problem}`, writeError);
 }
@@ -69,29 +60,9 @@ function configurationError(message: string, writeError: OutputWriter): number {
   return 1;
 }
 
-/** Creates the workspace tools of a root, or undefined when it is not an existing directory. */
-async function workspaceTools(root: string, allowCommands: readonly string[]) {
-  try {
-    if (!(await stat(root)).isDirectory()) return undefined;
-    return createWorkspaceTools({ root, allowCommands });
-  } catch {
-    return undefined;
-  }
-}
-
-function selectTools(workspace: NonNullable<Awaited<ReturnType<typeof workspaceTools>>>, names: readonly AgentToolName[]): ToolDefinition[] {
-  const selected = new Set(names.map((tool) => TOOL_NAMES[tool]));
-  return workspace.tools.filter((tool) => selected.has(tool.name));
-}
-
 async function openStore(options: AgentCommandOptions): Promise<ChatSessionStore> {
   if (options.sessionStore !== undefined) return options.sessionStore;
   return options.sessionStoreConfig === undefined ? resolveChatSessionStore() : createChatSessionStoreFor(options.sessionStoreConfig);
-}
-
-/** The first message of an agent run and the request every provider call of the session is built from. */
-function sessionRequest(prompt: string): LlmRequest {
-  return { schema: REQUEST_SCHEMA, task: prompt, systemPrompt: null };
 }
 
 /**
@@ -145,7 +116,7 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     }
     if (!persisted) return configurationError(`No valid agent session was found for LLM_CHAT_ID=${chatId}. Start a new session with llm agent -c <prompt>.`, writeError);
     if (!isAgentSession(persisted)) return configurationError(`LLM_CHAT_ID=${chatId} names a chat session, which llm agent --continue cannot continue. Continue it with llm <prompt>.`, writeError);
-    const workspace = await workspaceTools(persisted.agent.workspace, persisted.agent.allowCommands);
+    const workspace = await openWorkspaceTools(persisted.agent.workspace, persisted.agent.allowCommands);
     if (!workspace) return configurationError(`The workspace of the agent session ${chatId} is not an existing directory: ${persisted.agent.workspace}.`, writeError);
     request = persisted.request;
     settings = persisted.agent;
@@ -180,13 +151,9 @@ export async function runAgentCommand(options: AgentCommandOptions): Promise<num
     if (definition !== undefined && names.includes('run') && allowCommands.length === 0) return usage('the run tool requires at least one --allow-command.', writeError);
     if (definition !== undefined) {
       rounds = options.maxRounds ?? definition.maxRounds;
-      providerSettings = {
-        ...(definition.provider === undefined ? {} : { provider: definition.provider }),
-        ...(definition.model === undefined ? {} : { model: definition.model }),
-        ...(definition.thinking === undefined ? {} : { thinking: definition.thinking }),
-      };
+      providerSettings = providerSettingsOf(definition);
     }
-    const workspace = await workspaceTools(root, allowCommands);
+    const workspace = await openWorkspaceTools(root, allowCommands);
     if (!workspace) return usage('--workspace is not an existing directory.', writeError);
     request = sessionRequest(options.prompt);
     settings = { workspace: root, tools: names, allowCommands };
