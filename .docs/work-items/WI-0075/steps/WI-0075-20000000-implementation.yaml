@@ -85,7 +85,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -219,4 +219,179 @@ task:
     - Parse the command in src/cli/arguments.ts beside `llm runs export`, with a usage constant that the help and the usage errors share, dispatch it in src/cli.ts, and list and describe it in src/cli/help.ts.
     - 'Describe the command beside `llm runs summary` in README.md and in SKILL.md: its options, the groups and their members, what a measured run is, the schema path, `--export` and the exit statuses, with the two sentences of WI-0075_REQ_004_AC_002. Say that whether a provider''s input tokens include its cache reads is the provider''s, without stating it for a provider unless the statement is checked against that provider''s documentation.'
     - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and record verification.tests entries for the gates case.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: '`llm runs cache-reuse [the filter options of llm runs] [--export <file>] [--format=table|json]` reports, per
+        request name and variant digest, the runs, the measured runs, the input tokens, the cache reads and cache reads per
+        input token, from the configured run store or from a file `llm runs export` wrote, reading only. The prompt layout
+        and the variant digest are unchanged.'
+      changes:
+      - id: WI-0075-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-001
+        summary: 'New src/cache-reuse.ts (reportCacheReuse, not exported from the package root): groups the selected records
+          by the pair of requestName and variant.digest, sums usage.inputTokens and usage.cacheReadTokens over the runs that
+          report both and are not marked aggregatesChildRuns, and orders the groups by request and variant in code-unit order
+          with null last.'
+        paths:
+        - src/cache-reuse.ts
+      - id: WI-0075-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-001
+        - WI-0075-20000000_OBJ-002
+        summary: 'New src/cli/runs-cache-reuse-command.ts (runRunsCacheReuseCommand): selects with selectRuns from the configured
+          store, or with --export from the file read as a read-only store whose iterate honors the since and until range and
+          yields a line that is not a run-export/v1 envelope (closed member set, valid run record or signal) as an invalid
+          line; an unreadable file is the SOURCE_RESOLUTION_FAILED envelope that names it. src/cli/arguments.ts adds RUNS_CACHE_REUSE_USAGE,
+          RunsCacheReuseArguments, the command runs-cache-reuse and its parser, which reuses parseRunsOptions; src/cli.ts
+          routes it.'
+        paths:
+        - src/cli/runs-cache-reuse-command.ts
+        - src/cli/arguments.ts
+        - src/cli.ts
+      - id: WI-0075-20000000_CHANGE-003
+        type: schema
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-001
+        summary: New closed schema schemas/cache-reuse/v1/cache-reuse.schema.json with two examples and nine x-negativeExamples.
+        paths:
+        - schemas/cache-reuse/v1/cache-reuse.schema.json
+      - id: WI-0075-20000000_CHANGE-004
+        type: production-code
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-004
+        summary: src/cli/help.ts adds the usage line to `llm -h` and `llm runs -h` and a paragraph on the command at the end
+          of `llm runs -h`; no existing help line changes.
+        paths:
+        - src/cli/help.ts
+      - id: WI-0075-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-004
+        summary: 'README.md: new section "Reporting cache reuse: llm runs cache-reuse", and the summary section''s sentence
+          on the words directly after `runs` now names cache-reuse and prune. SKILL.md: the usage line and a section "Reporting
+          cache reuse". Both say the counts are not converted between providers and that the quotient is not a share of the
+          prompt, and state nothing about what any one provider counts as input tokens.'
+        paths:
+        - README.md
+        - SKILL.md
+      - id: WI-0075-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs:
+        - WI-0075-20000000_OBJ-001
+        - WI-0075-20000000_OBJ-002
+        - WI-0075-20000000_OBJ-004
+        summary: 'New tests/runs-cache-reuse.test.ts with the seven executable cases of the strategy, one marked test each.
+          Beyond the pass criteria, following the strategy review''s advisories: TC-FORMATS runs over the seven runs of WI-0075_REQ_001_AC_001,
+          so the table shows null values (SR-3); TC-EXPORT-REPRODUCES compares every filter option, --until and --limit included,
+          on an export (SR-1). TC-GROUPS also checks the code-unit order and the place of a null variant and request (WI-0075_REQ_001).'
+        paths:
+        - tests/runs-cache-reuse.test.ts
+      testImplementations:
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-GROUPS
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-GROUPS llm runs cache-reuse reports the runs, measured runs, input tokens, cache reads
+          and their quotient of each request and variant, in code-unit order with null last
+        traceMarker: WI-0075-10000000_TC-GROUPS
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-FORMATS
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-FORMATS cache-reuse/v1 is closed, the JSON documents validate and the table lists the
+          same groups
+        traceMarker: WI-0075-10000000_TC-FORMATS
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-FILTERS
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-FILTERS with every filter option the report covers exactly the runs llm runs lists
+        traceMarker: WI-0075-10000000_TC-FILTERS
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-READ-ONLY-AND-ERRORS
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-READ-ONLY-AND-ERRORS llm runs cache-reuse only reads, reports store problems as llm
+          runs summary does and refuses usage errors
+        traceMarker: WI-0075-10000000_TC-READ-ONLY-AND-ERRORS
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-EXPORT-REPRODUCES
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-EXPORT-REPRODUCES llm runs cache-reuse --export prints the bytes the store it was written
+          from gives, without reading a store
+        traceMarker: WI-0075-10000000_TC-EXPORT-REPRODUCES
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-EXPORT-FAILURES
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-EXPORT-FAILURES an unreadable export file, lines that are no run-export/v1 envelopes
+          and a malformed --export are reported
+        traceMarker: WI-0075-10000000_TC-EXPORT-FAILURES
+      - testCaseRef: WI-0075-10000000#test-case/WI-0075-10000000_TC-HELP-AND-DOCUMENTATION
+        path: tests/runs-cache-reuse.test.ts
+        selector: WI-0075-10000000_TC-HELP-AND-DOCUMENTATION the help lists llm runs cache-reuse and the run reference and
+          SKILL.md describe it
+        traceMarker: WI-0075-10000000_TC-HELP-AND-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0075-20000000_OBJ-001
+      - WI-0075-20000000_OBJ-002
+      - WI-0075-20000000_OBJ-003
+      - WI-0075-20000000_OBJ-004
+      tests:
+      - id: WI-0075-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs: &id001
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-GROUPS
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-FORMATS
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-FILTERS
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-READ-ONLY-AND-ERRORS
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-EXPORT-REPRODUCES
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-EXPORT-FAILURES
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-HELP-AND-DOCUMENTATION
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts
+          --test tests/runs-cache-reuse.test.ts (with src/, schemas/, README.md and SKILL.md as at 402339f, before any production
+          change)
+        status: passed
+        result: 'Fail-without-change proof (output .claude/.scratch/WI-0075/implementer-fail-before.log): 7 tests, 0 passed,
+          7 failed. TC-GROUPS, TC-FILTERS, TC-READ-ONLY-AND-ERRORS and TC-EXPORT-REPRODUCES fail because `runs cache-reuse`
+          is refused as a further argument (exit 2); TC-FORMATS because the schema file does not exist; TC-EXPORT-FAILURES
+          because a missing export file gives exit 2 and not 1; TC-HELP-AND-DOCUMENTATION on its first help assertion. No
+          test passes either way; the assertions that `llm runs extra` stays a usage error and that the command leaves the
+          store unchanged would hold without the change.'
+      - id: WI-0075-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs: *id001
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts
+          --test tests/runs-cache-reuse.test.ts
+        status: passed
+        result: All 7 tests passed after the change (tests 7, pass 7, fail 0; output .claude/.scratch/WI-0075/implementer-new-tests.log).
+      - id: WI-0075-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --name-status master...HEAD'
+        status: passed
+        result: 'On the branch rebased without a conflict onto master a751664 (WI-0070 had landed), after the final edit of
+          source, tests and documents, each gate through STATE gate-run: the install gate, npm run typecheck, npm run build
+          and npm test exit 0 (tests 563, pass 563, fail 0; outputs .claude/.scratch/WI-0075/implementer-gate-1.log to -4.log).
+          The diff against master lists README.md, SKILL.md, src/cli.ts, src/cli/arguments.ts and src/cli/help.ts (modified),
+          schemas/cache-reuse/v1/cache-reuse.schema.json, src/cache-reuse.ts, src/cli/runs-cache-reuse-command.ts and tests/runs-cache-reuse.test.ts
+          (added) and files under .docs/work-items/WI-0075/. The only file under tests/ is the added one, the only path under
+          schemas/ the added schema, and src/prompt.ts, src/variant.ts, src/claude-provider.ts, src/provider.ts, src/openrouter-projection.ts
+          and src/index.ts are not in it. sdlc work-item paths-check reports no finding.'
+      - id: WI-0075-20000000_EXEC-DOCUMENTATION
+        type: inspection
+        testCaseRefs:
+        - WI-0075-10000000#test-case/WI-0075-10000000_TC-HELP-AND-DOCUMENTATION
+        command: Read the cache-reuse sections of README.md and SKILL.md and compare each statement with src/cache-reuse.ts,
+          src/cli/runs-cache-reuse-command.ts and src/run-filter.ts; for the --limit caveat, node .claude/.scratch/WI-0075/implementer-tie-check.mjs
+        status: passed
+        result: 'Three runs that started at the same instant, appended in descending run ID order: `--limit 1` keeps run-a
+          (request alpha) from the store and run-c (request gamma) from its export, as the README caveat says. The sentence
+          that WI-0075_REQ_004_AC_002 requires (the report of an export equals the report of the store it was written from)
+          is followed by the conditions under which it holds.'
+    limitations:
+    - 'The report of an export does not always equal the report of the store it was written from, as the sentence of WI-0075_REQ_002
+      says without a condition: an export written with a filter option or --limit holds only those runs; with --limit given
+      to both commands, runs that started at the same instant can be kept differently, because run-export/v1 does not keep
+      the order of the store; and a relative --since or --until counts back from the time of each command. README.md states
+      these.'
+    - Whether a provider's input tokens include its cache reads was not checked against any provider's documentation, so how
+      to read cacheReadPerInputToken for a provider is not established.
+    - All executable cases use chosen run records. No recorded runs of real reviews were measured, so whether a layout change
+      would save tokens is not established; the layout change is left to a later request.

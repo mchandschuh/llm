@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+  "title": "LLM Cache Reuse v1",
+  "description": "The document `llm runs cache-reuse --format=json` prints: for each request name and variant digest of the selected run records, the cache reads against the input tokens. The counts are the ones the run records hold; llm does not convert them between providers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "groups"
+  ],
+  "properties": {
+    "schema": {
+      "const": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+      "description": "Version identity of this document."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      },
+      "description": "Ordered by `request` and then by `variant`, each in ascending code-unit order with null last; empty when no run is selected."
+    }
+  },
+  "$defs": {
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "variant",
+        "runs",
+        "measuredRuns",
+        "inputTokens",
+        "cacheReadTokens",
+        "cacheReadPerInputToken"
+      ],
+      "description": "The runs of one request name and variant digest.",
+      "properties": {
+        "request": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The `requestName` of the runs; null for the runs without one."
+        },
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The `variant.digest` of the runs; null for the runs without a variant."
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The number of runs of the group."
+        },
+        "measuredRuns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The runs whose record reports both `usage.inputTokens` and `usage.cacheReadTokens` and is not marked `aggregatesChildRuns`."
+        },
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "`usage.inputTokens` added over the measured runs, as the provider reported them."
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "`usage.cacheReadTokens` added over the measured runs, as the provider reported them."
+        },
+        "cacheReadPerInputToken": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "`cacheReadTokens` divided by `inputTokens`; null when `inputTokens` is 0. It can be above 1, because whether a provider's input tokens include its cache reads is the provider's."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+      "groups": [
+        {
+          "request": "report",
+          "variant": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "runs": 3,
+          "measuredRuns": 2,
+          "inputTokens": 3000,
+          "cacheReadTokens": 1500,
+          "cacheReadPerInputToken": 0.5
+        },
+        {
+          "request": null,
+          "variant": null,
+          "runs": 1,
+          "measuredRuns": 0,
+          "inputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheReadPerInputToken": null
+        }
+      ]
+    },
+    {
+      "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+      "groups": []
+    }
+  ],
+  "x-negativeExamples": [
+    {
+      "name": "missing-schema",
+      "data": {
+        "groups": []
+      },
+      "reason": "schema is required."
+    },
+    {
+      "name": "missing-groups",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1"
+      },
+      "reason": "groups is required."
+    },
+    {
+      "name": "other-schema",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v2",
+        "groups": []
+      },
+      "reason": "schema must be the cache-reuse/v1 identifier."
+    },
+    {
+      "name": "extra-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [],
+        "total": 0
+      },
+      "reason": "no member other than schema and groups is allowed."
+    },
+    {
+      "name": "extra-group-member",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [
+          {
+            "request": "report",
+            "variant": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "runs": 3,
+            "measuredRuns": 2,
+            "inputTokens": 3000,
+            "cacheReadTokens": 1500,
+            "cacheReadPerInputToken": 0.5,
+            "savedTokens": 10
+          }
+        ]
+      },
+      "reason": "a group holds no other member."
+    },
+    {
+      "name": "group-without-measured-runs",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [
+          {
+            "request": "report",
+            "variant": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "runs": 3,
+            "inputTokens": 3000,
+            "cacheReadTokens": 1500,
+            "cacheReadPerInputToken": 0.5
+          }
+        ]
+      },
+      "reason": "measuredRuns is required."
+    },
+    {
+      "name": "group-without-runs",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [
+          {
+            "request": null,
+            "variant": null,
+            "runs": 0,
+            "measuredRuns": 0,
+            "inputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheReadPerInputToken": null
+          }
+        ]
+      },
+      "reason": "a group holds at least one run."
+    },
+    {
+      "name": "negative-cache-reads",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [
+          {
+            "request": "report",
+            "variant": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "runs": 3,
+            "measuredRuns": 2,
+            "inputTokens": 3000,
+            "cacheReadTokens": -1,
+            "cacheReadPerInputToken": 0.5
+          }
+        ]
+      },
+      "reason": "a token count is not negative."
+    },
+    {
+      "name": "quotient-string",
+      "data": {
+        "schema": "https://schemas.handschuh.dev/llm/cache-reuse/v1",
+        "groups": [
+          {
+            "request": "report",
+            "variant": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "runs": 3,
+            "measuredRuns": 2,
+            "inputTokens": 3000,
+            "cacheReadTokens": 1500,
+            "cacheReadPerInputToken": "0.5"
+          }
+        ]
+      },
+      "reason": "the quotient is a number or null."
+    }
+  ]
+}
