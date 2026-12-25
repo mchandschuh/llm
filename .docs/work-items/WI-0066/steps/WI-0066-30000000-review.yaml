@@ -111,25 +111,27 @@ task:
         required: true
   result:
     status: complete
-    decision: changes_requested
-    summary: 'Round 3, branch tip 2420b5d. Changes requested: one high finding, WI-0066-30000000_FIND-012. WI-0066-30000000_FIND-010 is resolved: SKILL.md states the remaining-cost rule as src/budgets.ts applies it, and the restored assertion of WI-0064-10000000_TC-DOCUMENTATION fails on the old sentence. The new finding is another condensed sentence of SKILL.md that is false: it says that nothing ran for the status unvalidated, while tools of earlier rounds have run. The gates, the design script and git diff --check pass through STATE gate-run (561 tests, 561 pass, 0 fail, 0 skipped). Trace: 10 rows, 0 gaps.'
+    decision: accepted
+    summary: 'Round 4, branch tip 161dc3e. Accepted: no high finding is open. WI-0066-30000000_FIND-012 is resolved. The other statements that the rework added to SKILL.md, README.md and docs/requests-and-responses.md agree with the source and with provider-free probes. Three lesser findings are recorded and not fixed here (WI-0066-30000000_FIND-014 to 016). The gates, the design script and git diff --check pass through STATE gate-run (561 tests, 561 pass, 0 fail, 0 skipped). Trace: 10 rows, 0 gaps. The branch conflicts with master in README.md and SKILL.md, so integration needs a re-review.'
     actor:
       id: sdlc-reviewer
       role: code-reviewer
       authorityRef: repository-local-review-policy
     criteriaEvaluations:
     - criterionRef: '#criterion/CRIT-001'
-      status: unsatisfied
-      summary: 'WI-0066_REQ_001_AC_001 is not met in substance: the sections, the names and the bound hold (236 lines below the front matter, TC-SKILL passes), but the Errors section states something false about the status unvalidated (FIND-012). WI-0066_REQ_001_AC_002 holds: the links of SKILL.md stay within itself and schemas/ (TC-SKILL). WI-0066_REQ_002_AC_001 and WI-0066_REQ_002_AC_002 hold: README.md has 282 lines, is unchanged since the accepted tip 345ff2b and TC-README passes.'
+      status: satisfied
+      summary: 'WI-0066_REQ_001_AC_001 holds: SKILL.md has its front matter and 249 lines below it, the five sections and every command (TC-SKILL passes), and the statements added to its Commands, Inputs, Outputs and Errors parts were checked against src/ and by probes. WI-0066_REQ_001_AC_002 holds: its links stay within itself and schemas/ (TC-SKILL). WI-0066_REQ_002_AC_001 and WI-0066_REQ_002_AC_002 hold: TC-README passes, README.md has 283 lines, and the rework changed only its opening sentences and one row of its reference table; the installation and quick start text is unchanged.'
       evidenceRefs:
       - WI-0066-20000000#result/implementation
       findingRefs:
       - '#finding/WI-0066-30000000_FIND-008'
       - '#finding/WI-0066-30000000_FIND-012'
       - '#finding/WI-0066-30000000_FIND-013'
+      - '#finding/WI-0066-30000000_FIND-014'
+      - '#finding/WI-0066-30000000_FIND-015'
     - criterionRef: '#criterion/CRIT-002'
       status: satisfied
-      summary: 'WI-0066_REQ_003_AC_001 and WI-0066_REQ_003_AC_003 hold (TC-REFERENCE passes). WI-0066_REQ_003_AC_002 holds for the move: docs/ is unchanged since 7da5203 and the rework removed no statement of SKILL.md other than the false one of FIND-010, which is resolved. The false row of FIND-012 is an added statement, not a lost one, and is weighed under CRIT-001.'
+      summary: 'WI-0066_REQ_003_AC_001 and WI-0066_REQ_003_AC_003 hold (TC-REFERENCE passes). WI-0066_REQ_003_AC_002 holds: rounds 1 to 3 confirmed the section list of the implementation result (case TC-NOTHING-LOST), and since round 3 the only statements removed or changed are ones the source contradicts; docs/requests-and-responses.md gained one correct sentence.'
       evidenceRefs:
       - WI-0066-20000000#result/implementation
       findingRefs:
@@ -138,6 +140,7 @@ task:
       - '#finding/WI-0066-30000000_FIND-007'
       - '#finding/WI-0066-30000000_FIND-010'
       - '#finding/WI-0066-30000000_FIND-011'
+      - '#finding/WI-0066-30000000_FIND-016'
     - criterionRef: '#criterion/CRIT-003'
       status: satisfied
       summary: 'WI-0066_REQ_004_AC_001 and WI-0066_REQ_004_AC_002 hold: TC-PROVIDER-CONTRACT and TC-PROVIDER-EXAMPLE pass, and the rework touches neither the provider contract nor its example.'
@@ -148,7 +151,7 @@ task:
       - '#finding/WI-0066-30000000_FIND-005'
     - criterionRef: '#criterion/CRIT-004'
       status: satisfied
-      summary: 'The change is documentation, its tests and the design script: paths-check reports no finding, and nothing under src/, bin/, schemas/, requests/, samples/, .sdlc/ or .github/, nor package.json or package-lock.json, differs. The only test change since the last review restores SKILL.md to both positive assertions of WI-0064-10000000_TC-DOCUMENTATION, as on master, with title and marker unchanged; with SKILL.md of 8854a44 that test fails and the other six of its file pass, and with the tip SKILL.md all seven pass.'
+      summary: 'The change is documentation, its tests and the design script: paths-check reports no finding over 51 paths, and nothing under src/, bin/, schemas/, requests/, samples/, .sdlc/ or .github/, nor package.json or package-lock.json, differs. The rework of round 4 changes no test or script, so the proofs of rounds 1 to 3 for the changed and new tests stand; each of the five marked cases ran and passed, and each has one marker.'
       evidenceRefs:
       - WI-0066-20000000#result/implementation
       findingRefs:
@@ -279,8 +282,8 @@ task:
       - WI-0066-20000000#result/implementation
     - id: WI-0066-30000000_FIND-012
       severity: required
-      status: open
-      message: 'High. SKILL.md "Errors", row `unvalidated`: "A tool round or call limit would be exceeded; nothing ran." That is false when an earlier round of the same call already ran tools: with autoInvoke, only the calls of the reply that would exceed the limit are not run (src/complete.ts returns completedToolResults with the unvalidated response). Reproduced with a fake provider and maxCalls 1: status unvalidated, the ToolInvoker was invoked once, toolRounds 1, and toolResults holds the successful call (.claude/.scratch/WI-0066/reviewer-r3-unvalidated/probe.mjs and probe.log). An agent that trusts the row would take a retry to be free of side effects and run a writing tool again. The installed skill holds no docs/ (WI-0066_REQ_001_AC_002), so it cannot read the right statement in docs/requests-and-responses.md ("the tool calls of a reply would exceed the round or call limit, so none of them ran"). The sentence is new in this work item (d3afd88); neither document of master says it. WI-0066_REQ_001 asks SKILL.md to say how the commands fail, and WI-0066-10000000_TC-NOTHING-LOST asks that the new text be right. Rounds 1 and 2 did not catch it.'
+      status: resolved
+      message: 'High. SKILL.md "Errors", row `unvalidated`: "A tool round or call limit would be exceeded; nothing ran." That is false when an earlier round of the same call already ran tools: with autoInvoke, only the calls of the reply that would exceed the limit are not run (src/complete.ts returns completedToolResults with the unvalidated response). Reproduced with a fake provider and maxCalls 1: status unvalidated, the ToolInvoker was invoked once, toolRounds 1, and toolResults holds the successful call (.claude/.scratch/WI-0066/reviewer-r3-unvalidated/probe.mjs and probe.log). An agent that trusts the row would take a retry to be free of side effects and run a writing tool again. The installed skill holds no docs/ (WI-0066_REQ_001_AC_002), so it cannot read the right statement in docs/requests-and-responses.md ("the tool calls of a reply would exceed the round or call limit, so none of them ran"). The sentence is new in this work item (d3afd88); neither document of master says it. WI-0066_REQ_001 asks SKILL.md to say how the commands fail, and WI-0066-10000000_TC-NOTHING-LOST asks that the new text be right. Rounds 1 and 2 did not catch it. Round 4: resolved by 161dc3e. The row says that none of the tool calls of the reply that would exceed the limit ran and that calls of earlier rounds may have run and are in toolResults, which agrees with validateToolCalls and the call-count check of src/complete.ts; with fake providers, the round limit and the call limit each return unvalidated after one invocation, with that result in toolResults (reviewer-r4-probe/lib.log).'
       requestedChange: 'In the `unvalidated` row of SKILL.md say that none of the tool calls of the reply that would exceed the limit ran, and that calls of earlier rounds may have run and are in `toolResults`. SKILL.md is in the ownedPaths of WI-0066-20000000. No new test case is needed.'
       criterionRefs:
       - '#criterion/CRIT-001'
@@ -299,41 +302,75 @@ task:
       - WI-0066-20000000#result/implementation
       evidenceRefs:
       - WI-0066-20000000#result/implementation
+    - id: WI-0066-30000000_FIND-014
+      severity: informational
+      status: waived
+      message: 'Lesser. README.md says "`llm --help` lists every command". That is not true: the help output lists no `llm runs summary` (nor the option `--version`); SKILL.md no longer makes the matching claim. The sentence is new in this work item. It leads to no wrong action: README.md and SKILL.md name `llm runs summary` (reviewer-r4-probe/cli.log).'
+      requestedChange: 'No new request: the pending draft WI-0074-reviewer-runs-help-completeness in requires-approval of the main checkout asks `llm --help` to name `llm runs summary`, which makes the sentence true for commands; it awaits the owner.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0066-20000000#result/implementation
+      evidenceRefs:
+      - WI-0066-20000000#result/implementation
+    - id: WI-0066-30000000_FIND-015
+      severity: informational
+      status: waived
+      message: 'Lesser. SKILL.md "Inputs" says "On a validation error, read each entry''s `parameterPath` and `remediation` ... library callers catch a `ParameterValidationFailure`" after naming the parameters schema. A parameter object that fails the schema itself gives one entry without those members, and completeRequest rejects with an LlmFailure; only validation functions give them (reviewer-r4-probe/cli.log and params.log).'
+      requestedChange: 'Not pursued: the documents of master condense the same way, the next sentence speaks of the declared function as "such a check", and the message of the schema failure names the failing property, so no wrong action follows.'
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0066-20000000#result/implementation
+      evidenceRefs:
+      - WI-0066-20000000#result/implementation
+    - id: WI-0066-30000000_FIND-016
+      severity: informational
+      status: waived
+      message: 'Lesser. The `--tools` row of docs/agent.md says "a run is read-only unless you select more"; a named agent''s definition and a continued session supply their own tools (src/cli/agent-command.ts).'
+      requestedChange: 'Not pursued: the sentence is moved verbatim from master, the `--agent` row of the same table says that the definition supplies the options not given, and SKILL.md states the rule correctly.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0066-20000000#result/implementation
+      evidenceRefs:
+      - WI-0066-20000000#result/implementation
     evidence:
     - id: EVID-001
       kind: diff
       ref: WI-0066-20000000#result/implementation
-      claim: 'Since the last reviewed tip 7da5203, the branch changes SKILL.md (one bullet), tests/budget-provider-calls.test.ts (one line) and work-item records (git diff --stat 7da5203 2420b5d).'
+      claim: 'Since the last reviewed tip 2420b5d, 161dc3e changes README.md, SKILL.md, docs/requests-and-responses.md and the implementation record; no source, test or script changes (git diff --stat 2420b5d 161dc3e).'
       tier: inspection
       source: repository
     - id: EVID-002
       kind: test
       ref: WI-0066-20000000#result/implementation
-      claim: 'Through STATE gate-run at 2420b5d: the npm ci check, npm run typecheck, npm run build, npm test (561 tests, 561 pass, 0 fail, 0 skipped), node scripts/validate-wi-0009-design.mjs and git diff --check master...HEAD each exit 0 (.claude/.scratch/WI-0066/reviewer-r3-gates.sh and reviewer-r3-*.log). The five marked tests of WI-0066 and WI-0064-10000000_TC-DOCUMENTATION ran and passed. A git archive copy of the tip with SKILL.md of 8854a44 fails that last test, "SKILL.md states the rule" (reviewer-r3-proof.log).'
+      claim: 'Through STATE gate-run at 161dc3e: the npm ci check, npm run typecheck, npm run build, npm test (561 tests, 561 pass, 0 fail, 0 skipped), node scripts/validate-wi-0009-design.mjs and git diff --check master...HEAD each exit 0 (.claude/.scratch/WI-0066/reviewer-r4-gates.sh and reviewer-r4-gate-1.log to -6.log).'
       tier: integration
       source: agent
     - id: EVID-003
       kind: test
       ref: WI-0066-20000000#result/implementation
-      claim: 'A fake provider run against the built library returns status unvalidated after one tool invocation (FIND-012; .claude/.scratch/WI-0066/reviewer-r3-unvalidated/probe.log).'
+      claim: 'Provider-free probes against the built CLI and library with a temporary HOME and run store confirm the statements added by 161dc3e on help output, agent options with --continue and run, named-request failure statuses and exits, the output stream with --print-chat-id, the unvalidated, attempts_exhausted and provider_error rows, and which files the source checks cover (.claude/.scratch/WI-0066/reviewer-r4-probe/).'
       tier: integration
       source: agent
     - id: EVID-004
       kind: command
       ref: WI-0066-20000000#result/implementation
-      claim: 'sdlc work-item trace reports 10 rows, 0 gaps and 0 unresolved references; paths-check reports no finding over 51 paths. evidence-check, run before this record, reported the nine criteria as not evaluated and the record as stale, which this result replaces. STATE validate reports valid. merge-check is not a command of sdlc 0.19.0. master has no .docs/repository-guidelines.md, so there is no escalation area.'
+      claim: 'sdlc work-item trace reports 10 rows, 0 gaps and 0 unresolved references; paths-check reports no finding over 51 paths; STATE validate reports valid. evidence-check, run before this record, reported only that the round 3 record was stale. merge-check is not a command of sdlc 0.19.0. master reached f10ad34 (WI-0068) during this review; its .docs/repository-guidelines.md, version 1, declares no escalation area. git merge-tree of master and 161dc3e reports content conflicts in README.md and SKILL.md.'
       tier: cli-audit
       source: agent
     limitations:
-    - 'master advanced to b92ea9e (WI-0074) after the merge base a751664. WI-0074 changes README.md and SKILL.md, so bringing the branch up to date is likely to conflict in both, and the README.md text WI-0074 added will need its place under docs/; tests/runs-operation.test.ts of master asks docs/run-records.md and SKILL.md to name --operation. This review is of the branch as it is, against its merge base.'
-    - 'The mutations of the earlier rounds were not repeated; since the accepted tip 345ff2b the only test changes are tests/budget-provider-calls.test.ts and the tests/budget-caller-limit.test.ts that WI-0070 brought.'
-    - 'The statements of SKILL.md about statuses, exit codes, request defaults, budgets, the caller limit and the call outcome were compared with the source; the rest of SKILL.md and the moved text under docs/ were not verified statement by statement.'
+    - 'The branch is based on a751664 and master is at f10ad34. WI-0074 and WI-0075 change README.md and SKILL.md, which conflict: bringing the branch up to date needs their text in the new layout, and tests/runs-operation.test.ts and tests/runs-cache-reuse.test.ts of master ask SKILL.md to name --operation, llm runs cache-reuse and --export. This review is of the branch as it is; the gates were not run on a merged tree.'
+    - 'WI-0069, active and not on master, gives named requests opt-in retry and correction limits; the sentences on one provider call, no retry and success on a schema mismatch will then hold only for the default limits, as the implementation result records.'
+    - 'The new test cases and the mutations of earlier rounds were not mutated again; no test changed since round 3.'
+    - 'Not verified statement by statement: the moved text under docs/, and in SKILL.md and README.md the sentences this and earlier rounds did not name, among them the front matter metadata, the field values of the response example, what `llm variant promote` does, the statement on provider recovery and the Agent workflow installer step.'
     - 'The test strategy states REQ-003 with the wording WI-0066_REQ_003 had before its amendment; the implementation result discloses it and the requirement in force is the one in work-item.json.'
     - 'No provider was called. No release has run on GitHub and no installation from it was tried.'
-    - 'sdlc work-item merge-check is not a command of the bound sdlc 0.19.0 build.'
+    - 'sdlc work-item merge-check, plan-currency and proof-check are not commands of the bound sdlc 0.19.0 build.'
     nonClaims:
     - This review does not claim that a release on GitHub has run or that the install instructions were exercised against GitHub.
     - This decision does not authorize integration or deployment.
     executionReceipt:
-      executionId: WI-0066-30000000_EXEC-REVIEW-004
+      executionId: WI-0066-30000000_EXEC-REVIEW-005
       status: succeeded
