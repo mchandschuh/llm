@@ -290,11 +290,12 @@ A run without the member an option names (no `requestName`, a `null` provider,
 no `variant`, no `operationId`) matches no filter on that member.
 
 **Runs of one operation.** `--operation <id>` (also `--operation=<id>`) selects the runs
-whose record carries that `operationId`, the caller's option of `complete` and
-`completeRequest` (see [Following a call](following-a-call.md)); `llm runs`,
+whose record carries that `operationId`, the caller's option of `complete`,
+`completeRequest` and `runAgent` (see [Following a call](following-a-call.md)); `llm runs`,
 `llm runs summary` and `llm runs export` take it, combined with the other options, and
-`llm runs summary --by operation` totals each operation separately. `llm agent`, `runAgent`
-and `runAgentSession` record no `operationId`, so `--operation` selects none of their runs.
+`llm runs summary --by operation` totals each operation separately. A `runAgent` run given an
+`operationId` carries it on its own record and on the record of every round, so `--operation`
+selects them all. `llm agent` records no `operationId`, so `--operation` selects none of its runs.
 An agent run is totalled once under an operation only when its own record and its round
 records carry that `operationId`: the record of the run itself then adds nothing to the
 tokens and the cost (see [Summarizing runs](quality-signals.md#summarizing-runs-llm-runs-summary)).

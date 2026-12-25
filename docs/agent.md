@@ -49,11 +49,10 @@ failure, otherwise empty).
 
 A tool call that the tools reject, such as a path outside the workspace or a
 command that is not allowed, does not end the run: the model receives it as an
-error tool result in the next round. The package does not
-export the agent loop; inside this repository `runAgentSession` and `runAgent`
-(`src/agent.ts`) take a `signal`, which is passed to every completion call and
-to the context of every tool invocation. The CLI takes no option that cancels a
-run.
+error tool result in the next round. A library caller of the exported
+[`runAgent`](#running-an-agent-from-a-library) can cancel a run with `signal`,
+which is passed to every completion call and to the context of every tool
+invocation; the CLI takes no option that cancels a run.
 Without `-c` or `--continue`, an agent run
 reads and writes no chat session and prints no chat ID. Every run appends records to
 the run store (see "Child runs of an agent run"). `llm agent -h` prints the options.
@@ -231,3 +230,43 @@ writes nothing.
 
 The stored `allowCommands` and the workspace tools confine a continuation exactly
 as they confined the first run; there is no option that widens them on continue.
+
+### Running an agent from a library
+
+`runAgent` runs one agent run in the caller's process, with the loop and the
+workspace tools of `llm agent`:
+
+```ts
+import { runAgent } from '@mchandschuh/llm';
+
+const { run, chatId } = await runAgent({
+  agent: 'reviewer', // or { systemPrompt, tools, allowCommands, maxRounds }
+  prompt: 'Review the change.',
+  workspace: '/path/to/repository',
+  runStore,       // the configured run store when omitted
+  sessionStore,   // no session is saved when omitted
+  observer: (event) => console.log(event.type),
+});
+```
+
+`agent`, `prompt` and `workspace` are required. `tools`, `allowCommands`,
+`maxRounds` and `settings` (`provider`, `model`, `thinking`) replace the values
+of the definition; `provider`, `signal`, `tags` and `operationId` are those of a
+completion. The call resolves with the agent-run/v1 document whatever its stop
+reason, and rejects with an `LlmFailure`, before any provider call, when the run
+cannot start. With `sessionStore` a run that called the provider is saved as a new
+agent session, and `chatId` names it; it is null when no session was saved, also
+when the store rejected the save.
+
+A `runAgent` run appends the same child records and run record as `llm agent`
+(see [Child runs of an agent run](#child-runs-of-an-agent-run)). With an
+`operationId` each of them carries it and is a run-record/v5 document.
+
+The `observer` receives, live and in order, a `tool-call` event when each tool
+call ends and a `round` event when each round ends, as
+[`schemas/agent-event/v1/agent-event.schema.json`](../schemas/agent-event/v1/agent-event.schema.json)
+describes them; the run waits for a promise it returns, and an observer that
+throws or rejects changes nothing. These events hold no content. Only with
+`transcript: true` does the observer also receive a `message` event for each
+message of the history: the system message, the prompt, each assistant message
+with its tool calls and each tool result.

@@ -101,7 +101,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -299,7 +299,7 @@ task:
     - 'In src/index.ts export `runAgent`, `AGENT_EVENT_SCHEMA` and every type their declarations refer to: tests/root-type-exports.test.ts (WI-0061) fails for a referred type that the root does not export. Add every new name to `PINNED_ROOT_EXPORTS` of tests/library-api.test.ts and the two values to `PINNED_ROOT_VALUES` of tests/root-export-values.test.ts; these entries get no marker, and nothing else in the two files changes. List every new name in README.md "Library API": the six names of WI-0071_REQ_005 in their tiers, a further type that the declaration of `runAgent` refers to otherwise than through `AgentObserver` under "Stable exports", and a further type that only the events refer to under "Experimental exports". README.md "Agent: a bounded tool loop over a workspace" says today that a library caller of `runAgentSession` or `runAgent` can cancel a run with `signal`: make that sentence name the exported `runAgent`. SKILL.md holds the same sentence, is not owned and stays as it is.'
     - Record fail-before evidence for the thirteen executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0071-10000000_TC-GATES.
   result:
-    status: "partially-implemented"
+    status: "implemented"
     implementation:
       summary: "The package root exports runAgent with injected run and chat-session stores, an observer of the new agent-event/v1 events and a transcript opt-in. llm agent shares the helpers of the new module and behaves as before."
       changes:
@@ -354,9 +354,13 @@ task:
         objectiveRefs:
         - "WI-0071-20000000_OBJ-001"
         - "WI-0071-20000000_OBJ-005"
-        summary: "README.md lists the new exports in their tiers. WI-0066 has landed and moved the detailed reference to docs/, so the rebase onto master dfd5185 kept its README.md and added only the two entries. The section on running an agent from a library, the sentence on cancellation and the corrections of WI-0071-30000000_FIND-005 go to docs/agent.md, docs/run-records.md, SKILL.md and src/cli/help.ts, which wait for a scope request. The earlier README.md text is in commit d20221c (before the rebase) and in .claude/.scratch/WI-0071/implementer-r4-readme-d20221c.md."
+        summary: "README.md lists the new exports in their tiers. WI-0066 moved the detailed reference to docs/, so the rest is there: docs/agent.md has the section \"Running an agent from a library\" and says that a library caller of runAgent cancels a run with signal, in place of the sentence that the package does not export the agent loop. The statements of WI-0071-30000000_FIND-005 are corrected in docs/run-records.md (the paragraph \"Runs of one operation\"), SKILL.md (the --operation sentence) and the --operation lines of the help of llm runs in src/cli/help.ts; llm agent still records no operationId. The four files were added to ownedPaths by the approval commit 80d9a93, which grants src/cli/help.ts although the non-goal agent-command-unchanged forbids it: the help of llm agent is unchanged."
         paths:
         - "README.md"
+        - "docs/agent.md"
+        - "docs/run-records.md"
+        - "SKILL.md"
+        - "src/cli/help.ts"
       - id: "WI-0071-20000000_CHANGE-007"
         type: "test-code"
         objectiveRefs:
@@ -433,7 +437,7 @@ task:
         selector: "WI-0071-10000000_TC-LIBRARY-API-TIERS the root exports runAgent and AGENT_EVENT_SCHEMA, and README.md \"Library API\" lists the new names in their tiers"
         traceMarker: "WI-0071-10000000_TC-LIBRARY-API-TIERS"
     verification:
-      status: "partial"
+      status: "passed"
       objectiveRefs:
       - "WI-0071-20000000_OBJ-001"
       - "WI-0071-20000000_OBJ-002"
@@ -487,25 +491,18 @@ task:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-OBSERVER-FAILURE"
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-EQUALS-HISTORY"
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-TRANSCRIPT-OPT-IN-ONLY"
-        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, after the change"
-        status: "passed"
-        result: "On the branch rebased onto master dfd5185, in the npm test gate: these 14 tests pass (.claude/.scratch/WI-0071/implementer-r4-gate-4.log)."
-      - id: "WI-0071-20000000_EXEC-TIERS"
-        type: "integration"
-        testCaseRefs:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
         command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, after the change"
-        status: "failed"
-        result: "On the branch rebased onto master dfd5185, in the npm test gate: TC-LIBRARY-API-TIERS fails, because docs/agent.md, which WI-0066 added and this task does not own yet, says that the package does not export the agent loop (.claude/.scratch/WI-0071/implementer-r4-gate-4.log). It passed before the rebase (implementer-r3-gate-4.log)."
+        status: "passed"
+        result: "All 15 pass in the npm test gate on the final tree, on master dfd5185 (.claude/.scratch/WI-0071/implementer-r5-gate-4.log). Before docs/agent.md was corrected, TC-LIBRARY-API-TIERS failed on the sentence that the package does not export the agent loop (implementer-r4-gate-4.log), which is its fail-without-change proof for that file."
       - id: "WI-0071-20000000_EXEC-GATES"
         type: "operational"
         testCaseRefs:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-GATES"
         command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD; git diff master...HEAD -- tests/library-api.test.ts tests/root-export-values.test.ts"
-        status: "failed"
-        result: "On the branch rebased onto master dfd5185 the npm ci check, npm run typecheck and npm run build exit 0 and npm test exits 1: 589 tests, 588 passed, 1 failed (TC-LIBRARY-API-TIERS, on docs/agent.md), 0 skipped (.claude/.scratch/WI-0071/implementer-r4-gate-1.log to implementer-r4-gate-4.log). Before the rebase, in a scratch clone of master dfd5185 with this branch's change and the edits of the four unowned files, the typecheck, the build and npm test exit 0 with 589 of 589 (implementer-r4-merged-rerun.log; the edits are in implementer-r4-prospective-docs.patch). An earlier run of that clone under a load average above 60 failed two wall-clock assertions of tests/request-parameter-validation.test.ts, which pass at low load."
+        status: "passed"
+        result: "After the last source, test and document edit the four gate commands exit 0 through STATE gate-run; npm test ran 589 tests, 589 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r5-gate-1.log to implementer-r5-gate-4.log). Every changed path is in the task's ownedPaths or under .docs/work-items/WI-0071/. Under tests/ the diff adds run-agent.test.ts and only adds entries to PINNED_ROOT_EXPORTS and PINNED_ROOT_VALUES. src/cli/help.ts is a forbiddenFileWrites entry of the non-goal agent-command-unchanged, granted to this task by the approval commit 80d9a93; its diff is the three --operation lines of the help of llm runs, so the options, output, exit statuses and help of llm agent and the tests that pin them are unchanged."
     limitations:
-    - "Until the scope request is approved and the four files are edited: docs/agent.md says that the package does not export the agent loop (WI-0071_REQ_005_AC_001, so npm test fails); docs/run-records.md and llm runs -h say that runAgent records no operationId, and SKILL.md names only complete and completeRequest for --operation (WI-0071-30000000_FIND-005); and no document describes runAgent beyond the export lists."
     - "runAgent requires workspace: the requirement names no default, and a required member can become optional later without breaking a caller."
     - "runAgent has no debug option."
     - "An invalid operationId, invalid tags or an empty prompt reject with an LlmFailure REQUEST_INVALID before anything is read; a completion reports an invalid operationId as input_invalid instead, and checks no tags: with tags no record can hold it calls the provider and reports SOURCE_RESOLUTION_FAILED (WI-0071-30000000_FIND-001, probe EVID-004). That behavior of complete is outside this work item."
