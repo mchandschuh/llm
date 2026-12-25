@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0072",
+  "round": 1,
+  "commit": "eb1bcb919dbfa78aabb9940738059f6adff4dc61",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0072-10000000_TC-VARIANT-COMMAND",
+      "problem": "WI-0072_REQ_002_AC_003 (the policy selects without an explicit choice) and WI-0072_REQ_003_AC_001 (the records of an agent with variants carry `digest`, `name` and `selection`) can pass while `llm agent --agent` violates them. `llm agent` does not go through `runAgent`: on master, and on the WI-0071 branch at d5ea694, src/cli/agent-command.ts loads and merges the definition itself and calls `runAgentSession` directly, so the variant is applied and recorded in a second place. No case covers that path for an agent with variants: TC-VARIANT-SELECTION targets `runAgent` only; TC-VARIANT-COMMAND asserts only the exit code and the model of a run with `--variant`; TC-OPTIONS-OVER-VARIANT asserts only the system prompt and the offered tools; TC-DIGEST-ON-RECORDS does not say that its three runs of an agent with variants use `main`, and its explicit `llm agent` runs are all of agents without variants. A command that applies a variant only when `--variant` is given, or that leaves `name` and `selection` off its records, passes every case. This breaks the request sentences \"with the selection rules named requests use\" and \"Every run record of an agent run carries the variant name and digest.\"",
+      "fix": "Add no case. In TC-VARIANT-COMMAND: (1) after the existing `--variant` run, read the temporary run store and assert that every record of the run has `variant.name` equal to the chosen name and `variant.selection` `explicit`; (2) add one run `llm agent --agent <name> <prompt>` without `--variant` on a variants file whose `split` policy gives weight 1 to a variant other than `default` with its own model, and assert that the claude call has that model and that every record of that run has that `name` and `selection` `split`. State the same in WI-0072_REQ_002_AC_005 (without `--variant` the command runs the variant the policy selects, and the records of both runs have its name and selection)."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0072-10000000_TC-VARIANT-COMMAND",
+      "problem": "\"a message on stderr that names `--variant`\" cannot fail once the option is in the usage line: every usage error of `llm agent` prints `Usage: ${AGENT_USAGE}: <problem>` (src/cli/arguments.ts, `agentUsageError`), and AGENT_USAGE will contain `[--variant <variant>]`. An unrelated usage error would satisfy the assertion.",
+      "fix": "Assert that the problem text after the usage line names `--variant`."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0072-10000000_TC-OPTIONS-OVER-VARIANT",
+      "problem": "WI-0072_REQ_002 also has `--tools`, `--allow-command` and `--max-rounds` of `llm agent` replace the values of the variant, but the command half of the case gives only `--system`. The command merges these options in its own code (src/cli/agent-command.ts), so applying the variant after them would pass.",
+      "fix": "Give `--tools`, `--allow-command` and `--max-rounds`, each different from the values of V, to the same `llm agent --agent <name> --variant V --system <file>` run, and assert the offered tools, the number of claude calls and the outcome of the allowed `run_command` call."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0072-10000000_TC-DIGEST-CHANGES",
+      "problem": "If the first definition does not set `model`, the `provider` change also changes the default model (`defaultModelFor`), so a digest that leaves `provider` out still differs and the case passes.",
+      "fix": "State that the first definition sets `model` explicitly, so that the `provider` change alters only the provider."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2", "SR-3", "SR-4"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "WI-0072_REQ_005_AC_001 (only the `llm agent` usage line needs a re-pin) was probed on the unmerged WI-0071 tree (d5ea694) with a placeholder `variant` added to the records of agent runs and `[--variant <variant>]` added to AGENT_USAGE: the one failure the patch added was WI-0043-10000000_TC-HELP. 12 other tests failed with and without the patch in the extracted tree (at least some because it had no built dist/), so nothing is proven for those 12. The output-schema and signal changes were not probed. Output: .claude/.scratch/WI-0072/strategy-reviewer-probe-tests.txt and strategy-reviewer-probe-baseline.txt.",
+    "WI-0071 is not merged; its names and code paths may still change before this work item starts.",
+    "master moved from a751664 to b92ea9e (WI-0074 merged) during the review; only src/run-filter.ts was read there."
+  ]
+}

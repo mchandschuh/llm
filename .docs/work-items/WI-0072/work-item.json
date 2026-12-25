@@ -1,0 +1,275 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0072",
+  "status": "planned",
+  "title": "Structured answers and variants for named agents",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "genadv planning session",
+  "fromRepository": "genadv",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Give a named agent what a named request has: an output schema, named variants and a variant digest. A definition may declare an output schema in `agent.outputSchema.json` and variants in `agent.variants.json`, beside `agent.md`. The final answer is validated against the schema, and an invalid one ends the run with the typed failure of a named request. The variant is chosen as for a named request, by the policy of the file or explicitly with `--variant` or the `variant` option of `runAgent`. Every run record of an agent run carries the digest of the prompt and settings that produced it and the name of the variant, so `llm runs --variant` finds the runs of one version of an agent.",
+  "repository": {
+    "root": "/home/michael/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0072-agent-output-schema-variants",
+      "created": false,
+      "rationale": "Isolates the agent loop, the definition and variant loading, the new schema, the command option, the documentation and the tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n## Observed need\n\nA named request has an output schema, variants and a variant digest; a named agent has none of them. A tool-using critic (one that reads files or runs tests before it reports findings) therefore returns free text, and the record of its run cannot say which version of its prompt and settings produced it. Without that, agent-based critics cannot be validated, compared or promoted the way one-shot critics can.\n\n## Required behavior\n\n- An agent definition may declare an output schema; the final answer is validated against it, with the same typed failure as a named request.\n- An agent definition may declare named variants (prompt, tools, model, thinking, limits) with the selection rules named requests use.\n- Every run record of an agent run carries the variant name and digest.\n\n## Done when\n\n- A scripted tool-using agent returns findings that validate against its schema; an invalid final answer is a typed failure, not a success.\n- Editing the agent's prompt changes the digest on the run record; an unrelated edit does not.\n- `llm runs --variant` selects agent runs by that digest.\n\n## Scope limits\n\n- No evaluation harness for agents in this item.\n\n## Dependencies\n\n- WI-0071 (Agent library API with injected stores and a live transcript observer): same repository; declared in this request's `dependsOn`.\n\n## Context: existing work to read first\n\n- WI-0032 and WI-0057 (variant digest), WI-0038 (variants), WI-0048 (agent definitions), WI-0049 (child runs).\n\n## Guidelines\n\nThis repository has no `.docs/repository-guidelines.md` on its primary branch (checked 2026-12-23 with `sdlc guidelines show`), so no scope clause can be named. WI-0068 adds it. The request should be accepted because it is part of the agreed plan to build genadv on llm and langgraph-exec.\n\n## Origin\n\nWritten in the genadv repository while planning genadv across llm, langgraph-exec and genadv. Plan key: LLM-5.\n",
+    "sha256": "d1dc105a3b2021397dc1b07ede80daec50a0790cdacb375c8333bdb9c4059a1f"
+  },
+  "dependsOn": [
+    "WI-0032",
+    "WI-0034",
+    "WI-0036",
+    "WI-0038",
+    "WI-0039",
+    "WI-0048",
+    "WI-0049",
+    "WI-0052",
+    "WI-0055",
+    "WI-0071"
+  ],
+  "scope": [
+    {
+      "name": "agent-output-schema",
+      "description": "The optional `agent.outputSchema.json` of a named agent and `outputSchema` of an inline definition, the validation of the final answer and its typed failure.",
+      "reason": "Request: \"An agent definition may declare an output schema; the final answer is validated against it, with the same typed failure as a named request.\""
+    },
+    {
+      "name": "agent-variants",
+      "description": "The optional `agent.variants.json` with its schema agent-variants/v1, the selection of the variant, `llm agent --variant` and the option `variant` of `runAgent`.",
+      "reason": "Request: \"An agent definition may declare named variants (prompt, tools, model, thinking, limits) with the selection rules named requests use.\""
+    },
+    {
+      "name": "variant-on-records",
+      "description": "`variant` on every run record of an agent run, and a test that `llm runs --variant` selects by its digest.",
+      "reason": "Request: \"Every run record of an agent run carries the variant name and digest.\" and \"`llm runs --variant` selects agent runs by that digest.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "The help of `llm agent`, README.md and SKILL.md where they describe named agents, the library API and the records of an agent run, and the new file tests/agent-variants.test.ts.",
+      "reason": "README.md and SKILL.md state what a definition may hold and how its options apply, which this work item changes."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-agent-evaluation",
+      "description": "No evaluation harness for agents, and no neighbour of it: `llm eval`, `llm variant promote` and `--dry-run` do not take agents.",
+      "reason": "Request scope limit: \"No evaluation harness for agents in this item.\"",
+      "forbiddenFileWrites": [
+        "src/eval.ts",
+        "src/cli/variant-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-correction-round",
+      "description": "An invalid final answer is not sent back to the model, and the behavior of `complete` and `completeRequest` does not change.",
+      "reason": "The request asks for a typed failure, not for a retry; correction rounds of named requests are WI-0069.",
+      "forbiddenFileWrites": [
+        "src/complete.ts",
+        "src/request.ts",
+        "src/request-variants.ts",
+        "src/variant.ts",
+        "src/variant-selection.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "published-contracts-unchanged",
+      "description": "agent-definition/v1, agent-run/v1, the run-record, chat-session, request-variants and variant schemas do not change, nor does the front matter of `agent.md`. A variant has no output schema of its own.",
+      "reason": "agent-definition/v1 and the run-record versions are released, and run-record/v4 and v5 already have `variant` and `schemaValid`. The request lists prompt, tools, model, thinking and limits as what a variant may change.",
+      "forbiddenFileWrites": [
+        "schemas/agent-definition/",
+        "schemas/agent-run/",
+        "schemas/run-record/",
+        "schemas/chat-session/",
+        "schemas/request-variants/",
+        "schemas/variant/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "continued-session-unchanged",
+      "description": "`llm agent --continue` takes no definition, output schema or variant: it keeps using what the session stored and the default provider settings.",
+      "reason": "The request adds declarations to an agent definition, and a continued session has none today (README.md, \"Named agents\").",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or read or write configuration, run records or sessions in the user's HOME; the test guards, the fake claude CLI and the live tests do not change.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md, \"Provider-free tests\").",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/fixtures/fake-claude.mjs",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0072_REQ_001",
+        "name": "agent-output-schema",
+        "description": "An agent definition may declare an output schema: the JSON Schema in the optional file `agent.outputSchema.json` beside `agent.md`, as `<name>.outputSchema.json` is that of a request bundle, or the optional member `outputSchema` (a JSON Schema object) of an inline definition of `runAgent`. The output schema is part of every provider request of the run, and the final answer is validated against it. An answer that satisfies it ends the run as today: `stopReason` `final_answer`, with the text of the answer, which is JSON, as the `output` of the agent-run/v1 document. An answer that does not satisfy it ends the run without a further provider request: `stopReason` is `error`, `output` is null, and `errors` holds one error with the code a named request has for that failure, `OUTPUT_JSON_INVALID` when the answer does not parse as JSON and `OUTPUT_SCHEMA_VALIDATION_FAILED` when it parses and does not satisfy the schema. The record of that round and the run's own record then have the `status` `output_invalid` and that code in `errorCodes`. The `schemaValid` of the run's own record is that of its last round record: true for a valid answer, false for an invalid one, null when no answer was checked; each of the two records whose `schemaValid` is not null is followed in the run store by its signal `llm.schema_valid`, as WI-0036_REQ_005 requires for every such run. An output schema that is not JSON or not a usable JSON Schema fails with `CONFIGURATION_INVALID` before any provider call.",
+        "reason": "Request: \"An agent definition may declare an output schema; the final answer is validated against it, with the same typed failure as a named request.\"",
+        "amends": [
+          {
+            "ref": "WI-0055_REQ_008",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_008 is in force for WI-0049_REQ_003 and gives the run's own record the members WI-0049_REQ_003 gives it, among them `schemaValid` null. The run of an agent with an output schema now records whether its final answer satisfied the schema; for every other agent run `schemaValid` stays null. "
+          },
+          {
+            "ref": "WI-0049_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0049_REQ_002 gives a round record the members its completion call has, `errorCodes` among them. `complete` reports a final answer that is not JSON as `OUTPUT_INVALID` when the call offers tools; the round record of an agent with an output schema has `OUTPUT_JSON_INVALID` instead, the code a named request has for that failure. Its `variant` is added by WI-0072_REQ_003."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0072_REQ_001_AC_001",
+            "description": "With a named definition that has an `agent.outputSchema.json`, and with an inline definition that has the same schema as `outputSchema`, and a scripted provider that answers first with a `read_file` call and then with JSON text that satisfies the schema: `runAgent` resolves with `stopReason` `final_answer`, `errors` empty and that text as `output`; each of the two provider requests has the schema as its `outputSchema`; and the second round record and the run's own record have `schemaValid` true and each one signal, `llm.schema_valid` with value 1."
+          },
+          {
+            "id": "WI-0072_REQ_001_AC_002",
+            "description": "With the same definition and a provider that answers first with a `read_file` call and then with (a) JSON that does not satisfy the schema or (b) text that is not JSON: the run resolves with `stopReason` `error`, `output` null and exactly one error, whose code is `OUTPUT_SCHEMA_VALIDATION_FAILED` for (a) and `OUTPUT_JSON_INVALID` for (b); the provider receives exactly two requests; `rounds` is 1, because a completion call that failed adds none; and the second round record and the run's own record have `status` `output_invalid`, `schemaValid` false, `errorCodes` holding exactly that code, and each one signal, `llm.schema_valid` with value 0. `llm agent --agent <name>` with an answer of kind (a) exits 1 with nothing on stdout and the agent-run/v1 document with that code on stderr."
+          },
+          {
+            "id": "WI-0072_REQ_001_AC_003",
+            "description": "With an `agent.outputSchema.json` that is not JSON, and with one that is JSON but not a usable JSON Schema, `runAgent` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID`; the provider receives no request and the run store no record."
+          }
+        ]
+      },
+      {
+        "id": "WI-0072_REQ_002",
+        "name": "agent-variants",
+        "description": "An agent definition may declare named variants in the optional file `agent.variants.json` beside `agent.md`, as `<name>.variants.json` declares those of a request bundle. The file is a document of the new closed schema schemas/agent-variants/v1/agent-variants.schema.json (`$id` `https://schemas.handschuh.dev/llm/agent-variants/v1`) with the required members `schema`, `default`, `variants` and `policy`; `default` and `policy` (`fixed`, or `split` with integer `weights`) have the form and the rules of request-variants/v2. Each variant may have the members `systemPromptFile` (a file directly in the directory of `agent.md`, whose text is the system prompt), `tools`, `allowCommands`, `maxRounds`, `provider`, `model` and `thinking`, the last six with the form agent-definition/v1 gives them. A member a variant has replaces the value of the definition, a member it leaves out keeps it, and the options of the call (`--tools`, `--allow-command`, `--max-rounds` and `--system` of `llm agent`; `tools`, `allowCommands`, `maxRounds` and `settings` of `runAgent`) replace the value that results. The variant is selected as WI-0039_REQ_002 selects that of a named request: an explicit choice, the new option `--variant <variant>` of `llm agent --agent <name>` or `variant` of `runAgent`, always wins; without one `fixed` selects `default` and `split` draws one by weight. A variants file that is invalid, a prompt file that cannot be read, and an explicit choice of a variant that is not declared, for an agent without variants too, fail with `CONFIGURATION_INVALID` before any provider call.",
+        "reason": "Request: \"An agent definition may declare named variants (prompt, tools, model, thinking, limits) with the selection rules named requests use.\"",
+        "amends": [
+          {
+            "ref": "WI-0048_REQ_003",
+            "kind": "amends",
+            "reason": "WI-0048_REQ_003 takes the options of a named agent run from its definition, overridden by the command-line options alone. For an agent that declares variants, the selected variant now replaces values of the definition before the command-line options are applied. A named agent without variants takes its options as before."
+          },
+          {
+            "ref": "WI-0071_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0071_REQ_001 lists the options of `runAgent` and the members of an inline definition, and has the options replace the values of the definition. `runAgent` now also takes `variant`, an inline definition also `outputSchema` (WI-0072_REQ_001), and the options replace the values that result from the definition and its selected variant. Calls that use neither behave as before."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0072_REQ_002_AC_001",
+            "description": "With a definition whose variant V has all seven members, each different from the definition's value, a run of V makes provider requests that have the text of V's prompt file as their system message, offer exactly the tools of V and name its provider, model and thinking; a `run_command` call of the executable V allows runs, and the run stops after V's `maxRounds` rounds. A run of a variant `{}` of the same file uses the definition's value for each of the seven."
+          },
+          {
+            "id": "WI-0072_REQ_002_AC_002",
+            "description": "With the options `tools`, `allowCommands`, `maxRounds` and `settings` (`provider`, `model` and `thinking`) given to `runAgent` for a run of V, the run uses each option's value instead of V's; `llm agent --agent <name> --variant V` with `--tools`, `--allow-command`, `--max-rounds` and `--system` likewise uses each option's value instead of V's, and V's model."
+          },
+          {
+            "id": "WI-0072_REQ_002_AC_003",
+            "description": "Without an explicit choice, a file with the policy `fixed` runs its `default`, and one with the policy `split` whose `weights` give 1 to a variant other than `default` and 0 to every other runs that variant; with the explicit choice of a variant of weight 0, that one runs. The records of the three runs have the name of the variant that ran and `selection` `fixed`, `split` and `explicit`."
+          },
+          {
+            "id": "WI-0072_REQ_002_AC_004",
+            "description": "`runAgent` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID`, without a provider request and without a run record, for: a `variant` the file does not declare (the message names the declared variants); a `variant` for a named agent without `agent.variants.json` and for an inline definition; a file that does not satisfy the schema; a `default` or a weight that names a variant the file does not declare; weights that are all 0; and a `systemPromptFile` of the selected variant that does not exist."
+          },
+          {
+            "id": "WI-0072_REQ_002_AC_005",
+            "description": "`llm agent --agent <name> --variant <variant> <prompt>` runs that variant, and without `--variant` the command runs the variant the policy of the file selects; every record of the first run has the name of its variant and `selection` `explicit`, and every record of the second, with a `split` policy, the name of the selected variant and `selection` `split`. With an undeclared variant the command exits 1 with a `configuration_error` object on stderr. `--variant` without a value, without `--agent`, and with `--continue` is each a usage error: exit 2 and nothing on stdout. None of the four failures makes a provider call. `llm agent -h` prints `--variant` in its usage line and in its options."
+          },
+          {
+            "id": "WI-0072_REQ_002_AC_006",
+            "description": "schemas/agent-variants/v1/agent-variants.schema.json compiles with Ajv 2020 and its examples validate; it rejects a document without `policy`, one with a member it does not define, a variant with a member it does not define, a variant with a tool name outside `read`, `write`, `list`, `edit` and `run`, and a `systemPromptFile` that holds a path separator."
+          }
+        ]
+      },
+      {
+        "id": "WI-0072_REQ_003",
+        "name": "variant-on-every-agent-record",
+        "description": "Every run record of an agent run, each round record and the run's own record, must carry `variant` with the digest of the run, whatever the stop reason of the run and whether it is started with a named agent, an inline definition, `llm agent` without `--agent` or `llm agent --continue`. For an agent that declares variants, `variant` also has the `name` of the variant that ran and its `selection`; for every other run it has the `digest` alone, as for a named request. The digest is the lowercase hexadecimal SHA-256 of the canonical serialization of WI-0032_REQ_002 of the values the run uses, after the variant, the options and the defaults are applied: the system prompt, the definitions of the tools offered, the allowlist, the round limit, the output schema (null without one), the provider, the model and the thinking. Nothing else is hashed: not the task prompt, the workspace, the agent's name or `description`, or the name of the variant. The digest of a named request is unchanged.",
+        "reason": "Request: \"Every run record of an agent run carries the variant name and digest.\" and \"Editing the agent's prompt changes the digest on the run record; an unrelated edit does not.\"",
+        "amends": [
+          {
+            "ref": "WI-0049_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0049_REQ_002 gives a round record the run-record/v1 members of the round's completion call, which has no `variant`. A round record now also carries the `variant` of its agent run; no other member of it is changed by this requirement."
+          },
+          {
+            "ref": "WI-0055_REQ_008",
+            "kind": "amends",
+            "reason": "WI-0055_REQ_008 gives the run's own record the members of WI-0049_REQ_003, which has no `variant`. The own record now also carries the `variant` of the run."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0072_REQ_003_AC_001",
+            "description": "All records of a run have the same `variant`, whose `digest` is 64 lowercase hexadecimal digits, and each record validates against the run-record version it names: for a two-round run of an agent with variants that ends with a final answer, one that stops at its round limit and one whose provider call fails, `variant` has exactly `digest`, `name` and `selection`; for a named agent without variants, an inline definition, `llm agent` without `--agent` and `llm agent --continue`, it has exactly `digest`."
+          },
+          {
+            "id": "WI-0072_REQ_003_AC_002",
+            "description": "Starting from one definition with an output schema, a run after each of these single changes has a digest different from that of the run before it: the system prompt in `agent.md`, `tools`, `allowCommands`, `maxRounds`, `provider`, `model`, `thinking`, the output schema; and, for an agent with variants, the text of the prompt file of the variant that runs. A run given the option `settings: { model: M2 }` has a digest different from that of the run without it and equal to that of the definition whose `model` is M2."
+          },
+          {
+            "id": "WI-0072_REQ_003_AC_003",
+            "description": "The digest stays the same after an edit of `description`, after a comment is added to the front matter, after another variant of the file is edited, after the variant that runs is renamed, and for a run with another task prompt and another workspace."
+          }
+        ]
+      },
+      {
+        "id": "WI-0072_REQ_004",
+        "name": "runs-by-variant",
+        "description": "`llm runs --variant <digest>` must list the records of the agent runs with that digest, the round records and the runs' own records, and no others.",
+        "reason": "Request, \"Done when\": \"`llm runs --variant` selects agent runs by that digest.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0072_REQ_004_AC_001",
+            "description": "After a run of a named agent, a second run of it and a run after its system prompt was edited, all in one run store, `llm runs --variant <digest of the first run> --format=jsonl` prints exactly the records of the first two runs, and with the digest of the third run exactly the records of the third."
+          }
+        ]
+      },
+      {
+        "id": "WI-0072_REQ_005",
+        "name": "existing-behavior",
+        "description": "Apart from WI-0072_REQ_001 to WI-0072_REQ_004, behavior must be unchanged: an agent that declares neither an output schema nor variants runs as before, named requests are unchanged, and the existing tests pass with only the re-pin the implementation task names.",
+        "reason": "The one criterion that existing behavior is otherwise unchanged; the request adds optional members to an agent definition.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0072_REQ_005_AC_001",
+            "description": "`npm run typecheck`, `npm run build` and `npm test` pass after the final edit, and of the existing tests only the usage line of `llm agent` that tests/data-policies.test.ts expects changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0072/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds optional files to an agent definition, an option of `llm agent` and of `runAgent`, a new published schema (agent-variants/v1) and the existing optional member `variant` on the records of agent runs; nothing that exists is removed.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
