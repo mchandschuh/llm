@@ -190,8 +190,8 @@ of the valid runs is still printed, and a line on stderr names the location of e
 invalid line, `<file>:<line>` for the `jsonl` store), when the run store cannot be resolved (the JSON error
 envelope on stderr with status `configuration_error`, code `CONFIGURATION_INVALID`,
 and nothing on stdout), or when a signal of a summarized run cannot be read (the
-envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, a message
-that names the file and the line, and nothing on stdout); `2` for a usage error (the JSON error envelope with status
+envelope with status `configuration_error`, code `SOURCE_RESOLUTION_FAILED`, with the
+store's message, which for the `jsonl` store names the file and the line, and nothing on stdout); `2` for a usage error (the JSON error envelope with status
 `input_invalid` and code `REQUEST_INVALID` on stderr, nothing on stdout): a missing
 `--by`, a `--by` value that is not listed (`tag:` with an empty key included), an
 unknown option, an option without a value, a repeated option other than `--tag`, a
