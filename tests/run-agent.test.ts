@@ -71,9 +71,8 @@ class SessionStore implements ChatSessionStore {
     return this.sessions.get(chatId);
   }
 
-  async save(session: any): Promise<string> {
+  async save(session: any): Promise<void> {
     this.sessions.set(session.chatId, structuredClone(session) as Json);
-    return session.chatId as string;
   }
 
   async query(): Promise<readonly string[]> {

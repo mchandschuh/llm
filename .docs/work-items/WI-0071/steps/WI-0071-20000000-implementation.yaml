@@ -101,7 +101,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: complete
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -335,7 +335,7 @@ task:
         objectiveRefs:
         - "WI-0071-20000000_OBJ-001"
         - "WI-0071-20000000_OBJ-006"
-        summary: "The workspace, tool selection, provider settings, session request and chat ID helpers moved from the two command modules into src/run-agent.ts; the commands import them and chat-command.ts still exports newChatId."
+        summary: "The workspace, tool selection, provider settings, session request and chat ID helpers moved from the two command modules into src/run-agent.ts; the commands import them and chat-command.ts still exports newChatId. The rebase onto master 7e95550 (WI-0073) conflicted in both command modules: they keep the asynchronous store resolution of WI-0073 (resolveChatSessionStore and createChatSessionStoreFor) and take the helpers from src/run-agent.ts."
         paths:
         - "src/cli/agent-command.ts"
         - "src/cli/chat-command.ts"
@@ -354,7 +354,7 @@ task:
         objectiveRefs:
         - "WI-0071-20000000_OBJ-001"
         - "WI-0071-20000000_OBJ-005"
-        summary: "README.md lists the new exports in their tiers. WI-0066 moved the detailed reference to docs/, so the rest is there: docs/agent.md has the section \"Running an agent from a library\" and says that a library caller of runAgent cancels a run with signal, in place of the sentence that the package does not export the agent loop. The statements of WI-0071-30000000_FIND-005 are corrected in docs/run-records.md (the paragraph \"Runs of one operation\"), SKILL.md (the --operation sentence) and the --operation lines of the help of llm runs in src/cli/help.ts; llm agent still records no operationId. The four files were added to ownedPaths by the approval commit 80d9a93, which grants src/cli/help.ts although the non-goal agent-command-unchanged forbids it: the help of llm agent is unchanged."
+        summary: "README.md lists the new exports in their tiers. WI-0066 moved the detailed reference to docs/, so the rest is there: docs/agent.md has the section \"Running an agent from a library\" and says that a library caller of runAgent cancels a run with signal, in place of the sentence that the package does not export the agent loop. The statements of WI-0071-30000000_FIND-005 are corrected in docs/run-records.md (the paragraph \"Runs of one operation\"), SKILL.md (the --operation sentence) and the --operation lines of the help of llm runs in src/cli/help.ts; llm agent still records no operationId. The four files were added to ownedPaths by the approval commit 631187c (80d9a93 before the rebase onto master 7e95550), which grants src/cli/help.ts although the non-goal agent-command-unchanged forbids it: the help of llm agent is unchanged."
         paths:
         - "README.md"
         - "docs/agent.md"
@@ -370,7 +370,7 @@ task:
         - "WI-0071-20000000_OBJ-004"
         - "WI-0071-20000000_OBJ-005"
         - "WI-0071-20000000_OBJ-006"
-        summary: "Fifteen marked tests in the new file: the thirteen planned and two added during implementation (TC-INVALID-OPTIONS and TC-NO-SESSION). The rework of review round 1 added five rows of invalid tags to TC-INVALID-OPTIONS and names them in its steps in the test strategy. The two pinned export lists gain the new names; nothing else in them changes."
+        summary: "Fifteen marked tests in the new file: the thirteen planned and two added during implementation (TC-INVALID-OPTIONS and TC-NO-SESSION). The rework of review round 1 added five rows of invalid tags to TC-INVALID-OPTIONS and names them in its steps in the test strategy. The two pinned export lists gain the new names; nothing else in them changes. After the rebase onto master 7e95550 the in-memory chat-session store of the new file resolves no value from save, as WI-0073_REQ_004 declares ChatSessionStore.save; no test, marker or assertion changed."
         paths:
         - "tests/run-agent.test.ts"
         - "tests/library-api.test.ts"
@@ -494,14 +494,14 @@ task:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
         command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, after the change"
         status: "passed"
-        result: "All 15 pass in the npm test gate on the final tree, on master dfd5185 (.claude/.scratch/WI-0071/implementer-r5-gate-4.log). Before docs/agent.md was corrected, TC-LIBRARY-API-TIERS failed on the sentence that the package does not export the agent loop (implementer-r4-gate-4.log), which is its fail-without-change proof for that file."
+        result: "All 15 pass in the npm test gate on the final tree, rebased onto master 7e95550 (.claude/.scratch/WI-0071/implementer-r6-gate-4.log). Before docs/agent.md was corrected, TC-LIBRARY-API-TIERS failed on the sentence that the package does not export the agent loop (implementer-r4-gate-4.log), which is its fail-without-change proof for that file."
       - id: "WI-0071-20000000_EXEC-GATES"
         type: "operational"
         testCaseRefs:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-GATES"
         command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD; git diff master...HEAD -- tests/library-api.test.ts tests/root-export-values.test.ts"
         status: "passed"
-        result: "After the last source, test and document edit the four gate commands exit 0 through STATE gate-run; npm test ran 589 tests, 589 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r5-gate-1.log to implementer-r5-gate-4.log). Every changed path is in the task's ownedPaths or under .docs/work-items/WI-0071/. Under tests/ the diff adds run-agent.test.ts and only adds entries to PINNED_ROOT_EXPORTS and PINNED_ROOT_VALUES. src/cli/help.ts is a forbiddenFileWrites entry of the non-goal agent-command-unchanged, granted to this task by the approval commit 80d9a93; its diff is the three --operation lines of the help of llm runs, so the options, output, exit statuses and help of llm agent and the tests that pin them are unchanged."
+        result: "On the branch rebased onto master 7e95550, after the last source, test and document edit, the four gate commands exit 0 through STATE gate-run; npm test ran 609 tests, 609 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r6-gate-1.log to implementer-r6-gate-4.log). Before the change to the fake chat-session store, npm run typecheck failed on the rebased tree in tests/run-agent.test.ts (rebaser-gate-2.txt). Every changed path is in the task's ownedPaths or under .docs/work-items/WI-0071/. Under tests/ the diff adds run-agent.test.ts and only adds entries to PINNED_ROOT_EXPORTS and PINNED_ROOT_VALUES. src/cli/help.ts is a forbiddenFileWrites entry of the non-goal agent-command-unchanged, granted to this task by the approval commit 631187c (80d9a93 before the rebase); its diff is the three --operation lines of the help of llm runs, so the options, output, exit statuses and help of llm agent and the tests that pin them are unchanged."
     limitations:
     - "runAgent requires workspace: the requirement names no default, and a required member can become optional later without breaking a caller."
     - "runAgent has no debug option."
