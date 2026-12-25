@@ -4,6 +4,8 @@ Status: draft, 2026-11-29. This document states where the llm package is going a
 SKILL.md, and requests/README.md stay the authoritative contracts for what is implemented today; work
 items under `.docs/work-items/` carry each change.
 
+`.docs/repository-guidelines.md` is what sdlc checks requests against.
+
 ## Thesis
 
 llm is a harness for **well-defined requests**: units of inference that are easy to configure, run,
