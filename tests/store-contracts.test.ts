@@ -434,7 +434,8 @@ test('WI-0073-10000000_TC-DOCUMENTATION the documentation describes the replacea
   const stable = listedNames(section(library.startsWith('\n') ? library : `\n${library}`, '###', 'Stable exports'));
   const experimental = listedNames(section(library, '###', 'Experimental exports'));
   for (const name of ['resolveRunStore', 'resolveChatSessionStore', 'RunRecordConflictError']) assert.ok(experimental.includes(name), `${name} is experimental`);
-  const testingExports = section(library, '###', 'Testing exports');
+  assert.ok(library.includes('](docs/library.md#testing-exports)'), 'the Library API links its testing exports');
+  const testingExports = section(await readFile(join(repositoryRoot, 'docs/library.md'), 'utf8'), '##', 'Testing exports');
   for (const name of ROOTLESS_NAMES) {
     assert.ok(testingExports.includes(`\`${name}\``), `the testing exports list ${name}`);
     assert.equal([...stable, ...experimental].includes(name), false, `${name} is in neither root tier`);

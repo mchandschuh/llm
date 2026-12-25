@@ -150,13 +150,13 @@ This removes the registration and the command link, not the checkout.
 | `claude` and `openrouter`, credentials, tool calling, recovery | [Providers](docs/providers.md) |
 | Named request bundles, parameters, request variants | [Named requests](docs/requests.md) |
 | The canonical serialization behind the variant digest | [Variant digest](docs/requests.md#variant-digest-and---dry-run) |
-| Run records, the run store, data policies, tags, `llm runs` | [Run records](docs/run-records.md) |
+| Run records, the run store, store adapters, data policies, tags, `llm runs` | [Run records](docs/run-records.md) |
 | Spending and run limits | [Budgets](docs/budgets.md) |
 | Signals, `llm runs summary` and `llm runs export` | [Quality signals](docs/quality-signals.md) |
 | `llm eval` and the evaluator grader | [Evaluation sets](docs/evaluation.md) |
 | Observers, outcomes and cancellation | [Following a call](docs/following-a-call.md) |
 | The Node.js library, injecting a provider, chat sessions | [The Node.js library](docs/library.md) |
-| The scripted provider and consumer fixtures | [Testing code that uses llm](docs/testing.md) |
+| The scripted provider, consumer fixtures and store conformance suites | [Testing code that uses llm](docs/testing.md) |
 | Workspace file and command tools | [Workspace file tools](docs/workspace-tools.md) |
 | `llm agent`, named agents, agent sessions | [The agent command](docs/agent.md) |
 | Working on llm itself | [Developing llm](docs/development.md) |
@@ -231,7 +231,8 @@ carry.
   `CallEventBase`, `AttemptResult`, `CallOutcome`
 - Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
   `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
-- Chat-session stores: `ChatSessionStoreFactory`, `DEFAULT_CHAT_SESSION_ROOT`,
+- Chat-session stores: `ChatSessionStoreFactory`, `resolveChatSessionStore`,
+  `DEFAULT_CHAT_SESSION_ROOT`,
   `DEFAULT_CHAT_SESSION_STORE_TYPE`, `ChatSessionStore`,
   `ChatSessionStoreConfig`, `ChatSessionStoreFactoryFunction`,
   `ChatSessionTimeRange`, `ChatSessionToPersist`, `PersistedChatSession`,
@@ -243,7 +244,8 @@ carry.
   `RUN_RECORD_V5_SCHEMA`, `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
   `RunStoreFactoryFunction`, `RunStoreConfig`, `RunStoreTimeRange`,
   `RunStoreEntry`, `InvalidRunRecordLine`, `RunStorePruneOptions`,
-  `RunStorePruneResult`, `resolveRunStoreConfig`,
+  `RunStorePruneResult`, `resolveRunStoreConfig`, `resolveRunStore`,
+  `RunRecordConflictError`,
   `RunStoreConfigResolutionOptions`, `RunRecordContent`, `ToolCallDetail`,
   `VariantSelectionKind`
 - Data policies: `DataPolicy`, `StoreContent`

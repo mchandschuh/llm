@@ -125,7 +125,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: complete
+  status: active
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result"
@@ -385,9 +385,9 @@ task:
       - "Documentation (WI-0073_REQ_007). In README.md and SKILL.md describe `storeAdapters`, the adapter functions, the open settings, the two resolving functions, the repeated append and `RunRecordConflictError`, the `location` entry, `save`, the conformance suites and in-memory stores, and what the budget check does with an unavailable and a slow store, with the sentences WI-0073_REQ_007_AC_001 pins; replace every passage that describes the replaced contracts; list the new exports in the \"Library API\"."
       - Record fail-before evidence against master for WI-0073-10000000_TC-CLI-ADAPTER-COMPLETION, WI-0073-10000000_TC-JSONL-REPEATED-APPEND and WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT. Run the gates after the final edit and record verification.tests entries for WI-0073-10000000_TC-GATES.
   result:
-    status: "implemented"
+    status: "partially-implemented"
     implementation:
-      summary: "Stores that are neither built in nor registered are loaded as adapters named in user-level configuration; settings are open; an append can be repeated; the interfaces hold no path or line number; llm/testing exports conformance suites and in-memory stores; an abort ends a pending budget read. README.md and SKILL.md describe it. Rework round 1: the branch is rebased onto master at f75c389 (WI-0075, old tip c777b44) and then at f10ad34 (WI-0068, old tip a87a580), both without a textual conflict. WI-0075 added llm runs cache-reuse, which used the replaced store contracts; under the approved scope extension it now awaits the store resolution and names an invalid export line by a location, so its output is unchanged."
+      summary: "Stores that are neither built in nor registered are loaded as adapters named in user-level configuration; settings are open; an append can be repeated; the interfaces hold no path or line number; llm/testing exports conformance suites and in-memory stores; an abort ends a pending budget read. README.md and SKILL.md describe it. Rework round 1: the branch is rebased onto master at f75c389 (WI-0075, old tip c777b44) and then at f10ad34 (WI-0068, old tip a87a580), both without a textual conflict. WI-0075 added llm runs cache-reuse, which used the replaced store contracts; under the approved scope extension it now awaits the store resolution and names an invalid export line by a location, so its output is unchanged. Rework round 2: rebased onto master at dfd5185 (WI-0066, old tip 1116bbf). README.md and SKILL.md conflicted; master's text was taken and the owned part of the port applied to it: the three new root exports in README's experimental tier, the store statements in SKILL.md, and TC-DOCUMENTATION now reads the testing exports from the section of docs/library.md that the README \"Library API\" links. The other passages moved to six files under docs/, which need a scope extension. Still to do after it: apply .claude/.scratch/WI-0073/implementer-docs.patch, run the gates, record STATE rereview naming README.md, SKILL.md, tests/store-contracts.test.ts and the six docs files, and STATE clear --key handoff."
       changes:
         - id: "WI-0073-20000000_CHANGE-001"
           type: "production-code"
@@ -573,7 +573,7 @@ task:
           selector: "WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT aborting the call while the budget read is pending ends it without a provider call"
           traceMarker: "WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT"
     verification:
-      status: "passed"
+      status: "failed"
       objectiveRefs:
         - "WI-0073-20000000_OBJ-001"
         - "WI-0073-20000000_OBJ-002"
@@ -653,9 +653,9 @@ task:
           type: "operational"
           testCaseRefs:
             - "WI-0073-10000000#test-case/WI-0073-10000000_TC-GATES"
-          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run), on the branch rebased onto master at f10ad34"
-          status: "passed"
-          result: "Exit codes 0, 0, 0 and 0; npm test ran 589 tests, 589 passed (.claude/.scratch/WI-0073/implementer-r1b-gate1.log to implementer-r1b-gate4.log). Before the change to src/cli/runs-cache-reuse-command.ts, on the branch rebased onto master at f75c389, the gates exited 2, 2, 2 and 1 on four type errors of that file (implementer-r1-gate1.log to implementer-r1-gate4.log)."
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run), on the branch rebased onto master at dfd5185"
+          status: "failed"
+          result: "Exit codes 0, 0, 0 and 1. npm test ran 594 tests, 593 passed, 1 failed: TC-DOCUMENTATION, because docs/run-records.md still shows `{ invalid: { file, line, reason } }` (.claude/.scratch/WI-0073/implementer-r2-gate1.log to implementer-r2-gate4.log). On a scratch copy of the merged tree with implementer-port.patch, which adds the six docs/ files, typecheck and build exit 0 and npm test ran 594 tests, 594 passed (implementer-merged-gate2.log, implementer-merged-gate3.log, implementer-merged-gate4-rerun4.log). Earlier runs on that copy failed only for reasons of the copy (no Git history, relative links to sibling checkouts) or of host load."
     limitations:
       - "The jsonl append reads every record file to find the run ID, so its cost grows with the store. Measured on this host with .claude/.scratch/WI-0073/implementer-append-cost.mjs, median of 7 appends: 20.9 ms over 1000 records (0.4 MB), 21.5 ms over 10000 (4.3 MB), 49.2 ms over 100000 (43 MB). The script did not measure the append as it was before."
       - "The jsonl append takes no lock: two appends of one run ID at the same time may both be written. An append is refused when what is stored under its run ID is not a valid record, or when a day file cannot be read."
@@ -665,4 +665,4 @@ task:
       - "A call whose signal is already aborted, under a budget with a spend limit, now ends cancelled without reading the store; before, a reached budget refused it as budget_exceeded."
       - "The message of a failing adapter reaches the response errors through boundedMessage, which redacts only the forms it knows; a password inside a connection address would be shown."
       - "The conformance suites are proven against the stores of this repository and against stores that each break one rule; no adapter for another system was written."
-      - "WI-0066, not merged when this was written, moves the reference to files under docs/. If it lands first, rebasing this branch conflicts in README.md and SKILL.md and needs files outside ownedPaths."
+      - "The README \"Library API\" section links the testing exports in docs/library.md, where WI-0066 moved them; WI-0073_REQ_007_AC_001 is read as met by the list there, so no amendment is requested."
