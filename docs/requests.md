@@ -97,7 +97,9 @@ form. It maps `--path`/`--content` to those parameters and
 `summarize` request.
 
 Library callers use `completeRequest`, which applies the same loading,
-parameter validation, file materialization, and single provider delegation:
+parameter validation, file materialization, and, unless the request sets an
+attempt limit (see [Retry and correction](#retry-and-correction)), single
+provider delegation:
 
 ```ts
 import { completeRequest } from '@mchandschuh/llm';
@@ -128,6 +130,34 @@ when the request's purpose is truly general and not tied to one repository,
 such as `summarize`. If a repository cannot use its own name, choose another
 unique prefix and use it for all of that repository's requests.
 
+## Retry and correction
+
+A request that sets neither limit makes one provider call. Its
+`maxFailedAttempts` and `maxIterations` do not change that. Two limits opt a
+request in to more, each an integer from 0 through 10 and 0 when not set:
+
+- `maxProviderRetries`: a provider request that rejects is handed to the
+  provider again. When the retries are used up the call rejects with an
+  `LlmFailure` of code `ATTEMPTS_EXHAUSTED` whose cause is the last rejection.
+- `maxCorrectionRounds`: for a request with an output schema, an answer that
+  does not parse as JSON or does not satisfy that schema, and holds no tool
+  calls, is sent back with its validation error. When the rounds are used up the
+  call rejects with `OUTPUT_JSON_INVALID` or `OUTPUT_SCHEMA_VALIDATION_FAILED`.
+
+They can be set in `<request-name>.defaults.json`, in the `limits` of a variant
+of a request-variants/v3 file (see [Request variants](#request-variants)) and in
+`CompleteRequestOptions.settings`; for each limit the caller's setting wins over
+the chosen variant's, which wins over `defaults.json`. `llm req` has no option
+for them, and it reports a used-up limit as it reports any other failed call,
+with status `configuration_error`. A limit that a bundle sets also applies to
+every case run of `llm eval`.
+
+With a limit, one call makes up to 1 + `maxProviderRetries` +
+`maxCorrectionRounds` provider calls and appends one run record, whose
+`attempts`, `failedAttempts` and `correctionRetries` count them. An aborted
+signal stops further attempts. Budgets are checked once, before the first
+attempt, and every attempt carries the whole allowance of that check.
+
 ## Variant digest and `--dry-run`
 
 A variant is one concrete configuration of a request: what it asks and how it
@@ -150,8 +180,8 @@ exist. The files that file parameters name are not read or written, so a
 missing file fails a run but not a dry-run, unless a validation function checks
 for it.
 
-For a request without a task schema and without a variants file the document
-conforms to
+For a request without a task schema, without a variants file and without an
+attempt limit the document conforms to
 [`schemas/variant/v1/variant.schema.json`](../schemas/variant/v1/variant.schema.json).
 It holds `schema`, `digest`, and the members that are hashed: the following,
 `taskSchema` only for a request that has one.
@@ -166,7 +196,7 @@ It holds `schema`, `digest`, and the members that are hashed: the following,
 | `model` | The model a run would use; by default the provider's default model, `sonnet` for claude |
 | `thinking` | The thinking level a run would use; `high` by default |
 | `tools` | The tool definitions; `[]` unless the chosen variant declares tools (see "Request variants") |
-| `limits` | `maxFailedAttempts` and `maxIterations` (3 and 3 by default), and the tool-round limits `maxToolRounds` and `maxToolCalls`, `null` when no tool options are given |
+| `limits` | `maxFailedAttempts` and `maxIterations` (3 and 3 by default), and the tool-round limits `maxToolRounds` and `maxToolCalls`, `null` when no tool options are given; `maxProviderRetries` and `maxCorrectionRounds`, both present only when one of them is 1 or more |
 
 The digest is the SHA-256 of the canonical serialization of those members,
 written as 64 lowercase hexadecimal characters: nine members for a request that
@@ -192,16 +222,24 @@ a run sends, before parameter substitution. A request given to `complete` keeps
 source resolution: a `task` or `systemPrompt` string that names a file under the
 configuration root is replaced by the content of that file.
 
-A request that has a task schema prints a variant/v3 document
+The limits `maxProviderRetries` and `maxCorrectionRounds` are hashed into the
+digest only when one of them is 1 or more, so the digest of a request without
+them is unchanged. A request with such a limit prints a variant/v4 document
+([`schemas/variant/v4/variant.schema.json`](../schemas/variant/v4/variant.schema.json),
+`https://schemas.handschuh.dev/llm/variant/v4`): the members above with all six
+limits, `taskSchema` when the request has one, and `name` when it has a variants
+file.
+
+A request that has a task schema and no attempt limit prints a variant/v3 document
 ([`schemas/variant/v3/variant.schema.json`](../schemas/variant/v3/variant.schema.json),
 `https://schemas.handschuh.dev/llm/variant/v3`), with or without a variants
 file: the members above with `taskSchema`, and `name`, the chosen variant's
 name, exactly when the request has a variants file. For a request without a task
-schema and with a variants file the document is the variant/v2 document of
+schema or an attempt limit and with a variants file the document is the variant/v2 document of
 "Request variants" below, which adds `name`. The name is never hashed.
 
-The digest of a request without a task schema is unchanged: it is the digest llm
-computed before the task schema became a member. The digest of a request with a
+The digest of a request without a task schema and without an attempt limit is
+unchanged: it is the digest llm computed before the task schema became a member. The digest of a request with a
 task schema differs from the one llm computed before, so the run records of such
 a request that were stored before and after that change carry different
 digests; stored records are not rewritten.
@@ -214,7 +252,9 @@ The library computes the same digest with `variantDigest(inputs)`, where
 `inputs` is a `VariantInputs` object with the eight members and the optional
 `taskSchema`. An omitted `systemPrompt`, `outputSchema`, or tool-round limit
 counts as `null`, and omitted `tools` as `[]`; an omitted or `null`
-`taskSchema` is not hashed. The package also exports the `RequestVariant` type
+`taskSchema` is not hashed. The attempt limits `maxProviderRetries` and
+`maxCorrectionRounds` are not hashed when both are omitted or 0; when one of
+them is 1 or more, the other, if omitted, is hashed as 0. The package also exports the `RequestVariant` type
 of the printed document and the `VARIANT_SCHEMA` constant:
 
 ```ts
@@ -257,7 +297,7 @@ the variant omits keeps it, so `{}` asks exactly as the bundle does:
 | `outputSchemaFile` | `<name>.outputSchema.json` |
 | `provider`, `model`, `thinking` | the settings of `defaults.json` |
 | `tools` | the tool definitions (the shape of tool-definition/v1), sent with the other tool options as the request's `toolOptions`, without `autoInvoke` |
-| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls` |
+| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls`, and in request-variants/v3 `maxProviderRetries`, `maxCorrectionRounds` |
 
 A file member names a file directly in the request's bundle directory (no path
 separator), and is loaded with the rules of the asset it replaces. The settings
@@ -279,7 +319,7 @@ and the files of the chosen variant are read when the request is resolved, for a
 run and for `--dry-run`; the request listing and `llm req <request-name> -h` do
 not read them.
 
-For a bundle with a variants file and no task schema, `--dry-run` prints the
+For a bundle with a variants file, no task schema and no attempt limit, `--dry-run` prints the
 chosen variant as a document of
 [`schemas/variant/v2/variant.schema.json`](../schemas/variant/v2/variant.schema.json):
 the members of variant/v1, `schema` being the variant/v2 identifier
@@ -288,7 +328,8 @@ variant's name. The variant inputs are the chosen variant's resolved values,
 and `digest` is `variantDigest` of them; the name is not hashed, so the digest
 of the `base` variant above equals the digest of the same bundle without a
 variants file. A bundle without a variants file prints variant/v1 as before. A
-bundle that has a task schema prints variant/v3 in both cases (see "Variant
+bundle that has a task schema prints variant/v3 in both cases, and a request
+with an attempt limit prints variant/v4 in place of any of these (see "Variant
 digest and `--dry-run`").
 The run record that `completeRequest` appends carries `variant.name` beside
 `variant.digest` for such a bundle, the default variant included.
@@ -298,6 +339,15 @@ import { completeRequest } from '@mchandschuh/llm';
 
 const result = await completeRequest({ requestName: 'report', variant: 'brief' });
 ```
+
+### Attempt limits in a variants file
+
+A variants file whose variants set `maxProviderRetries` or `maxCorrectionRounds`
+conforms to
+[`schemas/request-variants/v3/request-variants.schema.json`](../schemas/request-variants/v3/request-variants.schema.json)
+(`https://schemas.handschuh.dev/llm/request-variants/v3`): request-variants/v2,
+its required `policy` included, with those two members added to the `limits` of a
+variant.
 
 ### Selection policies
 
@@ -329,7 +379,7 @@ weight is a non-negative integer and at least one weight is greater than 0:
 - An explicit `--variant <variant>` (or `CompleteRequestOptions.variant`)
   always wins over the policy, for a variant of weight 0 too.
 - A `split` whose `weights` name a variant the file does not declare, whose
-  weights are all 0, or a request-variants/v2 file without a `policy`, fails with
+  weights are all 0, or a request-variants/v2 or v3 file without a `policy`, fails with
   a `configuration_error` before any provider call, like any invalid variants
   file. The selection applies to the run and to `--dry-run` alike.
 

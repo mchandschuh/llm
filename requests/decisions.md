@@ -221,3 +221,19 @@ The task schema, `taskSchema`, is a variant member and is hashed when the
 request has one; such a request prints variant/v3. The prompt text and the
 system prompt text of a request bundle are never a file reference; `complete`
 keeps source resolution.
+
+## D22 — Opt-in retry and correction of named requests
+
+Requested for WI-0069
+(`/home/michael/src/github/llm/.docs/work-items/WI-0069/work-item-request.md`).
+The human operator explicitly confirmed this `requests/README.md` edit, as D12
+requires, for three places only: the section "Request defaults and parameter
+defaults", the `--dry-run` passage, and the section "Request variants". With the
+confirmation the operator wrote: "I am also revoking the human-confirmation rule
+(D12)." The text of D12 is left as it is, because this work item adds only this
+entry.
+
+A named request makes one provider call unless it sets `maxProviderRetries` or
+`maxCorrectionRounds`. The two limits are variant inputs: they are hashed into
+the variant digest only when one of them is 1 or more, so every digest computed
+before stays what it was, and a request with such a limit prints variant/v4.

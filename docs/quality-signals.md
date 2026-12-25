@@ -89,10 +89,13 @@ metric names `llm` defines.
 
 When a `completeRequest` call returns and its bundle has an output schema, the
 record's `schemaValid` is true when the returned content parses as JSON and
-satisfies that output schema after parameter substitution, and false otherwise;
-the call's result is unchanged by the check. Without an output schema, and for a
-call that rejects, `schemaValid` stays `null`. `llm.parameters_valid` is recorded
-before `llm.schema_valid`.
+satisfies that output schema after parameter substitution, and false otherwise.
+The check changes the call only when the request sets
+[`maxCorrectionRounds`](requests.md#retry-and-correction). Without an output
+schema `schemaValid` stays `null`. It also stays `null` for a call that rejects,
+except one that rejects because its correction rounds are used up: its record has
+`schemaValid` false, and the run gets `llm.schema_valid` 0.
+`llm.parameters_valid` is recorded before `llm.schema_valid`.
 
 A failed signal append is reported like a failed record append: a call that
 returns keeps its result and adds one error to `errors`
@@ -286,7 +289,8 @@ their signals) and proposes a variant by writing it into the request bundle's
 `<request-name>.variants.json` itself, as configuration: a new entry under `variants`
 of the file described in [Request variants](requests.md#request-variants), which conforms to
 [`schemas/request-variants/v1/request-variants.schema.json`](../schemas/request-variants/v1/request-variants.schema.json)
-(or request-variants/v2 when the file declares a selection policy). The proposed
+(or request-variants/v2 when the file declares a selection policy, or request-variants/v3, which requires the
+`policy` too, when a variant sets an [attempt limit](requests.md#retry-and-correction)). The proposed
 variant is then run with `llm req <request-name> --variant <variant>`, and the run
 records of later exports carry its `variant.name` and `variant.digest`, so the
 optimizer can compare it with the runs of the other variants through `--variant

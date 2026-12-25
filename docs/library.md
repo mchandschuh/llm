@@ -34,7 +34,8 @@ and the exports of the testing subpath under [Testing exports](#testing-exports)
 The public exports also include:
 
 - `completeRequest({ requestName, parameters, assignments, files, settings, provider })`
-  for running a named request bundle with one provider delegation; it returns
+  for running a named request bundle with one provider delegation, or with
+  several when the request sets an [attempt limit](requests.md#retry-and-correction); it returns
   the raw provider result together with the run fields of the call (`runId`,
   `provider`, `model`, `startedAt`, `durationMs`, `usage`, and `cost`), and a
   call that fails rejects as before without them. Every call also appends a

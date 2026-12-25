@@ -105,7 +105,8 @@ the request and asset kind without exposing secrets.
 ```
 
 The supported request-setting keys are `provider`, `model`, `thinking`,
-`maxFailedAttempts`, and `maxIterations`. Without a `provider` setting, a
+`maxFailedAttempts`, `maxIterations`, `maxProviderRetries`, and
+`maxCorrectionRounds`. Without a `provider` setting, a
 request uses the default `claude` provider. Without a `model` setting, it uses
 that provider's default model: `sonnet` for claude and `openai/gpt-5.6-luna`
 for openrouter. The bundled `summarize` request sets only `thinking`.
@@ -115,6 +116,24 @@ Before WI-0026 the request pinned `openai/gpt-5-nano`; pass
 `parameters`; its value must be an object. Unknown top-level settings and
 credentials are rejected. Parameter defaults are validated against
 `parameters.schema.json` together with caller-supplied values.
+
+The limits `maxProviderRetries` and `maxCorrectionRounds`, each an integer from
+0 through 10 and 0 when not set, opt a request in to more than one provider call. A request that sets neither limit makes one provider call.
+Its `maxFailedAttempts` and `maxIterations` do not change that. They can be set
+in `<request-name>.defaults.json`, in the `limits` of a variant and in
+`CompleteRequestOptions.settings`; for each limit the caller's setting wins over
+the chosen variant's, which wins over `defaults.json`.
+
+With a limit, the single delegation of step 11 of [Processing
+order](#processing-order) is up to 1 + `maxProviderRetries` +
+`maxCorrectionRounds` provider calls, on one run record. A retry hands the
+provider a rejected request again. A correction round sends an answer that does
+not parse as JSON or does not satisfy the output schema, and holds no tool calls,
+back with its validation error. Used-up retries reject with an `LlmFailure` of
+code `ATTEMPTS_EXHAUSTED` whose cause is the last rejection; used-up correction
+rounds reject with `OUTPUT_JSON_INVALID` or `OUTPUT_SCHEMA_VALIDATION_FAILED`.
+An aborted signal stops further attempts. Budgets are checked once, before the
+first attempt.
 
 Request-setting precedence is runtime normalizer defaults, then values from
 `defaults.json`, then explicit completion/CLI settings. Parameter precedence is
@@ -592,7 +611,10 @@ no parameter value. The task schema is the variant member `taskSchema` and is
 hashed when the request has one: the digest of a request without a task schema
 is unchanged, while the digest of a request with one differs from the digest
 computed before the task schema became a member, so its run records stored
-before and after carry different digests. For a request without a task schema
+before and after carry different digests. The limits `maxProviderRetries` and
+`maxCorrectionRounds` are hashed into the digest only when one of them is 1 or more,
+and such a request prints a `variant/v4` document
+(`schemas/variant/v4/variant.schema.json`). Otherwise, for a request without a task schema
 the document conforms to `schemas/variant/v1/variant.schema.json`, or, with a
 variants file, is the `variant/v2` document of [Request
 variants](#request-variants); for a request with a task schema it is the
@@ -619,9 +641,12 @@ listing or for `llm req <request-name> -h`, and it validates against
 `schemas/request-variants/v1/request-variants.schema.json`
 (`https://schemas.handschuh.dev/llm/request-variants/v1`), or, for a file that
 declares a `policy`, `schemas/request-variants/v2/request-variants.schema.json`
-(`https://schemas.handschuh.dev/llm/request-variants/v2`): a closed object with
+(`https://schemas.handschuh.dev/llm/request-variants/v2`), or, for a file whose
+variants set `maxProviderRetries` or `maxCorrectionRounds`,
+`schemas/request-variants/v3/request-variants.schema.json`
+(`https://schemas.handschuh.dev/llm/request-variants/v3`): a closed object with
 `schema`, `default` (the name of one declared variant) and `variants` (at least
-one, keyed by name), and in v2 the required `policy`.
+one, keyed by name), and in v2 and v3 the required `policy`.
 
 A variant is a closed object whose optional members override the bundle; a member
 it omits keeps the bundle's value, so `{}` asks as the bundle does:
@@ -633,7 +658,7 @@ it omits keeps the bundle's value, so `{}` asks as the bundle does:
 | `outputSchemaFile` | `<request-name>.outputSchema.json` |
 | `provider`, `model`, `thinking` | the same settings of `<request-name>.defaults.json` |
 | `tools` | tool definitions in the shape of `tool-definition/v1`; with a tool limit they become the request's `toolOptions`, without `autoInvoke` |
-| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls` |
+| `limits` | `maxFailedAttempts`, `maxIterations`, `maxToolRounds`, `maxToolCalls`, and in v3 `maxProviderRetries`, `maxCorrectionRounds` |
 
 Each file member names a file directly in the request's bundle directory (no path
 separator, not `.` or `..`) and is loaded with the rules of the asset it replaces.
@@ -659,9 +684,12 @@ or without a variants file: the members of `variant/v1` plus `taskSchema`, and
 `variantDigest` of the chosen variant's resolved inputs and does not include the
 name. The run record that `completeRequest` appends carries `variant.name`
 beside `variant.digest`; a bundle without a variants file records no
-`variant.name`, and prints `variant/v1` when it also has no task schema.
+`variant.name`, and prints `variant/v1` when it also has no task schema. A request
+whose `maxProviderRetries` or `maxCorrectionRounds` is 1 or more prints a
+`variant/v4` document (`schemas/variant/v4/variant.schema.json`) in place of any
+of these: those two members join `limits`, with `name` and `taskSchema` as above.
 
-The `policy` of a request-variants/v2 file selects the variant when the caller
+The `policy` of a request-variants/v2 or v3 file selects the variant when the caller
 names none: `{ "type": "fixed" }` selects `default` (as a request-variants/v1
 file does), and `{ "type": "split", "weights": { "<variant>": <weight> } }` selects
 one variant that `weights` names at random, with a probability proportional to its
@@ -669,7 +697,7 @@ weight (a non-negative integer); a variant of weight 0 is never selected by the
 policy, and each call that selects by `split` draws a new seed. An explicit
 `--variant` or `CompleteRequestOptions.variant` always wins over the policy. A
 `split` that names a variant the file does not declare, whose weights are all 0,
-or a v2 file without a `policy` is a `configuration_error` before any provider call.
+or a v2 or v3 file without a `policy` is a `configuration_error` before any provider call.
 
 For a bundle with a variants file the run record is a `run-record/v2` document
 (`schemas/run-record/v2/run-record.schema.json`) whose `variant.selection`

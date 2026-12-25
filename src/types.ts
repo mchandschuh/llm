@@ -255,8 +255,9 @@ export interface RunFields {
 }
 
 /**
- * What `completeRequest` returns: the raw result of its one provider call, the run fields of the call and
- * `errors`, which is empty unless the run record could not be written.
+ * What `completeRequest` returns: the raw result of its last provider call, the run fields of the call and
+ * `errors`, which is empty unless the run record could not be written. A request that sets neither attempt limit
+ * makes one provider call. `usage` and `cost` are those of all provider calls; `report` is that of the last one.
  */
 export interface CompleteRequestResult extends ProviderCompletionResponse, RunFields {
   readonly errors: readonly LlmError[];
@@ -469,7 +470,12 @@ export interface CompletionOptions {
   readonly remainingBudget?: ProviderCompletionRequest['remainingBudget'];
 }
 
-export type RequestSettingsOverrides = Partial<Pick<LlmRequest, 'provider' | 'model' | 'thinking' | 'maxFailedAttempts' | 'maxIterations'>>;
+export type RequestSettingsOverrides = Partial<Pick<LlmRequest, 'provider' | 'model' | 'thinking' | 'maxFailedAttempts' | 'maxIterations'>> & {
+  /** How often `completeRequest` hands a rejected provider request to the provider again, 0 (the default) through 10. */
+  readonly maxProviderRetries?: number;
+  /** How often `completeRequest` sends an answer that fails the output schema back, 0 (the default) through 10. */
+  readonly maxCorrectionRounds?: number;
+};
 
 /** Request-directory completion boundary used by the planned `llm req` API. */
 export interface CompleteRequestOptions extends CompletionOptions {

@@ -32,15 +32,25 @@ interface VariantDefinition {
     readonly maxIterations?: number;
     readonly maxToolRounds?: number;
     readonly maxToolCalls?: number;
+    /** Only in a request-variants/v3 file. */
+    readonly maxProviderRetries?: number;
+    /** Only in a request-variants/v3 file. */
+    readonly maxCorrectionRounds?: number;
   };
 }
 
 /** @see schemas/request-variants/v2/request-variants.schema.json */
 export const REQUEST_VARIANTS_V2_SCHEMA = 'https://schemas.handschuh.dev/llm/request-variants/v2' as const;
 
-/** A variants file: request-variants/v1, or request-variants/v2 with its `policy`. A v1 file selects as `fixed` does. */
+/** @see schemas/request-variants/v3/request-variants.schema.json */
+export const REQUEST_VARIANTS_V3_SCHEMA = 'https://schemas.handschuh.dev/llm/request-variants/v3' as const;
+
+/**
+ * A variants file: request-variants/v1, request-variants/v2 with its `policy`, or request-variants/v3, which is v2
+ * with the two attempt limits. A v1 file selects as `fixed` does.
+ */
 export interface VariantsFile {
-  readonly schema: typeof REQUEST_VARIANTS_SCHEMA | typeof REQUEST_VARIANTS_V2_SCHEMA;
+  readonly schema: typeof REQUEST_VARIANTS_SCHEMA | typeof REQUEST_VARIANTS_V2_SCHEMA | typeof REQUEST_VARIANTS_V3_SCHEMA;
   readonly default: string;
   readonly variants: Readonly<Record<string, VariantDefinition>>;
   readonly policy?: VariantPolicy;
@@ -71,7 +81,7 @@ export function variantsFilePath(loaded: LoadedRequestDirectory): string {
 }
 
 /**
- * Read and validate the variants file against the version its `schema` names (request-variants/v1 unless it names v2);
+ * Read and validate the variants file against the version its `schema` names (request-variants/v1 unless it names v2 or v3);
  * absent when the bundle has none. A `split` policy must be able to select: it names declared variants only, and its weights do not sum to 0.
  */
 export async function readVariantsFile(loaded: LoadedRequestDirectory): Promise<VariantsFile | undefined> {
@@ -176,6 +186,8 @@ export async function chooseRequestVariant(loaded: LoadedRequestDirectory, reque
       ...(variant.thinking === undefined ? {} : { thinking: variant.thinking }),
       ...(limits?.maxFailedAttempts === undefined ? {} : { maxFailedAttempts: limits.maxFailedAttempts }),
       ...(limits?.maxIterations === undefined ? {} : { maxIterations: limits.maxIterations }),
+      ...(limits?.maxProviderRetries === undefined ? {} : { maxProviderRetries: limits.maxProviderRetries }),
+      ...(limits?.maxCorrectionRounds === undefined ? {} : { maxCorrectionRounds: limits.maxCorrectionRounds }),
     },
     ...(toolOptions === undefined ? {} : { toolOptions }),
   };

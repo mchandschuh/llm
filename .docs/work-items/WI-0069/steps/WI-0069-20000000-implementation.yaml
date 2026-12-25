@@ -55,6 +55,11 @@ governance:
   - requests/decisions.md
   - README.md
   - SKILL.md
+  - docs/requests.md
+  - docs/quality-signals.md
+  - docs/library.md
+  - docs/requests-and-responses.md
+  - docs/run-records.md
   commitSubject: 'WI-0069: feat(request): add opt-in retry and correction to named requests'
   commitBody:
     requiredSections:
@@ -95,7 +100,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -336,4 +341,202 @@ task:
       with `STATE scope-request`, and request the wording of WI-0069_REQ_006_AC_003 and of WI-0069-10000000_TC-QUALITY-GATES with `STATE amend-request`.
     - Record fail-before evidence for WI-0069-10000000_TC-CORRECTION-THEN-VALID and WI-0069-10000000_TC-PROVIDER-RETRY against master. Run the gates after the final edit and record verification.tests entries
       for WI-0069-10000000_TC-QUALITY-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'Code, schemas, documents, the fifteen tests, the operator-confirmed requests/README.md edit, the decision entry D22 and the two confirmed line ranges are done on the branch, rebased onto master 8dbf308. Operator confirmation (WI-0069_REQ_005_AC_002): the human operator, Michael Handschuh (author of the commit), confirmed the requests/README.md edit on 2026-12-25 17:55:06 -0500 in the empty commit 23c0933 (70b5011 before the rebase), whose body reads: "I confirm the three-place edit. I am also revoking the human-confirmation rule (D12)." Places: the section "Request defaults and parameter defaults", the --dry-run passage and the section "Request variants"; the edit applied is the patch this result had proposed, unchanged. The five docs/ files (approved scope request, commit 229bb68) and TC-DOCUMENTATION in its amended wording (commit 6d700a3) are done.'
+      changes:
+      - id: WI-0069-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-001
+        - WI-0069-20000000_OBJ-002
+        - WI-0069-20000000_OBJ-003
+        - WI-0069-20000000_OBJ-006
+        summary: 'completeRequest reads maxProviderRetries and maxCorrectionRounds from defaults.json, the chosen variant and the caller''s settings, and makes the attempts in one new function around reporter.attempt:
+          it retries a rejected request, sends an invalid answer back with composeCorrectionPrompt, checks the signal before every attempt, gives every attempt the allowance of the one budget check, and records
+          attempts, failedAttempts, correctionRetries, attempts_exhausted and schemaValid. The status and schemaValid of a used-up limit come from the call''s own state, not from the error code, so a provider
+          that rejects with ATTEMPTS_EXHAUSTED itself is recorded as before.'
+        paths:
+        - src/request.ts
+      - id: WI-0069-20000000_CHANGE-002
+        type: production-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-001
+        summary: A variants file that names request-variants/v3 is validated against that schema and its two limits join the settings of the chosen variant; RequestSettingsOverrides has the two members (LlmRequest
+          does not), and the comment of CompleteRequestResult no longer says it is one provider call.
+        paths:
+        - src/request-variants.ts
+        - src/schema.ts
+        - src/types.ts
+      - id: WI-0069-20000000_CHANGE-003
+        type: production-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-004
+        summary: variantDigest hashes the two limits only when one of them is 1 or more, an omitted one as 0; the dry-run, the run record and variant promote use the resolved limits, and a request with a
+          limit prints variant/v4.
+        paths:
+        - src/variant.ts
+        - src/request.ts
+      - id: WI-0069-20000000_CHANGE-004
+        type: schema
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-001
+        - WI-0069-20000000_OBJ-004
+        summary: Two new schema files with examples and negative examples. No existing schema file changes.
+        paths:
+        - schemas/request-variants/v3/request-variants.schema.json
+        - schemas/variant/v4/variant.schema.json
+      - id: WI-0069-20000000_CHANGE-005
+        type: documentation
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-005
+        summary: README.md names the two limits in its account of named requests. SKILL.md describes them, where they are set and the rejections, and no longer says that a named request never makes more than
+          one provider call. docs/requests.md has a section Retry and correction, the request-variants/v3 file, variant/v4 and the digest rule; docs/quality-signals.md states the schemaValid of
+          used-up correction rounds and names request-variants/v3 for a proposed variant with an attempt limit; docs/library.md and docs/requests-and-responses.md state the exceptions for a request with a limit; docs/run-records.md states what its record counts. requests/README.md changes in the three confirmed places and requests/decisions.md gains D22, which also quotes the operator's revocation of D12; D12 itself is unchanged.
+        paths:
+        - README.md
+        - SKILL.md
+        - requests/README.md
+        - requests/decisions.md
+        - docs/requests.md
+        - docs/quality-signals.md
+        - docs/library.md
+        - docs/requests-and-responses.md
+        - docs/run-records.md
+      - id: WI-0069-20000000_CHANGE-006
+        type: test-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-001
+        - WI-0069-20000000_OBJ-002
+        - WI-0069-20000000_OBJ-003
+        - WI-0069-20000000_OBJ-004
+        - WI-0069-20000000_OBJ-005
+        - WI-0069-20000000_OBJ-006
+        summary: 'Fifteen marked tests, one for each executable case of the strategy. No test case was added: the extra checks of strategy review findings SR-2 and SR-3 are assertions inside TC-SEPARATE-COUNTS
+          and TC-DRY-RUN-V4, and TC-DEFAULT-ONE-CALL and TC-ABORT-STOPS-ATTEMPTS also check a provider that rejects with ATTEMPTS_EXHAUSTED and an abort while the observer holds the second attempt-started. TC-DOCUMENTATION follows the amended criterion and also checks that docs/library.md no longer holds its old sentence.'
+        paths:
+        - tests/request-retry.test.ts
+      - id: WI-0069-20000000_CHANGE-007
+        type: test-code
+        objectiveRefs:
+        - WI-0069-20000000_OBJ-005
+        - WI-0069-20000000_OBJ-006
+        summary: The list of operator-confirmed line ranges of requests/README.md gains [99, 100] and [109, 109]. Nothing else in the test changes; it keeps its WI-0029 marker and title.
+        paths:
+        - tests/request-directories.test.ts
+      testImplementations:
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-LIMIT-SOURCES
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-LIMIT-SOURCES each limit is read from defaults.json, the variant and the caller, the later one winning
+        traceMarker: WI-0069-10000000_TC-LIMIT-SOURCES
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-INVALID-LIMITS
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-INVALID-LIMITS a limit that is not an integer from 0 through 10 fails the call before the provider
+        traceMarker: WI-0069-10000000_TC-INVALID-LIMITS
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-VARIANTS-V3-SCHEMA
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-VARIANTS-V3-SCHEMA request-variants/v3 allows the two limits and stays closed
+        traceMarker: WI-0069-10000000_TC-VARIANTS-V3-SCHEMA
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-CORRECTION-THEN-VALID
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-CORRECTION-THEN-VALID an invalid answer is sent back and the valid answer ends one successful run
+        traceMarker: WI-0069-10000000_TC-CORRECTION-THEN-VALID
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-CORRECTION-EXHAUSTED
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-CORRECTION-EXHAUSTED only invalid answers reject with the output code after exactly the configured rounds
+        traceMarker: WI-0069-10000000_TC-CORRECTION-EXHAUSTED
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-PROVIDER-RETRY
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-PROVIDER-RETRY a provider attempt that fails is retried, and used-up retries reject with ATTEMPTS_EXHAUSTED
+        traceMarker: WI-0069-10000000_TC-PROVIDER-RETRY
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-SEPARATE-COUNTS
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-SEPARATE-COUNTS the two limits count separately, and an answer without an output schema or with tool calls is not sent back
+        traceMarker: WI-0069-10000000_TC-SEPARATE-COUNTS
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-ABORT-STOPS-ATTEMPTS
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-ABORT-STOPS-ATTEMPTS an aborted signal stops the retries and the correction rounds
+        traceMarker: WI-0069-10000000_TC-ABORT-STOPS-ATTEMPTS
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-BUDGETS-EVERY-ATTEMPT
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-BUDGETS-EVERY-ATTEMPT every attempt carries the allowance of the call, and the record carries the cost of all attempts
+        traceMarker: WI-0069-10000000_TC-BUDGETS-EVERY-ATTEMPT
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-DIGEST-LIMITS
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-DIGEST-LIMITS variantDigest hashes the two limits only when one of them is 1 or more
+        traceMarker: WI-0069-10000000_TC-DIGEST-LIMITS
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-DRY-RUN-V4
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-DRY-RUN-V4 the dry-run prints variant/v4 for a request with a limit, with the digest of its run record
+        traceMarker: WI-0069-10000000_TC-DRY-RUN-V4
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-VARIANT-V4-SCHEMA
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-VARIANT-V4-SCHEMA variant/v4 requires the six limits, allows name and taskSchema and stays closed
+        traceMarker: WI-0069-10000000_TC-VARIANT-V4-SCHEMA
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-DEFAULT-ONE-CALL
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-DEFAULT-ONE-CALL a request that sets neither limit makes one provider call, also with maxFailedAttempts and maxIterations
+        traceMarker: WI-0069-10000000_TC-DEFAULT-ONE-CALL
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-EVAL-ONE-CALL-PER-CASE
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-EVAL-ONE-CALL-PER-CASE llm eval makes one provider call for each case unless the bundle sets a limit
+        traceMarker: WI-0069-10000000_TC-EVAL-ONE-CALL-PER-CASE
+      - testCaseRef: WI-0069-10000000#test-case/WI-0069-10000000_TC-DOCUMENTATION
+        path: tests/request-retry.test.ts
+        selector: WI-0069-10000000_TC-DOCUMENTATION the documents describe the limits and the decision is recorded
+        traceMarker: WI-0069-10000000_TC-DOCUMENTATION
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0069-20000000_OBJ-001
+      - WI-0069-20000000_OBJ-002
+      - WI-0069-20000000_OBJ-003
+      - WI-0069-20000000_OBJ-004
+      - WI-0069-20000000_OBJ-005
+      - WI-0069-20000000_OBJ-006
+      tests:
+      - id: WI-0069-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-LIMIT-SOURCES
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-INVALID-LIMITS
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-VARIANTS-V3-SCHEMA
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-CORRECTION-THEN-VALID
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-CORRECTION-EXHAUSTED
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-PROVIDER-RETRY
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-SEPARATE-COUNTS
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-ABORT-STOPS-ATTEMPTS
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-BUDGETS-EVERY-ATTEMPT
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-DIGEST-LIMITS
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-DRY-RUN-V4
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-VARIANT-V4-SCHEMA
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-DEFAULT-ONE-CALL
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-EVAL-ONE-CALL-PER-CASE
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-DOCUMENTATION
+        status: passed
+        command: 'npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-retry.test.ts, through STATE gate-run, in a scratch copy of master 8dbf308 (git archive of src, schemas, tests, requests, samples, docs, bin, README.md, SKILL.md, package.json and the tsconfig files) with only the final test file added'
+        result: 'Fail-without-change proof, output in .claude/.scratch/WI-0069/implementer-resume2-fail-before.log: 15 tests, 14 failed, 1 passed. TC-LIMIT-SOURCES, CORRECTION-THEN-VALID, CORRECTION-EXHAUSTED, PROVIDER-RETRY, SEPARATE-COUNTS and EVAL-ONE-CALL-PER-CASE fail because no further attempt is made; INVALID-LIMITS because an invalid limit is not refused; ABORT-STOPS-ATTEMPTS because the provider''s error is thrown instead of CANCELLED; BUDGETS-EVERY-ATTEMPT because there is no second attempt; DIGEST-LIMITS because the limits are not hashed; VARIANTS-V3-SCHEMA, DRY-RUN-V4 and VARIANT-V4-SCHEMA because the schema files do not exist; DOCUMENTATION because requests/README.md does not name the limits (the three old statements it rejects are also in master''s docs/quality-signals.md, SKILL.md and docs/library.md). TC-DEFAULT-ONE-CALL passes either way: it pins that a request without a limit behaves as before.'
+      - id: WI-0069-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0069-10000000#test-case/WI-0069-10000000_TC-QUALITY-GATES
+        status: passed
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check (each through STATE gate-run, after the final source, test and document edit); git diff --name-status master; git diff master -- tests/request-directories.test.ts requests/README.md requests/decisions.md; a count of the SDLC-TEST-CASE markers under tests/'
+        result: 'On master 8dbf308: npm ci, typecheck, build, npm test and git diff --check exit 0; npm test ran 637 tests, 637 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0069/implementer-resume2-gates-2.log). Every changed path is in the task''s ownedPaths or under .docs/work-items/WI-0069/; src/complete.ts is unchanged; the only schema changes are the two new files; the only existing file under tests/ that changes is tests/request-directories.test.ts, where only the list of confirmed ranges gains [99, 100] and [109, 109]. requests/README.md changes only inside its section "Request defaults and parameter defaults", its --dry-run passage and its section "Request variants"; requests/decisions.md only gains D22. Each of the fifteen executable cases has exactly one marker. The requests/README.md edit was confirmed by Michael Handschuh on 2026-12-25 17:55:06 -0500 (commit 23c0933) for those three places.'
+    limitations:
+    - The operator revoked the rule of requests/decisions.md D12 in commit 23c0933. The text of D12 still stands, and the range list of tests/request-directories.test.ts (WI-0029) still admits only confirmed
+      lines of requests/README.md; this work item adds only its one decision entry and its ranges, so retiring either is follow-up work.
+    - Processing order step 11 of requests/README.md ('Delegate once to the existing complete function') is outside the three places and stays as it is; the text added in the first place says what step 11
+      becomes with a limit.
+    - 'Existing inaccuracy, not changed: requests/README.md says ''Unknown top-level settings and credentials are rejected'', but llm req x --dry-run exited 0 for a bundle whose defaults.json held only the
+      unknown keys nonsense and apiKey. A misspelled limit key is therefore ignored without an error.'
+    - Every attempt carries the whole allowance of the one budget check, as WI-0069_REQ_003 states, so the attempts of one call can together spend more than a cost or token budget allows.
+    - 'Strategy review finding SR-1, left open: llm req --format=full still states failedAttempts 0 and iterations 1 for a call with several attempts (src/cli/request-command.ts is not owned); the run record
+      has the counts.'
+    - 'Strategy review finding SR-4, left open: a limit set in a bundle also applies to every case run of llm eval.'
+    - No real provider was called. With the claude provider and an output schema, a reply without structured output is a rejected attempt (maxProviderRetries), not an answer to correct (maxCorrectionRounds);
+      this is read from src/claude-provider.ts and not observed against the real CLI.
+    - 'No string check covers the WI-0069_REQ_005 statements of docs/requests-and-responses.md and docs/run-records.md, and TC-DOCUMENTATION checks only that docs/library.md lost its old sentence; the review reads those passages.'
+    - 'The first added passage of requests/README.md says that a correction round sends back an answer that does not parse as JSON or does not satisfy the output schema, without saying that only a request with an output schema is corrected (docs/requests.md says it). The passage is the operator-confirmed patch and was left as confirmed.'
+    - 'The test-strategy record still states the wording of before the amendment in its intent (REQ-005, REQ-005-AC-001, OBJ-005); the approved amendment replaced only the procedure and passCriteria of TC-DOCUMENTATION. The work-item.json wording is in force.'

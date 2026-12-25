@@ -132,7 +132,8 @@ Possible statuses are:
 
 - `success`: usable raw text or schema-validated structured output is available.
   The output of a [named request](requests.md#dynamic-requests) is not refused
-  when it does not satisfy its schema.
+  when it does not satisfy its schema, unless the request sets
+  [`maxCorrectionRounds`](requests.md#retry-and-correction).
 - `input_invalid`: request shape or task-schema validation failed.
 - `configuration_error`: configuration, source, schema, or adapter setup failed.
 - `provider_error`: a provider broke the completion protocol (for example it

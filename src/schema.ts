@@ -17,6 +17,7 @@ const runRecordV3SchemaPath = fileURLToPath(new URL('../schemas/run-record/v3/ru
 const runRecordV4SchemaPath = fileURLToPath(new URL('../schemas/run-record/v4/run-record.schema.json', import.meta.url));
 const runRecordV5SchemaPath = fileURLToPath(new URL('../schemas/run-record/v5/run-record.schema.json', import.meta.url));
 const requestVariantsV2SchemaPath = fileURLToPath(new URL('../schemas/request-variants/v2/request-variants.schema.json', import.meta.url));
+const requestVariantsV3SchemaPath = fileURLToPath(new URL('../schemas/request-variants/v3/request-variants.schema.json', import.meta.url));
 const evalCaseSchemaPath = fileURLToPath(new URL('../schemas/eval-case/v1/eval-case.schema.json', import.meta.url));
 const requestSchema = JSON.parse(await readFile(requestSchemaPath, 'utf8')) as Record<string, unknown>;
 const responseSchema = JSON.parse(await readFile(responseSchemaPathValue, 'utf8')) as Record<string, unknown>;
@@ -46,6 +47,8 @@ const runRecordV4Validator = createSchemaValidator().compile(JSON.parse(await re
 const runRecordV5Validator = createSchemaValidator().compile(JSON.parse(await readFile(runRecordV5SchemaPath, 'utf8')) as Record<string, unknown>);
 const requestVariantsV2Validator = createSchemaValidator().compile(JSON.parse(await readFile(requestVariantsV2SchemaPath, 'utf8')) as Record<string, unknown>);
 
+const requestVariantsV3Validator = createSchemaValidator().compile(JSON.parse(await readFile(requestVariantsV3SchemaPath, 'utf8')) as Record<string, unknown>);
+
 /** The identifier of run-record/v2, which a record names in `schema`. @see schemas/run-record/v2/run-record.schema.json */
 const RUN_RECORD_V2_ID = 'https://schemas.handschuh.dev/llm/run-record/v2';
 /** The identifier of run-record/v3, which a record names in `schema`. @see schemas/run-record/v3/run-record.schema.json */
@@ -57,6 +60,8 @@ const RUN_RECORD_V4_ID = 'https://schemas.handschuh.dev/llm/run-record/v4';
 const RUN_RECORD_V5_ID = 'https://schemas.handschuh.dev/llm/run-record/v5';
 /** The identifier of request-variants/v2. @see schemas/request-variants/v2/request-variants.schema.json */
 const REQUEST_VARIANTS_V2_ID = 'https://schemas.handschuh.dev/llm/request-variants/v2';
+/** The identifier of request-variants/v3. @see schemas/request-variants/v3/request-variants.schema.json */
+const REQUEST_VARIANTS_V3_ID = 'https://schemas.handschuh.dev/llm/request-variants/v3';
 
 function namesSchema(value: unknown, identifier: string): boolean {
   return value !== null && typeof value === 'object' && !Array.isArray(value) && (value as { schema?: unknown }).schema === identifier;
@@ -102,14 +107,16 @@ export function runRecordProblems(value: unknown): string[] {
   return validationErrors(validator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
 }
 
-/** The version of the variants-file schema a document is validated against: v2 when it names request-variants/v2, otherwise v1. */
-export function requestVariantsVersion(value: unknown): 'v1' | 'v2' {
+/** The version of the variants-file schema a document is validated against: v3 or v2 when it names that version, otherwise v1. */
+export function requestVariantsVersion(value: unknown): 'v1' | 'v2' | 'v3' {
+  if (namesSchema(value, REQUEST_VARIANTS_V3_ID)) return 'v3';
   return namesSchema(value, REQUEST_VARIANTS_V2_ID) ? 'v2' : 'v1';
 }
 
-/** The reasons `value` is not a valid variants file of the version its `schema` names (request-variants/v1 unless it names v2), or an empty list when it is one. */
+/** The reasons `value` is not a valid variants file of the version its `schema` names (request-variants/v1 unless it names v2 or v3), or an empty list when it is one. */
 export function requestVariantsProblems(value: unknown): string[] {
-  const validator = requestVariantsVersion(value) === 'v2' ? requestVariantsV2Validator : requestVariantsValidator;
+  const version = requestVariantsVersion(value);
+  const validator = version === 'v3' ? requestVariantsV3Validator : version === 'v2' ? requestVariantsV2Validator : requestVariantsValidator;
   if (validator(value)) return [];
   return validationErrors(validator.errors).map((error) => `${error.instancePath || '/'} ${error.message}`);
 }

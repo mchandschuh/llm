@@ -27,7 +27,16 @@ export interface VariantInputs {
     readonly maxToolRounds: number | null;
     /** Null when no tool options are given. */
     readonly maxToolCalls: number | null;
+    /** The retries of a rejected provider attempt; omitted, as 0, for a request without them. */
+    readonly maxProviderRetries?: number;
+    /** The correction rounds of an answer that fails the output schema; omitted, as 0, for a request without them. */
+    readonly maxCorrectionRounds?: number;
   };
+}
+
+/** Whether the two attempt limits are part of the variant: at least one of them is 1 or more. */
+export function hashesAttemptLimits(limits: { readonly maxProviderRetries?: number; readonly maxCorrectionRounds?: number }): boolean {
+  return (limits.maxProviderRetries ?? 0) >= 1 || (limits.maxCorrectionRounds ?? 0) >= 1;
 }
 
 /** The document `llm req <name> --dry-run` prints. */
@@ -65,6 +74,21 @@ export interface TaskSchemaRequestVariant extends VariantInputs {
   readonly taskSchema: InlineJsonSchema;
 }
 
+/** @see schemas/variant/v4/variant.schema.json */
+export const VARIANT_V4_SCHEMA = 'https://schemas.handschuh.dev/llm/variant/v4' as const;
+
+/**
+ * The document `llm req <name> --dry-run` prints for a request with an attempt limit: the variant inputs with all six
+ * limits, their digest, the name of the chosen variant for a request that declares named variants, which is not
+ * hashed, and the task schema for a request that has one. Internal: it is not exported from the package root.
+ */
+export interface LimitedRequestVariant extends VariantInputs {
+  readonly schema: typeof VARIANT_V4_SCHEMA;
+  readonly name?: string;
+  readonly digest: string;
+  readonly limits: Required<VariantInputs['limits']>;
+}
+
 /**
  * JSON with object members sorted by key in ascending UTF-16 code-unit order at
  * every depth and no whitespace. The text is built member by member because a
@@ -87,6 +111,8 @@ export function canonicalJson(value: unknown): string {
  * The variant digest: the lowercase hexadecimal SHA-256 of the UTF-8 bytes of
  * the canonical serialization of the members of `VariantInputs`: nine when
  * `taskSchema` is an object, and eight, without it, when it is omitted or null.
+ * `limits` is hashed with its four members, or, when one of the two attempt limits
+ * is 1 or more, with six, an omitted attempt limit as 0.
  * Any other member of the argument, such as `schema` or `digest`, is not hashed.
  */
 export function variantDigest(inputs: VariantInputs): string {
@@ -106,6 +132,8 @@ export function variantDigest(inputs: VariantInputs): string {
       maxIterations: limits.maxIterations,
       maxToolRounds: limits.maxToolRounds ?? null,
       maxToolCalls: limits.maxToolCalls ?? null,
+      // Absent without them, so that such a digest is the four-limit one.
+      ...(hashesAttemptLimits(limits) ? { maxProviderRetries: limits.maxProviderRetries ?? 0, maxCorrectionRounds: limits.maxCorrectionRounds ?? 0 } : {}),
     },
   });
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
