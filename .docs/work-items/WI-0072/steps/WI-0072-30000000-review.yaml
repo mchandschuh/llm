@@ -1,0 +1,129 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0072
+taskUid: WI-0072-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0072-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review output schemas and variants for named agents
+objective: Independently review the WI-0072 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0072/work-item.json
+  - .docs/work-items/WI-0072/steps/WI-0072-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0072/steps/WI-0072-20000000-implementation.yaml
+  - src/agent.ts
+  - src/agent-definition.ts
+  - src/cli/agent-command.ts
+  - README.md
+  - SKILL.md
+  informational:
+  - .docs/work-items/WI-0071/work-item.json
+  - schemas/request-variants/v2/request-variants.schema.json
+  - src/request-variants.ts
+  - package.json
+dependsOn:
+- WI-0072-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0072/steps/WI-0072-30000000-review.yaml
+  commitSubject: 'WI-0072: review(agent): inspect output schemas and variants for named agents'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0072
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the validated final answer, the variants and their selection, the digest on the records, the schema, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0072-20000000
+      result:
+        ref: WI-0072-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0072_REQ_001 holds: a valid answer ends the run as its JSON text, an invalid one ends it without a further provider request, with the same code on the document, the round record and the run''s own record, both records have their signal, and an unusable schema stops the run before any provider call.'
+      purpose: Verify the output schema and the typed failure.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0072_REQ_002 holds: definition, variant and options apply in that order in `runAgent` and in `llm agent`, the selection is that of named requests, and every misuse is refused before any provider call.'
+      purpose: Verify the variants and their selection.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0072_REQ_003 holds: every record of every kind of agent run has `variant`, and the digest covers exactly the listed values as the run uses them.'
+      purpose: Verify the digest and the records.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0072_REQ_004 holds: `llm runs --variant` lists the round records and own records of the runs with the digest and no others.'
+      purpose: Verify the selection by digest.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: CRIT-005
+      statement: The help, README.md and SKILL.md (or the files under docs/ that then hold the reference) describe the two files, the order of precedence, the selection, the typed failure and what the digest covers, and nothing in them contradicts the new behavior.
+      purpose: Verify the documentation.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    - id: CRIT-006
+      statement: 'WI-0072_REQ_005 holds: agents without the two files and named requests behave as before, only the named usage line is re-pinned, the diff stays in ownedPaths and the gates pass.'
+      purpose: Verify scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0072-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0072-20000000#result/implementation
+      purpose: Inspect the source, the schema, the documentation, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0072/steps/WI-0072-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
