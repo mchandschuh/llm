@@ -484,6 +484,31 @@ test('WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER every command and library cal
   });
 });
 
+// SDLC-TEST-CASE: WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER
+test('WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER llm runs cache-reuse reports the runs of the run store adapter, and fails when nothing resolves the store', async () => {
+  await withFixture(async (fixture) => {
+    const adapter = await adapterModule(fixture.directory);
+    await fixture.homeConfig({ runStore: { type: 'probe' }, storeAdapters: { probe: { module: adapter.module } } });
+    const prompt = await runCli(['-p', 'hello']);
+    assert.equal(prompt.exitCode, 0, prompt.stderr);
+
+    const before = adapter.state().operations;
+    const reported = await runCli(['runs', 'cache-reuse', '--format=json']);
+    assert.deepEqual([reported.exitCode, reported.stderr], [0, '']);
+    const report = JSON.parse(reported.stdout) as { groups: { runs: number }[] };
+    assert.deepEqual(report.groups.map((group) => group.runs), [1], reported.stdout);
+    assert.ok(adapter.state().operations > before, 'the adapter run store is read');
+    assert.equal(existsSync(fixture.defaultRuns), false, 'the default jsonl store is never written');
+
+    await fixture.homeConfig({ runStore: { type: 'probe' } });
+    const refused = await runCli(['runs', 'cache-reuse']);
+    assert.deepEqual([refused.exitCode, refused.stdout], [1, ''], refused.stderr);
+    const envelope = JSON.parse(refused.stderr) as { status: string; errors: { code: string; phase: string }[] };
+    assert.equal(envelope.status, 'configuration_error');
+    assert.deepEqual(envelope.errors.map((error) => [error.code, error.phase]), [['CONFIGURATION_INVALID', 'configuration']]);
+  });
+});
+
 // SDLC-TEST-CASE: WI-0073-10000000_TC-OPEN-SETTINGS
 test('WI-0073-10000000_TC-OPEN-SETTINGS every member of the store settings reaches the store, merged member by member over the layers', async () => {
   await withFixture(async (fixture) => {

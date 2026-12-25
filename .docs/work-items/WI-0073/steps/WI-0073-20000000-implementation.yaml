@@ -125,7 +125,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result"
@@ -385,17 +385,18 @@ task:
       - "Documentation (WI-0073_REQ_007). In README.md and SKILL.md describe `storeAdapters`, the adapter functions, the open settings, the two resolving functions, the repeated append and `RunRecordConflictError`, the `location` entry, `save`, the conformance suites and in-memory stores, and what the budget check does with an unavailable and a slow store, with the sentences WI-0073_REQ_007_AC_001 pins; replace every passage that describes the replaced contracts; list the new exports in the \"Library API\"."
       - Record fail-before evidence against master for WI-0073-10000000_TC-CLI-ADAPTER-COMPLETION, WI-0073-10000000_TC-JSONL-REPEATED-APPEND and WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT. Run the gates after the final edit and record verification.tests entries for WI-0073-10000000_TC-GATES.
   result:
-    status: "partially-implemented"
+    status: "implemented"
     implementation:
-      summary: "Stores that are neither built in nor registered are loaded as adapters named in user-level configuration; settings are open; an append can be repeated; the interfaces hold no path or line number; llm/testing exports conformance suites and in-memory stores; an abort ends a pending budget read. README.md and SKILL.md describe it. Rework round 1: the branch is rebased onto master at f75c389 (WI-0075) without a textual conflict (old tip c777b44). WI-0075 added src/cli/runs-cache-reuse-command.ts, which uses the replaced store contracts, so the gates fail there; the file is outside ownedPaths and a scope extension is requested."
+      summary: "Stores that are neither built in nor registered are loaded as adapters named in user-level configuration; settings are open; an append can be repeated; the interfaces hold no path or line number; llm/testing exports conformance suites and in-memory stores; an abort ends a pending budget read. README.md and SKILL.md describe it. Rework round 1: the branch is rebased onto master at f75c389 (WI-0075, old tip c777b44) and then at f10ad34 (WI-0068, old tip a87a580), both without a textual conflict. WI-0075 added llm runs cache-reuse, which used the replaced store contracts; under the approved scope extension it now awaits the store resolution and names an invalid export line by a location, so its output is unchanged."
       changes:
         - id: "WI-0073-20000000_CHANGE-001"
           type: "production-code"
           objectiveRefs:
             - "WI-0073-20000000_OBJ-001"
-          summary: "New src/store-adapters.ts reads storeAdapters from the home and LLM_CONFIG layers only and imports an absolute module path. resolveRunStore and resolveChatSessionStore (root exports) take a built-in or registered type from the factory and any other from its adapter. The budget check, the run record append, recordSignal, the agent loop, evaluation, the llm runs commands and the chat and agent commands use them. llm -c ends a store that cannot be resolved with status 1 also when an adapter's load error contains the word identifier, which would otherwise select the usage status 2."
+          summary: "New src/store-adapters.ts reads storeAdapters from the home and LLM_CONFIG layers only and imports an absolute module path. resolveRunStore and resolveChatSessionStore (root exports) take a built-in or registered type from the factory and any other from its adapter. The budget check, the run record append, recordSignal, the agent loop, evaluation, the llm runs commands (llm runs cache-reuse without --export among them) and the chat and agent commands use them. llm -c ends a store that cannot be resolved with status 1 also when an adapter's load error contains the word identifier, which would otherwise select the usage status 2."
           paths:
             - "src/store-adapters.ts"
+            - "src/cli/runs-cache-reuse-command.ts"
             - "src/run-store-config.ts"
             - "src/run-store.ts"
             - "src/chat-session-store.ts"
@@ -424,12 +425,13 @@ task:
           objectiveRefs:
             - "WI-0073-20000000_OBJ-003"
             - "WI-0073-20000000_OBJ-004"
-          summary: "The jsonl append looks the run ID up first and stores nothing for a deep-equal record, or rejects with RunRecordConflictError (root export). An invalid entry holds location (<file>:<line> for jsonl) and reason, save resolves no value, and llm runs prints the location."
+          summary: "The jsonl append looks the run ID up first and stores nothing for a deep-equal record, or rejects with RunRecordConflictError (root export). An invalid entry holds location (<file>:<line> for jsonl) and reason, save resolves no value, and llm runs prints the location. llm runs cache-reuse --export yields <file>:<line> as the location of an invalid export line."
           paths:
             - "src/run-store.ts"
             - "src/chat-session-store.ts"
             - "src/index.ts"
             - "src/cli/runs-command.ts"
+            - "src/cli/runs-cache-reuse-command.ts"
         - id: "WI-0073-20000000_CHANGE-004"
           type: "production-code"
           objectiveRefs:
@@ -469,7 +471,7 @@ task:
             - "WI-0073-20000000_OBJ-005"
             - "WI-0073-20000000_OBJ-006"
             - "WI-0073-20000000_OBJ-007"
-          summary: "Nineteen marked tests in three new files: eighteen planned and one added during implementation (TC-BUDGET-STORE-UNRESOLVED-ONCE)."
+          summary: "Twenty marked tests in three new files: eighteen planned and two added during implementation (TC-BUDGET-STORE-UNRESOLVED-ONCE and TC-CLI-CACHE-REUSE-ADAPTER)."
           paths:
             - "tests/store-adapters.test.ts"
             - "tests/store-contracts.test.ts"
@@ -514,6 +516,10 @@ task:
           path: "tests/store-adapters.test.ts"
           selector: "WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER every command and library call that uses the configured store uses the adapter"
           traceMarker: "WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER"
+        - testCaseRef: "WI-0073-10000000#test-case/WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER"
+          path: "tests/store-adapters.test.ts"
+          selector: "WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER llm runs cache-reuse reports the runs of the run store adapter, and fails when nothing resolves the store"
+          traceMarker: "WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER"
         - testCaseRef: "WI-0073-10000000#test-case/WI-0073-10000000_TC-OPEN-SETTINGS"
           path: "tests/store-adapters.test.ts"
           selector: "WI-0073-10000000_TC-OPEN-SETTINGS every member of the store settings reaches the store, merged member by member over the layers"
@@ -567,7 +573,7 @@ task:
           selector: "WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT aborting the call while the budget read is pending ends it without a provider call"
           traceMarker: "WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT"
     verification:
-      status: "failed"
+      status: "passed"
       objectiveRefs:
         - "WI-0073-20000000_OBJ-001"
         - "WI-0073-20000000_OBJ-002"
@@ -610,6 +616,13 @@ task:
           command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-store-read.test.ts, through STATE gate-run, before and after the change to withStoreError"
           status: "passed"
           result: "Before: 4 tests, 3 passed, 1 failed with two CONFIGURATION_INVALID errors (.claude/.scratch/WI-0073/implementer-unresolved-once-before.log). After: 4 passed (implementer-unresolved-once-after.log)."
+        - id: "WI-0073-20000000_EXEC-RED-CACHE-REUSE"
+          type: "integration"
+          testCaseRefs:
+            - "WI-0073-10000000#test-case/WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test --test-name-pattern=TC-CLI-CACHE-REUSE-ADAPTER tests/store-adapters.test.ts, through STATE gate-run, before the change to src/cli/runs-cache-reuse-command.ts"
+          status: "passed"
+          result: "Fail-without-change proof (.claude/.scratch/WI-0073/implementer-r1b-fail-before.log): 1 test, 1 failed, the command exits 1 with SOURCE_RESOLUTION_FAILED because the store promise is not awaited."
         - id: "WI-0073-20000000_EXEC-GREEN"
           type: "integration"
           testCaseRefs:
@@ -632,16 +645,17 @@ task:
             - "WI-0073-10000000#test-case/WI-0073-10000000_TC-BUDGET-STORE-UNRESOLVED-ONCE"
             - "WI-0073-10000000#test-case/WI-0073-10000000_TC-BUDGET-STORE-SLOW-WAITS"
             - "WI-0073-10000000#test-case/WI-0073-10000000_TC-BUDGET-STORE-SLOW-ABORT"
-          command: "npm test through STATE gate-run, on the rebased branch"
+            - "WI-0073-10000000#test-case/WI-0073-10000000_TC-CLI-CACHE-REUSE-ADAPTER"
+          command: "npm test through STATE gate-run, on the branch rebased onto master at f10ad34"
           status: "passed"
-          result: "581 tests, 581 passed, 0 failed, 0 skipped, the 19 tests of this work item among them (.claude/.scratch/WI-0073/implementer-rebased-gate4-test.log)."
+          result: "589 tests, 589 passed, 0 failed, 0 skipped, the 20 tests of this work item and tests/runs-cache-reuse.test.ts, unchanged, among them (.claude/.scratch/WI-0073/implementer-r1b-gate4.log)."
         - id: "WI-0073-20000000_EXEC-GATES"
           type: "operational"
           testCaseRefs:
             - "WI-0073-10000000#test-case/WI-0073-10000000_TC-GATES"
-          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run), on the branch rebased onto master at f75c389"
-          status: "failed"
-          result: "Exit codes 2, 2, 2 and 1. The first three fail on four type errors, all in src/cli/runs-cache-reuse-command.ts (TS2353 at line 66, TS2739 at line 112, two TS2339 at line 130), and tsc -p tsconfig.tests.json reports the same four only. npm test ran 588 tests, 572 passed, 16 failed: 8 of WI-0065 (the package build compiles the sources), 1 of WI-0022 (package gate), 5 of WI-0075 (the unawaited resolveStore) and 2 of WI-0067 (typecheck). Output: .claude/.scratch/WI-0073/implementer-r1-gate1.log to implementer-r1-gate4.log. A scratch copy of the tree with the three-line change of implementer-r1-proposed.diff passes typecheck and build, and npm test ran 588 tests with 587 passed; the one failure, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, reads the Git file list, which the copy does not have, and it passes in the worktree (implementer-r1-probe1.log to implementer-r1-probe3.log). The branch itself does not hold the change."
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run), on the branch rebased onto master at f10ad34"
+          status: "passed"
+          result: "Exit codes 0, 0, 0 and 0; npm test ran 589 tests, 589 passed (.claude/.scratch/WI-0073/implementer-r1b-gate1.log to implementer-r1b-gate4.log). Before the change to src/cli/runs-cache-reuse-command.ts, on the branch rebased onto master at f75c389, the gates exited 2, 2, 2 and 1 on four type errors of that file (implementer-r1-gate1.log to implementer-r1-gate4.log)."
     limitations:
       - "The jsonl append reads every record file to find the run ID, so its cost grows with the store. Measured on this host with .claude/.scratch/WI-0073/implementer-append-cost.mjs, median of 7 appends: 20.9 ms over 1000 records (0.4 MB), 21.5 ms over 10000 (4.3 MB), 49.2 ms over 100000 (43 MB). The script did not measure the append as it was before."
       - "The jsonl append takes no lock: two appends of one run ID at the same time may both be written. An append is refused when what is stored under its run ID is not a valid record, or when a day file cannot be read."
