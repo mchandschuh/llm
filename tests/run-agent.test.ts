@@ -311,6 +311,12 @@ test('WI-0071-10000000_TC-INVALID-OPTIONS options a run cannot start with reject
       ['an unknown thinking level', { settings: { thinking: 'most' } }],
       ['an inline definition without a system prompt', { agent: { tools: ['read'], allowCommands: [], maxRounds: 1 } }],
       ['an inline definition without maxRounds', { agent: { systemPrompt: 'x', tools: ['read'], allowCommands: [] } }],
+      // No run record can hold these tags, so the run store would refuse every record of the run.
+      ['a tag with an empty name', { tags: { '': 'core' } }],
+      ['a tag value that is not a string', { tags: { team: 1 } }],
+      ['tags that are a string', { tags: 'core' }],
+      ['tags that are null', { tags: null }],
+      ['tags that are an array', { tags: ['core'] }],
     ];
     for (const [label, overrides] of attempts) {
       const provider = readThenAnswer();
@@ -318,6 +324,7 @@ test('WI-0071-10000000_TC-INVALID-OPTIONS options a run cannot start with reject
       const sessionStore = new SessionStore();
       const error = await rejection(() => runAgent({ agent: INLINE, prompt: 'Start.', workspace, provider, runStore, sessionStore, ...overrides } as never));
       assert.ok(error instanceof library.LlmFailure, `${label}: ${String(error)}`);
+      if ('tags' in overrides) assert.equal(error.code, 'REQUEST_INVALID', label);
       assert.equal(provider.requests.length, 0, label);
       assert.equal(runStore.records.length, 0, label);
       assert.equal(sessionStore.sessions.size, 0, label);

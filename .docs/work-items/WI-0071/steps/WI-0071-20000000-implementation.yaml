@@ -300,7 +300,7 @@ task:
         objectiveRefs:
         - "WI-0071-20000000_OBJ-001"
         - "WI-0071-20000000_OBJ-002"
-        summary: "src/run-agent.ts holds runAgent: it loads a named definition or takes an inline one, applies the options over it, rejects with an LlmFailure before any provider call when the run cannot start, runs the loop of llm agent over the workspace tools and saves the session in the given store under a new chat ID. InlineAgentDefinition and the check of its members against agent-definition/v1 are in src/agent-definition.ts."
+        summary: "src/run-agent.ts holds runAgent: it loads a named definition or takes an inline one, applies the options over it, rejects with an LlmFailure before any provider call when the run cannot start, runs the loop of llm agent over the workspace tools and saves the session in the given store under a new chat ID. InlineAgentDefinition and the check of its members against agent-definition/v1 are in src/agent-definition.ts. Since the rework of review round 1 (WI-0071-30000000_FIND-001), tags that are not a plain object with non-empty names and string values reject with REQUEST_INVALID before anything is read or called."
         paths:
         - "src/run-agent.ts"
         - "src/agent-definition.ts"
@@ -358,7 +358,7 @@ task:
         - "WI-0071-20000000_OBJ-004"
         - "WI-0071-20000000_OBJ-005"
         - "WI-0071-20000000_OBJ-006"
-        summary: "Fifteen marked tests in the new file: the thirteen planned and two added during implementation (TC-INVALID-OPTIONS and TC-NO-SESSION). The two pinned export lists gain the new names; nothing else in them changes."
+        summary: "Fifteen marked tests in the new file: the thirteen planned and two added during implementation (TC-INVALID-OPTIONS and TC-NO-SESSION). The rework of review round 1 added five rows of invalid tags to TC-INVALID-OPTIONS and names them in its steps in the test strategy. The two pinned export lists gain the new names; nothing else in them changes."
         paths:
         - "tests/run-agent.test.ts"
         - "tests/library-api.test.ts"
@@ -455,6 +455,13 @@ task:
         command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, in a copy of master (git archive of src, tests, schemas, README.md, SKILL.md, package.json and the two tsconfig files) with only the new test file added"
         status: "passed"
         result: "Fail-without-change proof, output in .claude/.scratch/WI-0071/implementer-fail-before-final.log: 15 tests, 0 passed, 15 failed. The root of master exports no runAgent (TypeError: library.runAgent is not a function) and has no agent-event schema (ENOENT) or README entries."
+      - id: "WI-0071-20000000_EXEC-RED-TAGS"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0071-10000000#test-case/WI-0071-10000000_TC-INVALID-OPTIONS"
+        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts, through STATE gate-run, with --test tests/run-agent.test.ts and with .claude/.scratch/WI-0071/implementer-r2-probe-tags.mts, at eb07cc5 with only the extended test changed"
+        status: "passed"
+        result: "Fail-without-change proof of the rework. The test run has 15 tests, 14 passed, 1 failed: TC-INVALID-OPTIONS, the call must reject (implementer-r2-fail-before.log). The test stops at its first failing row, so the probe runs each value alone (implementer-r2-probe-before.log): an empty name, a number value, a string, null, an array and a Map each resolve with final_answer after one provider request; after the change each of the six rejects with REQUEST_INVALID, with no provider request and no record, and valid and empty tags still run (implementer-r2-probe-after.log)."
       - id: "WI-0071-20000000_EXEC-GREEN"
         type: "integration"
         testCaseRefs:
@@ -475,18 +482,18 @@ task:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-LIBRARY-API-TIERS"
         command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/run-agent.test.ts, through STATE gate-run, after the change"
         status: "passed"
-        result: "15 tests, 15 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-gate-5.log). The same tests are among the 571 of the npm test gate."
+        result: "15 tests, 15 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r2-green.log, after the rework of review round 1). The same tests are among the 571 of the npm test gate."
       - id: "WI-0071-20000000_EXEC-GATES"
         type: "operational"
         testCaseRefs:
         - "WI-0071-10000000#test-case/WI-0071-10000000_TC-GATES"
         command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD; git diff master...HEAD -- tests/library-api.test.ts tests/root-export-values.test.ts"
         status: "passed"
-        result: "After the final source, test and document edit all four gate commands exit 0; npm test ran 571 tests, 571 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-gate-1.log to implementer-gate-4.log). The changed paths are this record, the test strategy and owned paths only. Under tests/ they are the added run-agent.test.ts and the two pinned lists, whose diff only adds entries; agent-command, named-agents, agent-child-runs and agent-session tests are unchanged."
+        result: "After the final source, test and document edit all four gate commands exit 0, also after the rework of review round 1; npm test ran 571 tests, 571 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0071/implementer-r2-gate-1.log to implementer-r2-gate-4.log). The changed paths are this record, the test strategy and owned paths only. Under tests/ they are the added run-agent.test.ts and the two pinned lists, whose diff only adds entries; agent-command, named-agents, agent-child-runs and agent-session tests are unchanged."
     limitations:
     - "runAgent requires workspace: the requirement names no default, and a required member can become optional later without breaking a caller."
     - "runAgent has no debug option."
-    - "An invalid operationId or an empty prompt rejects with an LlmFailure REQUEST_INVALID before anything is read; a completion reports the former as input_invalid instead."
+    - "An invalid operationId, invalid tags or an empty prompt reject with an LlmFailure REQUEST_INVALID before anything is read; a completion reports an invalid operationId as input_invalid instead, and checks no tags: with tags no record can hold it calls the provider and reports SOURCE_RESOLUTION_FAILED (WI-0071-30000000_FIND-001, probe EVID-004). That behavior of complete is outside this work item."
     - "A tool the model calls but was not offered has no tool-call event, as it has no toolCallDetails entry; with transcript true its error tool message is delivered."
     - "When the run store cannot be resolved, a round event is still delivered; its durationMs then has no record to equal."
     - "A round event is delivered after its record is appended; a store that rejects the append does not stop the event, as append failures are hidden today."
