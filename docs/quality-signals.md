@@ -89,10 +89,13 @@ metric names `llm` defines.
 
 When a `completeRequest` call returns and its bundle has an output schema, the
 record's `schemaValid` is true when the returned content parses as JSON and
-satisfies that output schema after parameter substitution, and false otherwise;
-the call's result is unchanged by the check. Without an output schema, and for a
-call that rejects, `schemaValid` stays `null`. `llm.parameters_valid` is recorded
-before `llm.schema_valid`.
+satisfies that output schema after parameter substitution, and false otherwise.
+The check changes the call only when the request sets
+[`maxCorrectionRounds`](requests.md#retry-and-correction). Without an output
+schema `schemaValid` stays `null`. It also stays `null` for a call that rejects,
+except one that rejects because its correction rounds are used up: its record has
+`schemaValid` false, and the run gets `llm.schema_valid` 0.
+`llm.parameters_valid` is recorded before `llm.schema_valid`.
 
 A failed signal append is reported like a failed record append: a call that
 returns keeps its result and adds one error to `errors`

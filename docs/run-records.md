@@ -46,6 +46,11 @@ them does not change it; llm fills `evaluationId` only for the case runs of
 [Evaluation sets](evaluation.md) and [The evaluator grader](evaluation.md#the-evaluator-grader)) and for the
 records of an `llm agent` run (see [Child runs of an agent run](agent.md#child-runs-of-an-agent-run)), and no other record carries
 either.
+A `completeRequest` call
+that sets an [attempt limit](requests.md#retry-and-correction) still appends one
+record, which counts every attempt: used-up retries give it the status
+`attempts_exhausted`, and used-up correction rounds `output_invalid` with
+`schemaValid` false.
 A `completeRequest` record
 carries the `variant.digest` that `llm req <request-name> --dry-run` prints for
 the same options, `variant.name` when the bundle has a variants file (the name

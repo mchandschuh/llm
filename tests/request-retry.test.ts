@@ -706,21 +706,25 @@ test('WI-0069-10000000_TC-EVAL-ONE-CALL-PER-CASE llm eval makes one provider cal
 // SDLC-TEST-CASE: WI-0069-10000000_TC-DOCUMENTATION
 test('WI-0069-10000000_TC-DOCUMENTATION the documents describe the limits and the decision is recorded', async () => {
   const read = async (path: string) => (await readFile(join(repositoryRoot, path), 'utf8')).replace(/\s+/gu, ' ');
-  const [contract, readme, skill] = await Promise.all(['requests/README.md', 'README.md', 'SKILL.md'].map(read)) as [string, string, string];
+  const [contract, reference, readme, skill, signals, library] = await Promise.all(
+    ['requests/README.md', 'docs/requests.md', 'README.md', 'SKILL.md', 'docs/quality-signals.md', 'docs/library.md'].map(read),
+  ) as [string, string, string, string, string, string];
   const decisions = await readFile(join(repositoryRoot, 'requests/decisions.md'), 'utf8');
 
-  for (const [name, text] of [['requests/README.md', contract], ['README.md', readme], ['SKILL.md', skill]] as const) {
+  for (const [name, text] of [['requests/README.md', contract], ['docs/requests.md', reference], ['SKILL.md', skill]] as const) {
     for (const needle of [...LIMIT_NAMES, 'A request that sets neither limit makes one provider call.']) {
       assert.ok(text.includes(needle), `${name} says: ${needle}`);
     }
   }
-  for (const [name, text] of [['requests/README.md', contract], ['README.md', readme]] as const) {
+  for (const [name, text] of [['requests/README.md', contract], ['docs/requests.md', reference]] as const) {
     for (const needle of ['schemas/request-variants/v3/request-variants.schema.json', 'schemas/variant/v4/variant.schema.json', 'only when one of them is 1 or more']) {
       assert.ok(text.includes(needle), `${name} says: ${needle}`);
     }
   }
-  assert.ok(!readme.includes('and for a call that rejects, `schemaValid` stays `null`'));
-  assert.ok(!skill.includes('with one provider delegation; it returns'));
+  for (const name of LIMIT_NAMES) assert.ok(readme.includes(name), `README.md names ${name}`);
+  assert.ok(!signals.includes('and for a call that rejects, `schemaValid` stays `null`'));
+  assert.ok(!skill.includes('with one provider delegation and returns'));
+  assert.ok(!library.includes('with one provider delegation; it returns'));
 
   const d21 = decisions.indexOf('\n## D21 ');
   assert.notEqual(d21, -1);
