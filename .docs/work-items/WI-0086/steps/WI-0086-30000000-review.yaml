@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -103,4 +103,139 @@ task:
         ref: .docs/work-items/WI-0086/steps/WI-0086-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and its evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip 8e1dc5c on merge base 631af8d. Accepted: WI-0086_REQ_001 and WI-0086_REQ_002 with their acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE gate-run; npm test ran 639 tests, 639 passed, 0 failed, 0 skipped, the two marked tests among them. sdlc work-item trace reports 4 rows, 0 gaps and 0 unresolved references, paths-check and evidence-check report no finding, and STATE validate and sdlc work-item validate pass. plan-currency reports no landing that touches the plan. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Five lesser findings are recorded: one is drafted as a request for the user to approve, and four are not pursued."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0086_REQ_001_AC_001 holds. The package file built by this review holds the 14 files under docs/, the 17 files under samples/, RELEASE.md and SKILL.md. TC-PACKAGE-REFERENCE reads the built file and fails on copies of the checkout with the package.json of master, without the samples/ entry and without the SKILL.md entry. Its marker stands directly above the test, whose title contains the case id, at the recorded path and selector."
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0086-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0086_REQ_002_AC_001 holds. A second link check written by this review, which also reads HTML href and src attributes and link targets with balanced parentheses, finds no unresolved relative link in package/README.md or under package/docs/. TC-PACKAGE-LINKS fails on copies with the package.json of master, without the samples/ entry, without the SKILL.md entry, with a link added to a docs/ file that names a file the package lacks, with a reference definition added to README.md, and with a nested image link added. Its control text reports the missing file."
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0086-30000000_FIND-001"
+          - "#finding/WI-0086-30000000_FIND-002"
+          - "#finding/WI-0086-30000000_FIND-004"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "git diff --name-only master...HEAD lists package.json, tests/release.test.ts, tests/package-reference.test.ts and two task records; no document, sample, source, binary, schema, request file, script or workflow changed, and package-lock.json is unchanged. package.json differs only in the four files entries, and tests/release.test.ts only in the four BUILD_INPUTS entries, which changes no test body, title or marker. Nothing was published or tagged by this branch. TC-QUALITY-GATES was reproduced by this review."
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0086-30000000_FIND-005"
+    findings:
+      - id: "WI-0086-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser, predates this work item. The packaged schemas/request/v1/request.schema.md, to which docs/library.md line 295 links, has three relative links (lines 24, 29 and 31) to files under src/ and tests/, which the package does not hold."
+        requestedChange: "Outside WI-0086_REQ_002, which covers README.md and docs/, and schemas/ is forbidden to this work item. Drafted as the request WI-0086-reviewer-packaged-schema-doc-links in requires-approval/ of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0086-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+      - id: "WI-0086-30000000_FIND-002"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The link check of TC-PACKAGE-LINKS does not read HTML links, and it resolves a target that starts with / against the package root although WI-0086_REQ_002_AC_001 resolves every relative link against the directory of the linking file."
+        requestedChange: "Not pursued: the packaged README.md and docs/ files hold no such link, as the second check of this review confirms."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0086-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+      - id: "WI-0086-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. TC-PACKAGE-REFERENCE fails when the checkout holds an untracked file under docs/ or samples/ that npm never packs: with docs/.agent.md.swp in a copy of the checkout it reports that member as missing."
+        requestedChange: "Not pursued: the test follows the wording of WI-0086_REQ_001_AC_001 (every file of the checkout), a clean checkout gives the same result on every run, and the failure names the stray file."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0086-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+      - id: "WI-0086-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, implementation record. Its first limitation says the red run of TC-PACKAGE-LINKS failed on unresolved README.md links to RELEASE.md, SKILL.md, docs/ and samples/. README.md links nothing under samples/: the log of that run names README.md links to RELEASE.md, SKILL.md and docs/ only. The links to samples/ are in docs/ files, which that run did not scan, as the same limitation says."
+        requestedChange: "Not pursued: the statement does not affect the code or the proof, both cases still failed, and a mutant of this review without the samples/ entry shows the check reporting the links of the docs/ files into samples/."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0086-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+      - id: "WI-0086-30000000_FIND-005"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports both cases not-run for this repository, which uses node:test. The fail-without-change proof was therefore checked on mutated copies."
+        requestedChange: "No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already describes this."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0086-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0086-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "git diff master...HEAD at 8e1dc5c was read for package.json, both test files and the task records, together with scripts/build_package.mjs, tests/release.test.ts and the two commit messages of the branch."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build, npm test and git diff --check exit 0 through STATE gate-run at 8e1dc5c on Node 24.21.0; npm test reports 639 tests, 639 pass, 0 fail, 0 skipped (.claude/.scratch/WI-0086/reviewer-npm-test.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "On a copy of the checkout below the scratch directory both new tests pass unchanged and at least one fails for each of the mutants the criteria evaluations name (.claude/.scratch/WI-0086/reviewer-mutate.sh and reviewer-mutant-*.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "artifact"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "The package file built from the branch was extracted and its members and Markdown links checked (.claude/.scratch/WI-0086/reviewer-links.py on reviewer-x/package)."
+        tier: "inspection"
+        source: "agent"
+      - id: "EVID-005"
+        kind: "test"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "Both new tests pass on an export of master at 22ed86f with package.json and the two test files of the branch (.claude/.scratch/WI-0086/reviewer-combined-test.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-006"
+        kind: "validation"
+        ref: "WI-0086-20000000#result/implementation"
+        claim: "STATE validate and sdlc work-item validate pass, sdlc work-item trace reports 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "The gates ran on the branch tip, not on a tree combined with master, which has advanced since the merge base. Only the two new tests were run on an export of master at 22ed86f with the branch files."
+      - "The package file was not installed to open the documents, and the release workflow and GitHub Packages were not exercised."
+      - "The implementer's run of tests/release.test.ts without the four BUILD_INPUTS entries (8 of 10 failing) was read from its log, not run again."
+      - "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this repository's tests."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a release on GitHub, whether GitHub accepts the package, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0086-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
