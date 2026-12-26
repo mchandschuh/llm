@@ -1,0 +1,99 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0088
+taskUid: WI-0088-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0088-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the retirement of the README confirmation rule
+objective: Review the change of D12 and of the WI-0029 test against the request, the WI-0088 requirements and non-goals, and the recorded evidence.
+references:
+  required:
+    - .docs/work-items/WI-0088/work-item.json
+    - .docs/work-items/WI-0088/work-item-request.md
+    - .docs/work-items/WI-0088/steps/WI-0088-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0088/steps/WI-0088-20000000-implementation.yaml
+    - requests/decisions.md
+    - tests/request-directories.test.ts
+  informational: []
+dependsOn:
+  - WI-0088-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0088/steps/WI-0088-30000000-review.yaml
+  commitSubject: "WI-0088: review: retirement of the README confirmation rule"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: trace
+      executable: sdlc
+      arguments:
+        - work-item
+        - trace
+        - --work-item
+        - WI-0088
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review that D12 revokes the rule wherever it is stated, that the WI-0029 test lost only the line limit, and that nothing else changed.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0088-20000000
+      result:
+        ref: WI-0088-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: D12 says that the rule is revoked, by whom, when and in which commit, and what it says agrees with commit 23c0933.
+        purpose: Verify WI-0088_REQ_001.
+        required: true
+        evidenceRefs:
+          - WI-0088-20000000#result/implementation
+      - id: CRIT-002
+        statement: The WI-0029 test limits no line of requests/README.md and keeps every other assertion, its title and its marker.
+        purpose: Verify WI-0088_REQ_002.
+        required: true
+        evidenceRefs:
+          - WI-0088-20000000#result/implementation
+      - id: CRIT-003
+        statement: D12 revokes the demand in each other place that states it, no test or unnamed rule demands the confirmation, only the owned paths change, the gates pass, and every test case has a recorded passing execution.
+        purpose: Verify WI-0088_REQ_003 and the test strategy.
+        required: true
+        evidenceRefs:
+          - WI-0088-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0088-20000000#result/implementation
+        purpose: Inspect the diff, the classified search hits and the recorded test-case executions.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: requests/decisions.md
+        purpose: The decision record that states and revokes the rule.
+        required: true
+  result: null
