@@ -50,7 +50,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -96,4 +96,143 @@ task:
         ref: .docs/work-items/WI-0078/steps/WI-0078-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip b2f81c9 on merge base 2327b73. Accepted: the two requirements and three acceptance
+      criteria of WI-0078 are met and no high finding was found. The four configured gates pass through STATE gate-run;
+      npm test ran 639 tests, 639 passed, 0 failed, 0 skipped, the two marked tests of this work item among them.
+      sdlc work-item trace exits 0 with no gap, paths-check and evidence-check report no finding, and sdlc work-item
+      validate passes. plan-currency reports no landing that touches the plan. work-item merge-check is not registered
+      in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Three
+      lesser findings are recorded. One draft awaits approval, for the repository's test-pattern script.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0078_REQ_001_AC_001 holds: the description of WI-0078_REQ_001 names both paths, and sdlc work-item amendments
+        --work-item WI-0056 --json lists WI-0078_REQ_001 as amending WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001,
+        each with kind amends and a reason. WI-0078_REQ_001_AC_002 holds: TC-OLD-NAME-NOT-INSPECTED asserts exit 0, both
+        links leading to the checkout and the foreign directory unchanged. It passes on the installer of the branch and
+        fails on a copy that guards the old path in addition to the scoped one, while the scoped case still passes there.
+        TC-AMENDS-RECORDED was reproduced by this review.
+      evidenceRefs:
+      - WI-0078-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0078_REQ_002_AC_001 holds: TC-SCOPED-FOREIGN-PACKAGE asserts a non-zero exit, the scoped directory in stderr,
+        no npm link command and an identical prefix listing with entry types, link targets and file contents. It fails on
+        a copy that guards only the old path and on a copy that checks for foreign paths after npm link. git diff
+        master...HEAD lists the new test file and the strategy and implementation records only; the installer,
+        package.json, package-lock.json, src/, schemas/, bin/ and tests/install-agent-skill.test.ts are unchanged.
+      evidenceRefs:
+      - WI-0078-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0078-30000000_FIND-001'
+      - '#finding/WI-0078-30000000_FIND-002'
+      - '#finding/WI-0078-30000000_FIND-003'
+    findings:
+    - id: WI-0078-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. The procedure.command of the two executable test cases, npm test -- --test-name-pattern=<id>, does not
+        select the case: the option lands after the test files and the whole suite runs. The strategy review reported
+        this as SR-2. The repository's test:pattern script and the two filter commands of docs/development.md have the
+        same fault: npm run test:pattern with the id of one case ran all 639 tests.
+      requestedChange: >-
+        No change in this work item: the cases run as part of the suite, so no evidence is wrong. The repository defect
+        is queued as the draft WI-0078-reviewer-test-pattern-not-filtering.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0078-20000000#result/implementation
+      evidenceRefs:
+      - WI-0078-20000000#result/implementation
+    - id: WI-0078-30000000_FIND-002
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. The new test file writes the fixture name @mchandschuh/llm as a literal instead of reading it from
+        package.json, so after a later rename the tests would still pass with the former name. The strategy review
+        reported this as SR-3. The two names are equal today.
+      requestedChange: >-
+        Not pursued: WI-0078_REQ_002_AC_001 names the literal, the installer treats every package name by the same rule,
+        and a rename would be a work item of its own that decides which paths the installer guards.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0078-20000000#result/implementation
+      evidenceRefs:
+      - WI-0078-20000000#result/implementation
+    - id: WI-0078-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check runs vitest only and reports both cases not-run for this
+        repository, which uses node:test. The fail-without-change proof was therefore made and checked by hand.
+      requestedChange: >-
+        No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already
+        describes this.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0078-20000000#result/implementation
+      evidenceRefs:
+      - WI-0078-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0078-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at b2f81c9 was read for the test file and the records, together with
+        scripts/install_agent_skill.mjs and tests/install-agent-skill.test.ts.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0078-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at b2f81c9 on Node
+        24.21.0; a further full run with the junit reporter through STATE gate-run reports 639 tests, 639 pass, 0 fail,
+        0 skipped (.claude/.scratch/WI-0078/reviewer-gate-1.txt to reviewer-gate-4.txt, reviewer-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0078-20000000#result/implementation
+      claim: >-
+        The test file ran against three changed copies of the installer below the scratch directory: guarding only the
+        old path fails both cases, guarding both paths fails only TC-OLD-NAME-NOT-INSPECTED, and checking after npm link
+        fails only TC-SCOPED-FOREIGN-PACKAGE (.claude/.scratch/WI-0078/reviewer-mutant-*.txt).
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: validation
+      ref: WI-0078-20000000#result/implementation
+      claim: >-
+        sdlc work-item validate and STATE validate pass, sdlc work-item amendments --work-item WI-0056 --json names
+        WI-0078_REQ_001 on both criteria, sdlc work-item trace exits 0 with 0 gaps and 0 unresolved references,
+        paths-check and evidence-check report no finding, and git diff --check master...HEAD exits 0.
+      tier: cli-audit
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - The tests use the npm on PATH; other npm versions and Windows were not exercised.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, publication, packaging or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0078-30000000_EXEC-REVIEW-001
+      status: succeeded
