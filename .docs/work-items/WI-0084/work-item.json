@@ -1,0 +1,155 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0084",
+  "status": "planned",
+  "title": "Establish and document what each provider's inputTokens includes, so that llm runs cache-reuse can be read",
+  "type": "documentation",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0075, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Say per built-in provider what `inputTokens` includes and how `cacheReadPerInputToken` of `llm runs cache-reuse` is read, with sources, and correct the statements in the documentation, the `llm runs -h` text and the cache-reuse/v1 description that hold for only one provider, changing text only.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0084-provider-input-token-meaning",
+      "created": false,
+      "rationale": "Isolates the documentation, help text, schema description and their test from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0075-reviewer-input-token-meaning`.\n\n## Observed need\n\nFound while reviewing WI-0075; the code and documents were read again on master at f9e589a (v0.7.0).\n\n`llm runs cache-reuse` divides `usage.cacheReadTokens` by `usage.inputTokens`. Whether `inputTokens` includes the cache\nreads has not been established for either built-in provider:\n\n- the `claude` provider records `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens`\n  (`src/claude-provider.ts`);\n- the `openrouter` provider records `prompt_tokens` and `prompt_tokens_details.cached_tokens` (`src/provider.ts`).\n\nThree places leave the question open and make one statement for every provider alike:\n\n- `docs/quality-signals.md`, \"Reporting cache reuse\": whether input tokens include cache reads \"is the provider's, so the\n  quotient is not a share of the prompt and can be above `1`\";\n- `llm runs -h` (`src/cli/help.ts`): \"the quotient can be above 1\";\n- the description of the quotient in `schemas/cache-reuse/v1/cache-reuse.schema.json`: \"It can be above 1, because\n  whether a provider's input tokens include its cache reads is the provider's.\"\n\nFrom memory of the reviewer, and not checked: Anthropic's API reports `input_tokens` without the cache reads and cache\nwrites, while the OpenAI-compatible `prompt_tokens` includes `cached_tokens`. If that is so, the quotient of a `claude`\ngroup can be far above 1 and is not a share of the prompt, while that of an `openrouter` group is at most 1 and is a\nshare of the input. The WI-0075 request makes a change of the prompt layout depend on the measurement showing a material\nsaving, so a reader has to know which of these a number is.\n\n## Required behavior\n\n- Check the documentation of each built-in provider for what its input token count includes, and cite it. For `claude`,\n  check what the Claude Code CLI reports, which is where the counts come from.\n- Document per provider in `docs/quality-signals.md` how to read `cacheReadPerInputToken`.\n- Correct the statements of the three places above that hold for only one of the providers.\n- If a share of the prompt cannot be derived from the two counts of the report for a provider, say which further recorded\n  count it needs (for example `cacheWriteTokens`), and propose it rather than add it.\n\n## Scope limits\n\n- No change to the run record, to what a run records, to the prompt layout or to the variant digest.\n- In the cache-reuse/v1 schema only description text changes.\n- No provider-specific cache control API.\n- WI-0075 keeps the counts unconverted; a conversion or an estimated saving would need the requester's agreement.\n\n## Guidelines\n\nSCOPE-4 (measuring runs: run records with usage and cost) and SCOPE-3 (monitoring runs).\n",
+    "sha256": "d230a2799f686eb923a10bb0c230dd709d0e835a4060f0106bae1a9c58c5c907"
+  },
+  "dependsOn": [
+    "WI-0066",
+    "WI-0075"
+  ],
+  "scope": [
+    {
+      "name": "documentation",
+      "description": "The \"Reporting cache reuse\" section of docs/quality-signals.md.",
+      "reason": "Request: \"Document per provider in `docs/quality-signals.md` how to read `cacheReadPerInputToken`.\""
+    },
+    {
+      "name": "help-and-schema-text",
+      "description": "The statement about the quotient printed by `llm runs -h` (src/cli/help.ts) and the `cacheReadPerInputToken` description of schemas/cache-reuse/v1/cache-reuse.schema.json.",
+      "reason": "Request: \"Correct the statements of the three places above that hold for only one of the providers.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/cache-reuse-provider-reading.test.ts with the marked tests of the test strategy.",
+      "reason": "The changed statements are checked against what the command prints and against the files."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-record-or-behavior-change",
+      "description": "Change no run record, nothing a run records, no prompt layout, variant digest, report field or computation, and no provider adapter; add no count to the cache-reuse report and convert or estimate none.",
+      "reason": "Request scope limits: \"No change to the run record, to what a run records, to the prompt layout or to the variant digest.\" and \"WI-0075 keeps the counts unconverted; a conversion or an estimated saving would need the requester's agreement.\"",
+      "forbiddenFileWrites": [
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/prompt.ts",
+        "src/variant.ts",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "src/cache-reuse.ts",
+        "src/cli/runs-cache-reuse-command.ts",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-cache-control-api",
+      "description": "Add no provider-specific cache control API.",
+      "reason": "Request scope limit: \"No provider-specific cache control API.\"",
+      "forbiddenFileWrites": [
+        "src/types.ts",
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0084_REQ_001",
+        "name": "reading-per-provider",
+        "description": "The \"Reporting cache reuse\" section of docs/quality-signals.md must say for each built-in provider, `claude` and `openrouter`, what its `inputTokens` includes, cite the source that was checked for it, and say how to read `cacheReadPerInputToken`. Where the two counts of the report give no share of the prompt, it names the further recorded count that is needed and proposes it without adding it.",
+        "reason": "Request: \"Check the documentation of each built-in provider for what its input token count includes, and cite it. For `claude`, check what the Claude Code CLI reports\", \"Document per provider in `docs/quality-signals.md` how to read `cacheReadPerInputToken`.\" and \"If a share of the prompt cannot be derived from the two counts of the report for a provider, say which further recorded count it needs (for example `cacheWriteTokens`), and propose it rather than add it.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0084_REQ_001_AC_001",
+            "description": "The section has a list item that begins with `claude` and that: says \"`inputTokens` does not include the cache reads or the cache writes\"; cites https://platform.claude.com/docs/en/build-with-claude/prompt-caching; names Claude Code with the version or the document that was checked for what the CLI reports, and labels as inferred whatever that check does not show; says that the quotient \"can be above `1`\" and is \"not a share of the prompt\"; gives the share of the prompt read from the cache as `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`; and says that each run record holds `cacheWriteTokens` while \"the report does not hold `cacheWriteTokens`\"."
+          },
+          {
+            "id": "WI-0084_REQ_001_AC_002",
+            "description": "The section has a list item that begins with `openrouter` and that: says \"`inputTokens` includes the cache reads\"; cites by URL a source that OpenRouter publishes, a page under https://openrouter.ai/docs/ or a file of a repository under https://github.com/OpenRouterTeam/; and says that the quotient is \"at most `1`\" and is the \"share of the input tokens\" read from the cache."
+          },
+          {
+            "id": "WI-0084_REQ_001_AC_003",
+            "description": "The section no longer says, for every provider alike, that the quotient is not a share of the prompt or can be above `1`: it says so only for a named provider. It says in one sentence that a group with runs of more than one provider has \"neither reading\" and that `--provider` keeps one, and it still says \"llm does not convert the counts between providers.\""
+          },
+          {
+            "id": "WI-0084_REQ_001_AC_004",
+            "description": "The addition of the `cacheWriteTokens` sum to the cache-reuse report is proposed and not made: a request draft for this repository that asks for it lies in the approval queue of the main checkout (or an existing one that already asks for it is named), the implementation result names its key, and the report gains no member or column."
+          }
+        ]
+      },
+      {
+        "id": "WI-0084_REQ_002",
+        "name": "help-and-schema-statements",
+        "description": "The statement about the quotient in the `llm runs -h` text and in the `cacheReadPerInputToken` description of schemas/cache-reuse/v1/cache-reuse.schema.json must hold for each built-in provider: it names the provider each claim is about.",
+        "reason": "Request: \"Correct the statements of the three places above that hold for only one of the providers.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0084_REQ_002_AC_001",
+            "description": "In the output of `llm runs -h`, split into the parts that end with `.` or `;`, at least one part says \"above 1\" and every such part names `claude` and not `openrouter`; at least one part says \"at most 1\" and every such part names `openrouter` and not `claude`. The output still says that llm does not convert the counts between providers."
+          },
+          {
+            "id": "WI-0084_REQ_002_AC_002",
+            "description": "The `description` of `cacheReadPerInputToken` in schemas/cache-reuse/v1/cache-reuse.schema.json satisfies the same rule for \"above\" `1` and \"at most\" `1` as the help, and no longer says that the matter is the provider's."
+          }
+        ]
+      },
+      {
+        "id": "WI-0084_REQ_003",
+        "name": "text-only",
+        "description": "Only documentation, help text and schema description text may change: no run record, what a run records, prompt layout, variant digest, report field or value, schema constraint or provider cache control API changes, and llm converts and estimates no count.",
+        "reason": "Request scope limits: \"No change to the run record, to what a run records, to the prompt layout or to the variant digest.\", \"In the cache-reuse/v1 schema only description text changes.\", \"No provider-specific cache control API.\" and \"WI-0075 keeps the counts unconverted\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0084_REQ_003_AC_001",
+            "description": "On the context branch the diff against master changes under src/ only the help strings of src/cli/help.ts, under schemas/ only `description` values of schemas/cache-reuse/v1/cache-reuse.schema.json, and the configured gates exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0084/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Documentation, help text, schema description text and a test only. No command, option, output shape, export or schema constraint changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
