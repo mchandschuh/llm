@@ -1,3 +1,4 @@
+import type { CallObserver } from '../call-events.js';
 import { completeRequest, resolveRequestVariant } from '../request.js';
 import type { RequestParameterAssignment } from '../request-parameters.js';
 import { boundedMessage, LlmFailure } from '../errors.js';
@@ -28,15 +29,24 @@ export interface RequestCommandOptions {
   readonly writeError?: OutputWriter;
 }
 
+/** The attempts of one call: the provider requests that were answered and those that rejected. */
+interface AttemptCounts {
+  readonly answered: number;
+  readonly rejected: number;
+}
+
+/** The maximum of `iterations` in response/v3; a call with `maxCorrectionRounds` 10 can be answered once more. */
+const MAXIMUM_ITERATIONS = 10;
+
 /** The response/v3 envelope of one completeRequest call, with the run fields and the errors completeRequest returned. */
-function responseFromProvider(result: CompleteRequestResult): LlmResponse {
+function responseFromProvider(result: CompleteRequestResult, attempts: AttemptCounts): LlmResponse {
   const { runId, provider, model, startedAt, durationMs, usage, cost }: RunFields = result;
   return {
     schema: RESPONSE_SCHEMA,
     status: 'success',
     output: { $type: 'string', schema: null, value: result.content ?? '' },
-    failedAttempts: 0,
-    iterations: 1,
+    failedAttempts: attempts.rejected,
+    iterations: Math.min(attempts.answered, MAXIMUM_ITERATIONS),
     toolRounds: 0,
     toolCalls: 0,
     toolResults: [],
@@ -67,9 +77,14 @@ export async function runRequestCommand(options: RequestCommandOptions): Promise
       write(`${JSON.stringify(await resolveRequestVariant(request), null, 2)}\n`);
       return 0;
     }
+    // The call events count the attempts as the run record does: an attempt that ended without an answer rejected.
+    const attempts = { answered: 0, rejected: 0 };
+    const observer: CallObserver = (event) => {
+      if (event.type === 'attempt-ended') attempts[event.result === 'answered' ? 'answered' : 'rejected'] += 1;
+    };
     // completeRequest appends the run record of the call, a rejected one included, so this command never does.
-    const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider, tags: options.tags, runStore: options.runStore });
-    return printResponse(responseFromProvider(result), options.format ?? 'raw', result.content ?? '', options.write, writeError);
+    const result = await completeRequest({ ...request, debug: debugSink(options.debug), provider: options.provider, tags: options.tags, runStore: options.runStore, observer });
+    return printResponse(responseFromProvider(result, attempts), options.format ?? 'raw', result.content ?? '', options.write, writeError);
   } catch (error) {
     // A refusal by a budget is its own outcome; every other failure is reported as a configuration error.
     const status = error instanceof LlmFailure && error.code === 'BUDGET_EXCEEDED' ? 'budget_exceeded' : 'configuration_error';

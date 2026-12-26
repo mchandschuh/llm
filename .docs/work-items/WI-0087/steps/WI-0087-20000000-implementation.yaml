@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -152,4 +152,52 @@ task:
       - "In src/cli/request-command.ts, count the attempts of the call from the `attempt-ended` events that `completeRequest` delivers to its `observer` option: an event with the result `answered` is an iteration, one with `failed` or `unknown` is a failed attempt. Print `iterations` as at most 10. `completeRequest`, its result type and the run record need no change. `llm summarize` runs through the same function."
       - In the "Retry and correction" section of docs/requests.md, state each point of WI-0087_REQ_002_AC_001.
       - Record fail-before evidence for WI-0087-10000000_TC-COUNTS-MATCH-RECORD, WI-0087-10000000_TC-BOTH-REJECTION-KINDS and WI-0087-10000000_TC-ITERATIONS-MAXIMUM against the source of master. WI-0087-10000000_TC-UNCHANGED-OUTPUT passes on master by design. Run the gates after the final edit and record verification.tests entries for WI-0087-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0087-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: "partially-implemented"
+    implementation:
+      summary: "runRequestCommand counts the attempt-ended events of its completeRequest call and prints them as failedAttempts (results failed and unknown) and iterations (result answered, at most 10) instead of the constants 0 and 1. docs/requests.md says what the two members mean for llm req. llm summarize prints through the same function. completeRequest, its result type, the run record, the schemas and the options are unchanged."
+      changes:
+        - id: "WI-0087-20000000_CHANGE-001"
+          type: "production-code"
+          summary: "src/cli/request-command.ts passes an observer to completeRequest, counts answered and rejected attempts and builds the response/v3 envelope from them, with iterations capped at the response/v3 maximum of 10."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-001"
+          paths:
+            - "src/cli/request-command.ts"
+        - id: "WI-0087-20000000_CHANGE-002"
+          type: "documentation"
+          summary: "The \"Retry and correction\" section of docs/requests.md states what failedAttempts and iterations of the --format=full response of llm req mean, and the maximum of 10."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-002"
+          paths:
+            - "docs/requests.md"
+        - id: "WI-0087-20000000_CHANGE-003"
+          type: "test-code"
+          summary: "New test file with the four marked tests of the strategy; its helpers are private to it and no existing test file changed."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-001"
+          paths:
+            - "tests/request-response-counts.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-COUNTS-MATCH-RECORD llm req --format=full prints the failed attempts and iterations of a retried and corrected call"
+          traceMarker: "WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-BOTH-REJECTION-KINDS an attempt that rejected counts, whether its outcome is failed or unknown"
+          traceMarker: "WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-ITERATIONS-MAXIMUM a call with eleven answers prints iterations 10 and stays a response/v3 document"
+          traceMarker: "WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-UNCHANGED-OUTPUT a single call and a rejected call print what they printed before"
+          traceMarker: "WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+    verification:
+      status: "not-run"
+      objectiveRefs: []
+      tests: []
+    limitations:
+      - "The gates, the fail-without-change proof and the documentation inspection are not recorded yet."
