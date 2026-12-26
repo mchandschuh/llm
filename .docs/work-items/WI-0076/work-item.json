@@ -1,0 +1,182 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0076",
+  "status": "planned",
+  "title": "Library API: the variant digests of a named request without parameter values",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "sdlc-planner WI-0016",
+  "fromRepository": "langgraph-exec",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "A consumer of the library gets, offline and without parameter values, the variant digest that a `completeRequest` call of a named request uses, through the root export `resolveRequestVariantDigests`; for a request whose split policy draws the variant it gets the name, digest and weight of every variant the policy can select.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0076-request-variant-digests",
+      "created": false,
+      "rationale": "Isolates the new root export, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nlanggraph-exec WI-0016 (Workflow digest that covers every document and every resolved llm variant) computes a digest of a workflow when it is loaded, offline. For each `llm.request` component the digest must hold the resolved variant digest, so that an edited prompt changes it. At load no parameter value exists yet: the parameters of the request are the inputs of the component at run time.\n\nllm offers no way to get that digest. Read and tried on `master` at dfd5185 on 2026-12-25, with a request bundle that has one required parameter and no variants file:\n\n- The package root exports `variantDigest(inputs)` and `VARIANT_SCHEMA` only. `resolveRequestVariant` and `resolveVariantDigest` (`src/request.ts`) are not exported.\n- `resolveRequestVariant` without parameters rejects with `CONFIGURATION_INVALID`, \"must have required property 'text'\". `llm req <name> --dry-run` calls the same function. `completeRequest` without parameters rejects the same way, and its run record has no `variant`.\n- `resolveVariantDigest` needs no parameters, but rejects for a request without a variants file (\"the request declares no variants\"), and takes no model or thinking level of the caller.\n\nSo exporting one of the two functions as it is would not be enough. If a consumer read the request directory and called `variantDigest` itself, there would be a second definition of what a variant is.\n\nTwo open work items of langgraph-exec wait for WI-0016: WI-0017 (run records) and WI-0022 (resume).\n\n## Required behavior\n\n- A root export takes the request name and, with the meaning they have in `completeRequest`, the requests directory, the variant and the settings of the caller, and gives the digest of the variant that such a call uses.\n- It needs no parameter values, runs no parameter validation function, creates and calls no provider, and appends no run record.\n- It works for a request with a variants file and for one without.\n- The digest equals the `variant.digest` that the run record of a `completeRequest` call with the same options holds.\n- For a request whose `split` policy draws the variant, and without an explicit variant, it draws nothing: it gives the name, the digest and the weight of every variant the policy can select.\n- A request that cannot be resolved (not found, an invalid variants file, an undeclared variant) rejects with the error `completeRequest` gives for it.\n\n## Scope limits\n\n- No change to how a variant digest is computed, to the variant schemas, or to `llm req --dry-run`.\n- No agent variants; WI-0072 covers named agents.\n- Coordinate with WI-0069 (active), whose branch adds the retry and correction limits to the hashed inputs: the export must include whatever a run hashes.\n- langgraph-exec installs a published release, so it can use the export only once a release holds it.\n\nGuidelines: this falls under SCOPE-10 (using llm from other programs: the library API) and serves SCOPE-5 (every variant keeps its identity).\n",
+    "sha256": "761029b9f26a58a7bc61e31a4ca1eedd9c8cc131118507de0e0fbe0254e93c6f"
+  },
+  "dependsOn": [
+    "WI-0032",
+    "WI-0033",
+    "WI-0038",
+    "WI-0039",
+    "WI-0051",
+    "WI-0057",
+    "WI-0061",
+    "WI-0069"
+  ],
+  "scope": [
+    {
+      "name": "variant-digest-export",
+      "description": "Add the root export `resolveRequestVariantDigests` with its result type `RequestVariantDigests` in src/request.ts and src/index.ts.",
+      "reason": "Request: \"A root export takes the request name and [...] gives the digest of the variant that such a call uses.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "List the two names in README.md \"Library API\", describe the function in docs/library.md, add tests/request-variant-digests.test.ts and add the names to the two pinned lists of root exports.",
+      "reason": "WI-0051_REQ_002 and WI-0051_REQ_003 have every root export listed in a tier and pinned by a test."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "digest-and-dry-run-unchanged",
+      "description": "Do not change how a variant digest is computed, the variant schemas or `llm req --dry-run`.",
+      "reason": "Request scope limit: \"No change to how a variant digest is computed, to the variant schemas, or to `llm req --dry-run`.\"",
+      "forbiddenFileWrites": [
+        "src/variant.ts",
+        "schemas/variant/",
+        "src/cli/request-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-agent-variants",
+      "description": "No digest of an agent variant and no change to named agents.",
+      "reason": "Request scope limit: \"No agent variants; WI-0072 covers named agents.\"",
+      "forbiddenFileWrites": [
+        "src/agent.ts",
+        "src/agent-definition.ts",
+        "src/agent-variants.ts",
+        "src/run-agent.ts",
+        "schemas/agent-variants/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-release",
+      "description": "No release, tag, publication or version change; releasing the version that holds the export is the owner's.",
+      "reason": "Request: \"langgraph-exec installs a published release, so it can use the export only once a release holds it.\" Agents never release (RELEASE.md).",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0076_REQ_001",
+        "name": "variant-digest-export",
+        "description": "The package root must export the function `resolveRequestVariantDigests(options)` and the type `RequestVariantDigests` of its result. `options` is `Pick<CompleteRequestOptions, 'requestName' | 'requestsDirectory' | 'configurationRoot' | 'variant' | 'settings'>`, each member with the meaning it has in `completeRequest`. For a request with or without a variants file, unless WI-0076_REQ_003 applies, it resolves to `{ digest }`, where `digest` is the `variant.digest` that the run record of a `completeRequest` call with the same options holds. It covers whatever a run hashes: the templates and schemas of the request and of the chosen variant, the tools and tool limits, and the settings and attempt limits from defaults.json, the variant and the caller in that order of precedence.",
+        "reason": "Request: \"A root export takes the request name and, with the meaning they have in `completeRequest`, the requests directory, the variant and the settings of the caller, and gives the digest of the variant that such a call uses.\", \"It works for a request with a variants file and for one without.\", \"The digest equals the `variant.digest` that the run record of a `completeRequest` call with the same options holds.\" and \"the export must include whatever a run hashes.\"",
+        "amends": [
+          {
+            "ref": "WI-0051_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "WI-0051_REQ_001_AC_001 has the root export exactly the names it exported before WI-0051 without the nine internal symbols; WI-0061_REQ_001 and WI-0061_REQ_002 add types to that set. The root now also exports the function `resolveRequestVariantDigests` and the type `RequestVariantDigests`."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0076_REQ_001_AC_001",
+            "description": "For a request without a variants file whose parameters schema requires a parameter, and for such a request with a variants file of a fixed policy, both without `variant` and with `variant` naming a variant other than the default, `resolveRequestVariantDigests`, imported from src/index.ts and given no parameter value, resolves to exactly `{ digest }` with the `variant.digest` of the run record of a `completeRequest` call with the same `requestName`, `requestsDirectory` and `variant` and valid parameters. The request with the variants file has a prompt, a system prompt and an output schema, and the variant other than the default names its own `promptFile`, `systemPromptFile` and `outputSchemaFile`, each with content that differs from the base file."
+          },
+          {
+            "id": "WI-0076_REQ_001_AC_002",
+            "description": "The equality of WI-0076_REQ_001_AC_001 also holds for a request with a task schema, for a request whose defaults.json sets an attempt limit, for a variant that has tools and limits, with caller `settings` that override the provider, model, thinking level, iteration limits and attempt limits of defaults.json and of the chosen variant, and with no `requestsDirectory` and a `configurationRoot` whose application configuration names the requests directory."
+          }
+        ]
+      },
+      {
+        "id": "WI-0076_REQ_002",
+        "name": "no-parameters-no-run",
+        "description": "`resolveRequestVariantDigests` needs no parameter values, runs no parameter validation function, creates and calls no provider and appends no run record.",
+        "reason": "Request: \"It needs no parameter values, runs no parameter validation function, creates and calls no provider, and appends no run record.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0076_REQ_002_AC_001",
+            "description": "For a request whose parameters schema requires a parameter and has an `x-llm-req-parameter` validation function, declared on the root of the parameters schema, that rejects every value, `resolveRequestVariantDigests` given no parameter value resolves to a digest, both with the default provider, without starting the claude CLI, and with `settings.provider` naming a provider for which no adapter is registered; no run record is appended to the configured run store."
+          }
+        ]
+      },
+      {
+        "id": "WI-0076_REQ_003",
+        "name": "split-policy-variants",
+        "description": "For a request whose `split` policy draws the variant, `resolveRequestVariantDigests` without `variant` draws nothing and resolves to `{ variants }`: one `{ name, digest, weight }` for every variant the policy can select, that is, every variant to which the policy gives a weight greater than 0, with the weight as the variants file declares it and the digest of that variant with the caller's `settings` applied, as in `completeRequest`. With `variant` it resolves to `{ digest }` as WI-0076_REQ_001 states.",
+        "reason": "Request: \"For a request whose `split` policy draws the variant, and without an explicit variant, it draws nothing: it gives the name, the digest and the weight of every variant the policy can select.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0076_REQ_003_AC_001",
+            "description": "For a request whose split policy gives `base` the weight 3, `alt` the weight 1 and `off` the weight 0, and which also declares a variant `spare` that the policy does not name, `resolveRequestVariantDigests` without `variant` resolves to an object without `digest` whose `variants` are exactly `base` with weight 3 and `alt` with weight 1, each with the `variant.digest` of the run record of a `completeRequest` call with that `variant`; a second call resolves to a deep-equal value. With `settings` that give a `model` and a `maxProviderRetries` that no variant has, each listed digest is the `variant.digest` of the run record of a `completeRequest` call with that `variant` and the same `settings`, and differs from the digest listed for that variant without them."
+          },
+          {
+            "id": "WI-0076_REQ_003_AC_002",
+            "description": "For the same request, `resolveRequestVariantDigests` with `variant` naming `alt`, and with `variant` naming `off`, resolves to exactly `{ digest }` with the `variant.digest` of the run record of a `completeRequest` call with that `variant`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0076_REQ_004",
+        "name": "resolution-errors",
+        "description": "For a request that cannot be resolved (not found, an invalid variants file, an undeclared variant), `resolveRequestVariantDigests` rejects with the error `completeRequest` gives for it.",
+        "reason": "Request: \"A request that cannot be resolved (not found, an invalid variants file, an undeclared variant) rejects with the error `completeRequest` gives for it.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0076_REQ_004_AC_001",
+            "description": "For a request name no configured requests directory holds, a request with an invalid variants file, a `variant` that a variants file does not declare, and a `variant` for a request without a variants file, `resolveRequestVariantDigests` rejects with an `LlmFailure` whose `code`, `phase` and `message` equal those of the `LlmFailure` with which `completeRequest` rejects for the same options."
+          }
+        ]
+      },
+      {
+        "id": "WI-0076_REQ_005",
+        "name": "existing-behavior-and-documentation",
+        "description": "How a variant digest is computed, the variant schemas, `llm req --dry-run` and `completeRequest` stay as they are. README.md \"Library API\" lists `resolveRequestVariantDigests` and `RequestVariantDigests` as experimental exports, as `variantDigest` is, and docs/library.md describes the function.",
+        "reason": "Request scope limit: \"No change to how a variant digest is computed, to the variant schemas, or to `llm req --dry-run`.\"; the listing follows from \"A root export\", because every root export is listed in a tier of README.md \"Library API\" (WI-0051_REQ_002).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0076_REQ_005_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0076/; no file under schemas/, neither src/variant.ts nor src/cli/request-command.ts, changes; and the only existing test files that change are the two pinned lists of root exports, each by the added names."
+          },
+          {
+            "id": "WI-0076_REQ_005_AC_002",
+            "description": "The \"Experimental exports\" list of README.md \"Library API\" names `resolveRequestVariantDigests` and `RequestVariantDigests`, the \"Stable exports\" list names neither, and docs/library.md names `resolveRequestVariantDigests`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0076/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an experimental function and a type to the root export; no existing export, schema, command or digest changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
