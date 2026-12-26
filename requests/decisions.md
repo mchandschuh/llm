@@ -79,10 +79,28 @@ implementation, validation, review, and completion evidence may be persisted and
 committed under the applicable governance contract; no release or publication is
 implied.
 
-## D12 — Human confirmation for contract edits
+## D12 — Human confirmation for contract edits (revoked)
 
-All work-item records and tasks must state that explicit human operator
-confirmation is required before modifying `requests/README.md`.
+This rule is revoked. Michael Handschuh, the human operator, revoked it on
+2026-12-25 in commit 23c0933, whose message says: "I am also revoking the
+human-confirmation rule (D12)." No explicit human operator confirmation is
+required before `requests/README.md` is modified.
+
+Commit 23c0933 names D12 only. WI-0088 records that the confirmation asked for
+in these four other places is revoked with D12:
+
+- the entry D08;
+- the entry D10;
+- the section "Authority and operator edit gate" of `requests/README.md`; and
+- the section "Work-item contract references and edit gate" of
+  `requests/README.md`.
+
+The text of these four places is unchanged. The rest of what they state stays: a
+contract change is still a deliberate change that is recorded in this file.
+
+Before it was revoked, D12 said: "All work-item records and tasks must state
+that explicit human operator confirmation is required before modifying
+`requests/README.md`."
 
 ## D13 — Full-suite continuation gate
 
