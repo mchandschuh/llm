@@ -1,0 +1,401 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0084
+taskUid: WI-0084-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for reading the cache-reuse quotient per provider
+objective: Define the provider-free cases that prove the statements per provider, their sources and that only text changes.
+references:
+  required:
+    - .docs/work-items/WI-0084/work-item.json
+    - .docs/work-items/WI-0084/work-item-request.md
+    - docs/quality-signals.md
+    - src/cli/help.ts
+    - schemas/cache-reuse/v1/cache-reuse.schema.json
+    - tests/runs-cache-reuse.test.ts
+  informational:
+    - src/claude-provider.ts
+    - src/provider.ts
+    - src/cache-reuse.ts
+    - docs/requests-and-responses.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0084/steps/WI-0084-10000000-test-strategy.yaml
+  commitSubject: "WI-0084: docs(planning): plan the cache-reuse reading per provider"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0084
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: 5 marked tests in the new file tests/cache-reuse-provider-reading.test.ts, which read the reference section, the schema and the output of `llm runs -h`, two inspections (the cited sources and the proposal) and one recorded scope and gates case. No test reaches a provider or the network or reads a run store or the user's HOME.
+    inputs:
+      - id: WI-0084-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0084#work-item.json#requirement/WI-0084_REQ_001
+        purpose: "Requirement: reading-per-provider."
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_001_AC_001
+        purpose: Trace WI-0084_REQ_001_AC_001.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_001_AC_002
+        purpose: Trace WI-0084_REQ_001_AC_002.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_001_AC_003
+        purpose: Trace WI-0084_REQ_001_AC_003.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-001-AC-004
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_001_AC_004
+        purpose: Trace WI-0084_REQ_001_AC_004.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0084#work-item.json#requirement/WI-0084_REQ_002
+        purpose: "Requirement: help-and-schema-statements."
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_002_AC_001
+        purpose: Trace WI-0084_REQ_002_AC_001.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_002_AC_002
+        purpose: Trace WI-0084_REQ_002_AC_002.
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0084#work-item.json#requirement/WI-0084_REQ_003
+        purpose: "Requirement: text-only."
+        required: true
+      - id: WI-0084-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0084#work-item.json#acceptance-criterion/WI-0084_REQ_003_AC_001
+        purpose: Trace WI-0084_REQ_003_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The "Reporting cache reuse" section of docs/quality-signals.md must say for each built-in provider, `claude` and `openrouter`, what its `inputTokens` includes, cite the source that was checked for it, and say how to read `cacheReadPerInputToken`. Where the two counts of the report give no share of the prompt, it names the further recorded count that is needed and proposes it without adding it.
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: 'The section has a list item that begins with `claude` and that: says "`inputTokens` does not include the cache reads or the cache writes"; cites https://platform.claude.com/docs/en/build-with-claude/prompt-caching; names Claude Code with the version or the document that was checked for what the CLI reports, and labels as inferred whatever that check does not show; says that the quotient "can be above `1`" and is "not a share of the prompt"; gives the share of the prompt read from the cache as `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`; and says that each run record holds `cacheWriteTokens` while "the report does not hold `cacheWriteTokens`".'
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: 'The section has a list item that begins with `openrouter` and that: says "`inputTokens` includes the cache reads"; cites by URL a source that OpenRouter publishes, a page under https://openrouter.ai/docs/ or a file of a repository under https://github.com/OpenRouterTeam/; and says that the quotient is "at most `1`" and is the "share of the input tokens" read from the cache.'
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: 'The section no longer says, for every provider alike, that the quotient is not a share of the prompt or can be above `1`: it says so only for a named provider. It says in one sentence that a group with runs of more than one provider has "neither reading" and that `--provider` keeps one, and it still says "llm does not convert the counts between providers."'
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-001-AC-004
+        kind: acceptanceCriterion
+        statement: "The addition of the `cacheWriteTokens` sum to the cache-reuse report is proposed and not made: a request draft for this repository that asks for it lies in the approval queue of the main checkout (or an existing one that already asks for it is named), the implementation result names its key, and the report gains no member or column."
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001-AC-004
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "The statement about the quotient in the `llm runs -h` text and in the `cacheReadPerInputToken` description of schemas/cache-reuse/v1/cache-reuse.schema.json must hold for each built-in provider: it names the provider each claim is about."
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: In the output of `llm runs -h`, split into the parts that end with `.` or `;`, at least one part says "above 1" and every such part names `claude` and not `openrouter`; at least one part says "at most 1" and every such part names `openrouter` and not `claude`. The output still says that llm does not convert the counts between providers.
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: The `description` of `cacheReadPerInputToken` in schemas/cache-reuse/v1/cache-reuse.schema.json satisfies the same rule for "above" `1` and "at most" `1` as the help, and no longer says that the matter is the provider's.
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "Only documentation, help text and schema description text may change: no run record, what a run records, prompt layout, variant digest, report field or value, schema constraint or provider cache control API changes, and llm converts and estimates no count."
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch the diff against master changes under src/ only the help strings of src/cli/help.ts, under schemas/ only `description` values of schemas/cache-reuse/v1/cache-reuse.schema.json, and the configured gates exit 0 after the final edit.
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-003-AC-001
+        required: true
+    invariants:
+      - id: WI-0084-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes a run store or anything in the user's HOME.
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001
+          - WI-0084-10000000_INPUT-REQ-002
+          - WI-0084-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0084-10000000_OBJ-001
+        statement: 'reading-per-provider: The "Reporting cache reuse" section of docs/quality-signals.md must say for each built-in provider, `claude` and `openrouter`, what its `inputTokens` includes, cite the source that was checked for it, and say how to read `cacheReadPerInputToken`. Where the two counts of the report give no share of the prompt, it names the further recorded count that is needed and proposes it without adding it.'
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-001
+          - WI-0084-10000000_INPUT-REQ-001-AC-001
+          - WI-0084-10000000_INPUT-REQ-001-AC-002
+          - WI-0084-10000000_INPUT-REQ-001-AC-003
+          - WI-0084-10000000_INPUT-REQ-001-AC-004
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+          - REQ-001-AC-004
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+      - id: WI-0084-10000000_OBJ-002
+        statement: "help-and-schema-statements: The statement about the quotient in the `llm runs -h` text and in the `cacheReadPerInputToken` description of schemas/cache-reuse/v1/cache-reuse.schema.json must hold for each built-in provider: it names the provider each claim is about."
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-002
+          - WI-0084-10000000_INPUT-REQ-002-AC-001
+          - WI-0084-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+      - id: WI-0084-10000000_OBJ-003
+        statement: "text-only: Only documentation, help text and schema description text may change: no run record, what a run records, prompt layout, variant digest, report field or value, schema constraint or provider cache control API changes, and llm converts and estimates no count."
+        inputRefs:
+          - WI-0084-10000000_INPUT-REQ-003
+          - WI-0084-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for what the report computes or for what a run records, which this work item does not change and tests/runs-cache-reuse.test.ts proves.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0084-10000000_TC-CLAUDE-ITEM
+        title: the reference says how to read the quotient of a claude group
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0084_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: The `claude` list item of the "Reporting cache reuse" section of docs/quality-signals.md (tests/cache-reuse-provider-reading.test.ts (new))
+          steps:
+            - Take the list item of that section that begins with `claude`, whitespace collapsed.
+        expectedOutcome: The item states what the count leaves out, its sources, the reading of the quotient, the share and the count the report lacks.
+        passCriteria: 'The case passes only when that one item holds each of: "`inputTokens` does not include the cache reads or the cache writes"; https://platform.claude.com/docs/en/build-with-claude/prompt-caching; "Claude Code" with a version number or a code.claude.com URL; "can be above `1`"; "not a share of the prompt"; "cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)"; "run record"; and "the report does not hold `cacheWriteTokens`". It must not say "at most `1`". Text elsewhere in the file does not count.'
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-OPENROUTER-ITEM
+        title: the reference says how to read the quotient of an openrouter group
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0084_REQ_001_AC_002."
+        procedure:
+          executionMode: executable
+          target: The `openrouter` list item of the "Reporting cache reuse" section of docs/quality-signals.md (tests/cache-reuse-provider-reading.test.ts (new))
+          steps:
+            - Take the list item of that section that begins with `openrouter`, whitespace collapsed.
+        expectedOutcome: The item states that the count includes the cache reads, its source and the reading of the quotient.
+        passCriteria: The case passes only when that one item holds "`inputTokens` includes the cache reads", "at most `1`", "share of the input tokens" and a URL that starts with https://openrouter.ai/docs/ or https://github.com/OpenRouterTeam/, and does not say "can be above".
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-OTHER-GROUPS
+        title: the reference drops the statement for every provider alike
+        type: unit
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0084_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: The "Reporting cache reuse" section of docs/quality-signals.md (tests/cache-reuse-provider-reading.test.ts (new))
+          steps:
+            - Read the section, whitespace collapsed, and the section without the `claude` and `openrouter` items.
+        expectedOutcome: No claim about a share or a bound is made for every provider, and a mixed group is covered.
+        passCriteria: The case passes only when the section without the two provider items holds neither "not a share of the prompt" nor "above `1`", does not hold "is the provider's, so the quotient", and has one sentence that holds both "neither reading" and "--provider" (the usage block, which also names the option, does not count), and holds "llm does not convert the counts between providers."
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-HELP
+        title: llm runs -h names the provider of each claim about the quotient
+        type: unit
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0084_REQ_002_AC_001, a claim left without its provider or given to the wrong one."
+        procedure:
+          executionMode: executable
+          target: The output of `llm runs -h` (tests/cache-reuse-provider-reading.test.ts (new))
+          steps:
+            - Run `llm runs -h`, collapse whitespace and split the output into the parts that end with `.` or `;`.
+        expectedOutcome: Each claim about the quotient stands in a part that names its provider.
+        passCriteria: The case passes only when the command exits 0 with nothing on stderr, at least one part holds "above 1" and at least one holds "at most 1", every part with "above 1" names `claude` and not `openrouter`, every part with "at most 1" names `openrouter` and not `claude`, and the output says "llm does not convert the counts between providers".
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-SCHEMA
+        title: the cache-reuse/v1 description of the quotient names the provider of each claim
+        type: unit
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0084_REQ_002_AC_002."
+        procedure:
+          executionMode: executable
+          target: The `cacheReadPerInputToken` property of schemas/cache-reuse/v1/cache-reuse.schema.json (tests/cache-reuse-provider-reading.test.ts (new))
+          steps:
+            - Split its `description` into the parts that end with `.` or `;`, backticks removed.
+        expectedOutcome: Each claim names its provider and only the description differs from a plain non-negative number or null.
+        passCriteria: The case passes only when the parts satisfy the rule of the HELP case for "above 1" and "at most 1", the description does not hold "is the provider", and the members of the property are exactly `type`, `minimum` and `description`, so no bound was added as a constraint.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-SOURCES
+        title: every claim about a provider is what its cited source says
+        type: inspection
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0084_REQ_001_AC_001 and WI-0084_REQ_001_AC_002, the check of the cited sources."
+        procedure:
+          executionMode: inspection
+          target: The two provider items of docs/quality-signals.md on the context branch after the final edit
+          steps:
+            - Open each cited source and compare its words with the claim that cites it.
+            - Compare what the item says about the Claude Code CLI with the check it names.
+        expectedOutcome: Each claim is supported by the source cited for it, and what was not checked is labelled.
+        passCriteria: Recorded in the implementation result with each source URL, the date it was read, the words relied on and the Claude Code version checked. A claim that no cited source supports, a cited source that was not opened, or an inference stated as a checked fact fails the case.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-PROPOSAL
+        title: the further count the share needs is proposed and not added
+        type: inspection
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0084_REQ_001_AC_004."
+        procedure:
+          executionMode: inspection
+          target: The approval queue of the main checkout, `.claude/.scratch/sdlc-work-item-new/`, and the implementation result
+          steps:
+            - Look for a draft that already asks for the sum; write one only when there is none.
+            - Read the draft the implementation result names.
+        expectedOutcome: One draft asks for the sum, and the report is unchanged.
+        passCriteria: Recorded in the implementation result with the draft's key. The case fails when no draft asks for the `cacheWriteTokens` sum in the cache-reuse report, when the result does not name it, or when the diff adds a report member or column.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0084-10000000_TC-SCOPE-AND-GATES
+        title: change text only and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0084_REQ_003_AC_001, what must not change."
+        procedure:
+          executionMode: operational
+          target: The WI-0084 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD` and `git diff master...HEAD -- src/ schemas/`.
+            - Run the configured gates after the final edit.
+        expectedOutcome: Only owned paths change, the source diff is in help strings only, the schema diff in description values only, and every gate exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0084/; the only changed path under src/ is src/cli/help.ts and its changed lines are printed text; every changed line under schemas/ is a `description` value; and every gate exits 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures: []
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+          - REQ-001-AC-004
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+        objectiveRefs:
+          - WI-0084-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0084-10000000_TC-CLAUDE-ITEM
+          - WI-0084-10000000_TC-OPENROUTER-ITEM
+          - WI-0084-10000000_TC-OTHER-GROUPS
+          - WI-0084-10000000_TC-SOURCES
+          - WI-0084-10000000_TC-PROPOSAL
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+        objectiveRefs:
+          - WI-0084-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0084-10000000_TC-HELP
+          - WI-0084-10000000_TC-SCHEMA
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0084-10000000_INV-001
+        objectiveRefs:
+          - WI-0084-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0084-10000000_TC-SCOPE-AND-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0084-10000000_TC-CLAUDE-ITEM
+      - WI-0084-10000000_TC-OPENROUTER-ITEM
+      - WI-0084-10000000_TC-OTHER-GROUPS
+      - WI-0084-10000000_TC-HELP
+      - WI-0084-10000000_TC-SCHEMA
+      - WI-0084-10000000_TC-SOURCES
+      - WI-0084-10000000_TC-PROPOSAL
+      - WI-0084-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - The executable cases check the phrases and which provider they stand with; whether a claim is true is checked by the inspection of the sources.
+      - No case observes a real provider call.
