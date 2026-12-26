@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0085",
+  "round": 1,
+  "commit": "09b08b646d6bce2e55c2926434bef8d1704eaf1d",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0085-10000000_TC-HELD-WRITER (WI-0085_REQ_003_AC_002)",
+      "problem": "The case lets the held child continue 'when that call has ended or after a short wait', and nothing makes that wait outlast the time after which the store treats a live writer's file or lock as a leftover (the implementation steps say 'older than a few seconds'; the planner's prototype used 2 s). The takeover of a paused writer is therefore never run. A store whose paused writer still commits after its file or lock was taken over (for example a lock file broken by age, followed by the old owner's rename) passes this case and the two other child-process cases, yet the save made in between is lost and two conditional saves from one loaded session both succeed. The implementation step 'a writer whose file was removed as a leftover, but which was only paused, cannot commit afterwards' is checked by no test.",
+      "fix": "Keep the sweep over every file operation. Add to the steps and passCriteria of the same case: for both variants (against save and against saveIfUnchanged), hold the child once more at the operation that replaces the session file and release it only when the other call has ended, or after a bound longer than the age at which the store treats a live writer's file as a leftover. The assertions are the same as in the sweep, and passCriteria says that a store whose paused writer commits after it was taken over fails. A correct store passes whatever the timing. No new case."
+    },
+    {
+      "id": "SR-2",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0085-10000000_TC-HELD-WRITER, WI-0085-10000000_TC-KILLED-WRITER (WI-0085_REQ_002, WI-0085_REQ_003_AC_002, WI-0085_REQ_003_AC_003)",
+      "problem": "Both cases run only 'over a stored session', so the creation (saveIfUnchanged with undefined) is never held or killed. AC_003 covers a process killed at any file operation of a saveIfUnchanged, creation included: a store that reserves or writes the session file itself with flag 'wx' to create it leaves an empty or partial file when killed, after which load fails and no later save with a condition succeeds, and every planned case passes. For the request sentence 'A caller can create a session only if its chat ID is unused' between processes, AC_002 expects the reason 'changed' and so excludes creation, and AC_001 races undefined only for the first turn of the four processes, so a creation whose check and write are two steps across processes can pass by chance.",
+      "fix": "In TC-HELD-WRITER add a variant over a new root without a session: the child calls saveIfUnchanged(session, undefined), held at each of its file operations, while the test process calls saveIfUnchanged(other, undefined); exactly one resolves, the other rejects with reason 'exists', and load gives the session of the one that resolved. State this in WI-0085_REQ_003_AC_002 too. In TC-KILLED-WRITER add the same creation to the calls that are killed at each file operation: after each kill load resolves undefined or the new session, and saveIfUnchanged with that value and then save resolve. No new case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0085-10000000_TC-KILLED-WRITER",
+      "problem": "The passCriteria require a child killed after the new session took its place. A kill happens at a file operation, so this needs an operation after the replacement. Today save has one (chmod of the session file), but no requirement or step keeps it, and a store that ends with the rename cannot meet the criterion.",
+      "fix": "In the fixture description and the case, say that the child is killed before each file operation and also once after the last one returns, so the case does not depend on an operation following the replacement."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 1,
+      "subject": "WI-0085-10000000_TC-KILLED-WRITER",
+      "problem": "The case records no limitation, but it cannot show that a leftover whose process ID belongs to another live process blocks no later save: the killed child's ID is dead when the test loads and saves. The implementation steps name this risk and only review criterion CRIT-003 checks it.",
+      "fix": "Record that in the case's limitations and name CRIT-003 as the check."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2", "SR-4"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-3"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The planner's prototype figures (turns kept by four processes, held and killed writers, the 2 s delay) and its count of saves with an equal updatedAt: not reproduced.",
+    "Interception of the store's named node:fs/promises imports by a fixture (module.syncBuiltinESMExports under tsx) was probed for readFile, writeFile and rename on Node v24.21.0 only; package.json allows Node 22.",
+    "npm run typecheck, npm run build and npm test were not run."
+  ]
+}

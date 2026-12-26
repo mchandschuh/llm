@@ -1,0 +1,216 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0085",
+  "status": "planned",
+  "title": "Chat-session store: detect a save that would overwrite a newer session",
+  "type": "feature",
+  "priority": "medium",
+  "authoredBy": "langgraph-exec review session, revised by sdlc-claude-entry",
+  "fromRepository": "langgraph-exec",
+  "complexity": {
+    "planning": "high",
+    "implementation": "high",
+    "testing": "high"
+  },
+  "objective": "Two callers that load the same chat or agent session no longer lose a turn unnoticed: the optional store method `saveIfUnchanged` saves a session only while the stored one is still the loaded one, or only while its chat ID is unused, and otherwise rejects with `ChatSessionConflictError` and leaves the stored session as it is. The built-in file stores keep this across processes, the in-memory store supports it, and the shared conformance suite checks it.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0085-session-save-conflict",
+      "created": false,
+      "rationale": "Isolates the new store method, its error, the conformance rules and the documentation from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `langgraph-exec-session-save-conflict`.\n\n## Observed need\n\n`ChatSessionStore.save` (`src/chat-session-store.ts`) replaces the whole session and resolves to nothing. The\nfile-backed store writes a temporary file and renames it, so a file is never half written, but two callers that load the\nsame session and each save a turn lose one turn without an error.\n\nReproduced on master at f9e589a (v0.7.0) on 2026-12-25 with `createMemoryChatSessionStore`: a session with history `0`\nwas loaded twice, one copy was saved with turn `A` and then the other with turn `B`. The stored history was `0, B`, and\nneither save reported an error. The original draft reports the same result for a `file` store on 2026-12-23.\n\n`docs/library.md` says that callers must serialize the turns of one session object. That does not cover two processes.\nlanggraph-exec plans sessions shared between workflow nodes, retries and resumed runs, where this can happen.\n\n## Required behavior\n\n- A caller can make a save conditional on the session being unchanged since it was loaded, and gets a distinct error when\n  it is not. The stored session stays as it was.\n- A caller can create a session only if its chat ID is unused, with a distinct error when it is used.\n- A save without a condition behaves as today, which rule S3 of the shared conformance suite requires.\n- The built-in file stores and the in-memory store all support the condition.\n- The shared suite `chatSessionStoreConformance` tests it, with two writers. A custom store that does not support the\n  condition says so and never ignores it silently; the suite has a defined result for such a store.\n\n## Scope limits\n\n- No queue, no merge of histories, no lock service.\n- Any changed stored shape is a new schema version.\n- Whether `llm -c` and `llm agent -c` use the condition themselves is for planning to decide.\n\n## Guidelines\n\nSCOPE-9 (keeping data between calls). CONSTRAINT-4 asks for it directly: \"data that changes carries a version, and a\nconflicting save is a distinct error.\" CONSTRAINT-5 requires the in-memory implementation and the shared test suite.\nCONSTRAINT-2 keeps file paths out of the new error.\n",
+    "sha256": "d42762d29d6228b7d0946896cb345e091266c2df8dcebdecaa85b26e3140e302"
+  },
+  "dependsOn": [
+    "WI-0011",
+    "WI-0050",
+    "WI-0051",
+    "WI-0073"
+  ],
+  "scope": [
+    {
+      "name": "conditional-save",
+      "description": "Add `saveIfUnchanged` to `ChatSessionStore`, the root export `ChatSessionConflictError`, and the method in the `file`, `tempFile` and in-memory stores, safe across processes for the file-backed ones.",
+      "reason": "Request: \"A caller can make a save conditional on the session being unchanged since it was loaded\" and \"The built-in file stores and the in-memory store all support the condition.\""
+    },
+    {
+      "name": "conformance",
+      "description": "Add the rules S6 and S7 to `chatSessionStoreConformance`, with a defined result for a store without the method.",
+      "reason": "Request: \"The shared suite `chatSessionStoreConformance` tests it, with two writers.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "Describe the method in docs/library.md, docs/testing.md and docs/cli.md, list the error in README.md \"Library API\", add the tests and the name to the two pinned lists of root exports.",
+      "reason": "WI-0051_REQ_003 has every root export pinned by a test and WI-0066_REQ_003 keeps the tiers of README.md."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-queue-merge-or-lock-service",
+      "description": "Add no queue, no merge of histories and no lock service: no daemon, server, dependency or setting. A short-lived file that a file-backed store keeps in its own root directory while it saves is part of that store and no lock service.",
+      "reason": "Request scope limit: \"No queue, no merge of histories, no lock service.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-stored-shape-change",
+      "description": "Change no stored document and no schema: no version member, and chat-session/v1 and chat-session/v2 stay as they are.",
+      "reason": "Request scope limit: \"Any changed stored shape is a new schema version.\"; comparing the stored document with the loaded one needs no new member.",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "commands-save-without-a-condition",
+      "description": "Do not make `llm -c`, `llm agent -c`, their continuations or `runAgent` use the condition, and change none of their output.",
+      "reason": "Request: \"Whether `llm -c` and `llm agent -c` use the condition themselves is for planning to decide.\" A continuation would learn of the conflict only after its provider call was paid for and printed, and what it should then do with the answer is a decision of its own.",
+      "forbiddenFileWrites": [
+        "src/cli/",
+        "src/run-agent.ts",
+        "src/chat.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-release-and-no-dependency",
+      "description": "Add no dependency, change no version, and do not push, tag or publish.",
+      "reason": "The request asks for none, and agents never release (RELEASE.md).",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME, configuration or session directories; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0085_REQ_001",
+        "name": "save-if-unchanged",
+        "description": "`ChatSessionStore` must have the optional method `saveIfUnchanged(session, loaded)`: `session` is what `save` takes, and `loaded` is what `load` resolved for its chat ID. When the stored session is still the loaded one, the method stores `session` as `save` does and resolves no value. When any other save has replaced it with a different document since, the method rejects with a `ChatSessionConflictError` and leaves the stored session as it is. Unchanged means that the stored document equals the loaded one; an equal `updatedAt` alone does not make it unchanged. `ChatSessionConflictError` is an `Error` whose `name` is `ChatSessionConflictError`, whose `chatId` is the chat ID and whose `reason` is `changed` here; its message holds no file path. The package root exports the class, constructed as `new ChatSessionConflictError(chatId, reason)`, so that a custom store can reject with it. The `file`, `tempFile` and in-memory stores implement the method.",
+        "reason": "Request: \"A caller can make a save conditional on the session being unchanged since it was loaded, and gets a distinct error when it is not. The stored session stays as it was.\", \"The built-in file stores and the in-memory store all support the condition.\" and \"CONSTRAINT-2 keeps file paths out of the new error.\"",
+        "amends": [
+          {
+            "ref": "WI-0073_REQ_004",
+            "kind": "amends",
+            "reason": "WI-0073_REQ_004 is the requirement in force for WI-0011_REQ_001, which states the operations of the public `ChatSessionStore` interface: load, save and query. The interface now also has the optional method `saveIfUnchanged`, which resolves no value either; the three operations, and everything WI-0073_REQ_004 states of the store interfaces and of the entries of `RunStore.iterate`, are unchanged."
+          },
+          {
+            "ref": "WI-0051_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "WI-0051_REQ_001_AC_001 has the root export exactly the names it exported before WI-0051 without the nine internal symbols; later work items add names to that set. The root now also exports the class `ChatSessionConflictError`."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0085_REQ_001_AC_001",
+            "description": "For each of the `file`, `tempFile` and in-memory stores, with a chat session and with an agent session: two writers load the same stored session. The first `saveIfUnchanged`, whose session has a new turn and a request with `credentials`, resolves `undefined`, and `load` then gives that turn in a document of the same `schema` and without the credentials. The second, given the session its writer loaded before, rejects with a `ChatSessionConflictError` of the package root with that `chatId` and the `reason` `changed`, and `load` then gives the same document as before the rejected save. The same rejection follows when the save in between was `save`. The message of the error of a file-backed store does not hold its root directory."
+          },
+          {
+            "id": "WI-0085_REQ_001_AC_002",
+            "description": "When the clock stands still, so that the loaded session and the one that replaced it have the same `updatedAt`, the second `saveIfUnchanged` of WI-0085_REQ_001_AC_001 still rejects and the turn of the first is kept, for each of the three stores."
+          }
+        ]
+      },
+      {
+        "id": "WI-0085_REQ_002",
+        "name": "create-if-unused",
+        "description": "`saveIfUnchanged(session, undefined)`, `undefined` being what `load` resolves for an unused chat ID, must store the session only when no session is stored under its chat ID. Otherwise it rejects with a `ChatSessionConflictError` whose `reason` is `exists` and leaves the stored session as it is.",
+        "reason": "Request: \"A caller can create a session only if its chat ID is unused, with a distinct error when it is used.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0085_REQ_002_AC_001",
+            "description": "For each of the `file`, `tempFile` and in-memory stores, `saveIfUnchanged` with `undefined` stores a session under an unused chat ID and resolves `undefined`. A second such call with another session under that chat ID rejects with a `ChatSessionConflictError` with that `chatId` and the `reason` `exists`, and `load` still gives the first session."
+          }
+        ]
+      },
+      {
+        "id": "WI-0085_REQ_003",
+        "name": "one-step-among-all-writers",
+        "description": "For the `file` and `tempFile` stores the check of `saveIfUnchanged` and the replacement of the session must be one step with respect to every other save of that chat ID, with or without a condition, by any process of the same host that saves in the same root directory through a store with this change: of the conditional saves made from one loaded session, each of a session that differs from it, at most one succeeds, and a conditional save never replaces a different session that was saved after its check. A process that ends during a save blocks no later save.",
+        "reason": "Request: \"two callers that load the same session and each save a turn lose one turn without an error\", \"That does not cover two processes. langgraph-exec plans sessions shared between workflow nodes, retries and resumed runs, where this can happen.\" and \"A save without a condition behaves as today\": today a writer that was killed blocks no later save.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0085_REQ_003_AC_001",
+            "description": "Four processes that share one root directory and one unused chat ID each add 50 turns: for each turn a process loads the session, appends the turn to the loaded history and calls `saveIfUnchanged` with the loaded session, or `undefined`, and starts again from `load` after a `ChatSessionConflictError`. Every process ends without another error, and the stored history then holds each of the 200 turns exactly once."
+          },
+          {
+            "id": "WI-0085_REQ_003_AC_002",
+            "description": "While a `saveIfUnchanged` in one process is held at any one of its file operations, another process starts a `save` of a different session under that chat ID, or a `saveIfUnchanged` of one from the same loaded session, and the held call then continues, however long it was held. Both calls end. The `save` resolves, and its session is the stored one. Of the two `saveIfUnchanged` calls exactly one resolves, the other rejects with a `ChatSessionConflictError` with the `reason` `changed`, and the stored session is the one whose call resolved. The same holds for two `saveIfUnchanged` calls with `undefined` under one unused chat ID, with the `reason` `exists`."
+          },
+          {
+            "id": "WI-0085_REQ_003_AC_003",
+            "description": "After a process was killed at any of the file operations of a `save` or a `saveIfUnchanged`, one with `undefined` under an unused chat ID included, `load` in another process resolves either what was stored before, which is `undefined` for that chat ID, or the new session, and a `saveIfUnchanged` with what `load` resolved and then a `save` both resolve."
+          }
+        ]
+      },
+      {
+        "id": "WI-0085_REQ_004",
+        "name": "conformance-and-stores-without-the-condition",
+        "description": "A store without `saveIfUnchanged` does not support the condition. Leaving the method out is how a custom store says so, and because `save` takes no condition, such a store cannot be given one that it ignores. `chatSessionStoreConformance` must check the method with two writers by two further rules: (S6) of two `saveIfUnchanged` calls from the same loaded session, with sessions that differ from it and from each other, made one after the other and made at the same time, exactly one resolves, the other rejects with a `ChatSessionConflictError` with the chat ID and the `reason` `changed`, and the stored session is the one whose call resolved; (S7) the same for two calls with `undefined` under one unused chat ID, with the `reason` `exists`. The suite recognizes the error by its members, not by its class. A store without the method passes the cases of S6 and S7, as a run store without an optional method passes the cases of that method. The rules S1 to S5 stay as they are.",
+        "reason": "Request: \"The shared suite `chatSessionStoreConformance` tests it, with two writers. A custom store that does not support the condition says so and never ignores it silently; the suite has a defined result for such a store.\"",
+        "amends": [
+          {
+            "ref": "WI-0073_REQ_005",
+            "kind": "amends",
+            "reason": "WI-0073_REQ_005 lists the rules the chat-session cases cover, S1 to S5. The suite also covers S6 and S7, for a store that has `saveIfUnchanged`; the rules S1 to S5 and R1 to R7, the form of the cases, the exported names and the rule that a store without an optional method passes its cases are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0085_REQ_004_AC_001",
+            "description": "Every case of `chatSessionStoreConformance`, among them a case whose name starts with `S6 ` and one whose name starts with `S7 `, resolves for the `file`, `tempFile` and in-memory stores, and for a store that has only `load`, `save` and `query`, which type-checks as a `ChatSessionStore`."
+          },
+          {
+            "id": "WI-0085_REQ_004_AC_002",
+            "description": "Over the in-memory store, a case of S6 rejects for each of these stores: one whose `saveIfUnchanged` replaces the session whatever `loaded` is; one that rejects with a `ChatSessionConflictError` but has replaced the session; one that rejects a changed session with a plain `Error`; and one that checks and then waits before it replaces, so that two calls at the same time both succeed. A case of S7 rejects for a store that takes `undefined` for no condition."
+          }
+        ]
+      },
+      {
+        "id": "WI-0085_REQ_005",
+        "name": "existing-behavior-and-documentation",
+        "description": "A `save` without a condition, the commands `llm -c` and `llm agent -c` with their continuations, `runAgent` and the stored documents, chat-session/v1 and chat-session/v2, must stay as they are. The documentation describes the conditional save, its error, what a store without the method means, and that the commands save without a condition.",
+        "reason": "Request: \"A save without a condition behaves as today, which rule S3 of the shared conformance suite requires.\", \"Any changed stored shape is a new schema version.\" (none changes) and \"Whether `llm -c` and `llm agent -c` use the condition themselves is for planning to decide.\" (they do not). The listing in README.md follows from the new root export (WI-0051_REQ_002, WI-0066_REQ_003).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0085_REQ_005_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0085/; no file under schemas/ or src/cli/ and neither src/run-agent.ts, src/chat.ts, package.json nor package-lock.json changes; and the only existing test files that change are the two pinned lists of root exports, each by the added name."
+          },
+          {
+            "id": "WI-0085_REQ_005_AC_002",
+            "description": "The \"Experimental exports\" list of README.md \"Library API\" names `ChatSessionConflictError` and the \"Stable exports\" list does not. The section \"Chat-session store API\" of docs/library.md names `saveIfUnchanged`, `ChatSessionConflictError` and its reasons `changed` and `exists`, and holds the sentences \"A store without `saveIfUnchanged` does not support a conditional save.\" and \"`llm -c` and `llm agent -c` save without a condition.\". The section \"Store conformance suites and in-memory stores\" of docs/testing.md names `saveIfUnchanged` and says that a store without it passes its cases."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0085/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds an optional method to an experimental interface, an experimental root export and two rules to the conformance suite that a store without the method passes; no existing call, command or stored document changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
