@@ -71,7 +71,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -208,3 +208,61 @@ task:
         path: tests/async-schema.test.ts
         selector: 'WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED schemas without $async, and with $async false, validate as before'
         traceMarker: WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0091-20000000_OBJ-001
+      - WI-0091-20000000_OBJ-002
+      tests:
+      - id: WI-0091-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+        command: sh .claude/.scratch/WI-0091/implementer-proof-by-selector.sh, through STATE gate-run, at 4d388e1. It puts
+          src/schema.ts of the merge base 80e3cc0 into the worktree, runs each case of tests/async-schema.test.ts alone
+          with --test-name-pattern "TC-<name> " and the three --import guards of npm test, and restores the committed file.
+        status: passed
+        result: 'Fail-without-change proof, output in .claude/.scratch/WI-0091/implementer-proof-by-selector.log. The five
+          negative cases fail: TC-ASYNC-OUTPUT-AND-TASK, TC-ASYNC-TOOL-INPUT and TC-ASYNC-AGENT-SCHEMA on the unhandled
+          rejection "validation failed" that is the defect itself, TC-ASYNC-BUNDLE-SCHEMAS because the call does not reject
+          and TC-ASYNC-EVAL-GRADER because llm eval exits 0. TC-SYNC-SCHEMAS-UNCHANGED passes either way, as it pins
+          unchanged behavior. sdlc work-item proof-check reported all six not-run, because it runs vitest only
+          (.claude/.scratch/WI-0091/implementer-proof-check.json).'
+      - id: WI-0091-20000000_EXEC-GREEN
+        type: integration
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import
+          ./tests/support/budget-guard.ts --test tests/async-schema.test.ts, through STATE gate-run, after the change
+        status: passed
+        result: 6 tests, 6 passed (.claude/.scratch/WI-0091/implementer-new-tests.log); they also run inside the npm test
+          run of EXEC-GATES.
+      - id: WI-0091-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run);
+          git diff --name-status master...HEAD'
+        status: passed
+        result: 'Run at 4d388e1 after the last source and test edit: the four gate commands exit 0; npm test ran 650 tests,
+          650 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0091/implementer-final-gate-1.log to implementer-final-gate-4.log).
+          The diff names src/schema.ts, tests/async-schema.test.ts (added) and two task records under .docs/work-items/WI-0091/:
+          every path is in the task''s ownedPaths or in that directory, no existing test file and no path under schemas/
+          changes.'
+    limitations:
+    - 'All executable cases are provider-free: they do not establish behavior against a real provider or in an installed
+      release.'
+    - 'Plan currency: sdlc work-item plan-currency, run before the first change and again before this record, reported no
+      landing on master that touches the plan, so nothing was adjusted.'
+    - README.md and docs/ do not say that a schema with `$async` is refused. No requirement asks for it and neither is
+      in ownedPaths.
