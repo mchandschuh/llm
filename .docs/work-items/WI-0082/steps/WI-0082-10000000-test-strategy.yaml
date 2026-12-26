@@ -1,0 +1,362 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0082
+taskUid: WI-0082-10000000
+orderKey: '10000000'
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the status of an unresolved chat-session store
+objective: Define the provider-free cases that prove the printed error and run record of a chat-session store that cannot
+  be resolved, and that the other errors are unchanged.
+references:
+  required:
+  - .docs/work-items/WI-0082/work-item.json
+  - .docs/work-items/WI-0082/work-item-request.md
+  - src/cli/chat-command.ts
+  - tests/store-adapters.test.ts
+  informational:
+  - src/chat-session-store.ts
+  - src/store-adapters.ts
+  - src/cli/agent-command.ts
+  - tests/agent-session.test.ts
+  - .docs/repository-guidelines.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0082/steps/WI-0082-10000000-test-strategy.yaml
+  commitSubject: 'WI-0082: docs(planning): plan the status of an unresolved chat-session store'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0082
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Three marked tests in the new file tests/chat-store-resolution.test.ts and one operational case. The tests run
+      the CLI in process with a temporary HOME, working directory and run store and the fake claude CLI.
+    inputs:
+    - id: WI-0082-10000000_INPUT-REQ-001
+      kind: requirement
+      ref: WI-0082#work-item.json#requirement/WI-0082_REQ_001
+      purpose: 'Requirement: unresolved-store-is-a-configuration-error.'
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-001-AC-001
+      kind: acceptanceCriterion
+      ref: WI-0082#work-item.json#acceptance-criterion/WI-0082_REQ_001_AC_001
+      purpose: Trace WI-0082_REQ_001_AC_001.
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-001-AC-002
+      kind: acceptanceCriterion
+      ref: WI-0082#work-item.json#acceptance-criterion/WI-0082_REQ_001_AC_002
+      purpose: Trace WI-0082_REQ_001_AC_002.
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-002
+      kind: requirement
+      ref: WI-0082#work-item.json#requirement/WI-0082_REQ_002
+      purpose: 'Requirement: run-record-states-the-same.'
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-002-AC-001
+      kind: acceptanceCriterion
+      ref: WI-0082#work-item.json#acceptance-criterion/WI-0082_REQ_002_AC_001
+      purpose: Trace WI-0082_REQ_002_AC_001.
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-003
+      kind: requirement
+      ref: WI-0082#work-item.json#requirement/WI-0082_REQ_003
+      purpose: 'Requirement: other-errors-unchanged.'
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-003-AC-001
+      kind: acceptanceCriterion
+      ref: WI-0082#work-item.json#acceptance-criterion/WI-0082_REQ_003_AC_001
+      purpose: Trace WI-0082_REQ_003_AC_001.
+      required: true
+    - id: WI-0082-10000000_INPUT-REQ-003-AC-002
+      kind: acceptanceCriterion
+      ref: WI-0082#work-item.json#acceptance-criterion/WI-0082_REQ_003_AC_002
+      purpose: Trace WI-0082_REQ_003_AC_002.
+      required: true
+    requirements:
+    - id: REQ-001
+      kind: requirement
+      statement: 'When resolving the chat-session store fails in `llm -c <prompt>` or in `llm <prompt>` (which continues the
+        `LLM_CHAT_ID` session), the command must write to stderr one JSON error object with status `configuration_error` and
+        exactly one error, with code `CONFIGURATION_INVALID`, phase `configuration` and the failure''s message, and exit 1.
+        This covers every failure of getting the store, before any session is loaded: a type that nothing resolves, an adapter
+        module that is missing or fails to load, and a store function that throws, whatever error it throws. As today, nothing
+        is written to stdout and no provider is called.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-001
+      required: true
+    - id: REQ-001-AC-001
+      kind: acceptanceCriterion
+      statement: 'With `LLM_CHAT_SESSION_STORE` naming a type that nothing resolves, `llm -c <prompt>`, and `llm <prompt>`
+        with `LLM_CHAT_ID` set, each exit 1, write nothing to stdout, call no provider and write to stderr exactly the object
+        `{"status":"configuration_error","errors":[{"code":"CONFIGURATION_INVALID","phase":"configuration","message":"Unknown
+        chat session store implementation: <type>."}]}`.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-001-AC-001
+      required: true
+    - id: REQ-001-AC-002
+      kind: acceptanceCriterion
+      statement: With user-level configuration naming an adapter module that does not exist as the chat-session store, and
+        with a registered chat-session store type whose factory throws an error that is not of code `CONFIGURATION_INVALID`,
+        `llm -c <prompt>` exits 1, calls no provider and writes to stderr one object with status `configuration_error` and
+        one error with code `CONFIGURATION_INVALID`, phase `configuration` and the failure's message.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-001-AC-002
+      required: true
+    - id: REQ-002
+      kind: requirement
+      statement: The run record of an invocation that WI-0082_REQ_001 covers must have status `configuration_error` and errorCodes
+        `["CONFIGURATION_INVALID"]`.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-002
+      required: true
+    - id: REQ-002-AC-001
+      kind: acceptanceCriterion
+      statement: With a run store that can be resolved, each invocation of WI-0082_REQ_001_AC_001 and WI-0082_REQ_001_AC_002
+        appends exactly one run record, with status `configuration_error` and errorCodes `["CONFIGURATION_INVALID"]`.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-002-AC-001
+      required: true
+    - id: REQ-003
+      kind: requirement
+      statement: Every other error of `llm -c` and `llm <prompt>` keeps its status, code, phase, exit status and run record,
+        failures of a store that has been resolved included.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-003
+      required: true
+    - id: REQ-003-AC-001
+      kind: acceptanceCriterion
+      statement: '`llm -c --chat-id <invalid id> <prompt>` still exits 2 with status `input_invalid`, code `REQUEST_INVALID`
+        and phase `request`; and `llm <prompt>` with a store that resolves and whose `load` rejects with an `LlmFailure` of
+        code `CONFIGURATION_INVALID` still exits 1 with status `input_invalid`, code `REQUEST_INVALID` and phase `request`.
+        Each appends exactly one run record with status `input_invalid` and errorCodes `["REQUEST_INVALID"]`.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-003-AC-001
+      required: true
+    - id: REQ-003-AC-002
+      kind: acceptanceCriterion
+      statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the
+        diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0082/; and no existing
+        test file changes.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-003-AC-002
+      required: true
+    invariants:
+    - id: WI-0082-10000000_INV-001
+      statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records, sessions
+        or configuration in the user's HOME or the repository's own `.docs` data.
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-001
+      - WI-0082-10000000_INPUT-REQ-002
+      - WI-0082-10000000_INPUT-REQ-003
+      required: true
+    objectives:
+    - id: WI-0082-10000000_OBJ-001
+      statement: 'unresolved-store-is-a-configuration-error: When resolving the chat-session store fails in `llm -c <prompt>`
+        or in `llm <prompt>` (which continues the `LLM_CHAT_ID` session), the command must write to stderr one JSON error
+        object with status `configuration_error` and exactly one error, with code `CONFIGURATION_INVALID`, phase `configuration`
+        and the failure''s message, and exit 1. This covers every failure of getting the store, before any session is loaded:
+        a type that nothing resolves, an adapter module that is missing or fails to load, and a store function that throws,
+        whatever error it throws. As today, nothing is written to stdout and no provider is called.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-001
+      - WI-0082-10000000_INPUT-REQ-001-AC-001
+      - WI-0082-10000000_INPUT-REQ-001-AC-002
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-001
+      - REQ-001-AC-002
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+    - id: WI-0082-10000000_OBJ-002
+      statement: 'run-record-states-the-same: The run record of an invocation that WI-0082_REQ_001 covers must have status
+        `configuration_error` and errorCodes `["CONFIGURATION_INVALID"]`.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-002
+      - WI-0082-10000000_INPUT-REQ-002-AC-001
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-001
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+    - id: WI-0082-10000000_OBJ-003
+      statement: 'other-errors-unchanged: Every other error of `llm -c` and `llm <prompt>` keeps its status, code, phase,
+        exit status and run record, failures of a store that has been resolved included.'
+      inputRefs:
+      - WI-0082-10000000_INPUT-REQ-003
+      - WI-0082-10000000_INPUT-REQ-003-AC-001
+      - WI-0082-10000000_INPUT-REQ-003-AC-002
+      requirementRefs:
+      - REQ-003
+      - REQ-003-AC-001
+      - REQ-003-AC-002
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+    nonGoals:
+    - Do not plan cases for `llm agent`, store resolution itself or the store conformance suites, which this work item does
+      not change.
+  result:
+    status: defined
+    testCases:
+    - id: WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+      title: A chat-session store type that nothing resolves is a configuration error, printed and recorded
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers WI-0082_REQ_001_AC_001 and WI-0082_REQ_002_AC_001.'
+      procedure:
+        executionMode: executable
+        target: main() of src/cli.ts (tests/chat-store-resolution.test.ts, new)
+        steps:
+        - With `LLM_CHAT_SESSION_STORE` naming an unresolvable type, run `llm -c hello`, and `llm hello` with `LLM_CHAT_ID`
+          set, each against an empty temporary run store.
+      expectedOutcome: Both invocations report and record a configuration error.
+      passCriteria: Each invocation exits 1 with empty stdout and no invocation of the fake claude CLI; stderr parses to an
+        object that deep-equals the one of WI-0082_REQ_001_AC_001, the store type in its message; and the run store holds
+        exactly one record, with status `configuration_error` and errorCodes `["CONFIGURATION_INVALID"]`. Keeping `input_invalid`
+        in the printed error or in the record, changing only one of the two invocations, exiting 2, or appending no record
+        or two fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-TEMP-ENVIRONMENT
+      limitations: []
+    - id: WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+      title: A missing adapter module and a failing store factory are configuration errors, printed and recorded
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers WI-0082_REQ_001_AC_002 and WI-0082_REQ_002_AC_001.'
+      procedure:
+        executionMode: executable
+        target: main() of src/cli.ts (tests/chat-store-resolution.test.ts, new)
+        steps:
+        - Run `llm -c hello` with a home configuration whose chat-session store is an adapter with a module path that does
+          not exist.
+        - Run `llm -c hello` with a registered chat-session store type whose factory throws an error that is not of code `CONFIGURATION_INVALID`.
+      expectedOutcome: Both invocations report and record a configuration error.
+      passCriteria: Each invocation exits 1 with no provider call; stderr parses to an object with status `configuration_error`
+        and exactly one error with code `CONFIGURATION_INVALID` and phase `configuration`, whose message names the missing
+        module path in the first run and contains the thrown message in the second; and each appends exactly one record with
+        status `configuration_error` and errorCodes `["CONFIGURATION_INVALID"]`. Classifying by the code of the caught error,
+        or handling only an unknown type, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-TEMP-ENVIRONMENT
+      limitations: []
+    - id: WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+      title: An invalid chat identifier and a failing load of a resolved store are reported as before
+      type: integration
+      requirementLevel: required
+      purpose: 'Boundary case: covers WI-0082_REQ_003_AC_001; a failure after the store is resolved is not a failure to resolve
+        it, also when it has the code `CONFIGURATION_INVALID`.'
+      procedure:
+        executionMode: executable
+        target: main() of src/cli.ts (tests/chat-store-resolution.test.ts, new)
+        steps:
+        - Run `llm -c --chat-id a/b hello` with a store that resolves.
+        - With a registered store type whose `load` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID`, run `llm
+          hello` with `LLM_CHAT_ID` set.
+      expectedOutcome: Both invocations report and record input_invalid as today.
+      passCriteria: The first exits 2 and the second exits 1; each writes one error with status `input_invalid`, code `REQUEST_INVALID`
+        and phase `request`, and appends exactly one record with status `input_invalid` and errorCodes `["REQUEST_INVALID"]`.
+        Reclassifying by the error code, or treating every failure before the turn as a configuration error, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-TEMP-ENVIRONMENT
+      limitations: []
+    - id: WI-0082-10000000_TC-GATES
+      title: The gates pass and nothing else changes
+      type: operational
+      requirementLevel: required
+      purpose: 'Positive case: covers WI-0082_REQ_003_AC_002.'
+      procedure:
+        executionMode: operational
+        target: The WI-0082 context branch
+        steps:
+        - Run `git diff --name-status master...HEAD`.
+        - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+      expectedOutcome: Only owned paths change and every command exits 0.
+      passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0082/,
+        and no path under tests/ other than tests/chat-store-resolution.test.ts; and the three gates exit 0, recorded in verification.tests
+        entries of the implementation result.
+      evidenceTier: cli-audit
+      fixtureRefs: []
+      limitations: []
+    fixtures:
+    - id: FIX-TEMP-ENVIRONMENT
+      name: temporary-environment
+      purpose: A temporary HOME, working directory, chat-session root and jsonl run store, with the fake claude CLI.
+      setup: Environment variables and configuration files under a temporary directory, so that only the test selects a store,
+        as tests/store-adapters.test.ts does.
+      teardown: The environment and working directory restored and the temporary directory removed.
+      sourceRefs:
+      - WI-0082#work-item.json#requirement/WI-0082_REQ_001
+    coverage:
+    - id: COV-001
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-001
+      - REQ-001-AC-002
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+      objectiveRefs:
+      - WI-0082-10000000_OBJ-001
+      testCaseRefs:
+      - WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+      - WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-002
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-001
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+      objectiveRefs:
+      - WI-0082-10000000_OBJ-002
+      testCaseRefs:
+      - WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+      - WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-003
+      requirementRefs:
+      - REQ-003
+      - REQ-003-AC-001
+      - REQ-003-AC-002
+      invariantRefs:
+      - WI-0082-10000000_INV-001
+      objectiveRefs:
+      - WI-0082-10000000_OBJ-003
+      testCaseRefs:
+      - WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+      - WI-0082-10000000_TC-GATES
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+    - WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+    - WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+    - WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+    - WI-0082-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+    - This strategy defines evidence but does not claim execution or pass status.
+    - All executable cases are provider-free and run the CLI in process.
