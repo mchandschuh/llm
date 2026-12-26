@@ -1,0 +1,354 @@
+schema: "https://schemas.handschuh.dev/sdlc/task-envelope/v1"
+workItemId: "WI-0079"
+taskUid: "WI-0079-10000000"
+orderKey: "10000000"
+parentTaskUid: null
+taskType: "test-strategy"
+processingStatus: "unprocessed"
+title: "Define the test strategy for the copy of the caller limit and the documented refusal order"
+objective: "Define the provider-free cases that prove that a later change of the caller limit has no effect, the documented refusal order and the unchanged behavior."
+references:
+  required:
+    - ".docs/work-items/WI-0079/work-item.json"
+    - ".docs/work-items/WI-0079/work-item-request.md"
+    - "src/budgets.ts"
+    - "src/complete.ts"
+    - "src/request.ts"
+    - "docs/budgets.md"
+    - "tests/budget-caller-limit.test.ts"
+  informational:
+    - ".docs/work-items/WI-0070/work-item.json"
+    - ".docs/work-items/WI-0070/steps/WI-0070-30000000-review.yaml"
+    - "src/types.ts"
+    - "src/testing.ts"
+    - "src/data-policy.ts"
+    - ".docs/repository-guidelines.md"
+dependsOn: []
+governance:
+  schema: "https://schemas.handschuh.dev/sdlc/task-governance/v1"
+  ownedPaths:
+    - ".docs/work-items/WI-0079/steps/WI-0079-10000000-test-strategy.yaml"
+  commitSubject: "WI-0079: docs(planning): plan the copy of the caller limit"
+  commitBody:
+    requiredSections:
+      - "Why"
+      - "What"
+      - "How"
+      - "Decisions"
+      - "Validation"
+      - "Evidence"
+      - "Refs"
+      - "Next"
+  validationProcedures:
+    - id: "work-item-validation"
+      executable: "sdlc"
+      arguments:
+        - "work-item"
+        - "validate"
+        - "--work-item"
+        - "WI-0079"
+        - "--json"
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: "defined"
+  taskSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1"
+  intentSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent"
+  resultSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result"
+  intent:
+    summary: "Four marked tests in the new file tests/budget-caller-limit-snapshot.test.ts and one operational case. The tests use createScriptedProvider, in-memory run stores and budgets in temporary LLM_CONFIG directories; none reaches a provider, the network or the user's HOME."
+    inputs:
+      - id: "WI-0079-10000000_INPUT-REQ-001"
+        kind: "requirement"
+        ref: "WI-0079#work-item.json#requirement/WI-0079_REQ_001"
+        purpose: "Requirement: provider-receives-the-checked-limit."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-001-AC-001"
+        kind: "acceptanceCriterion"
+        ref: "WI-0079#work-item.json#acceptance-criterion/WI-0079_REQ_001_AC_001"
+        purpose: "Trace WI-0079_REQ_001_AC_001."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-001-AC-002"
+        kind: "acceptanceCriterion"
+        ref: "WI-0079#work-item.json#acceptance-criterion/WI-0079_REQ_001_AC_002"
+        purpose: "Trace WI-0079_REQ_001_AC_002."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-002"
+        kind: "requirement"
+        ref: "WI-0079#work-item.json#requirement/WI-0079_REQ_002"
+        purpose: "Requirement: documented-refusal-order."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-002-AC-001"
+        kind: "acceptanceCriterion"
+        ref: "WI-0079#work-item.json#acceptance-criterion/WI-0079_REQ_002_AC_001"
+        purpose: "Trace WI-0079_REQ_002_AC_001."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-002-AC-002"
+        kind: "acceptanceCriterion"
+        ref: "WI-0079#work-item.json#acceptance-criterion/WI-0079_REQ_002_AC_002"
+        purpose: "Trace WI-0079_REQ_002_AC_002."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-003"
+        kind: "requirement"
+        ref: "WI-0079#work-item.json#requirement/WI-0079_REQ_003"
+        purpose: "Requirement: existing-behavior-unchanged."
+        required: true
+      - id: "WI-0079-10000000_INPUT-REQ-003-AC-001"
+        kind: "acceptanceCriterion"
+        ref: "WI-0079#work-item.json#acceptance-criterion/WI-0079_REQ_003_AC_001"
+        purpose: "Trace WI-0079_REQ_003_AC_001."
+        required: true
+    requirements:
+      - id: "REQ-001"
+        kind: "requirement"
+        statement: "`complete`, on its ordinary and its tool-capable path, and `completeRequest` must take the values of the caller limit `remainingBudget`, its `deadline` included, when the call is made. Whether the call is refused for its limit, and what every provider request of the call carries, follow from those values: a change that the caller makes afterwards to the object or to its `deadline` has no effect on the call."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-001"
+        required: true
+      - id: "REQ-001-AC-001"
+        kind: "acceptanceCriterion"
+        statement: "Under a configured token and cost budget, a caller that, while the run store is being read for the call, sets other values for `tokens` and `costUsd` of its limit object and moves its `deadline` Date, each to a value that is used up, changes nothing: an ordinary `complete`, a tool-capable `complete` and a `completeRequest` succeed, and every provider request carries in `remainingBudget` the smallest of the values the object held when the call was made and what the budget leaves, with the `deadline` time it held then."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-001-AC-001"
+        required: true
+      - id: "REQ-001-AC-002"
+        kind: "acceptanceCriterion"
+        statement: "The same holds for such a change made as soon as `complete` or `completeRequest` has returned its promise, before that promise resolves: the call is not refused for the changed values, and the provider receives the values the object held when the call was made."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-001-AC-002"
+        required: true
+      - id: "REQ-002"
+        kind: "requirement"
+        statement: "`docs/budgets.md`, in the section \"A caller's limit for one call\", must state that a caller limit that is invalid or used up refuses the call before the budget configuration is read."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-002"
+        required: true
+      - id: "REQ-002-AC-001"
+        kind: "acceptanceCriterion"
+        statement: "The section \"A caller's limit for one call\" of docs/budgets.md contains the sentence `A caller limit that is invalid or used up refuses the call before the budget configuration is read.`"
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-002-AC-001"
+        required: true
+      - id: "REQ-002-AC-002"
+        kind: "acceptanceCriterion"
+        statement: "What the sentence states holds: with a `budgets` value that breaks the rules, an invalid caller limit ends as `REQUEST_INVALID` and a used-up one as `BUDGET_EXCEEDED`, in `complete` and in a `completeRequest` given its `requestsDirectory`, while the same calls without a caller limit end as `CONFIGURATION_INVALID`."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-002-AC-002"
+        required: true
+      - id: "REQ-003"
+        kind: "requirement"
+        statement: "Which caller limits are refused, with which status and error code, how budgets are declared and how spend is computed must stay as they are, and no schema and no provider adapter may change."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-003"
+        required: true
+      - id: "REQ-003-AC-001"
+        kind: "acceptanceCriterion"
+        statement: "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0079/; and no existing test file, no file under schemas/ and no provider adapter changes."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-003-AC-001"
+        required: true
+    invariants:
+      - id: "WI-0079-10000000_INV-001"
+        statement: "No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-001"
+          - "WI-0079-10000000_INPUT-REQ-002"
+          - "WI-0079-10000000_INPUT-REQ-003"
+        required: true
+    objectives:
+      - id: "WI-0079-10000000_OBJ-001"
+        statement: "provider-receives-the-checked-limit: `complete`, on its ordinary and its tool-capable path, and `completeRequest` must take the values of the caller limit `remainingBudget`, its `deadline` included, when the call is made. Whether the call is refused for its limit, and what every provider request of the call carries, follow from those values: a change that the caller makes afterwards to the object or to its `deadline` has no effect on the call."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-001"
+          - "WI-0079-10000000_INPUT-REQ-001-AC-001"
+          - "WI-0079-10000000_INPUT-REQ-001-AC-002"
+        requirementRefs:
+          - "REQ-001"
+          - "REQ-001-AC-001"
+          - "REQ-001-AC-002"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+      - id: "WI-0079-10000000_OBJ-002"
+        statement: "documented-refusal-order: `docs/budgets.md`, in the section \"A caller's limit for one call\", must state that a caller limit that is invalid or used up refuses the call before the budget configuration is read."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-002"
+          - "WI-0079-10000000_INPUT-REQ-002-AC-001"
+          - "WI-0079-10000000_INPUT-REQ-002-AC-002"
+        requirementRefs:
+          - "REQ-002"
+          - "REQ-002-AC-001"
+          - "REQ-002-AC-002"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+      - id: "WI-0079-10000000_OBJ-003"
+        statement: "existing-behavior-unchanged: Which caller limits are refused, with which status and error code, how budgets are declared and how spend is computed must stay as they are, and no schema and no provider adapter may change."
+        inputRefs:
+          - "WI-0079-10000000_INPUT-REQ-003"
+          - "WI-0079-10000000_INPUT-REQ-003-AC-001"
+        requirementRefs:
+          - "REQ-003"
+          - "REQ-003-AC-001"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+    nonGoals:
+      - "Do not plan cases for chat sessions, llm agent, llm eval or the CLI, which take no caller limit."
+      - "Do not repeat the cases of tests/budget-caller-limit.test.ts for which limits are refused."
+  result:
+    status: "defined"
+    testCases:
+      - id: "WI-0079-10000000_TC-CHANGE-DURING-READ"
+        title: "A change to the caller limit during the run store read has no effect"
+        type: "integration"
+        requirementLevel: "required"
+        purpose: "Positive case: covers WI-0079_REQ_001_AC_001."
+        procedure:
+          executionMode: "executable"
+          target: "complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit-snapshot.test.ts, new)"
+          steps:
+            - "Under a budget with maxTokens 100 and maxCostUsd 1 and a store whose one run holds 30 tokens and 0.25 USD, make an ordinary complete, a tool-capable complete with one invoked tool round and a completeRequest, each with its own caller limit of tokens 40, costUsd 0.5 and a deadline one hour ahead."
+            - "While the store is being read for the call, set tokens to 0 and costUsd to -1 on that limit object and move its deadline Date to the epoch with setTime."
+        expectedOutcome: "Each call succeeds under the limit it was made with."
+        passCriteria: "For each of the three calls the change has been made by the time the call resolves, the call succeeds, and every recorded provider request, both of the tool-capable call, has `remainingBudget` deeply equal to tokens 40, costUsd 0.5 and a deadline with the time the Date held when the call was made. Passing the live object or the live Date to the provider, or copying only part of the three members, fails."
+        evidenceTier: "integration"
+        fixtureRefs:
+          - "FIX-CHANGING-LIMIT"
+          - "FIX-BUDGET-CONFIG"
+          - "FIX-REQUEST-BUNDLE"
+        limitations: []
+      - id: "WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+        title: "A change to the caller limit right after the call is made has no effect"
+        type: "integration"
+        requirementLevel: "required"
+        purpose: "Boundary case: covers WI-0079_REQ_001_AC_002."
+        procedure:
+          executionMode: "executable"
+          target: "complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit-snapshot.test.ts, new)"
+          steps:
+            - "Without a budget, make an ordinary complete, a tool-capable complete and a completeRequest, each with its own caller limit of tokens 40, costUsd 0.5 and a future deadline."
+            - "As soon as the call has returned its promise, and before awaiting it, set tokens to 0 and costUsd to -1 and move the deadline Date to the epoch with setTime."
+        expectedOutcome: "The call is neither refused nor changed by the later values."
+        passCriteria: "Each call succeeds, and every recorded provider request has `remainingBudget` deeply equal to the values and the deadline time the object held when the call was made. Refusing the call, which is what reading the object at the budget check or after any await does, or sending a changed value, in any of the three kinds of call, fails."
+        evidenceTier: "integration"
+        fixtureRefs:
+          - "FIX-CHANGING-LIMIT"
+          - "FIX-REQUEST-BUNDLE"
+        limitations: []
+      - id: "WI-0079-10000000_TC-REFUSAL-ORDER"
+        title: "An invalid or used-up limit refuses the call under a budgets value that breaks the rules"
+        type: "integration"
+        requirementLevel: "required"
+        purpose: "Negative case: covers WI-0079_REQ_002_AC_002."
+        procedure:
+          executionMode: "executable"
+          target: "complete and completeRequest with scripted providers, in-memory run stores and temporary budgets (tests/budget-caller-limit-snapshot.test.ts, new)"
+          steps:
+            - "With a config.json whose budgets member is not an object, call complete and completeRequest, the latter given its requestsDirectory, without a caller limit, with tokens NaN and with tokens 0."
+        expectedOutcome: "The caller limit is refused for itself; only the call without a limit reports the configuration."
+        passCriteria: "With tokens NaN, `complete` returns `input_invalid` with one `REQUEST_INVALID` error and `completeRequest` rejects with that code; with tokens 0, `complete` returns `budget_exceeded` with one `BUDGET_EXCEEDED` error and `completeRequest` rejects with that code; without a limit, `complete` returns `configuration_error` with `CONFIGURATION_INVALID` and `completeRequest` rejects with that code. The provider receives no request. Reading the budget configuration before the caller limit is checked fails."
+        evidenceTier: "integration"
+        fixtureRefs:
+          - "FIX-BUDGET-CONFIG"
+          - "FIX-REQUEST-BUNDLE"
+        limitations:
+          - "It pins the order master already has, so it passes without the change; it keeps the documented sentence true."
+      - id: "WI-0079-10000000_TC-DOCUMENTATION"
+        title: "The budget reference states that the caller limit is refused before the configuration is read"
+        type: "integration"
+        requirementLevel: "required"
+        purpose: "Positive case: covers WI-0079_REQ_002_AC_001."
+        procedure:
+          executionMode: "executable"
+          target: "docs/budgets.md, compared with whitespace collapsed (tests/budget-caller-limit-snapshot.test.ts, new)"
+          steps:
+            - "Read docs/budgets.md and take the section from the heading \"### A caller's limit for one call\" to the next heading or the end of the file."
+        expectedOutcome: "The section states the order."
+        passCriteria: "The section contains `A caller limit that is invalid or used up refuses the call before the budget configuration is read.`. The sentence placed outside the section, or a sentence that names only a used-up limit, fails."
+        evidenceTier: "unit"
+        fixtureRefs: []
+        limitations: []
+      - id: "WI-0079-10000000_TC-GATES"
+        title: "The gates pass and only owned paths change"
+        type: "operational"
+        requirementLevel: "required"
+        purpose: "Positive case: covers WI-0079_REQ_003_AC_001."
+        procedure:
+          executionMode: "operational"
+          target: "The WI-0079 context branch"
+          steps:
+            - "Run `git diff --name-status master...HEAD`."
+            - "Run `npm run typecheck`, `npm run build` and `npm test` after the final edit."
+        expectedOutcome: "Only owned paths change, no existing test file, schema or provider adapter changes, and every command exits 0."
+        passCriteria: "The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0079/; the only file under tests/ in it is the added tests/budget-caller-limit-snapshot.test.ts; no path under schemas/ and none of src/claude-provider.ts, src/provider.ts and src/openrouter-projection.ts is in it; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result."
+        evidenceTier: "cli-audit"
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: "FIX-CHANGING-LIMIT"
+        name: "caller-limit-changed-by-the-caller"
+        purpose: "A caller limit object and Date that the test changes at a chosen moment of the call, and an in-memory run store whose read can run that change."
+        setup: "Created by the test, after the store of tests/budget-caller-limit.test.ts."
+        teardown: "Dropped by the test."
+        sourceRefs:
+          - "WI-0079#work-item.json#requirement/WI-0079_REQ_001"
+      - id: "FIX-BUDGET-CONFIG"
+        name: "temporary-budget-configuration"
+        purpose: "Budgets for one test without touching the user configuration."
+        setup: "A config.json in a temporary directory named by LLM_CONFIG, as tests/budget-caller-limit.test.ts does."
+        teardown: "LLM_CONFIG and HOME restored and the directory removed."
+        sourceRefs:
+          - "WI-0079#work-item.json#requirement/WI-0079_REQ_001"
+      - id: "FIX-REQUEST-BUNDLE"
+        name: "temporary-request-bundle"
+        purpose: "A request bundle for completeRequest."
+        setup: "Written to a temporary requests directory, as tests/budget-caller-limit.test.ts does."
+        teardown: "Removed by the test."
+        sourceRefs:
+          - "WI-0079#work-item.json#requirement/WI-0079_REQ_001"
+    coverage:
+      - id: "COV-001"
+        requirementRefs:
+          - "REQ-001"
+          - "REQ-001-AC-001"
+          - "REQ-001-AC-002"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+        objectiveRefs:
+          - "WI-0079-10000000_OBJ-001"
+        testCaseRefs:
+          - "WI-0079-10000000_TC-CHANGE-DURING-READ"
+          - "WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+        rationale: "Every acceptance criterion is proven by at least one case that fails when the criterion is violated."
+      - id: "COV-002"
+        requirementRefs:
+          - "REQ-002"
+          - "REQ-002-AC-001"
+          - "REQ-002-AC-002"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+        objectiveRefs:
+          - "WI-0079-10000000_OBJ-002"
+        testCaseRefs:
+          - "WI-0079-10000000_TC-DOCUMENTATION"
+          - "WI-0079-10000000_TC-REFUSAL-ORDER"
+        rationale: "Every acceptance criterion is proven by at least one case that fails when the criterion is violated."
+      - id: "COV-003"
+        requirementRefs:
+          - "REQ-003"
+          - "REQ-003-AC-001"
+        invariantRefs:
+          - "WI-0079-10000000_INV-001"
+        objectiveRefs:
+          - "WI-0079-10000000_OBJ-003"
+        testCaseRefs:
+          - "WI-0079-10000000_TC-GATES"
+        rationale: "Every acceptance criterion is proven by at least one case that fails when the criterion is violated."
+    minimumRequiredTestCaseRefs:
+      - "WI-0079-10000000_TC-CHANGE-DURING-READ"
+      - "WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+      - "WI-0079-10000000_TC-REFUSAL-ORDER"
+      - "WI-0079-10000000_TC-DOCUMENTATION"
+      - "WI-0079-10000000_TC-GATES"
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - "This strategy defines evidence but does not claim execution or pass status."
+      - "All executable cases are provider-free; they do not establish what a real provider does with the limit it receives."

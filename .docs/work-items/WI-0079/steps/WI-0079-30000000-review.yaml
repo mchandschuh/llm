@@ -1,0 +1,108 @@
+schema: "https://schemas.handschuh.dev/sdlc/task-envelope/v1"
+workItemId: "WI-0079"
+taskUid: "WI-0079-30000000"
+orderKey: "30000000"
+parentTaskUid: "WI-0079-20000000"
+taskType: "review"
+processingStatus: "unprocessed"
+title: "Review the copy of the caller limit and the documented refusal order"
+objective: "Independently review the WI-0079 implementation before merge, against its requirements, non-goals and test strategy."
+references:
+  required:
+    - ".docs/work-items/WI-0079/work-item.json"
+    - ".docs/work-items/WI-0079/steps/WI-0079-10000000-test-strategy.yaml"
+    - ".docs/work-items/WI-0079/steps/WI-0079-20000000-implementation.yaml"
+    - "src/budgets.ts"
+    - "src/complete.ts"
+    - "src/request.ts"
+    - "docs/budgets.md"
+  informational:
+    - "src/types.ts"
+    - "package.json"
+dependsOn:
+  - "WI-0079-20000000"
+governance:
+  schema: "https://schemas.handschuh.dev/sdlc/task-governance/v1"
+  ownedPaths:
+    - ".docs/work-items/WI-0079/steps/WI-0079-30000000-review.yaml"
+  commitSubject: "WI-0079: review(budgets): inspect the copy of the caller limit"
+  commitBody:
+    requiredSections:
+      - "Why"
+      - "What"
+      - "How"
+      - "Decisions"
+      - "Validation"
+      - "Evidence"
+      - "Refs"
+      - "Next"
+  validationProcedures:
+    - id: "complete-tests"
+      executable: "npm"
+      arguments:
+        - "test"
+      expectedExitCode: 0
+    - id: "work-item-validation"
+      executable: "sdlc"
+      arguments:
+        - "work-item"
+        - "validate"
+        - "--work-item"
+        - "WI-0079"
+        - "--json"
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: "planned"
+  taskSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1"
+  intentSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent"
+  resultSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result"
+  intent:
+    summary: "Review the copy of the caller limit on every entry path, the documented order, the tests, scope and traceability."
+    reviewKind: "code"
+    target:
+      taskType: "implementation"
+      taskRef: "WI-0079-20000000"
+      result:
+        ref: "WI-0079-20000000#result/implementation"
+        sha256: null
+    gateId: "implementation-result"
+    policyRef:
+      ref: "repository-local-review-policy"
+      sha256: null
+    criteria:
+      - id: "CRIT-001"
+        statement: "WI-0079_REQ_001 holds: complete, on both paths, and completeRequest check and send the caller limit and its deadline as they were when the call was made, and read the caller's object nowhere afterwards."
+        purpose: "Verify the copy."
+        required: true
+        evidenceRefs:
+          - "WI-0079-20000000#result/implementation"
+      - id: "CRIT-002"
+        statement: "WI-0079_REQ_002 holds: docs/budgets.md states the refusal order, says nothing the code does not do, and the order holds."
+        purpose: "Verify the documentation."
+        required: true
+        evidenceRefs:
+          - "WI-0079-20000000#result/implementation"
+      - id: "CRIT-003"
+        statement: "WI-0079_REQ_003 holds: the same limits are refused with the same status and code, a limit whose members are getters included; no schema, adapter or existing test changes; the diff stays in ownedPaths and the gates pass."
+        purpose: "Verify scope and the gates."
+        required: true
+        evidenceRefs:
+          - "WI-0079-20000000#result/implementation"
+    evidenceRequirements:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0079-20000000#result/implementation"
+        purpose: "Inspect the source, the document, the tests and the recorded fail-before and gate runs."
+        required: true
+        minimumTier: "inspection"
+    nonGoals:
+      - id: "NON-001"
+        statement: "This review does not approve deployment, remote publication, or production readiness."
+    context:
+      - id: "CTX-001"
+        kind: "other"
+        ref: ".docs/work-items/WI-0079/steps/WI-0079-10000000-test-strategy.yaml"
+        purpose: "Check each test case against its implementation and evidence."
+        required: true
+  result: null
