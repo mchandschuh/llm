@@ -1,0 +1,519 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0089
+taskUid: WI-0089-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for refusing unknown keys of defaults.json
+objective: Define the provider-free cases that prove an unknown key of defaults.json is refused on every path that
+  resolves a bundle, and that the supported keys stay accepted.
+references:
+  required:
+    - .docs/work-items/WI-0089/work-item.json
+    - .docs/work-items/WI-0089/work-item-request.md
+    - src/request-directory.ts
+    - src/request.ts
+    - src/cli/arguments.ts
+    - tests/request-retry.test.ts
+  informational:
+    - src/eval.ts
+    - src/cli/eval-command.ts
+    - src/cli/variant-command.ts
+    - src/cli/request-command.ts
+    - tests/evaluation-sets.test.ts
+    - tests/variant-policies.test.ts
+    - requests/README.md
+    - .docs/repository-guidelines.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0089/steps/WI-0089-10000000-test-strategy.yaml
+  commitSubject: "WI-0089: docs(planning): plan the refusal of unknown defaults keys"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0089
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Six marked tests in the new file tests/request-defaults-keys.test.ts and one operational case. The tests use
+      scripted providers or the fake claude CLI, temporary request bundles and temporary or in-memory run stores; none
+      reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0089-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0089#work-item.json#requirement/WI-0089_REQ_001
+        purpose: "Requirement: unknown-defaults-key-refused."
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_001_AC_001
+        purpose: Trace WI-0089_REQ_001_AC_001.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0089#work-item.json#requirement/WI-0089_REQ_002
+        purpose: "Requirement: supported-keys-stay-accepted."
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_002_AC_001
+        purpose: Trace WI-0089_REQ_002_AC_001.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_002_AC_002
+        purpose: Trace WI-0089_REQ_002_AC_002.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0089#work-item.json#requirement/WI-0089_REQ_003
+        purpose: "Requirement: same-answer-on-every-path."
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_003_AC_001
+        purpose: Trace WI-0089_REQ_003_AC_001.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-003-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_003_AC_002
+        purpose: Trace WI-0089_REQ_003_AC_002.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-003-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_003_AC_003
+        purpose: Trace WI-0089_REQ_003_AC_003.
+        required: true
+      - id: WI-0089-10000000_INPUT-REQ-003-AC-004
+        kind: acceptanceCriterion
+        ref: WI-0089#work-item.json#acceptance-criterion/WI-0089_REQ_003_AC_004
+        purpose: Trace WI-0089_REQ_003_AC_004.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: A named request whose `<name>.defaults.json` has a top-level key other than `parameters`, `dataPolicy`,
+          `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and
+          `maxCorrectionRounds`, `credentials` included, is refused with `CONFIGURATION_INVALID` before any provider
+          call, with an error that names the request or the defaults file, and the key. Such a key is refused, not
+          ignored.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: For a bundle with an output schema whose defaults.json holds, beside a supported key, one of
+          `maxCorrectionRound`, `maxProviderRetry`, `credentials` or `temperature`, `completeRequest` rejects with an
+          `LlmFailure` of code `CONFIGURATION_INVALID` whose message names the request or the defaults file, and that
+          key, and the provider receives no request.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: "The keys in use stay accepted in defaults.json: `parameters`, `dataPolicy`, `provider`, `model`, `thinking`,
+          `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and `maxCorrectionRounds`. Apart from the refusal
+          of another key, existing behavior is unchanged."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: For a bundle whose defaults.json sets all nine supported keys with valid values, `parameters` matching its
+          parameters schema, `completeRequest` hands the provider one request and resolves with its answer.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the
+          diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0089/; and no
+          existing test file changes.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "Every way of resolving a bundle refuses such a key alike: `completeRequest`, `llm req`, `llm req --dry-run`,
+          `llm eval`, `llm variant promote` and the root export `resolveRequestVariantDigests` that WI-0076 adds."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: For a bundle with an unknown key in its defaults.json, without a variants file and with one,
+          `resolveRequestVariantDigests` rejects with an `LlmFailure` whose `code`, `phase` and `message` equal those of
+          the `LlmFailure` with which `completeRequest` rejects for the same request.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-003-AC-002
+        kind: acceptanceCriterion
+        statement: For such a bundle, `llm req <name>` and `llm req <name> --dry-run` each exit 1, write nothing to stdout and
+          write to stderr the `configuration_error` document with an error of code `CONFIGURATION_INVALID` whose message
+          names the request or the defaults file, and the key, instead of the usage error; neither starts a provider.
+          `llm req <name>` appends exactly one run record, with status `configuration_error`, and `llm req <name>
+          --dry-run` appends none.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003-AC-002
+        required: true
+      - id: REQ-003-AC-003
+        kind: acceptanceCriterion
+        statement: "`llm eval <name>` exits 1, prints no table, writes an error of code `CONFIGURATION_INVALID` that names the
+          request or the defaults file, and the key, and starts no provider, both when the unknown key is in the
+          defaults.json of the evaluated request and when it is in that of an evaluator request that one of its cases
+          names."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003-AC-003
+        required: true
+      - id: REQ-003-AC-004
+        kind: acceptanceCriterion
+        statement: For such a bundle with a variants file, `llm variant promote <name> <variant>` exits 1 with an error of code
+          `CONFIGURATION_INVALID` that names the request or the defaults file, and the key, and leaves the variants file
+          byte for byte as it was.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003-AC-004
+        required: true
+    invariants:
+      - id: WI-0089-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or
+          configuration in the user's HOME or the repository's own `.docs` data.
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-001
+          - WI-0089-10000000_INPUT-REQ-002
+          - WI-0089-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0089-10000000_OBJ-001
+        statement: "unknown-defaults-key-refused: A named request whose `<name>.defaults.json` has a top-level key other than
+          `parameters`, `dataPolicy`, `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`,
+          `maxProviderRetries` and `maxCorrectionRounds`, `credentials` included, is refused with
+          `CONFIGURATION_INVALID` before any provider call, with an error that names the request or the defaults file,
+          and the key. Such a key is refused, not ignored."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-001
+          - WI-0089-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+      - id: WI-0089-10000000_OBJ-002
+        statement: "supported-keys-stay-accepted: The keys in use stay accepted in defaults.json: `parameters`, `dataPolicy`,
+          `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and
+          `maxCorrectionRounds`. Apart from the refusal of another key, existing behavior is unchanged."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-002
+          - WI-0089-10000000_INPUT-REQ-002-AC-001
+          - WI-0089-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+      - id: WI-0089-10000000_OBJ-003
+        statement: "same-answer-on-every-path: Every way of resolving a bundle refuses such a key alike: `completeRequest`, `llm
+          req`, `llm req --dry-run`, `llm eval`, `llm variant promote` and the root export
+          `resolveRequestVariantDigests` that WI-0076 adds."
+        inputRefs:
+          - WI-0089-10000000_INPUT-REQ-003
+          - WI-0089-10000000_INPUT-REQ-003-AC-001
+          - WI-0089-10000000_INPUT-REQ-003-AC-002
+          - WI-0089-10000000_INPUT-REQ-003-AC-003
+          - WI-0089-10000000_INPUT-REQ-003-AC-004
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+          - REQ-003-AC-003
+          - REQ-003-AC-004
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the keys of a variants file or of the caller's `settings`, or for `llm req -h` listings.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0089-10000000_TC-UNKNOWN-KEY-REFUSED
+        title: completeRequest refuses an unknown key of defaults.json before the provider
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0089_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: completeRequest with a scripted provider over temporary request bundles (tests/request-defaults-keys.test.ts,
+            new)
+          steps:
+            - For each of `maxCorrectionRound`, `maxProviderRetry`, `credentials` and `temperature`, call
+              `completeRequest` for a bundle with an output schema whose defaults.json holds that key beside a supported
+              one.
+        expectedOutcome: Each call is refused as a configuration error and nothing reaches the provider.
+        passCriteria: Each call rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` whose message holds the request
+          name or the defaults file name, and the key, and the provider holds no request. Ignoring the key, refusing
+          only the misspelled keys or only `credentials`, refusing only when no supported key is beside it, naming no
+          key, or refusing after the provider answered fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+          - FIX-SCRIPTED
+        limitations: []
+      - id: WI-0089-10000000_TC-SUPPORTED-KEYS
+        title: Every supported key of defaults.json stays accepted
+        type: integration
+        requirementLevel: required
+        purpose: "Positive and boundary case: covers WI-0089_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: completeRequest with a scripted provider over a temporary request bundle (tests/request-defaults-keys.test.ts,
+            new)
+          steps:
+            - Call `completeRequest` for a bundle whose defaults.json sets all nine supported keys with valid values.
+        expectedOutcome: The call runs.
+        passCriteria: The call resolves with the scripted answer after exactly one provider request. Refusing any one of the
+          nine keys fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+          - FIX-SCRIPTED
+        limitations: []
+      - id: WI-0089-10000000_TC-VARIANT-DIGESTS
+        title: resolveRequestVariantDigests rejects with the error of completeRequest
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0089_REQ_003_AC_001."
+        procedure:
+          executionMode: executable
+          target: resolveRequestVariantDigests, imported from src/index.ts, and completeRequest
+            (tests/request-defaults-keys.test.ts, new)
+          steps:
+            - For a bundle without a variants file and one with a variants file, each with an unknown key in
+              defaults.json, call `resolveRequestVariantDigests` and `completeRequest` with the same request.
+        expectedOutcome: Both reject with the same error.
+        passCriteria: For both bundles both calls reject, with equal `code` (`CONFIGURATION_INVALID`), `phase` and `message`. A
+          digest returned for either bundle fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+          - FIX-SCRIPTED
+        limitations: []
+      - id: WI-0089-10000000_TC-CLI-REQ
+        title: llm req and its dry run report the refused key
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0089_REQ_003_AC_002."
+        procedure:
+          executionMode: executable
+          target: llm req through the CLI entry with a fake claude CLI and a temporary run store
+            (tests/request-defaults-keys.test.ts, new)
+          steps:
+            - Run `llm req <name>` and `llm req <name> --dry-run` for a bundle with an unknown key in defaults.json.
+        expectedOutcome: Both commands report the configuration error.
+        passCriteria: Each command exits 1 with empty stdout and, on stderr, one document with status `configuration_error` and
+          an error of code `CONFIGURATION_INVALID` whose message holds the request name or the defaults file name, and
+          the key; the fake CLI was not invoked; the run store gains exactly one record, with status
+          `configuration_error`, from `llm req <name>` and none from the dry run. A printed variant document, a usage
+          error (exit 2), a message without the key, a record for the dry run, or no record or two for the call fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0089-10000000_TC-EVAL
+        title: llm eval stops on a refused key of the request or of its evaluator
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0089_REQ_003_AC_003."
+        procedure:
+          executionMode: executable
+          target: llm eval through the CLI entry with a fake claude CLI and a temporary run store
+            (tests/request-defaults-keys.test.ts, new)
+          steps:
+            - Run `llm eval` for a request with an evaluation case whose own defaults.json holds an unknown key.
+            - Run `llm eval` for a request with valid defaults whose case names an evaluator request with an unknown key
+              in its defaults.json.
+        expectedOutcome: Both evaluations end before any run.
+        passCriteria: Each command exits 1 with no table on stdout and, on stderr, an error of code `CONFIGURATION_INVALID`
+          whose message holds the name of the request that has the key or its defaults file name, and the key; the fake
+          CLI was not invoked. A table that counts the cases as not passed, or a run of the evaluated request before the
+          evaluator is refused, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0089-10000000_TC-PROMOTE
+        title: llm variant promote refuses the bundle and writes nothing
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0089_REQ_003_AC_004."
+        procedure:
+          executionMode: executable
+          target: llm variant promote through the CLI entry (tests/request-defaults-keys.test.ts, new)
+          steps:
+            - Run `llm variant promote` for a non-default variant of a bundle with a variants file and an unknown key in
+              defaults.json.
+        expectedOutcome: The promotion fails and the bundle is unchanged.
+        passCriteria: The command exits 1 with an error of code `CONFIGURATION_INVALID` whose message holds the request name or
+          the defaults file name, and the key, and the variants file has the same bytes as before. A promotion that
+          succeeds fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUNDLES
+        limitations: []
+      - id: WI-0089-10000000_TC-GATES
+        title: The gates pass and nothing else changes
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0089_REQ_002_AC_002."
+        procedure:
+          executionMode: operational
+          target: The WI-0089 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0089/,
+          no existing test file; and the three gates exit 0, recorded in verification.tests entries of the
+          implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-BUNDLES
+        name: temporary-request-bundles
+        purpose: Request bundles, variants files and evaluation cases with the defaults under test.
+        setup: Bundles in a temporary requests directory with HOME and the configuration inside the temporary directory, as
+          `withBundles` of tests/request-retry.test.ts does.
+        teardown: The environment restored and the directory removed.
+        sourceRefs:
+          - WI-0089#work-item.json#requirement/WI-0089_REQ_001
+      - id: FIX-SCRIPTED
+        name: scripted-provider-and-temporary-run-store
+        purpose: A provider that records every request it receives and a run store outside the user's HOME.
+        setup: "`createScriptedProvider` with a temporary or in-memory run store, as tests/request-retry.test.ts uses them."
+        teardown: None beyond the temporary directory.
+        sourceRefs:
+          - WI-0089#work-item.json#requirement/WI-0089_REQ_001
+      - id: FIX-FAKE-CLAUDE
+        name: fake-claude-and-temporary-run-store
+        purpose: The proof that a command starts no provider.
+        setup: tests/fixtures/fake-claude.mjs with an invocation log and a temporary jsonl run store, as
+          tests/request-retry.test.ts does.
+        teardown: The environment restored and the directory removed.
+        sourceRefs:
+          - WI-0089#work-item.json#requirement/WI-0089_REQ_003
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0089-10000000_TC-UNKNOWN-KEY-REFUSED
+        rationale: The case fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0089-10000000_TC-SUPPORTED-KEYS
+        rationale: The case fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0089-10000000_TC-GATES
+        rationale: The case fails when the criterion is violated.
+      - id: COV-004
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0089-10000000_TC-VARIANT-DIGESTS
+        rationale: The case fails when the criterion is violated.
+      - id: COV-005
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0089-10000000_TC-CLI-REQ
+        rationale: The case fails when the criterion is violated.
+      - id: COV-006
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-003
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0089-10000000_TC-EVAL
+        rationale: The case fails when the criterion is violated.
+      - id: COV-007
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-004
+        invariantRefs:
+          - WI-0089-10000000_INV-001
+        objectiveRefs:
+          - WI-0089-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0089-10000000_TC-PROMOTE
+        rationale: The case fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0089-10000000_TC-UNKNOWN-KEY-REFUSED
+      - WI-0089-10000000_TC-SUPPORTED-KEYS
+      - WI-0089-10000000_TC-VARIANT-DIGESTS
+      - WI-0089-10000000_TC-CLI-REQ
+      - WI-0089-10000000_TC-EVAL
+      - WI-0089-10000000_TC-PROMOTE
+      - WI-0089-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free; they do not establish behavior against a real provider or in an
+        installed release.

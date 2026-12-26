@@ -1,0 +1,115 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0089
+taskUid: WI-0089-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0089-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the refusal of unknown defaults keys
+objective: Independently review the WI-0089 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0089/work-item.json
+    - .docs/work-items/WI-0089/steps/WI-0089-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0089/steps/WI-0089-20000000-implementation.yaml
+    - src/request-directory.ts
+    - src/cli/arguments.ts
+    - src/cli.ts
+  informational:
+    - src/request.ts
+    - src/eval.ts
+    - docs/run-records.md
+    - requests/README.md
+    - package.json
+dependsOn:
+  - WI-0089-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0089/steps/WI-0089-30000000-review.yaml
+  commitSubject: "WI-0089: review(request): inspect the refusal of unknown defaults keys"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0089
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the refusal, its error on every path, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0089-20000000
+      result:
+        ref: WI-0089-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0089_REQ_001 holds: a key outside the nine, `credentials` included, is refused with
+          `CONFIGURATION_INVALID` before any provider call, with an error that names the request or the file, and the
+          key, and no value of it."
+        purpose: Verify the refusal.
+        required: true
+        evidenceRefs:
+          - WI-0089-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0089_REQ_002 holds: the nine supported keys stay accepted, no other behavior changes, the diff stays in
+          ownedPaths and the gates pass."
+        purpose: Verify the accepted keys, scope and gates.
+        required: true
+        evidenceRefs:
+          - WI-0089-20000000#result/implementation
+      - id: CRIT-003
+        statement: "WI-0089_REQ_003 holds: `completeRequest`, `llm req`, its dry run, `llm eval`, `llm variant promote` and
+          `resolveRequestVariantDigests` refuse such a bundle alike, `llm req` records one run and its dry run none, and
+          `llm req` reports other load failures as before."
+        purpose: Verify every path.
+        required: true
+        evidenceRefs:
+          - WI-0089-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0089-20000000#result/implementation
+        purpose: Inspect the source, the tests and the recorded fail-before and gate runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0089/steps/WI-0089-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
