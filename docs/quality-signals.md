@@ -175,6 +175,26 @@ status `tool_calls_pending`. The same holds for a group that holds the agent run
 record and none of its round records. A record with a `parentRunId` that is not an agent
 round, such as an evaluator run of `llm eval`, is counted like any other run.
 
+A record filter or `--limit` that selects part of an agent run counts, for that run,
+the tokens and cost of the selected round records only; the agent run's own record does
+not make up for the rounds left out. Take `--status success` as an example. Of an agent run
+that ended with a final answer, `llm runs summary --by provider --status success` selects
+the record of the last round and the agent run's own record, and none of the earlier
+rounds, which asked for tools and have status `tool_calls_pending`. It therefore counts
+the last round's tokens and cost only, which is not the whole spend of a run that had
+earlier rounds.
+
+No filter of `llm runs summary` selects the agent runs that succeeded with all their
+rounds: `--status` matches the status of each record, not the outcome of the agent run
+that a round belongs to. Their whole spend is in the agent runs' own records.
+`llm runs --status success --format=jsonl` prints every record with status `success`;
+of these, add up `usage` and `cost` over those marked `aggregatesChildRuns` (`true`),
+the cost amounts of each currency apart. Leave the other records out: the last round of
+each of these agent runs is among them and is already in its run's sums. Such a
+record's `usage` sums the token counts that its rounds reported, and its `cost` is
+`unknown` (that source and no amount), not a partial sum, when not every round reported a
+cost in one currency.
+
 `--format=json` prints the run-summary/v2 document (`schema`, `by` and `groups`; its
 closed schema is `schemas/run-summary/v2/run-summary.schema.json`, and
 `schemas/run-summary/v1/run-summary.schema.json`, the version without `metrics`, stays

@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -143,4 +143,75 @@ task:
       - "Tests first. Add tests/runs-summary-partial-agent-run.test.ts with one test for each of the two executable cases, each with one `// SDLC-TEST-CASE: <id>` marker and the case id in its title. Follow tests/runs-summary-agent-runs.test.ts for the fake claude CLI, the temporary store and HOME and the captured `main` run, and compare the section text with whitespace collapsed."
       - In the `llm runs summary` section of docs/quality-signals.md, next to the paragraph about an agent run, state each point of WI-0077_REQ_001_AC_001 and WI-0077_REQ_002_AC_001. Name the command exactly as `llm runs --status success --format=jsonl`. Do not advise passing the agent records to `summarizeRuns`, which counts no tokens and no cost for them.
       - Record fail-before evidence for WI-0077-10000000_TC-PARTIAL-SELECTION and WI-0077-10000000_TC-WHOLE-SPEND against the document of master. Run the gates after the final edit and record verification.tests entries for WI-0077-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0077-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "The llm runs summary section of docs/quality-signals.md says what a partial selection of an agent run counts, with --status success as the example, and how to get the whole spend of the agent runs that succeeded. Two marked tests are added. No source or schema changes."
+      changes:
+        - id: WI-0077-20000000_CHANGE-001
+          type: documentation
+          objectiveRefs:
+            - WI-0077-20000000_OBJ-001
+            - WI-0077-20000000_OBJ-002
+          summary: "Two paragraphs in the llm runs summary section: a record filter or --limit that selects part of an agent run counts the selected round records only, with --status success as the example; no summary filter selects the successful agent runs with all their rounds, and their whole spend is the sum over the records marked aggregatesChildRuns that llm runs --status success --format=jsonl prints, whose cost is unknown when not every round reported one in one currency."
+          paths:
+            - docs/quality-signals.md
+        - id: WI-0077-20000000_CHANGE-002
+          type: test-code
+          objectiveRefs:
+            - WI-0077-20000000_OBJ-001
+            - WI-0077-20000000_OBJ-002
+          summary: "Two marked tests in a new file, one for each executable case of the strategy. No existing test changes."
+          paths:
+            - tests/runs-summary-partial-agent-run.test.ts
+      testImplementations:
+        - testCaseRef: WI-0077-10000000#test-case/WI-0077-10000000_TC-PARTIAL-SELECTION
+          path: tests/runs-summary-partial-agent-run.test.ts
+          selector: "WI-0077-10000000_TC-PARTIAL-SELECTION llm runs summary --status success counts only the last round of an agent run, as documented"
+          traceMarker: WI-0077-10000000_TC-PARTIAL-SELECTION
+        - testCaseRef: WI-0077-10000000#test-case/WI-0077-10000000_TC-WHOLE-SPEND
+          path: tests/runs-summary-partial-agent-run.test.ts
+          selector: "WI-0077-10000000_TC-WHOLE-SPEND the documented listing gives the whole spend of a successful agent run"
+          traceMarker: WI-0077-10000000_TC-WHOLE-SPEND
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0077-20000000_OBJ-001
+        - WI-0077-20000000_OBJ-002
+        - WI-0077-20000000_OBJ-003
+      tests:
+        - id: WI-0077-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-PARTIAL-SELECTION
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-WHOLE-SPEND
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-partial-agent-run.test.ts, through STATE gate-run, before the document change (docs/quality-signals.md as on master)"
+          status: passed
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0077/implementer-fail-before.txt: 2 tests, 0 passed, 2 failed. TC-PARTIAL-SELECTION fails with 'the section does not give --status success as the example' and TC-WHOLE-SPEND with 'the section does not name the listing command'. In both, the assertions on the exit status, the command output and the counted values come first and pass without the change, because the work item changes no behavior and they must stay so. docs/quality-signals.md is the only path outside the new test file and the records that the branch changes. sdlc work-item proof-check, run on the commit that holds the tests and the testImplementations entries, exits 0 and runs neither test (fails 0, passes-without-change 0, not-run 2, output in .claude/.scratch/WI-0077/implementer-proof-check.txt: 'the dependencies are not installed: neither the repository nor its main checkout has node_modules with vitest'), because this repository uses the Node.js test runner through tsx; so this run is the proof."
+        - id: WI-0077-20000000_EXEC-NEW-TESTS
+          type: unit
+          testCaseRefs:
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-PARTIAL-SELECTION
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-WHOLE-SPEND
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-partial-agent-run.test.ts, through STATE gate-run, after the document change"
+          status: passed
+          result: "2 tests, 2 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0077/implementer-pass-after.txt."
+        - id: WI-0077-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-SCOPE-AND-GATES
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, in one sequence); git diff --name-status master...HEAD"
+          status: passed
+          result: "All four gates exit 0 after the final document and test edit, output in .claude/.scratch/WI-0077/implementer-gate-1.txt to implementer-gate-4.txt; npm test: 639 tests, 639 passed, 0 failed, 0 skipped. git diff --name-status master...HEAD lists docs/quality-signals.md, tests/runs-summary-partial-agent-run.test.ts (added; the only file under tests/), this record and, with this commit, the test strategy record under .docs/work-items/WI-0077/; no path under src/ or schemas/."
+        - id: WI-0077-20000000_EXEC-DOCUMENTATION
+          type: inspection
+          testCaseRefs:
+            - WI-0077-10000000#test-case/WI-0077-10000000_TC-DOCUMENTATION
+          target: "The llm runs summary section of docs/quality-signals.md on the context branch after the final edit"
+          status: passed
+          result: "Each point of the two acceptance criteria, with the sentence that states it, checked against the code. (1) Partial selection: 'A record filter or `--limit` that selects part of an agent run counts, for that run, the tokens and cost of the selected round records only; the agent run's own record does not make up for the rounds left out.' summarizeGroup in src/run-summary.ts leaves marked records out of tokens and cost, and selectRuns applies filters and limit to single records. (2) The example: 'Of an agent run that ended with a final answer, `llm runs summary --by provider --status success` selects the record of the last round and the agent run's own record, and none of the earlier rounds, which asked for tools and have status `tool_calls_pending`. It therefore counts the last round's tokens and cost only'. runAgentSession in src/agent.ts continues past a round only on tool_calls_pending, and agentStatus gives success for final_answer; TC-PARTIAL-SELECTION shows it. (3) No filter: 'No filter of `llm runs summary` selects the agent runs that succeeded with all their rounds: `--status` matches the status of each record'. matches in src/run-filter.ts compares each record's own members; none looks at the outcome of another record. (4) Whole spend: '`llm runs --status success --format=jsonl` prints every record with status `success`; of these, add up `usage` and `cost` over those marked `aggregatesChildRuns` (`true`)'. runRunsListCommand in src/cli/runs-command.ts sets no default limit and prints each record whole, and agentRecord sums the round records; TC-WHOLE-SPEND shows it. (5) Unknown cost: 'its `cost` is `unknown` (that source and no amount), not a partial sum, when not every round reported a cost in one currency'. sumCost in src/agent.ts, and the test WI-0049-10000000_TC-AGENT-RECORD-OUTCOMES, which passes in npm test."
+    limitations:
+      - "sdlc work-item proof-check cannot run the tests of this repository (Node.js test runner, not vitest), so it reported both as not-run and the fail-without-change proof is the run of the new tests before the document change (EXEC-RED). A request draft that describes this defect already exists: WI-0002-sdlc-reviewer-proof-check-vitest-only in the drafts of another repository, so no second draft was written."
+      - "The executable tests check that the section names the example command and the listing command; whether its sentences are right is the inspection (EXEC-DOCUMENTATION)."
+      - "The listing holds only what the run store holds: src/agent.ts ignores a failed record append, so an agent run whose own record the store did not take is not in the listing. Found by reading the code; not tested."
+      - "All evidence is local and provider-free."
