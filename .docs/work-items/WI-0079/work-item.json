@@ -1,0 +1,136 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0079",
+  "status": "planned",
+  "title": "budgets: send the provider the caller limit as it was checked, and state which refusal wins over a broken configuration",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0070, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "`complete` and `completeRequest` send the provider the caller limit `remainingBudget` as it was when the call was made, which is the value that is checked, and docs/budgets.md states that a caller limit that is invalid or used up refuses the call before the budget configuration is read.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0079-caller-limit-snapshot",
+      "created": false,
+      "rationale": "Isolates the copy of the caller limit, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0070-reviewer-caller-limit-snapshot`.\n\n## Observed need\n\nFound while reviewing WI-0070, which is now on master. The code was read again on master at f9e589a (v0.7.0).\n\n1. `checkBudgets` in `src/budgets.ts` checks the caller's `remainingBudget` object (`checkCallerLimit`) before the spend\n   is read, and reads the same object again after that read (`withCallerLimit`) to build the value the provider\n   receives. A caller that changes the object while the call is running, for example one that keeps a single \"remaining\"\n   object for concurrent calls, sends the provider values that were never checked.\n\n   Observed in the WI-0070 review at dacdd00, not run again: with a scripted provider, a budget with `period` `1d` and\n   `maxTokens` 100, a run store whose read takes 20 ms and the limit `{ costUsd: 0.5, tokens: 10 }`, the caller set\n   `costUsd` to -1 and `tokens` to 0 after 5 ms. The call ended with status `success`, and the provider request carried\n   `remainingBudget` `{\"tokens\":0,\"costUsd\":-1}`. The wait between the two reads exists only when a budget with a spend\n   limit applies.\n2. `docs/budgets.md` says that a `budgets` value that breaks the rules, or a `config.json` that cannot be read, makes the\n   call fail with `configuration_error`. With a used-up caller limit such a call ends as `budget_exceeded`, because the\n   caller's limit is checked first. The section \"A caller's limit for one call\" does not say so.\n\n## Required behavior\n\n- The values that reach the provider request are the values that were checked: a change to the caller's object, or to its\n  `deadline`, after the call started has no effect on the call.\n- `docs/budgets.md` states that a caller limit that is invalid or used up refuses the call before the budget\n  configuration is read.\n- A test changes the object, and its `deadline`, during the read of the run store and fails when the first point is\n  undone.\n\n## Scope limits\n\n- No change to which limits are refused, to their status or error code, or to how budgets are declared or spend is\n  computed.\n- No change to a schema or a provider adapter.\n\n## Guidelines\n\nSCOPE-7 (limiting spend).\n",
+    "sha256": "f241de1bcd91bcffe413d62b6cd720afb4469460806e7b352f50cc66280b21fe"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0042",
+    "WI-0052",
+    "WI-0066",
+    "WI-0070"
+  ],
+  "scope": [
+    {
+      "name": "caller-limit-taken-at-the-call",
+      "description": "Copy the caller limit, with its `deadline`, when `complete` or `completeRequest` is called, and use the copy for the check and for every provider request.",
+      "reason": "Request: \"The values that reach the provider request are the values that were checked: a change to the caller's object, or to its `deadline`, after the call started has no effect on the call.\""
+    },
+    {
+      "name": "documentation-and-tests",
+      "description": "State the refusal order in docs/budgets.md and add tests/budget-caller-limit-snapshot.test.ts.",
+      "reason": "Request: \"`docs/budgets.md` states that a caller limit that is invalid or used up refuses the call before the budget configuration is read.\" and \"A test changes the object, and its `deadline`, during the read of the run store and fails when the first point is undone.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "refusals-and-budgets-unchanged",
+      "description": "Do not change which caller limits are refused, their status or error code, how budgets are declared or how spend is computed.",
+      "reason": "Request scope limit: \"No change to which limits are refused, to their status or error code, or to how budgets are declared or spend is computed.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-schema-or-adapter-change",
+      "description": "Change no schema and no provider adapter.",
+      "reason": "Request scope limit: \"No change to a schema or a provider adapter.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/claude-provider.ts",
+        "src/provider.ts",
+        "src/openrouter-projection.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0079_REQ_001",
+        "name": "provider-receives-the-checked-limit",
+        "description": "`complete`, on its ordinary and its tool-capable path, and `completeRequest` must take the values of the caller limit `remainingBudget`, its `deadline` included, when the call is made. Whether the call is refused for its limit, and what every provider request of the call carries, follow from those values: a change that the caller makes afterwards to the object or to its `deadline` has no effect on the call.",
+        "reason": "Request: \"The values that reach the provider request are the values that were checked: a change to the caller's object, or to its `deadline`, after the call started has no effect on the call.\" and \"A test changes the object, and its `deadline`, during the read of the run store and fails when the first point is undone.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0079_REQ_001_AC_001",
+            "description": "Under a configured token and cost budget, a caller that, while the run store is being read for the call, sets other values for `tokens` and `costUsd` of its limit object and moves its `deadline` Date, each to a value that is used up, changes nothing: an ordinary `complete`, a tool-capable `complete` and a `completeRequest` succeed, and every provider request carries in `remainingBudget` the smallest of the values the object held when the call was made and what the budget leaves, with the `deadline` time it held then."
+          },
+          {
+            "id": "WI-0079_REQ_001_AC_002",
+            "description": "The same holds for such a change made as soon as `complete` or `completeRequest` has returned its promise, before that promise resolves: the call is not refused for the changed values, and the provider receives the values the object held when the call was made."
+          }
+        ]
+      },
+      {
+        "id": "WI-0079_REQ_002",
+        "name": "documented-refusal-order",
+        "description": "`docs/budgets.md`, in the section \"A caller's limit for one call\", must state that a caller limit that is invalid or used up refuses the call before the budget configuration is read.",
+        "reason": "Request: \"`docs/budgets.md` states that a caller limit that is invalid or used up refuses the call before the budget configuration is read.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0079_REQ_002_AC_001",
+            "description": "The section \"A caller's limit for one call\" of docs/budgets.md contains the sentence `A caller limit that is invalid or used up refuses the call before the budget configuration is read.`"
+          },
+          {
+            "id": "WI-0079_REQ_002_AC_002",
+            "description": "What the sentence states holds: with a `budgets` value that breaks the rules, an invalid caller limit ends as `REQUEST_INVALID` and a used-up one as `BUDGET_EXCEEDED`, in `complete` and in a `completeRequest` given its `requestsDirectory`, while the same calls without a caller limit end as `CONFIGURATION_INVALID`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0079_REQ_003",
+        "name": "existing-behavior-unchanged",
+        "description": "Which caller limits are refused, with which status and error code, how budgets are declared and how spend is computed must stay as they are, and no schema and no provider adapter may change.",
+        "reason": "Request scope limits: \"No change to which limits are refused, to their status or error code, or to how budgets are declared or spend is computed.\" and \"No change to a schema or a provider adapter.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0079_REQ_003_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0079/; and no existing test file, no file under schemas/ and no provider adapter changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0079/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes which values of the caller limit a call uses and states the existing refusal order; no export, option, schema, status or error code changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
