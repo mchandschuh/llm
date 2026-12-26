@@ -1,0 +1,105 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0091
+taskUid: WI-0091-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0091-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the refusal of asynchronous caller schemas
+objective: Independently review the WI-0091 implementation before merge, against its requirements, non-goals and
+  test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0091/work-item.json
+  - .docs/work-items/WI-0091/steps/WI-0091-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0091/steps/WI-0091-20000000-implementation.yaml
+  - src/schema.ts
+  informational:
+  - src/eval.ts
+  - src/agent-definition.ts
+  - src/request-directory.ts
+  - src/normalize.ts
+dependsOn:
+- WI-0091-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0091/steps/WI-0091-30000000-review.yaml
+  commitSubject: 'WI-0091: review(schema): inspect the refusal of asynchronous schemas'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0091
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the refusal of asynchronous caller schemas, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0091-20000000
+      result:
+        ref: WI-0091-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0091_REQ_001 holds: every kind of caller schema that parseSchema compiles refuses a schema
+        that compiles as asynchronous with the code of an unusable schema of that kind, before any provider call
+        and any tool run.'
+      purpose: Verify the refusal and that no compile site bypasses it.
+      required: true
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0091_REQ_002 holds: schemas without `$async` and with `$async` false compile and validate as
+        before, the diff stays in ownedPaths and the gates pass.'
+      purpose: Verify unchanged behavior, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0091-20000000#result/implementation
+      purpose: Inspect the source, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0091/steps/WI-0091-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

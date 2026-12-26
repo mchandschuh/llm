@@ -1,0 +1,120 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0091",
+  "status": "planned",
+  "title": "A caller schema with $async is accepted, so invalid answers pass as success and tools run on invalid arguments",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0072, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "moderate"
+  },
+  "objective": "Ajv compiles a schema with a truthy `$async` to a validator that returns a promise, which llm reads as \"valid\": invalid answers and tasks pass as success and tools run on arguments their schema refuses. Refuse such a caller schema as an unusable one, wherever llm compiles caller schemas, before any provider call and any tool run.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0091-async-caller-schema",
+      "created": false,
+      "rationale": "Isolates the schema refusal and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `llm-WI-0072-reviewer-async-output-schema`.\n\n## Observed need\n\nFound while reviewing WI-0072 and reproduced on master at f9e589a (v0.7.0) on 2026-12-25.\n\n`parseSchema` in `src/schema.ts` compiles a caller's schema with Ajv. `$async` is an Ajv keyword: a schema with\n`\"$async\": true` compiles to a validator that returns a promise. `assertMatchesSchema` tests `!loaded.validator(value)`,\nand a promise is truthy, so every value passes. The rejected promise is then unhandled.\n\nProbes with the scripted provider, an in-memory run store and an `unhandledRejection` handler installed:\n\n| Schema with `$async: true` | Result |\n| --- | --- |\n| `outputSchema` of `complete`, `type: object`, answer `\"not an object\"` | status `success`, `errors` `[]`, one unhandled rejection |\n| `outputSchema` of an inline definition given to `runAgent`, `type: object`, answer `\"no\"` | `stopReason` `final_answer`, `errors` `[]`, one unhandled rejection |\n| `taskSchema` of `complete`, `type: string`, task `{ \"a\": 1 }` | the provider was called, status `success`, one unhandled rejection |\n| a tool's `inputSchema`, `required: [\"b\"]`, arguments `{ \"a\": 1 }`, `autoInvoke` on | the tool was invoked, status `success`, one unhandled rejection |\n\nThe last row matters most: a tool runs on arguments that its schema refuses.\n\nThe review of WI-0072 also saw that without a handler the process ends with exit code 1 and\n`ValidationError: validation failed`. That was not run again.\n\nNot probed: `agent.outputSchema.json`, the schemas of a request bundle and the schema of an evaluation grader. They\ncompile through `parseSchema` too (`src/agent-definition.ts`, `src/request-directory.ts`, `src/request.ts`,\n`src/eval.ts`).\n\n## Required behavior\n\n- A schema that llm cannot validate synchronously is never treated as satisfied. It is refused as an unusable schema,\n  with the code an unusable schema of that kind has today, before any provider call and before any tool runs.\n- This holds for every kind of caller schema that `parseSchema` compiles.\n- A test fails when the refusal is removed, and covers at least an output schema, a task schema and a tool input schema.\n\n## Scope limits\n\nNo change to how schemas without `$async` are compiled or validated, and no new schema dialect.\n\n## Guidelines\n\nSCOPE-11 (structured output validated against caller schemas). The tool case also falls under SCOPE-8 (agents).\n",
+    "sha256": "d6c8dd62351b3f770773df70974282685a20d87e46b9c0c0af11fd86c27ee676"
+  },
+  "dependsOn": [
+    "WI-0001",
+    "WI-0015",
+    "WI-0038",
+    "WI-0040",
+    "WI-0052",
+    "WI-0071",
+    "WI-0072"
+  ],
+  "scope": [
+    {
+      "name": "refuse-asynchronous-schemas",
+      "description": "Make `parseSchema` in src/schema.ts refuse a caller schema that compiles to an asynchronous validator.",
+      "reason": "Request: \"A schema that llm cannot validate synchronously is never treated as satisfied. It is refused as an unusable schema\"."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/async-schema.test.ts, which covers every kind of caller schema that `parseSchema` compiles.",
+      "reason": "Request: \"A test fails when the refusal is removed, and covers at least an output schema, a task schema and a tool input schema.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-new-dialect",
+      "description": "Add no schema dialect and no asynchronous validation, and change no file under schemas/.",
+      "reason": "Request scope limit: \"No change to how schemas without `$async` are compiled or validated, and no new schema dialect.\"",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "synchronous-schemas-unchanged",
+      "description": "Do not change the Ajv options, the formats or how a schema that llm can validate synchronously is compiled or validated, and do not change an error code or status.",
+      "reason": "Request scope limit: \"No change to how schemas without `$async` are compiled or validated\".",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0091_REQ_001",
+        "name": "asynchronous-schema-is-unusable",
+        "description": "A caller schema that llm cannot validate synchronously, one that compiles to an asynchronous validator because of a truthy `$async`, must never be treated as satisfied. Every kind of caller schema that `parseSchema` compiles must refuse it as an unusable schema, with the code an unusable schema of that kind has today, before any provider call and before any tool runs.",
+        "reason": "Request: \"A schema that llm cannot validate synchronously is never treated as satisfied. It is refused as an unusable schema, with the code an unusable schema of that kind has today, before any provider call and before any tool runs.\" and \"This holds for every kind of caller schema that `parseSchema` compiles.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0091_REQ_001_AC_001",
+            "description": "For an `outputSchema` and for a `taskSchema` of `complete` with `\"$async\": true`, and with a truthy `$async` that is not a boolean, such as `1`, on the ordinary and on the tool-capable path, the call returns status `configuration_error` with the one error `CONFIGURATION_INVALID` of phase `configuration`, and the provider receives no request."
+          },
+          {
+            "id": "WI-0091_REQ_001_AC_002",
+            "description": "For a tool of a `complete` with `autoInvoke` whose `inputSchema` has `\"$async\": true`, the call returns status `provider_error` with the one error `TOOL_SCHEMA_INVALID` of phase `request`, as for a tool schema that cannot be compiled, the provider receives no request and the tool invoker is not called."
+          },
+          {
+            "id": "WI-0091_REQ_001_AC_003",
+            "description": "A schema with `\"$async\": true` is refused as an unusable one of its kind is, and the provider receives no request: in the `taskSchema.json`, `parameters.schema.json` or `outputSchema.json` of a request bundle, or in the `outputSchemaFile` of a variant, `completeRequest` rejects with `CONFIGURATION_INVALID`; in `agent.outputSchema.json` or in the `outputSchema` of an inline agent definition, `runAgent` rejects with `CONFIGURATION_INVALID`; and in the schema grader of an evaluation case, `llm eval` exits 1 with `CONFIGURATION_INVALID` before any run, naming the case file."
+          }
+        ]
+      },
+      {
+        "id": "WI-0091_REQ_002",
+        "name": "synchronous-schemas-unchanged",
+        "description": "Schemas that llm can validate synchronously, those without `$async` and those with `\"$async\": false`, must be compiled and validated as before, and no schema dialect is added.",
+        "reason": "Request scope limit: \"No change to how schemas without `$async` are compiled or validated, and no new schema dialect.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0091_REQ_002_AC_001",
+            "description": "With an output schema without `$async`, and with the same schema with `\"$async\": false`, `complete` returns status `success` for an answer that satisfies it and status `output_invalid` with `OUTPUT_SCHEMA_VALIDATION_FAILED` for one that does not."
+          },
+          {
+            "id": "WI-0091_REQ_002_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0091/; no existing test file and no file under schemas/ changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0091/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes a validation bypass: a schema that was never enforced is now refused with the existing error codes. No export, option or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
