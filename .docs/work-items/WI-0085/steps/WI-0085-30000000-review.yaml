@@ -1,0 +1,129 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0085
+taskUid: WI-0085-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0085-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the conditional save of a chat session
+objective: Independently review the WI-0085 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0085/work-item.json
+    - .docs/work-items/WI-0085/steps/WI-0085-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0085/steps/WI-0085-20000000-implementation.yaml
+    - src/chat-session-store.ts
+    - src/memory-stores.ts
+    - src/store-conformance.ts
+    - docs/library.md
+    - docs/testing.md
+  informational:
+    - src/index.ts
+    - README.md
+    - package.json
+dependsOn:
+  - WI-0085-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0085/steps/WI-0085-30000000-review.yaml
+  commitSubject: "WI-0085: review(sessions): inspect the conditional save"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0085
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the conditional save and its error, the exclusion between processes, the conformance rules, the
+      documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0085-20000000
+      result:
+        ref: WI-0085-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0085_REQ_001 holds: a conditional save from a session that any other save replaced is refused with
+          `ChatSessionConflictError`, whatever the `updatedAt`, and the stored session stays, in the three stores and
+          for both kinds of session."
+        purpose: Verify the conditional save.
+        required: true
+        evidenceRefs:
+          - WI-0085-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0085_REQ_002 holds: `undefined` creates a session only under an unused chat ID."
+        purpose: Verify the creation.
+        required: true
+        evidenceRefs:
+          - WI-0085-20000000#result/implementation
+      - id: CRIT-003
+        statement: "WI-0085_REQ_003 holds: read the exclusion of the file-backed stores for a way in which two writers, a `save`
+          included, pass the check together, also while a leftover is removed or its paused owner continues, and for a
+          way in which it blocks a later save, a leftover whose process ID now belongs to another process included."
+        purpose: Verify the safety between processes, which passing tests alone do not establish.
+        required: true
+        evidenceRefs:
+          - WI-0085-20000000#result/implementation
+      - id: CRIT-004
+        statement: "WI-0085_REQ_004 holds: S6 and S7 fail the broken stores, a store without the method passes and cannot be
+          given a condition it ignores, and S1 to S5 are unchanged."
+        purpose: Verify the suite.
+        required: true
+        evidenceRefs:
+          - WI-0085-20000000#result/implementation
+      - id: CRIT-005
+        statement: "WI-0085_REQ_005 holds: saves without a condition, the commands and the stored documents are unchanged, the
+          method is documented, the diff stays in ownedPaths and the gates pass."
+        purpose: Verify scope, documentation and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0085-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0085-20000000#result/implementation
+        purpose: Inspect the source, the documents, the tests and the recorded fail-before and gate runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0085/steps/WI-0085-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
