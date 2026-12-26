@@ -1,0 +1,100 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0081",
+  "status": "planned",
+  "title": "Test that llm agent writes its run record and child links to a store adapter",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0073, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Prove with a test that `llm agent -c`, with a store adapter as the configured run store, leaves in that store the run's own record with `aggregatesChildRuns: true` and a child record whose `parentRunId` is that record's `runId`, so that a change which loses those links fails the test. The change is one new test file; no source, schema or documentation changes.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0081-agent-store-adapter-links",
+      "created": false,
+      "rationale": "Isolates the test-only change from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0073-reviewer-agent-record-adapter-test`.\n\n## Observed need\n\nRead on master at f9e589a (v0.7.0). The test `WI-0073-10000000_TC-CLI-COMMANDS-USE-ADAPTER` in\n`tests/store-adapters.test.ts` asserts for `llm agent -c` that the adapter's operation count rises, that the chat-session\nstore holds one agent session and that no unresolved-store message is printed. It does not assert which run records the\nadapter received; the file names neither `aggregatesChildRuns` nor `parentRunId`.\n\n`recordingTarget` and `namedRunStore` in `src/agent.ts` catch a resolution failure and return undefined, and each round's\n`complete` call then resolves the configured store itself. So a change that made `src/agent.ts` resolve from\n`RunStoreFactory` alone would lose the agent run record and the `parentRunId` of the round records for an adapter store,\nand the test would still pass.\n\nThe review of WI-0073 ran that change at f7564c8 in a temporary copy, against `tests/store-adapters.test.ts` only, and\nprinted `[toolRounds, child or top, aggregatesChildRuns]` for each record the adapter received after the eight commands\n(not run again):\n\n- unmutated: `[[0,\"top\",false],[0,\"child\",false],[0,\"top\",true],[0,\"top\",false]]`\n- factory-only: `[[0,\"top\",false],[0,\"top\",false],[0,\"top\",false]]`, and the test passed\n\nThe code is correct. `tests/run-agent.test.ts` asserts the links for `runAgent` with a run store given by the caller,\nwhich does not resolve a configured adapter.\n\n## Required behavior\n\n- A test fails when `llm agent -c`, with a store adapter as the configured run store, does not leave in that store a\n  record with `aggregatesChildRuns: true` and at least one record whose `parentRunId` is the `runId` of that record.\n\n## Scope limits\n\n- A test only. No change to source, schemas or documentation.\n\n## Guidelines\n\nSCOPE-9 (the pluggable stores that hold run records) and CONSTRAINT-6 (\"every run has an identifier and links to the\nidentifiers beneath it\"). The test protects behavior that WI-0073_REQ_001 already requires.\n",
+    "sha256": "a321a08869bf208a86570be20e2599c030661e66a76ef5b51bfd67d9ee45b53a"
+  },
+  "dependsOn": [
+    "WI-0049",
+    "WI-0055",
+    "WI-0073"
+  ],
+  "scope": [
+    {
+      "name": "agent-store-adapter-record-links-test",
+      "description": "One new test file that runs `llm agent -c` with a store adapter as the configured run store and asserts the links of the records the adapter receives.",
+      "reason": "Request: \"Test that llm agent writes its run record and child links to a store adapter.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-source-or-documentation-change",
+      "description": "Do not change src/, bin/, schemas/, samples/, requests/, README.md or SKILL.md, and do not change an existing test file or the shared support helpers.",
+      "reason": "Request scope limit: \"A test only. No change to source, schemas or documentation.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "schemas/",
+        "samples/",
+        "requests/",
+        "README.md",
+        "SKILL.md",
+        "tests/store-adapters.test.ts",
+        "tests/agent-child-runs.test.ts",
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0081_REQ_001",
+        "name": "agent-run-links-reach-adapter-store",
+        "description": "A test fails when `llm agent -c`, with a store adapter as the configured run store, does not leave in that store a record with `aggregatesChildRuns: true` and at least one record whose `parentRunId` is the `runId` of that record.",
+        "reason": "Request, Required behavior, with Guidelines CONSTRAINT-6 (\"every run has an identifier and links to the identifiers beneath it\"). The links are required by WI-0049_REQ_002, WI-0049_REQ_003 and WI-0055_REQ_008, and the adapter by WI-0073_REQ_001.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0081_REQ_001_AC_001",
+            "description": "After one `llm agent -c` run with a store adapter as the configured run store, the test of tests/agent-store-adapter-links.test.ts passes on the current source, and it fails when the adapter holds no record with `aggregatesChildRuns: true`, or holds no record whose `parentRunId` is the `runId` of that record."
+          }
+        ]
+      },
+      {
+        "id": "WI-0081_REQ_002",
+        "name": "test-only-change",
+        "description": "The change is a test only: it changes no file under src/, bin/ or schemas/ and no documentation file.",
+        "reason": "Request, Scope limits: \"A test only. No change to source, schemas or documentation.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0081_REQ_002_AC_001",
+            "description": "The branch changes no file under `src/`, `bin/` or `schemas/` and no documentation file, and the suite passes with the new test file."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0081/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "A test-only addition; no export, option, schema or behavior of the package changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change alters anything a consumer of the package can observe."
+  }
+}

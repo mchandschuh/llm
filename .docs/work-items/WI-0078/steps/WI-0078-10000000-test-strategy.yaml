@@ -1,0 +1,220 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0078
+taskUid: WI-0078-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the scoped package path test strategy
+objective: Define evidence that the skill installer refuses a foreign directory at the scoped package path <prefix>/lib/node_modules/@mchandschuh/llm with npm link not run and the directory unchanged, that it does not refuse a foreign directory at the old path <prefix>/lib/node_modules/llm, and that this work item's amendment of WI-0056 is recorded.
+references:
+  required:
+    - .docs/work-items/WI-0078/work-item.json
+    - .docs/work-items/WI-0078/work-item-request.md
+    - scripts/install_agent_skill.mjs
+    - tests/install-agent-skill.test.ts
+    - package.json
+  informational:
+    - .docs/work-items/WI-0056/work-item.json
+    - .docs/work-items/WI-0065/work-item.json
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0078/steps/WI-0078-10000000-test-strategy.yaml
+  commitSubject: "WI-0078: docs(planning): plan the scoped package path test"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0078
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Two executable tests in the new file tests/install-agent-skill-package-name.test.ts run a copy of the installer in temporary Git checkouts whose package is named @mchandschuh/llm, one for the refusal at the scoped path and one for the old-name boundary; one operational case records the amendment of WI-0056 as the work item tools report it.
+    inputs:
+      - id: WI-0078-10000000_INPUT-AC-001-001
+        kind: acceptanceCriterion
+        ref: WI-0078#work-item.json#acceptance-criterion/WI-0078_REQ_001_AC_001
+        purpose: Prove WI-0078_REQ_001_AC_001.
+        required: true
+      - id: WI-0078-10000000_INPUT-AC-001-002
+        kind: acceptanceCriterion
+        ref: WI-0078#work-item.json#acceptance-criterion/WI-0078_REQ_001_AC_002
+        purpose: Prove WI-0078_REQ_001_AC_002.
+        required: true
+      - id: WI-0078-10000000_INPUT-AC-002-001
+        kind: acceptanceCriterion
+        ref: WI-0078#work-item.json#acceptance-criterion/WI-0078_REQ_002_AC_001
+        purpose: Prove WI-0078_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: The requirement names the scoped and the old path, and its amends entries name WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 with kind amends and a reason, as the work item tools report them.
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-001-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: With a package named @mchandschuh/llm, a foreign directory at the old path <prefix>/lib/node_modules/llm does not make the installer refuse, and the run exits 0 with the scoped link and the command leading to the checkout.
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-001-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: With a package named @mchandschuh/llm and a foreign directory at the scoped path, the installer exits non-zero, names that path, runs no npm link and leaves the prefix unchanged.
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-002-001
+        required: true
+    invariants:
+      - id: WI-0078-10000000_INV-001
+        statement: The installer runs of the tests use a temporary HOME, npm prefix, npm cache and checkouts, write nothing of the user's, never install into this repository's checkout, and call no provider.
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-002-001
+        required: true
+    objectives:
+      - id: WI-0078-10000000_OBJ-001
+        statement: Prove that the installer refuses a foreign directory at the scoped package path before npm link, and that the old-name path is not refused (WI-0078_REQ_001 and WI-0078_REQ_002).
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-002-001
+          - WI-0078-10000000_INPUT-AC-001-002
+        requirementRefs:
+          - REQ-001-AC-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0078-10000000_INV-001
+      - id: WI-0078-10000000_OBJ-002
+        statement: Prove that the amendment of WI-0056 is recorded in the form the work item tools read (WI-0078_REQ_001).
+        inputRefs:
+          - WI-0078-10000000_INPUT-AC-001-001
+        requirementRefs:
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0078-10000000_INV-001
+    nonGoals:
+      - Do not change the installer, the package, the existing installer test file or the skill links.
+      - Do not run the installer in this repository's checkout or against the user's HOME, skills directories or npm prefix.
+      - Do not call a provider.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+        title: Refuse a foreign directory at the scoped package path
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: prove that a foreign directory at <prefix>/lib/node_modules/@mchandschuh/llm, the path of the package name in package.json, is refused before npm link and left unchanged."
+        procedure:
+          executionMode: executable
+          target: a copy of scripts/install_agent_skill.mjs run in a temporary checkout whose package is named @mchandschuh/llm (tests/install-agent-skill-package-name.test.ts, new)
+          steps:
+            - Run the installer with an empty skills directory and a prefix whose lib/node_modules/@mchandschuh/llm is a directory holding a package.json and a file mine.txt.
+          command: npm test -- --test-name-pattern=WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+        expectedOutcome: The run exits non-zero with an error naming <prefix>/lib/node_modules/@mchandschuh/llm, npm link is never run, and the prefix is as before.
+        passCriteria: Non-zero exit, the scoped package path in stderr, no npm link invocation in the npm command log, an identical listing of the prefix (entry types, link targets and file contents) before and after, and mine.txt still holds its content.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-SCOPED-CHECKOUT
+        limitations: []
+      - id: WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+        title: Accept a foreign directory at the old package path
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: prove that the installer no longer inspects <prefix>/lib/node_modules/llm for a package named @mchandschuh/llm. The case fails if the old path is still refused."
+        procedure:
+          executionMode: executable
+          target: a copy of scripts/install_agent_skill.mjs run in a temporary checkout whose package is named @mchandschuh/llm (tests/install-agent-skill-package-name.test.ts, new)
+          steps:
+            - Run the installer with an empty skills directory and a prefix whose lib/node_modules/llm is a directory holding a file mine.txt, and no directory at the scoped path.
+          command: npm test -- --test-name-pattern=WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+        expectedOutcome: The run exits 0, <prefix>/lib/node_modules/@mchandschuh/llm and <prefix>/bin/llm lead to the checkout, and the foreign directory is unchanged.
+        passCriteria: Exit status 0, the scoped package link and the command resolve to the checkout's package and bin/cli.js, and the listing of lib/node_modules/llm (entry types and file contents) is identical before and after, mine.txt included.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-SCOPED-CHECKOUT
+        limitations: []
+      - id: WI-0078-10000000_TC-AMENDS-RECORDED
+        title: The amendment of WI-0056 is recorded in the work item
+        type: cli
+        requirementLevel: required
+        purpose: "Positive case: prove that WI-0078_REQ_001 declares the amends links that the work item tools read, and that the work item is valid."
+        procedure:
+          executionMode: operational
+          target: the sdlc CLI on the context branch of WI-0078 and the work-item record of WI-0056
+          steps:
+            - Run sdlc work-item validate for WI-0078 and read its exit status.
+            - Run sdlc work-item amendments for WI-0056 and read which requirement of WI-0078 it names as amending each of its criteria.
+            - Read the description of WI-0078_REQ_001 and check that it names the scoped and the old path.
+          command: sdlc work-item validate --work-item WI-0078 --json; sdlc work-item amendments --work-item WI-0056 --json
+        expectedOutcome: The validation exits 0, and the amendments report names WI-0078_REQ_001 as amending WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001.
+        passCriteria: Validation exit status 0; both criteria listed with WI-0078_REQ_001 and kind amends; the requirement description names <prefix>/lib/node_modules/@mchandschuh/llm and <prefix>/lib/node_modules/llm. A run that names only one of the two criteria fails.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations:
+          - The amendments report is read on the context branch, where WI-0078 is planned; the report of a later master is not checked.
+    fixtures:
+      - id: FIX-SCOPED-CHECKOUT
+        name: isolated-scoped-installer-checkout
+        purpose: Run the installer without installing into this repository's checkout and without touching anything of the user's.
+        setup: A temporary directory holding a Git checkout with a copy of scripts/install_agent_skill.mjs, a package.json named @mchandschuh/llm with the llm bin entry and a build script that creates dist/, a SKILL.md and a schemas directory, and beside it a HOME, npm prefix, npm cache, npm user configuration and skills directory that the child environment names instead of the inherited ones, and a wrapper of npm that logs its arguments.
+        teardown: Remove the temporary directory.
+        sourceRefs:
+          - WI-0078#work-item.json#requirement/WI-0078_REQ_002
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0078-10000000_INV-001
+        objectiveRefs:
+          - WI-0078-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0078-10000000_TC-AMENDS-RECORDED
+        rationale: A requirement that names only one of the two criteria, or that declares no amends link, fails the amendments report.
+      - id: COV-002
+        requirementRefs:
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0078-10000000_INV-001
+        objectiveRefs:
+          - WI-0078-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+        rationale: An installer that still inspects the old path refuses the foreign directory and exits 1, which this case fails.
+      - id: COV-003
+        requirementRefs:
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0078-10000000_INV-001
+        objectiveRefs:
+          - WI-0078-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+        rationale: An installer that guards only the old name exits 0 at the scoped path, and one that runs npm link first leaves a non-empty npm command log, and this case fails both.
+    minimumRequiredTestCaseRefs:
+      - WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+      - WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+      - WI-0078-10000000_TC-AMENDS-RECORDED
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The tests use the npm on PATH; they do not establish behavior of other npm versions or of Windows.
