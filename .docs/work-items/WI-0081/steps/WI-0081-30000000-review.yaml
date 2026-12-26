@@ -49,7 +49,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -95,4 +95,148 @@ task:
         ref: .docs/work-items/WI-0081/steps/WI-0081-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip a8259dd on merge base f9dbd9c. Accepted: WI-0081_REQ_001 and WI-0081_REQ_002 with
+      their acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE
+      gate-run; npm test ran 638 tests, 638 passed, 0 failed, 0 skipped, the marked test among them. sdlc work-item
+      trace reports 3 rows, 0 gaps and 0 unresolved references, paths-check and evidence-check report no finding, and
+      STATE validate and sdlc work-item validate pass. plan-currency reports no landing that touches the plan. work-item
+      merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so
+      nothing was escalated. Three lesser findings are recorded and none is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0081_REQ_001_AC_001 holds. TC-AGENT-ADAPTER-LINKS passes on the current source. On copies of the source
+        below the scratch directory it fails on its first link assertion when the run store is resolved from
+        RunStoreFactory alone (no record with aggregatesChildRuns true), and on its second when the round record gets
+        another parentRunId (no linked record). The implementer had run only the first of these mutants. The marker
+        stands directly above the test, whose title contains the case id, at the recorded path and selector. The test
+        uses a temporary home, working directory and workspace, the fake claude CLI and a probe adapter.
+      evidenceRefs:
+      - WI-0081-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0081-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0081_REQ_002_AC_001 holds: git diff --name-only master...HEAD lists the implementation task record and
+        tests/agent-store-adapter-links.test.ts, nothing under src/, bin/ or schemas/ and no documentation file;
+        src/agent.ts has the bytes it has on master. The suite passes with the new file and git diff --check
+        master...HEAD exits 0. TC-GATES was reproduced by this review.
+      evidenceRefs:
+      - WI-0081-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0081-30000000_FIND-002'
+      - '#finding/WI-0081-30000000_FIND-003'
+    findings:
+    - id: WI-0081-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. The test does not require the linked record to be a record other than the aggregating one, although the
+        passCriteria of TC-AGENT-ADAPTER-LINKS says at least one other record. A copy in which the agent record names
+        its own runId as parentRunId and the round record names another ID passes the test.
+      requestedChange: >-
+        Not pursued: WI-0081_REQ_001_AC_001 does not say another record, agentRecord in src/agent.ts sets no
+        parentRunId, and the gap shows only when two separate changes are made together.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0081-20000000#result/implementation
+      evidenceRefs:
+      - WI-0081-20000000#result/implementation
+    - id: WI-0081-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, implementation record. The test strategy asks for the mutant in a scratch copy of src/agent.ts and the
+        target of EXEC-001 calls it one, but the command of EXEC-001 reads "run with the mutant in src/agent.ts" and the
+        message of commit b5c59a2 says src/agent.ts was restored, so src/agent.ts, which the non-goal forbids writing,
+        was edited in the worktree for that run. The first limitation
+        also writes the case id as WI-0081_TC-AGENT-ADAPTER-LINKS instead of WI-0081-10000000_TC-AGENT-ADAPTER-LINKS.
+      requestedChange: >-
+        Not pursued: the branch holds no change of src/agent.ts, whose bytes equal those on master, and the mutant run
+        was reproduced on a copy by this review.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0081-20000000#result/implementation
+      evidenceRefs:
+      - WI-0081-20000000#result/implementation
+    - id: WI-0081-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports the case not-run for this
+        repository, which uses node:test. The fail-without-change proof was therefore checked with mutants.
+      requestedChange: >-
+        No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already
+        describes this.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0081-20000000#result/implementation
+      evidenceRefs:
+      - WI-0081-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0081-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at a8259dd was read for the test file and the implementation record, together with
+        src/agent.ts, the three test guards, the adapter test of WI-0073 in tests/store-adapters.test.ts and the three
+        commit messages of the branch.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0081-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at a8259dd on Node
+        24.21.0; npm test reports 638 tests, 638 pass, 0 fail, 0 skipped
+        (.claude/.scratch/WI-0081/reviewer-gate-1.log to reviewer-gate-4.log).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0081-20000000#result/implementation
+      claim: >-
+        On a copy of src, tests and schemas below the scratch directory the new test passes unchanged, fails for the
+        factory-only mutant and for a mutant that changes only the parentRunId of the round record, each on the expected
+        assertion, and passes for the self-link mutant of FIND-001 (.claude/.scratch/WI-0081/reviewer-mutate.py and
+        reviewer-mutant-*.log).
+      tier: unit
+      source: agent
+    - id: EVID-004
+      kind: validation
+      ref: WI-0081-20000000#result/implementation
+      claim: >-
+        STATE validate and sdlc work-item validate pass, sdlc work-item trace reports 0 gaps and 0 unresolved
+        references, and paths-check and evidence-check report no finding.
+      tier: static
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - The links are proven for a run of one round only.
+    - >-
+      The gates ran on the branch tip, not on a tree combined with master. WI-0076 landed there during this review; at
+      4232a03 master differs from the merge base in src/index.ts, src/request.ts, three test files, README.md and
+      docs/library.md.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0081-30000000_EXEC-REVIEW-001
+      status: succeeded
