@@ -1,0 +1,123 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0078",
+  "status": "planned",
+  "title": "Skill installer: record and test the package path under the new name (amends WI-0056)",
+  "type": "test",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0065, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Record that the skill installer guards the package path under the current package name, `<prefix>/lib/node_modules/@mchandschuh/llm`, and no longer inspects the old `<prefix>/lib/node_modules/llm`, by amending the two WI-0056 criteria that name the old path, and prove the scoped refusal and the old-name boundary with tests in a new test file. The installer, its package and its existing test file do not change.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0078-skill-installer-package-path",
+      "created": false,
+      "rationale": "Isolates the new installer test file and the amends record from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0065-reviewer-skill-installer-package-path`.\n\n## Observed need\n\nChecked on master at f9e589a (v0.7.0). WI-0065, now complete, renamed the package to `@mchandschuh/llm`.\n`scripts/install_agent_skill.mjs` takes the package path under the npm prefix from the name in `package.json`\n(`linkedPackagePath`), so it now guards `<prefix>/lib/node_modules/@mchandschuh/llm`. The complete work item WI-0056 still\nsays otherwise:\n\n- WI-0056_REQ_001_AC_001: \"When <prefix>/lib/node_modules/llm exists and is not a symbolic link that leads to this\n  checkout (...), the installer exits non-zero with an error that names that path, never runs `npm link`, and leaves\n  everything under the prefix as it was.\"\n- WI-0056_REQ_002_AC_001 asks for a test with \"a prefix whose lib/node_modules/llm is the directory of an unrelated llm\n  package\".\n\n`sdlc work-item amendments --work-item WI-0056` reports both criteria as in force. It adds only that\nWI-0065_REQ_004_AC_003 names them as conflicting, which does not amend them.\n\nNo test runs the skill installer with the scoped name: the fixture package of `tests/install-agent-skill.test.ts` is\nnamed `llm`. The refusals at the scoped path in `tests/release.test.ts` are those of the release installer,\n`install_llm.mjs`, not of this one.\n\nObserved in the amendment review of WI-0065 on 2026-12-23, not run again: with a package named `@mchandschuh/llm`, in an\nisolated HOME and prefix, the skill installer exits 0 beside a foreign directory `<prefix>/lib/node_modules/llm` and leaves\nit unchanged, and refuses a foreign directory at `<prefix>/lib/node_modules/@mchandschuh/llm` with exit status 1.\n\n## Required behavior\n\n- A requirement that declares `amends` on WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 states the package path the\n  skill installer guards under the current package name, and that the path of the old name is no longer inspected.\n- A test of the skill installer uses a fixture package named as `package.json` names it and proves that a foreign\n  directory at that scoped path is refused, that `npm link` is not run and that the directory is left unchanged.\n\n## Scope limits\n\n- No change to the installer's behavior. If the owner wants the installer to refuse a foreign\n  `<prefix>/lib/node_modules/llm` as well, that replaces the first bullet.\n- No change to the package name, the two skill links or the installer's argument.\n\n## Guidelines\n\nSCOPE-10 (a supported way to consume the package).\n",
+    "sha256": "945b5e1dddfc58e4793de8211706f05600440e188748778c9f11cd2ed5d02ea5"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "amendment-record",
+      "description": "The requirement of this work item that states the guarded package path declares `amends` on WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001.",
+      "reason": "Request: \"A requirement that declares amends on WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 states the package path the skill installer guards under the current package name, and that the path of the old name is no longer inspected.\""
+    },
+    {
+      "name": "scoped-foreign-package-test",
+      "description": "A new test file of the skill installer runs a fixture checkout whose package is named `@mchandschuh/llm` and proves the refusal at the scoped path, and that the old-name path is not refused.",
+      "reason": "Request: \"A test of the skill installer uses a fixture package named as package.json names it and proves that a foreign directory at that scoped path is refused, that npm link is not run and that the directory is left unchanged.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-installer-or-package-change",
+      "description": "No change to the installer's behavior, its two skill links, its argument or the package name.",
+      "reason": "Request scope limits: \"No change to the installer's behavior.\" and \"No change to the package name, the two skill links or the installer's argument.\"",
+      "forbiddenFileWrites": [
+        "scripts/install_agent_skill.mjs",
+        "package.json",
+        "package-lock.json",
+        "src/",
+        "schemas/",
+        "bin/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-installer-test-unchanged",
+      "description": "The existing installer test tests/install-agent-skill.test.ts is not changed: its fixture package named llm stays valid and its behavior is not changed.",
+      "reason": "No behavior that this file pins changes, so the new cases go into a file of their own.",
+      "forbiddenFileWrites": [
+        "tests/install-agent-skill.test.ts"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0078_REQ_001",
+        "name": "scoped-path-amends-old-criteria",
+        "description": "The skill installer guards the package path under the package name in package.json, `<prefix>/lib/node_modules/@mchandschuh/llm`, and no longer inspects `<prefix>/lib/node_modules/llm`. This requirement amends WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001, which name the old path.",
+        "reason": "Request: \"A requirement that declares amends on WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 states the package path the skill installer guards under the current package name, and that the path of the old name is no longer inspected.\" WI-0065 renamed the package to @mchandschuh/llm, and the installer takes its package path from the name in package.json.",
+        "amends": [
+          {
+            "ref": "WI-0056_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "The path it names, <prefix>/lib/node_modules/llm, is the path of the old package name. The installer takes its package path from package.json, so it guards <prefix>/lib/node_modules/@mchandschuh/llm and no longer inspects the old path. The refusal of a foreign directory, a foreign link or a foreign command at the guarded paths stays."
+          },
+          {
+            "ref": "WI-0056_REQ_002_AC_001",
+            "kind": "amends",
+            "reason": "The first reported case is a foreign llm directory at <prefix>/lib/node_modules/llm, the old package path, which the installer no longer inspects. The second reported case and the test of the first with a package named llm stay; the scoped refusal is proven by WI-0078."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0078_REQ_001_AC_001",
+            "description": "The description of WI-0078_REQ_001 names `<prefix>/lib/node_modules/@mchandschuh/llm` and `<prefix>/lib/node_modules/llm`, its amends entries name WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 each with kind `amends` and a reason, and `sdlc work-item amendments --work-item WI-0056` lists WI-0078_REQ_001 as amending both criteria."
+          },
+          {
+            "id": "WI-0078_REQ_001_AC_002",
+            "description": "With a fixture package named `@mchandschuh/llm` and a foreign directory at `<prefix>/lib/node_modules/llm`, the installer does not refuse on that directory: the run exits 0, `<prefix>/lib/node_modules/@mchandschuh/llm` and `<prefix>/bin/llm` lead to the checkout, and the foreign directory is unchanged."
+          }
+        ]
+      },
+      {
+        "id": "WI-0078_REQ_002",
+        "name": "scoped-foreign-package-test",
+        "description": "A test of the skill installer uses a fixture package named `@mchandschuh/llm`, the name in package.json, and proves that a foreign directory at `<prefix>/lib/node_modules/@mchandschuh/llm` is refused, that `npm link` is not run and that the directory is left unchanged.",
+        "reason": "Request: \"A test of the skill installer uses a fixture package named as package.json names it and proves that a foreign directory at that scoped path is refused, that npm link is not run and that the directory is left unchanged.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0078_REQ_002_AC_001",
+            "description": "A test runs the installer on a checkout whose package is named `@mchandschuh/llm`, with a foreign directory at `<prefix>/lib/node_modules/@mchandschuh/llm`, and passes only when the run exits non-zero, its stderr names that directory, no `npm link` command runs, and the prefix listing (entry types, link targets and file contents) is the same before and after the run."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0078/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Adds one test file and a requirement record; the installer, the library, the CLI and every schema are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
