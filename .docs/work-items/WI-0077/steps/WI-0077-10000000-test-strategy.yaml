@@ -1,0 +1,296 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0077
+taskUid: WI-0077-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for documenting a partial selection of an agent run
+objective: Define the provider-free cases that prove the documented rule for a partial selection, the documented way to the whole spend of successful agent runs and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0077/work-item.json
+    - .docs/work-items/WI-0077/work-item-request.md
+    - .docs/work-items/WI-0059/work-item.json
+    - docs/quality-signals.md
+    - tests/runs-summary-agent-runs.test.ts
+  informational:
+    - src/run-summary.ts
+    - src/run-filter.ts
+    - src/agent.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0077/steps/WI-0077-10000000-test-strategy.yaml
+  commitSubject: "WI-0077: docs(planning): plan documenting a partial selection of an agent run"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0077
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: 2 marked tests in the new file tests/runs-summary-partial-agent-run.test.ts (the documented example of a partial selection and the documented way to the whole spend) and two recorded cases (documentation inspection and the gates). No test reaches a provider or reads the repository's own .docs data or the user's HOME.
+    inputs:
+      - id: WI-0077-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0077#work-item.json#requirement/WI-0077_REQ_001
+        purpose: "Requirement: partial-selection-documented."
+        required: true
+      - id: WI-0077-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0077#work-item.json#acceptance-criterion/WI-0077_REQ_001_AC_001
+        purpose: Trace WI-0077_REQ_001_AC_001.
+        required: true
+      - id: WI-0077-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0077#work-item.json#requirement/WI-0077_REQ_002
+        purpose: "Requirement: whole-spend-of-successful-runs."
+        required: true
+      - id: WI-0077-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0077#work-item.json#acceptance-criterion/WI-0077_REQ_002_AC_001
+        purpose: Trace WI-0077_REQ_002_AC_001.
+        required: true
+      - id: WI-0077-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0077#work-item.json#requirement/WI-0077_REQ_003
+        purpose: "Requirement: behavior-unchanged."
+        required: true
+      - id: WI-0077-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0077#work-item.json#acceptance-criterion/WI-0077_REQ_003_AC_001
+        purpose: Trace WI-0077_REQ_003_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`docs/quality-signals.md`, where it describes `llm runs summary`, must state what a record filter or `--limit` that selects part of an agent run counts for that run, as the summary counts it today, with `--status success` as the example."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "The `llm runs summary` section of docs/quality-signals.md states that a record filter or `--limit` that selects part of an agent run counts, for that run, the tokens and cost of the selected round records only, and gives `--status success` as the example: of a run that ended with a final answer it selects the last round and the agent run's own record, so only the last round's tokens and cost are counted."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The same section must say how a user gets the whole spend of the agent runs that succeeded.
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: The section says that no filter of `llm runs summary` selects the agent runs that succeeded with all their rounds, and that their whole spend is the sum of `usage` and `cost` over the records marked `aggregatesChildRuns` among the runs with status `success`, which `llm runs --status success --format=jsonl` prints; and that such a record's `cost` is `unknown`, not a partial sum, when not every round reported a cost in one currency.
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "`llm runs summary` and `summarizeRuns` must count as before, a selection that holds all records of an agent run counting its tokens and cost once, and runs must be recorded and budgets must count as before."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch the diff against master changes no file under src/ or schemas/ and no existing test file, only the implementation task's ownedPaths and .docs/work-items/WI-0077/; and the configured gates exit 0 after the final edit.
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-003-AC-001
+        required: true
+    invariants:
+      - id: WI-0077-10000000_INV-001
+        statement: "No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME: the run store and HOME are temporary and the fake claude CLI replies for the agent run."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-001
+          - WI-0077-10000000_INPUT-REQ-002
+          - WI-0077-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0077-10000000_OBJ-001
+        statement: "partial-selection-documented: `docs/quality-signals.md`, where it describes `llm runs summary`, must state what a record filter or `--limit` that selects part of an agent run counts for that run, as the summary counts it today, with `--status success` as the example."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-001
+          - WI-0077-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+      - id: WI-0077-10000000_OBJ-002
+        statement: "whole-spend-of-successful-runs: The same section must say how a user gets the whole spend of the agent runs that succeeded."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-002
+          - WI-0077-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+      - id: WI-0077-10000000_OBJ-003
+        statement: "behavior-unchanged: `llm runs summary` and `summarizeRuns` must count as before, a selection that holds all records of an agent run counting its tokens and cost once, and runs must be recorded and budgets must count as before."
+        inputRefs:
+          - WI-0077-10000000_INPUT-REQ-003
+          - WI-0077-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the counting itself, recording runs, budgets or export, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0077-10000000_TC-PARTIAL-SELECTION
+        title: llm runs summary --status success counts only the last round of an agent run, as documented
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0077_REQ_001_AC_001, a selection with part of an agent run."
+        procedure:
+          executionMode: executable
+          target: "`main` of src/cli.ts called with `agent` and then `runs summary --by provider --status success --format=json`, with the fake claude CLI and a temporary jsonl run store, and the `llm runs summary` section of docs/quality-signals.md (tests/runs-summary-partial-agent-run.test.ts (new))"
+          steps:
+            - Run `llm agent` for three rounds, the last with a final answer, whose replies report distinct input tokens, output tokens and costs.
+            - Run `runs summary --by provider --status success --format=json` over the same store.
+            - Read the `llm runs summary` section of docs/quality-signals.md.
+        expectedOutcome: The summary counts the third reply only, and the section names the example.
+        passCriteria: "The case passes only when the invocation exits 0 with empty stderr and reports one group with `runs` 2, input and output `sum` equal to the third reply's tokens and `cost` { sums: { USD: the third reply's cost }, unknownRuns: 0 }, and the section names `--status success`. A section without the example, or a summary that counts the whole run, fails."
+        evidenceTier: cli-audit
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0077-10000000_TC-WHOLE-SPEND
+        title: the documented listing gives the whole spend of a successful agent run
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0077_REQ_002_AC_001."
+        procedure:
+          executionMode: executable
+          target: "`main` of src/cli.ts called with `agent` and then `runs --status success --format=jsonl`, with the fake claude CLI and a temporary jsonl run store, and the `llm runs summary` section of docs/quality-signals.md (tests/runs-summary-partial-agent-run.test.ts (new))"
+          steps:
+            - Run `llm agent` as in the partial-selection case.
+            - Run `runs --status success --format=jsonl` over the same store.
+            - Read the `llm runs summary` section of docs/quality-signals.md.
+        expectedOutcome: The listed record marked aggregatesChildRuns holds the sums of all three replies, and the section names the command.
+        passCriteria: The case passes only when the invocation exits 0 with empty stderr, exactly one printed record has `aggregatesChildRuns` true, its input tokens, output tokens and cost amount are the sums of the three replies, and the section names `llm runs --status success --format=jsonl`. A section without that command fails.
+        evidenceTier: cli-audit
+        fixtureRefs:
+          - FIX-RUN-STORE
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0077-10000000_TC-DOCUMENTATION
+        title: docs/quality-signals.md states the partial-selection rule and the way to the whole spend
+        type: inspection
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0077_REQ_001_AC_001 and WI-0077_REQ_002_AC_001."
+        procedure:
+          executionMode: inspection
+          target: docs/quality-signals.md on the context branch after the final edit
+          steps:
+            - Read the `llm runs summary` section and check each point of the two acceptance criteria against the section and against the code.
+        expectedOutcome: The section states every point, and every statement holds for the code.
+        passCriteria: "Recorded in the implementation result with the sentence for each point: a filter or `--limit` that holds part of an agent run counts the selected rounds' tokens and cost only; `--status success` as the example, selecting the last round and the agent run's own record; no summary filter selecting the successful agent runs with all their rounds; the whole spend as the sum over the records marked `aggregatesChildRuns` with status `success`; and such a record's cost being unknown when not every round reported a cost in one currency. A missing point, or a statement the code does not honor, fails the case."
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0077-10000000_TC-SCOPE-AND-GATES
+        title: change no source, schema or existing test and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0077_REQ_003_AC_001, behavior that must not change."
+        procedure:
+          executionMode: operational
+          target: The WI-0077 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run the configured gates after the final edit.
+        expectedOutcome: Only owned paths change and every gate exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0077/; it names no path under src/ or schemas/; the only file under tests/ in it is the added tests/runs-summary-partial-agent-run.test.ts; and every gate exits 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-RUN-STORE
+        name: temporary-run-store
+        purpose: A jsonl run store root and a HOME under the system temporary directory, selected through the environment as tests/runs-summary-agent-runs.test.ts does, with the variables restored.
+        setup: Created by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0077#work-item.json#requirement/WI-0077_REQ_001
+      - id: FIX-FAKE-CLAUDE
+        name: fake-claude-cli
+        purpose: tests/fixtures/fake-claude.mjs replying to the three rounds of one agent run, as tests/runs-summary-agent-runs.test.ts uses it.
+        setup: Configured by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0077#work-item.json#requirement/WI-0077_REQ_002
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+        objectiveRefs:
+          - WI-0077-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0077-10000000_TC-PARTIAL-SELECTION
+          - WI-0077-10000000_TC-DOCUMENTATION
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+        objectiveRefs:
+          - WI-0077-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0077-10000000_TC-WHOLE-SPEND
+          - WI-0077-10000000_TC-DOCUMENTATION
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0077-10000000_INV-001
+        objectiveRefs:
+          - WI-0077-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0077-10000000_TC-SCOPE-AND-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0077-10000000_TC-PARTIAL-SELECTION
+      - WI-0077-10000000_TC-WHOLE-SPEND
+      - WI-0077-10000000_TC-DOCUMENTATION
+      - WI-0077-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - The executable cases check that the section names the example and the command; whether its sentences are right is checked by inspection.
+      - All evidence is local and provider-free.
