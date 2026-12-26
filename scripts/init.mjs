@@ -11,10 +11,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  accessSync, closeSync, constants, copyFileSync, createReadStream, createWriteStream, existsSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
@@ -39,6 +41,8 @@ const EXIT = {
   BUILD: 14,
   UNTRUSTED: 15,
   NODE: 16,
+  USAGE: 2,
+  DECLINED: 4,
 };
 
 const USAGE = `Usage: eval "$(node scripts/init.mjs [options])"
@@ -78,17 +82,38 @@ Options:
   --print-id      Print the bundle id the binding pins and exit 0, registering, fetching, building and writing nothing.
   -h, --help      Print this help and exit 0.
 
+Persistent PATH (node scripts/init.mjs --persist [--shell bash|zsh|sh] [--profile <file>] [--yes | --ci] [--dry-run] [--remove]):
+a child process cannot change the PATH of the shell that ran it, so --persist writes one block, from the line "# >>> sdlc >>>"
+to the line "# <<< sdlc <<<", into your shell startup file, which puts <home>/bin on PATH in every new terminal ('\${SDLC_HOME:-$HOME/.sdlc}'
+is read when the shell starts). It installs no bundle, prints no shell code and writes nothing on standard output. Re-running leaves one
+block; --remove deletes only the block. After the PATH question it asks whether to link the skill to ~/.claude/skills/sdlc (default no;
+yes runs \`sdlc skill install --tool claude\` of the bound bundle).
+  --persist       Write the block (see above).
+  --shell <name>  The shell whose startup file is written: bash (~/.bashrc), zsh (~/.zshrc), anything else ~/.profile. Default:
+                  the basename of $SHELL. The shell and the file are printed on standard error.
+  --profile <file>  Write this file instead of the startup file of the shell.
+  --yes           With --persist, answer both questions yes without asking. Otherwise the questions are read from /dev/tty, never
+                  from standard input; without a terminal the question is printed, nothing is written and the exit status is 4.
+  --ci            With --persist, never ask and never write: print one line and exit 0. Not together with --yes and --persist.
+  --dry-run       With --persist, print the block and the file on standard error and write nothing.
+  --remove        With --persist, delete the block; with no block nothing changes.
+The file is written safely: a symbolic link is followed and kept, a file with exactly one marker or the end before the start is refused,
+a lock directory <dir>/.sdlc-persist.lock is held during the run, <file>.sdlc.bak keeps the original once, and the new content replaces
+the file by an atomic rename that keeps its mode. See README.md, section "Why init.mjs alone does not set PATH".
+
 Every failure is one line on standard error and one of these exit codes:
-  0   done, or the help, or the id
+  0   done, or the help, or the id, or --persist --ci
   1   any other failure
-  2   .sdlc/binding.json is missing, is not valid JSON, or lacks or malforms a value the script needs
+  2   .sdlc/binding.json is missing, is not valid JSON, or lacks or malforms a value the script needs (with --persist that is 1); or a usage error: an unknown
+      option or one that needs --persist or a value, or --yes together with --ci and --persist (the usage text is on standard error)
   10  the bundle is not installed and --offline forbids fetching it
   11  authentication failed (git, or HTTP 401 or 403 for the archive)
   12  the checkout or clone does not contain the pinned commit
   13  the archive sha256, the bundle hash or the bundle integrity does not match the pin
   14  building the bundle failed
   15  the source is not trusted
-  16  the running Node.js does not satisfy the range the binding names`;
+  16  the running Node.js does not satisfy the range the binding names
+  4   --persist was declined: the question was answered n or not at all, or no terminal could be opened and --yes was not given`;
 
 class ExitError extends Error {
   constructor(code, message) {
@@ -109,9 +134,10 @@ function lastLine(text) {
   return oneLine(String(text).trim().split('\n').filter(Boolean).slice(-1)[0] ?? '');
 }
 
-const state = { temporary: undefined, child: undefined, controller: undefined };
+const state = { temporary: undefined, child: undefined, controller: undefined, lock: undefined };
 
 function cleanup() {
+  releaseLock();
   if (state.temporary === undefined) return;
   const directory = state.temporary;
   state.temporary = undefined;
@@ -135,14 +161,26 @@ async function interrupt(signal, code) {
     clearTimeout(timer);
   }
   cleanup();
-  process.stderr.write(`sdlc: interrupted by ${signal}; nothing was installed and the temporary directory was removed.\n`);
+  process.stderr.write(`sdlc: interrupted by ${signal}; nothing was installed and the temporary directory was removed; fix: run the script again\n`);
   process.exit(code);
 }
 
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => { void interrupt(signal, code); });
 
+/** A usage error (exit 2): one `sdlc:` line, then the usage text, on standard error. */
+class UsageError extends Error {}
+
+function usageError(message) {
+  throw new UsageError(message);
+}
+
 function parseArguments(argv) {
-  const options = { help: false, offline: false, ci: false, yes: false, printId: false, sdlc: undefined };
+  const options = { help: false, offline: false, ci: false, yes: false, printId: false, sdlc: undefined, persist: false, shell: undefined, profile: undefined, dryRun: false, remove: false };
+  const value = (argument, index, name) => {
+    const text = argument === name ? argv[index + 1] : argument.slice(`${name}=`.length);
+    if (text === undefined || text === '' || (argument === name && text.startsWith('-'))) usageError(`${name} needs a value; fix: node scripts/init.mjs ${name} <value>`);
+    return text;
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '-h' || argument === '--help') options.help = true;
@@ -150,20 +188,35 @@ function parseArguments(argv) {
     else if (argument === '--ci') options.ci = true;
     else if (argument === '--yes') options.yes = true;
     else if (argument === '--print-id') options.printId = true;
+    else if (argument === '--persist') options.persist = true;
+    else if (argument === '--dry-run') options.dryRun = true;
+    else if (argument === '--remove') options.remove = true;
     else if (argument === '--sdlc' || argument.startsWith('--sdlc=')) {
-      const value = argument === '--sdlc' ? argv[index + 1] : argument.slice('--sdlc='.length);
-      if (value === undefined || value === '' || (argument === '--sdlc' && value.startsWith('-'))) fail(EXIT.OTHER, '--sdlc requires the path of an sdlc checkout.');
+      const text = value(argument, index, '--sdlc');
       if (argument === '--sdlc') index += 1;
-      options.sdlc = resolve(value);
-    } else if (argument.startsWith('-')) fail(EXIT.OTHER, `unknown option ${JSON.stringify(argument)}; run with --help for the options.`);
-    else fail(EXIT.OTHER, `unexpected argument ${JSON.stringify(argument)}; this script takes options only (run with --help).`);
+      options.sdlc = resolve(text);
+    } else if (argument === '--shell' || argument.startsWith('--shell=')) {
+      options.shell = value(argument, index, '--shell');
+      if (argument === '--shell') index += 1;
+    } else if (argument === '--profile' || argument.startsWith('--profile=')) {
+      options.profile = value(argument, index, '--profile');
+      if (argument === '--profile') index += 1;
+    } else if (argument.startsWith('-')) usageError(`unknown option ${JSON.stringify(argument)}; fix: node scripts/init.mjs --help`);
+    else usageError(`unexpected argument ${JSON.stringify(argument)}, this script takes options only; fix: node scripts/init.mjs --help`);
+  }
+  if (!options.help) {
+    if (!options.persist) {
+      for (const [name, given] of [['--shell', options.shell !== undefined], ['--profile', options.profile !== undefined], ['--dry-run', options.dryRun], ['--remove', options.remove]]) {
+        if (given) usageError(`${name} applies to --persist only; fix: node scripts/init.mjs --persist ${name}`);
+      }
+    } else if (options.yes && options.ci) usageError('--yes and --ci cannot be used together with --persist; fix: give one of them');
   }
   return options;
 }
 
 function repositoryRoot() {
   const result = spawnSync('git', ['-C', dirname(fileURLToPath(import.meta.url)), 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
-  if (result.error || result.status !== 0 || result.stdout.trim() === '') fail(EXIT.OTHER, 'this script is not inside a Git repository, so it cannot find .sdlc/binding.json.');
+  if (result.error || result.status !== 0 || result.stdout.trim() === '') fail(EXIT.OTHER, 'this script is not inside a Git repository, so it cannot find .sdlc/binding.json; fix: run it from a clone of the repository');
   return result.stdout.trim();
 }
 
@@ -218,7 +271,7 @@ function satisfies(version, range) {
 /** The values of the binding the script needs. Every problem is a thrown line that names the file. */
 function readBinding(root) {
   const path = join(root, BINDING_FILE);
-  const problem = (text) => fail(EXIT.BINDING, `${BINDING_FILE}: ${text}; the script cannot go on. Restore the file with git, or ask the owner of the repository to bind it again (sdlc bind <id>).`);
+  const problem = (text) => fail(EXIT.BINDING, `${BINDING_FILE}: ${text}; fix: restore the file with git, or ask the owner of the repository to bind it again (sdlc bind <id>)`);
   if (!existsSync(path)) problem(`the file does not exist in ${root}`);
   let value;
   try {
@@ -252,7 +305,7 @@ function sdlcHome() {
   } catch {
     home = '';
   }
-  if (home === '') fail(EXIT.OTHER, 'HOME is not set, so the sdlc home ~/.sdlc cannot be found (set SDLC_HOME).');
+  if (home === '') fail(EXIT.OTHER, 'HOME is not set, so the sdlc home ~/.sdlc cannot be found; fix: set SDLC_HOME to the directory to use');
   return join(home, '.sdlc');
 }
 
@@ -297,10 +350,10 @@ function readAllowList(home) {
   try {
     value = JSON.parse(readFileSync(path, 'utf8'));
   } catch {
-    fail(EXIT.OTHER, `${path} is not valid JSON; fix or remove it and run the script again.`);
+    fail(EXIT.OTHER, `${path} is not valid JSON; fix: correct or remove the file, then run the script again`);
   }
   if (!isObject(value) || value.schema !== TRUSTED_SOURCES_SCHEMA || !Array.isArray(value.urls) || !value.urls.every((url) => typeof url === 'string') || Object.keys(value).some((key) => key !== 'schema' && key !== 'urls')) {
-    fail(EXIT.OTHER, `${path} is not a ${TRUSTED_SOURCES_SCHEMA} document; fix or remove it and run the script again.`);
+    fail(EXIT.OTHER, `${path} is not a ${TRUSTED_SOURCES_SCHEMA} document; fix: correct or remove the file, then run the script again`);
   }
   return value.urls;
 }
@@ -330,12 +383,12 @@ async function readAnswer() {
 async function decideTrust(url, options, home) {
   if (readAllowList(home).includes(url)) return 'list';
   if (options.yes) return 'yes';
-  const hint = `add it to ${join(home, TRUSTED_SOURCES_FILE)}, or run the script with --yes after you have checked it`;
-  if (options.ci) fail(EXIT.UNTRUSTED, `the source ${url} is not trusted and --ci never asks; ${hint}.`);
+  const hint = `fix: add it to ${join(home, TRUSTED_SOURCES_FILE)}, or run the script with --yes after you have checked it`;
+  if (options.ci) fail(EXIT.UNTRUSTED, `the source ${url} is not trusted and --ci never asks; ${hint}`);
   process.stderr.write(`sdlc: this repository pins sdlc, which is to be fetched from ${url}\nTrust this source and fetch it? [y/N] `);
   const answer = (await readAnswer()).trim().toLowerCase();
   process.stderr.write('\n');
-  if (answer !== 'y' && answer !== 'yes') fail(EXIT.UNTRUSTED, `the source ${url} was not trusted; ${hint}.`);
+  if (answer !== 'y' && answer !== 'yes') fail(EXIT.UNTRUSTED, `the source ${url} was not trusted; ${hint}`);
   return 'answer';
 }
 
@@ -343,8 +396,8 @@ const AUTHENTICATION = /Authentication failed|Permission denied|could not read (
 
 async function pinnedCommit(directory, commit, what) {
   const head = await runChild('git', ['-C', directory, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
-  if (head.code !== 0) fail(EXIT.OTHER, `${what} ${directory} is not a Git checkout with a commit.`);
-  if (head.stdout.trim() !== commit) fail(EXIT.COMMIT, `${what} ${directory} is at ${head.stdout.trim()}, not at the pinned commit ${commit}.`);
+  if (head.code !== 0) fail(EXIT.OTHER, `${what} ${directory} is not a Git checkout with a commit; fix: give --sdlc a Git checkout of sdlc that contains the pinned commit`);
+  if (head.stdout.trim() !== commit) fail(EXIT.COMMIT, `${what} ${directory} is at ${head.stdout.trim()}, not at the pinned commit ${commit}; fix: check out ${commit} there, or give --sdlc a checkout that contains it`);
 }
 
 /**
@@ -354,16 +407,16 @@ async function pinnedCommit(directory, commit, what) {
  */
 async function checkoutAtPinnedCommit(directory, commit, temporary) {
   const inside = await runChild('git', ['-C', directory, 'rev-parse', '--git-dir']);
-  if (inside.code !== 0) fail(EXIT.OTHER, `the sdlc checkout ${directory} is not a Git checkout.`);
+  if (inside.code !== 0) fail(EXIT.OTHER, `the sdlc checkout ${directory} is not a Git checkout; fix: give --sdlc a Git checkout of sdlc`);
   const head = await runChild('git', ['-C', directory, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
   if (head.code === 0 && head.stdout.trim() === commit) return directory;
   const contains = await runChild('git', ['-C', directory, 'cat-file', '-e', `${commit}^{commit}`]);
-  if (contains.code !== 0) fail(EXIT.COMMIT, `the sdlc checkout ${directory} does not contain the pinned commit ${commit}; give --sdlc a checkout that does.`);
+  if (contains.code !== 0) fail(EXIT.COMMIT, `the sdlc checkout ${directory} does not contain the pinned commit ${commit}; fix: give --sdlc a checkout that does`);
   const copy = join(temporary, 'checkout');
   const cloned = await runChild('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', directory, copy]);
-  if (cloned.code !== 0) fail(EXIT.OTHER, `cloning the sdlc checkout ${directory} to build the pinned commit failed: ${lastLine(cloned.stderr) || `exit status ${cloned.code}`}.`);
+  if (cloned.code !== 0) fail(EXIT.OTHER, `cloning the sdlc checkout ${directory} to build the pinned commit failed: ${lastLine(cloned.stderr) || `exit status ${cloned.code}`}; fix: check the checkout and the free disk space, then run the script again`);
   const switched = await runChild('git', ['-C', copy, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', commit]);
-  if (switched.code !== 0) fail(EXIT.COMMIT, `the sdlc checkout ${directory} does not hold the pinned commit ${commit}: ${lastLine(switched.stderr)}.`);
+  if (switched.code !== 0) fail(EXIT.COMMIT, `the sdlc checkout ${directory} does not hold the pinned commit ${commit}: ${lastLine(switched.stderr)}; fix: give --sdlc a checkout that contains ${commit}`);
   await pinnedCommit(copy, commit, 'the copy of the sdlc checkout');
   return copy;
 }
@@ -373,7 +426,7 @@ async function buildBundle(checkout, output, finalPath) {
   const scratch = join(dirname(output), 'build-tmp');
   mkdirSync(scratch, { recursive: true });
   const built = await runChild(process.execPath, [join(checkout, 'scripts', 'build-bundle.mjs'), '--out', output, '--final-path', finalPath], { cwd: checkout, env: { TMPDIR: scratch } });
-  if (built.code !== 0) fail(EXIT.BUILD, `building the bundle in ${checkout} failed: ${lastLine(built.stderr) || `exit status ${built.code}`}.`);
+  if (built.code !== 0) fail(EXIT.BUILD, `building the bundle in ${checkout} failed: ${lastLine(built.stderr) || `exit status ${built.code}`}; fix: run node scripts/build-bundle.mjs there to see the whole error`);
 }
 
 async function download(url, destination, expected) {
@@ -382,10 +435,10 @@ async function download(url, destination, expected) {
   try {
     response = await fetch(url, { signal: state.controller.signal });
   } catch (error) {
-    fail(EXIT.OTHER, `cannot download ${url}: ${oneLine(error instanceof Error ? error.message : error)}.`);
+    fail(EXIT.OTHER, `cannot download ${url}: ${oneLine(error instanceof Error ? error.message : error)}; fix: check the network and the URL, then run the script again, or give --sdlc <path of an sdlc checkout>`);
   }
-  if (response.status === 401 || response.status === 403) fail(EXIT.AUTHENTICATION, `the download of ${url} was refused with HTTP ${response.status}; check your credentials for it.`);
-  if (!response.ok || response.body === null) fail(EXIT.OTHER, `the download of ${url} failed with HTTP ${response.status}.`);
+  if (response.status === 401 || response.status === 403) fail(EXIT.AUTHENTICATION, `the download of ${url} was refused with HTTP ${response.status}; fix: check your credentials for it`);
+  if (!response.ok || response.body === null) fail(EXIT.OTHER, `the download of ${url} failed with HTTP ${response.status}; fix: run the script again later, or give --sdlc <path of an sdlc checkout>`);
   const hash = createHash('sha256');
   const file = createWriteStream(destination);
   try {
@@ -395,13 +448,13 @@ async function download(url, destination, expected) {
     }
   } catch (error) {
     file.destroy();
-    fail(EXIT.OTHER, `the download of ${url} failed: ${oneLine(error instanceof Error ? error.message : error)}.`);
+    fail(EXIT.OTHER, `the download of ${url} failed: ${oneLine(error instanceof Error ? error.message : error)}; fix: run the script again, or give --sdlc <path of an sdlc checkout>`);
   }
   file.end();
   await once(file, 'close');
   state.controller = undefined;
   const actual = hash.digest('hex');
-  if (actual !== expected) fail(EXIT.INTEGRITY, `the archive ${url} has the sha256 ${actual}, not the pinned ${expected}; nothing was extracted or installed.`);
+  if (actual !== expected) fail(EXIT.INTEGRITY, `the archive ${url} has the sha256 ${actual}, not the pinned ${expected}; nothing was extracted or installed; fix: ask the owner of the repository to bind it again (sdlc bind <id>), or give --sdlc <path of an sdlc checkout>`);
 }
 
 /** Obtain the bundle into `output`: from --sdlc, the first archive or a clone. */
@@ -418,25 +471,25 @@ async function obtain(binding, options, home, temporary, output) {
     mkdirSync(output, { recursive: true });
     const gunzip = createReadStream(file).pipe(createGunzip());
     const extracted = await runChild('tar', ['-xf', '-', '-C', output], { input: gunzip });
-    if (extracted.code !== 0) fail(EXIT.INTEGRITY, `the archive ${archive.url} cannot be extracted: ${lastLine(extracted.stderr) || `exit status ${extracted.code}`}.`);
+    if (extracted.code !== 0) fail(EXIT.INTEGRITY, `the archive ${archive.url} cannot be extracted: ${lastLine(extracted.stderr) || `exit status ${extracted.code}`}; fix: run the script again, or give --sdlc <path of an sdlc checkout>`);
     return;
   }
   const checkout = join(temporary, 'source');
   const prompts = options.ci ? { GIT_TERMINAL_PROMPT: '0' } : {};
   const cloned = await runChild('git', ['clone', '--quiet', '--no-checkout', '--', binding.url, checkout], { env: prompts });
   if (cloned.code !== 0) {
-    if (AUTHENTICATION.test(cloned.stderr)) fail(EXIT.AUTHENTICATION, `git could not authenticate to ${binding.url}: ${lastLine(cloned.stderr)}.`);
-    fail(EXIT.OTHER, `cloning ${binding.url} failed: ${lastLine(cloned.stderr) || `exit status ${cloned.code}`}.`);
+    if (AUTHENTICATION.test(cloned.stderr)) fail(EXIT.AUTHENTICATION, `git could not authenticate to ${binding.url}: ${lastLine(cloned.stderr)}; fix: check your git and ssh credentials for it`);
+    fail(EXIT.OTHER, `cloning ${binding.url} failed: ${lastLine(cloned.stderr) || `exit status ${cloned.code}`}; fix: check the URL and your network, or give --sdlc <path of an sdlc checkout>`);
   }
   const switched = await runChild('git', ['-C', checkout, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', binding.commit], { env: prompts });
-  if (switched.code !== 0) fail(EXIT.COMMIT, `the clone of ${binding.url} has no commit ${binding.commit}: ${lastLine(switched.stderr)}.`);
+  if (switched.code !== 0) fail(EXIT.COMMIT, `the clone of ${binding.url} has no commit ${binding.commit}: ${lastLine(switched.stderr)}; fix: give --sdlc a checkout that contains it`);
   await pinnedCommit(checkout, binding.commit, 'the clone');
   await buildBundle(checkout, output, finalPath);
 }
 
 async function installBundle(binding, options, home) {
   const via = options.sdlc !== undefined ? undefined : binding.archives.length > 0 ? binding.archives[0].url : binding.url;
-  if (via === undefined && options.sdlc === undefined) fail(EXIT.OTHER, 'the binding lists no archive and no source URL; pass --sdlc <path of an sdlc checkout that contains the pinned commit>.');
+  if (via === undefined && options.sdlc === undefined) fail(EXIT.OTHER, 'the binding lists no archive and no source URL; fix: pass --sdlc <path of an sdlc checkout that contains the pinned commit>');
   let trust;
   if (via !== undefined) trust = await decideTrust(via, options, home);
   const temporary = await mkdtemp(join(tmpdir(), 'sdlc-init-'));
@@ -445,12 +498,12 @@ async function installBundle(binding, options, home) {
   await obtain(binding, options, home, temporary, output);
 
   const manifest = readManifest(output);
-  if (manifest === undefined) fail(EXIT.INTEGRITY, 'the obtained bundle has no readable bundle.json; nothing was installed.');
-  if (manifest.hash !== binding.hash) fail(EXIT.INTEGRITY, `the obtained bundle has the hash ${manifest.hash}, not the pinned ${binding.hash}; nothing was installed.`);
-  if (manifest.id !== binding.id) fail(EXIT.INTEGRITY, `the obtained bundle has the id ${manifest.id}, not the pinned ${binding.id}; nothing was installed.`);
+  if (manifest === undefined) fail(EXIT.INTEGRITY, 'the obtained bundle has no readable bundle.json; nothing was installed; fix: run the script again');
+  if (manifest.hash !== binding.hash) fail(EXIT.INTEGRITY, `the obtained bundle has the hash ${manifest.hash}, not the pinned ${binding.hash}; nothing was installed; fix: run the script again, or ask the owner of the repository to bind it again (sdlc bind <id>)`);
+  if (manifest.id !== binding.id) fail(EXIT.INTEGRITY, `the obtained bundle has the id ${manifest.id}, not the pinned ${binding.id}; nothing was installed; fix: run the script again, or ask the owner of the repository to bind it again (sdlc bind <id>)`);
   const installed = await runChild(process.execPath, [join(output, 'bin', 'cli.js'), 'bundle', 'install', '--bundle', output, '--json'], { cwd: temporary, env: { SDLC_HOME: home } });
-  if (installed.code !== 0) fail(EXIT.INTEGRITY, `installing the bundle ${binding.id} into ${home} failed: ${lastLine(installed.stderr) || `exit status ${installed.code}`}.`);
-  if (readManifest(join(home, binding.id))?.hash !== binding.hash) fail(EXIT.INTEGRITY, `${join(home, binding.id)} does not hold the pinned bundle after the install.`);
+  if (installed.code !== 0) fail(EXIT.INTEGRITY, `installing the bundle ${binding.id} into ${home} failed: ${lastLine(installed.stderr) || `exit status ${installed.code}`}; fix: make ${home} writable, then run the script again`);
+  if (readManifest(join(home, binding.id))?.hash !== binding.hash) fail(EXIT.INTEGRITY, `${join(home, binding.id)} does not hold the pinned bundle after the install; fix: remove ${join(home, binding.id)} and run the script again`);
   if (trust === 'yes' || trust === 'answer') addToAllowList(home, via);
   cleanup();
 }
@@ -458,10 +511,332 @@ async function installBundle(binding, options, home) {
 /** Run the bound bundle's own scripts/init.mjs in the repository: the shell code it prints, which is all this script prints. */
 async function registerShell(root, home, binding) {
   const script = join(home, binding.id, 'scripts', 'init.mjs');
-  if (!existsSync(script)) fail(EXIT.OTHER, `the bundle ${binding.id} in ${home} has no scripts/init.mjs, so the shell cannot be registered; reinstall it (remove ${join(home, binding.id)} and run this script again).`);
+  if (!existsSync(script)) fail(EXIT.OTHER, `the bundle ${binding.id} in ${home} has no scripts/init.mjs, so the shell cannot be registered; fix: remove ${join(home, binding.id)} and run this script again`);
   const registered = await runChild(process.execPath, [script], { cwd: root, env: { SDLC_HOME: home } });
-  if (registered.code !== 0) fail(EXIT.OTHER, `registering the shell with ${script} failed: ${lastLine(registered.stderr) || `exit status ${registered.code}`}.`);
+  if (registered.code !== 0) fail(EXIT.OTHER, `registering the shell with ${script} failed: ${lastLine(registered.stderr) || `exit status ${registered.code}`}; fix: run the script again, or run sdlc doctor`);
   return { code: registered.stdout, message: registered.stderr };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// --persist: one marked PATH block in the shell startup file (WI-0331).
+
+const BLOCK_START = '# >>> sdlc >>>';
+const BLOCK_END = '# <<< sdlc <<<';
+const PERSIST_BLOCK = [
+  BLOCK_START,
+  '# Written by `node scripts/init.mjs --persist`; `node scripts/init.mjs --persist --remove` deletes this block.',
+  'case ":$PATH:" in',
+  '  ":${SDLC_HOME:-$HOME/.sdlc}/bin:"*) ;;',
+  '  *) PATH="${SDLC_HOME:-$HOME/.sdlc}/bin:$PATH" ;;',
+  'esac',
+  'export PATH',
+  BLOCK_END,
+];
+
+/** A failure of --persist that the run reports as one line and exit status 1. */
+class PersistFailure extends Error {}
+
+function userHome() {
+  let home;
+  try {
+    home = homedir();
+  } catch {
+    home = '';
+  }
+  if (home === '') throw new PersistFailure('sdlc: HOME is not set, so the startup file cannot be found; fix: set HOME, or choose the file with --profile <file>');
+  return home;
+}
+
+/** The shell and the startup file `--persist` writes: `--shell` or the basename of $SHELL, then `--profile` or the shell's file. */
+function startupTarget(options) {
+  const shell = options.shell ?? basename(process.env.SHELL ?? '') ?? '';
+  const file = options.profile !== undefined ? resolve(options.profile) : join(userHome(), shell === 'bash' ? '.bashrc' : shell === 'zsh' ? '.zshrc' : '.profile');
+  return { shell: shell === '' ? 'sh' : shell, file };
+}
+
+/** Whether `text` holds the block: both markers present, the start before the end, each once. Exactly one marker, or any other order, is `unpaired`. */
+function findBlock(text) {
+  const lines = text.split('\n');
+  const starts = lines.flatMap((line, index) => (line === BLOCK_START ? [index] : []));
+  const ends = lines.flatMap((line, index) => (line === BLOCK_END ? [index] : []));
+  if (starts.length === 0 && ends.length === 0) return { state: 'none', lines };
+  if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return { state: 'block', lines, start: starts[0], end: ends[0] };
+  return { state: 'unpaired', lines };
+}
+
+function withBlock(text, found) {
+  if (found.state === 'block') return [...found.lines.slice(0, found.start), ...PERSIST_BLOCK, ...found.lines.slice(found.end + 1)].join('\n');
+  return `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${PERSIST_BLOCK.join('\n')}\n`;
+}
+
+function withoutBlock(found) {
+  return [...found.lines.slice(0, found.start), ...found.lines.slice(found.end + 1)].join('\n');
+}
+
+/**
+ * The real path of the file to write. A symbolic link is followed, a chain of links and a link whose target does not exist yet included (the
+ * target is then the file to create, and the link is never replaced); a file that does not exist yet is named in its real directory. Each
+ * link target is taken from the real directory of the link, as the system does.
+ */
+function resolveStartupFile(file) {
+  let current = resolve(file);
+  for (let hops = 0; ; hops += 1) {
+    let directory;
+    try {
+      directory = realpathSync(dirname(current));
+    } catch {
+      throw new PersistFailure(`sdlc: the directory of ${current} does not exist${current === resolve(file) ? '' : ` (${file} is a link to it)`}; fix: create it, or choose another file with --profile <file>`);
+    }
+    const candidate = join(directory, basename(current));
+    let status;
+    try {
+      status = lstatSync(candidate);
+    } catch (error) {
+      if (error?.code === 'ENOENT') return candidate;
+      throw new PersistFailure(`sdlc: ${file} cannot be resolved (${error?.code ?? 'error'}); fix: choose another file with --profile <file>`);
+    }
+    if (!status.isSymbolicLink()) return candidate;
+    if (hops >= 40) throw new PersistFailure(`sdlc: ${file} is a chain of more than 40 symbolic links; fix: choose another file with --profile <file>`);
+    current = resolve(directory, readlinkSync(candidate));
+  }
+}
+
+function readStartupFile(file) {
+  try {
+    return readFileSync(file, 'latin1');
+  } catch (error) {
+    if (error?.code === 'ENOENT') return undefined;
+    throw new PersistFailure(`sdlc: ${file} cannot be read (${error?.code ?? 'error'}); fix: make it readable, or choose another file with --profile <file>`);
+  }
+}
+
+function unwritable(file, error) {
+  return new PersistFailure(`sdlc: ${file} cannot be written (${error?.code ?? 'error'}); fix: make the file and its directory writable, or choose another file with --profile <file>`);
+}
+
+/** The content the startup file gets, or undefined when it needs no change. An unpaired marker is refused. */
+function nextContent(resolved, text, remove) {
+  const found = findBlock(text ?? '');
+  if (found.state === 'unpaired') throw new PersistFailure(`sdlc: ${resolved} has an unpaired sdlc marker; fix: remove the lines between the markers by hand, then re-run`);
+  if (remove) return found.state === 'none' ? undefined : withoutBlock(found);
+  const updated = withBlock(text ?? '', found);
+  return updated === text ? undefined : updated;
+}
+
+/**
+ * Add or remove the block in `file`, in the five steps of the request in order: resolve the link, read and check the markers, take the lock
+ * `<dir>/.sdlc-persist.lock`, keep the one-time backup, and replace the file by an atomic rename that keeps its mode. A run that would change
+ * nothing takes no lock and writes nothing. Returns what happened: `unchanged`, `added`, `updated` or `removed`.
+ */
+function writeStartupFile(file, remove) {
+  const resolved = resolveStartupFile(file);
+  const directory = dirname(resolved);
+  const next = (text) => nextContent(resolved, text, remove);
+  let original = readStartupFile(resolved);
+  const first = next(original);
+  if (first === undefined) return 'unchanged';
+  try {
+    accessSync(directory, constants.W_OK | constants.X_OK);
+    if (original !== undefined) accessSync(resolved, constants.W_OK);
+  } catch (error) {
+    throw unwritable(resolved, error);
+  }
+  const lock = join(directory, '.sdlc-persist.lock');
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error?.code === 'EEXIST') throw new PersistFailure(`sdlc: another --persist is running; fix: wait, or remove ${lock} if no run is active`);
+    throw unwritable(resolved, error);
+  }
+  state.lock = lock;
+  const temporary = join(directory, `.${basename(resolved)}.sdlc-persist.${process.pid}.tmp`);
+  try {
+    // The file may have changed between the first read and the lock: decide again with what the lock protects.
+    original = readStartupFile(resolved);
+    const content = next(original);
+    if (content === undefined) return 'unchanged';
+    const backup = `${resolved}.sdlc.bak`;
+    if (original !== undefined && !existsSync(backup)) copyFileSync(resolved, backup, constants.COPYFILE_EXCL);
+    const mode = original === undefined ? 0o644 : statSync(resolved).mode & 0o7777;
+    const descriptor = openSync(temporary, 'w', mode);
+    try {
+      // open(2) lets the umask remove bits of the mode, so the mode of the original is set again on the file itself.
+      if (original !== undefined) fchmodSync(descriptor, mode);
+      writeFileSync(descriptor, content, 'latin1');
+      fsyncSync(descriptor);
+    } finally {
+      closeSync(descriptor);
+    }
+    renameSync(temporary, resolved);
+    return remove ? 'removed' : original === undefined || !original.includes(BLOCK_START) ? 'added' : 'updated';
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    if (error instanceof PersistFailure) throw error;
+    throw unwritable(resolved, error);
+  } finally {
+    releaseLock();
+  }
+}
+
+function releaseLock() {
+  if (state.lock === undefined) return;
+  const lock = state.lock;
+  state.lock = undefined;
+  try {
+    rmSync(lock, { recursive: true, force: true });
+  } catch {
+    // The lock directory is empty and ours; nothing more can be done when it cannot be removed.
+  }
+}
+
+/**
+ * The terminal, opened once: `/dev/tty` read synchronously (never standard input), so that typed-ahead answers to both questions are
+ * kept in one buffer. A blocking read on the main thread leaves nothing pending in the thread pool when the process ends.
+ */
+function openTerminal() {
+  let descriptor;
+  try {
+    descriptor = openSync('/dev/tty', 'r');
+  } catch {
+    return undefined;
+  }
+  let pending = '';
+  let ended = false;
+  const readLine = () => {
+    for (;;) {
+      const at = pending.indexOf('\n');
+      if (at >= 0) {
+        const line = pending.slice(0, at);
+        pending = pending.slice(at + 1);
+        return line;
+      }
+      if (ended) {
+        process.stderr.write('\n');
+        const rest = pending;
+        pending = '';
+        return rest;
+      }
+      const buffer = Buffer.alloc(256);
+      let count = 0;
+      try {
+        count = readSync(descriptor, buffer, 0, buffer.length, null);
+      } catch (error) {
+        if (error?.code === 'EAGAIN') continue;
+      }
+      if (count === 0) ended = true;
+      else pending += buffer.toString('utf8', 0, count);
+    }
+  };
+  return {
+    ask(question) {
+      process.stderr.write(question);
+      // A signal handler runs only after the blocking read has returned, so Ctrl-C would be ignored at the question. Without a
+      // handler the signal ends the script at once; nothing is locked or half-written while it asks.
+      const handlers = ['SIGINT', 'SIGTERM', 'SIGHUP'].map((signal) => [signal, process.listeners(signal)]);
+      for (const [signal] of handlers) process.removeAllListeners(signal);
+      try {
+        return readLine();
+      } finally {
+        for (const [signal, listeners] of handlers) for (const listener of listeners) process.on(signal, listener);
+      }
+    },
+    close() {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Already closed.
+      }
+    },
+  };
+}
+
+function yes(answer) {
+  return /^y(?:es)?$/iu.test(answer.trim());
+}
+
+/** The installed CLI of the bundle the binding pins, for the skill link. A missing or damaged binding and a bundle that is not installed are failures of the run. */
+function skillCommand() {
+  let root;
+  let binding;
+  try {
+    root = repositoryRoot();
+    binding = readBinding(root);
+  } catch (error) {
+    if (error instanceof ExitError) throw new PersistFailure(`sdlc: ${oneLine(error.message)}`);
+    throw error;
+  }
+  const home = sdlcHome();
+  const cli = join(home, binding.id, 'bin', 'cli.js');
+  if (!existsSync(cli)) throw new PersistFailure(`sdlc: the bundle ${binding.id} is not installed in ${home}, so the skill cannot be linked; fix: eval "$(node scripts/init.mjs)"`);
+  return { root, home, cli };
+}
+
+/** Link the skill of the bound bundle for the `claude` tool: `sdlc skill install --tool claude` of that bundle, its lines on standard error. */
+async function linkSkill() {
+  const { root, home, cli } = skillCommand();
+  const linked = await runChild(process.execPath, [cli, 'skill', 'install', '--tool', 'claude'], { cwd: root, env: { SDLC_HOME: home } });
+  // A line of the command is `<outcome> <file>` on standard output, which gets the prefix; its failure lines already start with `sdlc: `.
+  process.stderr.write(linked.stdout.replace(/^(?=.)(?!sdlc: )/gmu, 'sdlc: skill '));
+  process.stderr.write(linked.stderr);
+  if (linked.code !== 0) throw new PersistFailure('');
+}
+
+/** `--persist`: returns the exit status. Nothing is written on standard output. */
+async function persist(options) {
+  if (options.ci) {
+    process.stderr.write('sdlc: --persist skipped in --ci mode; fix: node scripts/init.mjs --persist --yes\n');
+    return 0;
+  }
+  const { shell, file } = startupTarget(options);
+  const declined = `node scripts/init.mjs --persist${options.remove ? ' --remove' : ''} --yes`;
+  // The shell and the file are named where the run goes on: a refusal (an unpaired marker, a held lock, an unwritable file) is one line.
+  let announced = false;
+  const announce = () => {
+    if (announced) return;
+    announced = true;
+    process.stderr.write(`sdlc: shell is ${shell}\nsdlc: startup file is ${file}\n`);
+  };
+  if (options.dryRun) {
+    announce();
+    process.stderr.write(options.remove ? `sdlc: dry run: would delete from ${file} the block that starts with ${BLOCK_START}; nothing was written\n` : `sdlc: dry run: would write this block to ${file}; nothing was written\n${PERSIST_BLOCK.join('\n')}\n`);
+    return 0;
+  }
+  let terminal;
+  let linkSkillToo = options.yes;
+  try {
+    // A run that links the skill needs the binding and the bundle: say so before anything is written.
+    if (options.yes && !options.remove) skillCommand();
+    // Nothing to remove is nothing to ask about.
+    const resolved = options.remove && !options.yes ? resolveStartupFile(file) : undefined;
+    if (resolved !== undefined && nextContent(resolved, readStartupFile(resolved), true) === undefined) {
+      announce();
+      process.stderr.write(`sdlc: ${file} needs no change\n`);
+      return 0;
+    }
+    if (!options.yes) {
+      announce();
+      terminal = openTerminal();
+      const question = `${options.remove ? `Remove the sdlc block from ${file}?` : `Add ${'${SDLC_HOME:-$HOME/.sdlc}'}/bin to PATH in ${file} for every new ${shell} terminal?`} [y/N] `;
+      if (terminal === undefined) {
+        process.stderr.write(`${question}\nsdlc: no terminal to ask on, so nothing was written; fix: ${declined}\n`);
+        return EXIT.DECLINED;
+      }
+      if (!yes(await terminal.ask(question))) {
+        process.stderr.write(`sdlc: declined, nothing was written; fix: ${declined}\n`);
+        return EXIT.DECLINED;
+      }
+    }
+    const outcome = writeStartupFile(file, options.remove);
+    announce();
+    process.stderr.write(outcome === 'unchanged' ? `sdlc: ${file} needs no change\n` : `sdlc: ${outcome === 'removed' ? 'removed the block from' : 'wrote the block to'} ${file}\n`);
+    if (options.remove) return 0;
+    if (!options.yes) linkSkillToo = yes(await terminal.ask('Link the sdlc skill to ~/.claude/skills/sdlc so Claude Code can use it? [y/N] '));
+    if (linkSkillToo) await linkSkill();
+    return 0;
+  } finally {
+    terminal?.close();
+    releaseLock();
+  }
 }
 
 async function main() {
@@ -470,23 +845,27 @@ async function main() {
     console.log(USAGE);
     return;
   }
+  if (options.persist) {
+    process.exitCode = await persist(options);
+    return;
+  }
   const root = repositoryRoot();
   const binding = readBinding(root);
   if (options.printId) {
     console.log(binding.id);
     return;
   }
-  if (satisfies(process.versions.node, binding.node) !== true) fail(EXIT.NODE, `the running Node.js ${process.version} does not satisfy ${binding.node}, the range the bundle ${binding.id} needs; run the script with a Node.js that does.`);
+  if (satisfies(process.versions.node, binding.node) !== true) fail(EXIT.NODE, `the running Node.js ${process.version} does not satisfy ${binding.node}, the range the bundle ${binding.id} needs; fix: run the script with a Node.js that does`);
 
   const home = sdlcHome();
   const bundle = join(home, binding.id);
   if (readManifest(bundle)?.hash !== binding.hash) {
-    if (options.offline && options.sdlc === undefined) fail(EXIT.OFFLINE, `the bundle ${binding.id} is not installed in ${home} and --offline forbids fetching it; run the script without --offline, or with --sdlc <path of an sdlc checkout that contains ${binding.commit}>.`);
+    if (options.offline && options.sdlc === undefined) fail(EXIT.OFFLINE, `the bundle ${binding.id} is not installed in ${home} and --offline forbids fetching it; fix: run the script without --offline, or with --sdlc <path of an sdlc checkout that contains ${binding.commit}>`);
     await installBundle(binding, options, home);
   }
 
   const setup = await runChild(process.execPath, [join(bundle, 'scripts', 'install.mjs'), '--from-bundle'], { cwd: root, env: { SDLC_HOME: home } });
-  if (setup.code !== 0) fail(EXIT.OTHER, `setting up ${root} with the installer of the bundle ${binding.id} failed: ${lastLine(setup.stderr) || `exit status ${setup.code}`}.`);
+  if (setup.code !== 0) fail(EXIT.OTHER, `setting up ${root} with the installer of the bundle ${binding.id} failed: ${lastLine(setup.stderr) || `exit status ${setup.code}`}; fix: run the script again, or run sdlc doctor`);
   const registered = await registerShell(root, home, binding);
   // Nothing is printed on standard output before this point: a failure above leaves nothing for the shell to evaluate.
   process.stderr.write(`sdlc ${binding.id} is installed in ${home} and ${root} is set up: shim, registry, Git hooks and info/exclude.\n${registered.message}`);
@@ -497,7 +876,15 @@ try {
   await main();
 } catch (error) {
   cleanup();
-  const code = error instanceof ExitError ? error.code : EXIT.OTHER;
-  console.error(`sdlc: ${oneLine(error instanceof Error ? error.message : error)}`);
-  process.exitCode = code;
+  if (error instanceof UsageError) {
+    console.error(`sdlc: ${oneLine(error.message)}\n${USAGE}`);
+    process.exitCode = EXIT.USAGE;
+  } else if (error instanceof PersistFailure) {
+    if (error.message !== '') console.error(error.message);
+    process.exitCode = EXIT.OTHER;
+  } else {
+    const code = error instanceof ExitError ? error.code : EXIT.OTHER;
+    console.error(`sdlc: ${oneLine(error instanceof Error ? error.message : error)}`);
+    process.exitCode = code;
+  }
 }
