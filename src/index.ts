@@ -1,5 +1,6 @@
 export { complete } from './complete.js';
-export { completeRequest, resolveRequestVariantDigests } from './request.js';
+export { completeRequest } from './request.js';
+export { resolveRequestVariantDigests } from './request.js';
 export type { RequestVariantDigests } from './request.js';
 export { variantDigest, VARIANT_SCHEMA } from './variant.js';
 export type { VariantInputs, RequestVariant } from './variant.js';
