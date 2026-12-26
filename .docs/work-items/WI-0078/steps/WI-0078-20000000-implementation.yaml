@@ -59,7 +59,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -108,9 +108,9 @@ task:
       - "Run npm run typecheck, npm test and git diff --check after the final edit, and record them with git diff master...HEAD --stat as the evidence of the gates. Do not change the existing installer test file to make a case pass."
       - If a work item that changes scripts/install_agent_skill.mjs or the package name landed first, rebase onto the primary branch and keep its behavior; if the scoped path or the old path moved, request the new paths with STATE scope-request and the changed wording of a criterion or case with STATE amend-request; do not flag the work item for either.
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: 'New tests/install-agent-skill-package-name.test.ts with the two executable marked cases of the WI-0078 strategy. Each runs a copy of the installer in a temporary Git checkout whose package is named @mchandschuh/llm, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The installer, the package, the existing installer test file and the skill links are unchanged. The strategy record is set to awaiting-review. Verification is not yet run.'
+      summary: 'New tests/install-agent-skill-package-name.test.ts with the two executable marked cases of the WI-0078 strategy. Each runs a copy of the installer in a temporary Git checkout whose package is named @mchandschuh/llm, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The installer, the package, the existing installer test file and the skill links are unchanged. The strategy record is set to awaiting-review. The fail-without-change proof is a mutant run of a scratch copy of the installer (both cases fail); sdlc work-item proof-check reports both cases not-run. The operational case TC-AMENDS-RECORDED was run on the context branch and holds. Plan currency (sdlc work-item plan-currency, before the first change, exit 0): the plan landed on master at e51751d and no later landing touches it; nothing needed applying.'
       changes:
         - id: WI-0078-20000000_CHANGE-001
           type: test-code
@@ -136,10 +136,36 @@ task:
           selector: WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED the installer accepts a foreign directory at the old package path for a package named @mchandschuh/llm
           traceMarker: WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
     verification:
-      status: not-run
+      status: passed
       objectiveRefs:
         - WI-0078-20000000_OBJ-001
         - WI-0078-20000000_OBJ-002
-      tests: []
+      tests:
+        - id: WI-0078-20000000_EXEC-RED
+          type: integration
+          testCaseRefs:
+            - WI-0078-10000000#test-case/WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+            - WI-0078-10000000#test-case/WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+          command: 'cd /home/michael/src/github/llm-WI-0078-skill-installer-package-path/.claude/.scratch/WI-0078/implementer-mutant && /home/michael/src/github/llm-WI-0078-skill-installer-package-path/node_modules/.bin/tsx --import /home/michael/src/github/llm-WI-0078-skill-installer-package-path/tests/support/claude-guard.ts --import /home/michael/src/github/llm-WI-0078-skill-installer-package-path/tests/support/run-store-guard.ts --import /home/michael/src/github/llm-WI-0078-skill-installer-package-path/tests/support/budget-guard.ts --test /home/michael/src/github/llm-WI-0078-skill-installer-package-path/tests/install-agent-skill-package-name.test.ts'
+          status: passed
+          result: 'Run against a scratch copy of scripts/install_agent_skill.mjs (.claude/.scratch/WI-0078/implementer-mutant/scripts/install_agent_skill.mjs, in the worktree), whose assertNoForeignPath checks <prefix>/lib/node_modules/llm instead of the package path, with the repository installer unchanged: 2 tests, 0 passed, 2 failed (.claude/.scratch/WI-0078/implementer-mutant-run.txt). TC-SCOPED-FOREIGN-PACKAGE: the installer accepted the foreign directory at <prefix>/lib/node_modules/@mchandschuh/llm (exit 0). TC-OLD-NAME-NOT-INSPECTED: the installer refused the foreign directory at <prefix>/lib/node_modules/llm with exit 1 (1 !== 0). The strategy predicted the scoped case would fail; the observed failures are the two assertions above. Status passed here means the proof ran and both cases failed as expected, as the WI-0056 record reports its fail-before run. With the unchanged installer both cases pass (2 passed).'
+        - id: WI-0078-20000000_EXEC-AMENDS
+          type: operational
+          testCaseRefs:
+            - WI-0078-10000000#test-case/WI-0078-10000000_TC-AMENDS-RECORDED
+          command: 'sdlc work-item validate --work-item WI-0078 --json; sdlc work-item amendments --work-item WI-0056'
+          status: passed
+          result: 'On the context branch at be22058: sdlc work-item validate exits 0 with valid true (.claude/.scratch/WI-0078/implementer-amends-validate.json). sdlc work-item amendments --work-item WI-0056 exits 0 and names WI-0078_REQ_001 as amending WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001, each with kind amends and a reason (.claude/.scratch/WI-0078/implementer-amends-wi0056.txt). WI-0078_REQ_001 names <prefix>/lib/node_modules/@mchandschuh/llm and <prefix>/lib/node_modules/llm. Both WI-0056 criteria are still listed as in force, which is expected while WI-0078 is not complete; WI-0065_REQ_004_AC_003 names them as conflicting, and the report states that this does not amend them.'
+        - id: WI-0078-20000000_EXEC-GATES-SUITE
+          type: operational
+          testCaseRefs:
+            - WI-0078-10000000#test-case/WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+            - WI-0078-10000000#test-case/WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+          command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check (each through STATE gate-run, after the final code edit)'
+          status: passed
+          result: 'npm ci installed 14 packages in the worktree (.claude/.scratch/WI-0078/implementer-gate-install.txt, exit 0). npm run typecheck exit 0 (.claude/.scratch/WI-0078/implementer-gate-2.txt), npm run build exit 0 (implementer-gate-3.txt). npm test exit 0: 639 tests, 639 passed, 0 failed, 0 cancelled, 0 skipped, with both WI-0078 cases named as passed (implementer-gate-4.txt). git diff --check exit 0. Inspection of the diff: the branch changes the new test file, this task record and the strategy record (task.status only); scripts/install_agent_skill.mjs, package.json, package-lock.json, src/, schemas/, bin/ and tests/install-agent-skill.test.ts are unchanged.'
     limitations:
-      - Verification is not yet run; this interim record exists so that the work item's proof-check can read the recorded test implementations.
+      - 'sdlc work-item proof-check reports both recorded test cases not-run, with the reason that neither the repository nor its main checkout has node_modules with vitest. This repository runs its tests with tsx and node:test and has no vitest, so the proof-check probe cannot succeed here. The mutant run above is the discriminating evidence instead.'
+      - 'The planned intent summary says three marked cases; the strategy makes TC-AMENDS-RECORDED operational, so the file carries two markers and the operational case has none.'
+      - 'The tests use the npm on PATH and a fixture package without dependencies; they do not establish behavior of other npm versions or of Windows.'
+      - 'The scoped case proves the refusal of a foreign directory only; a scoped link that leads elsewhere is not tested here, and no behavior outside WI-0078_REQ_002 is claimed.'
