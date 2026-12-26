@@ -1,0 +1,166 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0083",
+  "status": "planned",
+  "title": "llm help: list llm runs summary, and name --parent and --operation in the llm runs usage line",
+  "type": "maintenance",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0074, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Name `llm runs summary` with its usage line in `llm --help` and `llm runs -h`, describe its `--by` groupings in `llm runs -h`, and make the usage line of `llm runs` name every option it accepts, `--operation` and `--parent` included. The change is to help and usage text only: no option, command, exit status or other output changes.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0083-runs-help-usage",
+      "created": false,
+      "rationale": "Isolates the help and usage text, the new test file and the re-pinned usage lines from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0074-reviewer-runs-help-completeness`.\n\n## Observed need\n\nChecked with the built CLI and the source on master at f9e589a (v0.7.0) on 2026-12-25:\n\n- Neither `llm --help` nor `llm runs -h` mentions `llm runs summary`, although both list `show`, `prune`, `export` and\n  `cache-reuse`. So no help text names the command or its `--by` groupings (`request`, `variant`, `model`, `provider`,\n  `operation`, `tag:<key>`). `llm runs summary -h` exits 2 with a usage error; the usage line appears only in such errors.\n  WI-0035 left the help text for the summary out on purpose (a non-goal of that work item).\n- The usage line of `llm runs` (`RUNS_USAGE` in `src/cli/arguments.ts`), printed by `llm --help`, `llm runs -h` and the\n  usage errors of `llm runs`, names neither `--parent` (WI-0049) nor `--operation` (WI-0074), which the option list of\n  `llm runs -h` does describe. So `llm runs --operation=` answers \"--operation requires a value.\" after a usage line that\n  does not list the option. `tests/data-policies.test.ts` pins the line, which is why both work items left it unchanged.\n\n## Required behavior\n\n- `llm --help` and `llm runs -h` name `llm runs summary` with its usage line, and `llm runs -h` describes the `--by`\n  groupings.\n- The usage line of `llm runs` names every option `llm runs` accepts.\n- The tests that pin the previous usage lines are re-pinned to the new ones.\n- A test fails when an option that `llm runs` accepts is missing from its usage line.\n\n## Scope limits\n\n- Help and usage text only: no option, command, exit status or other output changes. `llm runs summary -h` stays a usage\n  error.\n- `llm runs cache-reuse` does not accept `--operation`; its usage line stays as it is.\n\n## Guidelines\n\nSCOPE-3 (monitoring runs: listing, filtering and summaries).\n",
+    "sha256": "2c9e51434a2680cc619d5c7a1b13669327d51988e47e5aafe1a128900b6620f2"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "summary-help-lines",
+      "description": "Print the usage line of `llm runs summary` (RUNS_SUMMARY_USAGE) in `llm --help` and in `llm runs -h`, and describe its `--by` groupings in `llm runs -h` in one new paragraph.",
+      "reason": "Request: \"`llm --help` and `llm runs -h` name `llm runs summary` with its usage line, and `llm runs -h` describes the `--by` groupings.\""
+    },
+    {
+      "name": "runs-usage-line",
+      "description": "Name `--operation <id>` and `--parent <run-id>` in the usage line of `llm runs` (RUNS_USAGE), which `llm runs -h` and the usage errors of `llm runs` print, and export RUNS_OPTIONS from src/cli/arguments.ts so that a test reads the options the parser accepts.",
+      "reason": "Request: \"The usage line of `llm runs` names every option `llm runs` accepts.\" and \"A test fails when an option that `llm runs` accepts is missing from its usage line.\""
+    },
+    {
+      "name": "pinned-usage-lines-and-tests",
+      "description": "Add tests/runs-help.test.ts with the marked cases, and re-pin the two literal usage lines of `llm runs` in tests/data-policies.test.ts to the new text.",
+      "reason": "Request: \"The tests that pin the previous usage lines are re-pinned to the new ones.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-other-output-change",
+      "description": "Change no option, command, exit status or other output. `llm runs summary -h` stays a usage error, the usage line of `llm runs cache-reuse` stays as it is and does not name `--operation`, and the parsing of every command stays as it is.",
+      "reason": "Request, Scope limits: \"Help and usage text only: no option, command, exit status or other output changes. `llm runs summary -h` stays a usage error.\" and \"`llm runs cache-reuse` does not accept `--operation`; its usage line stays as it is.\"",
+      "forbiddenFileWrites": [
+        "src/cli/runs-command.ts",
+        "src/cli/runs-summary-command.ts",
+        "src/cli/runs-export-command.ts",
+        "src/cli/runs-cache-reuse-command.ts",
+        "src/run-summary.ts",
+        "src/run-filter.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-documentation-schema-or-library-change",
+      "description": "Change no documentation, schema or library export: README.md, SKILL.md, docs/, schemas/ and src/index.ts stay as they are.",
+      "reason": "Request: \"Help and usage text only.\" README.md and SKILL.md already name `llm runs summary` and the usage forms of `llm runs`; the request asks for no document change.",
+      "forbiddenFileWrites": [
+        "README.md",
+        "SKILL.md",
+        "docs/",
+        "schemas/",
+        "src/index.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "The tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or run store; do not change the test guards in tests/support/.",
+      "reason": "Repository rule: `npm test` never calls a real provider.",
+      "forbiddenFileWrites": [
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0083_REQ_001",
+        "name": "summary-help-lines",
+        "description": "`llm --help` and `llm runs -h` must print the usage line of `llm runs summary` (RUNS_SUMMARY_USAGE of src/cli/arguments.ts), and `llm runs -h` must describe the `--by` groupings of `llm runs summary` (`request`, `variant`, `model`, `provider`, `operation` and `tag:<key>`) outside its usage lines. Apart from the usage line of `llm runs` (WI-0083_REQ_002), every line the two helps print today stays.",
+        "reason": "Request: \"`llm --help` and `llm runs -h` name `llm runs summary` with its usage line, and `llm runs -h` describes the `--by` groupings.\"",
+        "amends": [
+          {
+            "ref": "WI-0035_REQ_006",
+            "kind": "amends",
+            "reason": "WI-0035_REQ_006 keeps the CLI's behavior apart from `summary` directly after `runs`. WI-0035 left the summary's help text out of `llm -h` and `llm runs -h` as a non-goal, and this requirement adds it: the help output of both commands changes by the summary usage line and the one paragraph of this requirement, and no other behavior of the CLI changes."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0083_REQ_001_AC_001",
+            "description": "`llm --help` and `llm runs -h` each exit 0 with nothing on stderr, and each prints a stdout line that starts with the whole text of RUNS_SUMMARY_USAGE (`llm runs summary --by request|variant|model|provider|operation|tag:<key> ...`)."
+          },
+          {
+            "id": "WI-0083_REQ_001_AC_002",
+            "description": "The text of `llm runs -h` outside its usage lines names `--by` and each of `request`, `variant`, `model`, `provider`, `operation` and `tag:<key>`; a text that holds only the usage line of the summary does not satisfy it."
+          }
+        ]
+      },
+      {
+        "id": "WI-0083_REQ_002",
+        "name": "runs-usage-names-every-option",
+        "description": "The usage line of `llm runs` (RUNS_USAGE) must name every option that `llm runs` accepts, which are the names of RUNS_OPTIONS in src/cli/arguments.ts, each as `--<name>`. Today it lacks `--operation` (WI-0074) and `--parent` (WI-0049). The line is printed by `llm runs -h` and by the usage errors of `llm runs`.",
+        "reason": "Request: \"The usage line of `llm runs` names every option `llm runs` accepts.\"",
+        "amends": [
+          {
+            "ref": "WI-0043_REQ_007_AC_001",
+            "kind": "amends",
+            "reason": "WI-0043_REQ_007_AC_001 requires `llm --help` to print every usage line it printed before. The usage line of `llm runs` changes: it gains `--operation <id>` and `--parent <run-id>`, so the line printed before is replaced by the new one; every other usage line stays. WI-0066_REQ_003 says \"the help output and requests/README.md stay\", which is why this criterion is named: the help output is the part of WI-0043_REQ_007 that stays in force."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0083_REQ_002_AC_001",
+            "description": "The usage line of `llm runs` names each of the thirteen names of RUNS_OPTIONS (request, variant, model, provider, status, operation, tag, since, until, limit, format, metric and parent) as a whole `--<name>` token, in the first line of `llm runs -h` after `Usage: ` and in the message of the usage error that `llm runs --unknown-option` prints (exit 2, JSON envelope on stderr)."
+          },
+          {
+            "id": "WI-0083_REQ_002_AC_002",
+            "description": "The test of WI-0083_REQ_002_AC_001 takes the names from RUNS_OPTIONS and not from a copy, and fails when one of them is missing from either usage line, as the line printed today fails for `operation` and `parent`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0083_REQ_003",
+        "name": "usage-and-refusals-unchanged",
+        "description": "Help and usage text only: no option, command, exit status or other output changes. `llm runs summary -h` stays a usage error, and the usage line of `llm runs cache-reuse` stays as it is and does not name `--operation`.",
+        "reason": "Request, Scope limits: \"Help and usage text only: no option, command, exit status or other output changes. `llm runs summary -h` stays a usage error.\" and \"`llm runs cache-reuse` does not accept `--operation`; its usage line stays as it is.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0083_REQ_003_AC_001",
+            "description": "`llm runs summary -h` exits 2 with nothing on stdout and the JSON usage-error envelope on stderr, and `llm runs cache-reuse --operation a` exits 2 with a usage-error message that begins with the text of RUNS_CACHE_REUSE_USAGE as it is before this change, which names no `--operation`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0083/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Changes only the help and usage text of `llm --help`, `llm runs -h` and the usage errors of `llm runs`; no command, option, schema, exit status or export changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
