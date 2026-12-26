@@ -10,7 +10,7 @@ import { endWithoutRecord, failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
 import { variantDigest, VARIANT_SCHEMA, VARIANT_V2_SCHEMA, VARIANT_V3_SCHEMA, VARIANT_V4_SCHEMA, hashesAttemptLimits, type LimitedRequestVariant, type NamedRequestVariant, type RequestVariant, type TaskSchemaRequestVariant, type VariantInputs } from './variant.js';
-import { chooseRequestVariant } from './request-variants.js';
+import { chooseRequestVariant, readVariantsFile, type ChosenVariant } from './request-variants.js';
 import { createProvider } from './providers.js';
 import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './schema.js';
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
@@ -150,13 +150,17 @@ interface LoadObserver {
   readonly parametersConstructed?: (parameters: JsonObject) => void;
 }
 
+/** The one configured directory that holds the request of `options`; its schemas resolve only within it. */
+async function requestsDirectoryOf(options: Pick<CompleteRequestOptions, 'requestName' | 'requestsDirectory' | 'configurationRoot'>): Promise<string> {
+  return options.requestsDirectory
+    ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
+}
+
 /** Load one request bundle, construct its parameters, and run its validation functions, reporting to `observer`. */
 async function loadRequest(options: CompleteRequestOptions, observer: LoadObserver = {}) {
   const located = observer.located ?? (() => undefined);
   const parameterStage = observer.parameterStage ?? (() => undefined);
-  // The one configured directory that holds this request; its schemas resolve only within it.
-  const requestsDirectory = options.requestsDirectory
-    ?? await locateRequest(await resolveRequestDirectories({ applicationSourceDirectory: options.configurationRoot }), options.requestName);
+  const requestsDirectory = await requestsDirectoryOf(options);
   const directory = await loadRequestDirectory(requestsDirectory, options.requestName);
   located(directory.requestDirectory);
   // The variant is chosen before the parameters are constructed, so an unknown name is reported first.
@@ -226,24 +230,68 @@ export async function resolveRequestVariant(options: CompleteRequestOptions): Pr
 }
 
 /**
+ * The digest of a loaded bundle, with `chosen` applied when the bundle has a variants file, resolved without parameter
+ * values. The variant inputs never depend on a parameter value (templates, the output schema and the task schema are
+ * taken before substitution), so the parameters are neither constructed nor validated and the task is a placeholder
+ * that only keeps the request well formed. The caller's `settings` override as they do in a `completeRequest` call.
+ */
+async function digestWithoutParameters(directory: LoadedRequestDirectory, chosen: ChosenVariant | undefined, settings: CompleteRequestOptions['settings']): Promise<string> {
+  const assets = chosen?.assets ?? directory.assets;
+  const defaults = replaceAsset(assets.defaults, {}) as JsonObject | undefined;
+  const overrides = { ...(chosen?.settings ?? {}), ...settings };
+  const request: LlmRequest = {
+    schema: 'https://schemas.handschuh.dev/llm/request/v1',
+    ...requestSettings(defaults, overrides),
+    task: {},
+    systemPrompt: null,
+    ...(chosen?.toolOptions === undefined ? {} : { toolOptions: chosen.toolOptions }),
+  };
+  const normalized = await normalizeRequest(request, { configurationRoot: directory.requestDirectory });
+  return variantDigest(variantInputs(assets, normalized, attemptLimits(defaults, overrides)));
+}
+
+/**
  * The variant digest of one named variant of a loaded bundle, resolved without parameter values: the digest that
- * `llm req <name> --dry-run --variant <variant>` prints for valid parameters. The variant inputs never depend on a
- * parameter value (templates, the output schema and the task schema are taken before substitution), so the parameters are neither
- * constructed nor validated and the task is a placeholder that only keeps the request well formed.
+ * `llm req <name> --dry-run --variant <variant>` prints for valid parameters.
  */
 export async function resolveVariantDigest(directory: LoadedRequestDirectory, variant: string): Promise<string> {
   const chosen = await chooseRequestVariant(directory, variant);
   if (chosen === undefined) throw requestFailure(`The request declares no variants.`);
-  const defaults = replaceAsset(chosen.assets.defaults, {}) as JsonObject | undefined;
-  const request: LlmRequest = {
-    schema: 'https://schemas.handschuh.dev/llm/request/v1',
-    ...requestSettings(defaults, chosen.settings),
-    task: { variant },
-    systemPrompt: null,
-    ...(chosen.toolOptions === undefined ? {} : { toolOptions: chosen.toolOptions }),
-  };
-  const normalized = await normalizeRequest(request, { configurationRoot: directory.requestDirectory });
-  return variantDigest(variantInputs(chosen.assets, normalized, attemptLimits(defaults, chosen.settings)));
+  return digestWithoutParameters(directory, chosen, undefined);
+}
+
+/**
+ * What `resolveRequestVariantDigests` resolves to: the digest of the variant that a call uses, or, when the request's
+ * `split` policy draws the variant, every variant the policy can select, with the weight the variants file gives it.
+ */
+export type RequestVariantDigests =
+  | { readonly digest: string }
+  | { readonly variants: readonly { readonly name: string; readonly digest: string; readonly weight: number }[] };
+
+/**
+ * The variant digest of a named request without its parameter values. Each option means what it means in
+ * `completeRequest`, and `digest` is the `variant.digest` of the run record of a `completeRequest` call with the same
+ * options. For a request whose `split` policy draws the variant, and without `variant`, nothing is drawn: every variant
+ * of a weight greater than 0 is resolved, and one that cannot be resolved rejects the call. No parameters are
+ * constructed or validated, no provider is created or called and no run record is appended. A request that cannot be
+ * resolved rejects with the error `completeRequest` gives for it.
+ */
+export async function resolveRequestVariantDigests(
+  options: Pick<CompleteRequestOptions, 'requestName' | 'requestsDirectory' | 'configurationRoot' | 'variant' | 'settings'>,
+): Promise<RequestVariantDigests> {
+  const directory = await loadRequestDirectory(await requestsDirectoryOf(options), options.requestName);
+  const policy = options.variant === undefined ? (await readVariantsFile(directory))?.policy : undefined;
+  if (policy?.type !== 'split') {
+    const chosen = await chooseRequestVariant(directory, options.variant);
+    return { digest: await digestWithoutParameters(directory, chosen, options.settings) };
+  }
+  const variants: { name: string; digest: string; weight: number }[] = [];
+  for (const [name, weight] of Object.entries(policy.weights)) {
+    if (weight === 0) continue;
+    const chosen = await chooseRequestVariant(directory, name);
+    variants.push({ name, digest: await digestWithoutParameters(directory, chosen, options.settings), weight });
+  }
+  return { variants };
 }
 
 /** The variant inputs of a bundle's loaded assets and its normalized request: the one place that defines them. */

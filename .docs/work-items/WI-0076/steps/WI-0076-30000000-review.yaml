@@ -53,7 +53,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -122,4 +122,185 @@ task:
       ref: .docs/work-items/WI-0076/steps/WI-0076-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 36aaa8a on merge base fecd36a. Accepted: the five requirements and seven acceptance
+      criteria of WI-0076 are met and no high finding was found. The four configured gates pass through STATE gate-run;
+      npm test ran 644 tests, 644 passed, 0 failed, 0 skipped, the seven marked tests of this work item among them.
+      sdlc work-item trace exits 0 with no gap, paths-check and evidence-check report no finding, and sdlc work-item
+      validate passes. plan-currency reports no landing that touches the plan. work-item merge-check is not registered
+      in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Three
+      lesser findings are recorded and none is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0076_REQ_001_AC_001 and WI-0076_REQ_001_AC_002 hold: the export and completeRequest both take the digest
+        from variantInputs and variantDigest, the caller settings override the variant's and those override
+        defaults.json in requestSettings and attemptLimits alike, and the root export resolves through the package name
+        from the built dist. TC-DIGEST-EQUALS-RECORD and TC-DIGEST-HASHED-INPUTS pass and fail for the matching
+        mutations. Further probes (a request-variants/v1 file, a task.json request, a setting given as undefined) give
+        the recorded digests.
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0076-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0076_REQ_002_AC_001 holds: the path of the export constructs and validates no parameters, creates no provider
+        and appends no record. TC-NO-PARAMETERS-NO-RUN passes and fails when a completeRequest call or a claude provider
+        call is put into the export.
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        WI-0076_REQ_003_AC_001 and WI-0076_REQ_003_AC_002 hold: without variant a split policy resolves each variant of
+        a weight above 0 by name, with the declared weight and the caller settings, and no result depends on a draw;
+        with variant it gives one digest, also for a variant of weight 0. TC-SPLIT-LISTS-VARIANTS and
+        TC-SPLIT-EXPLICIT-VARIANT pass and fail for the matching mutations. A selectable variant that cannot be resolved
+        rejects the whole call, as the documentation says.
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0076-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: >-
+        WI-0076_REQ_004_AC_001 holds: the export finds, loads and chooses through the functions loadRequest uses, in the
+        same order. TC-RESOLUTION-ERRORS passes, and probes of an ambiguous name, an unsafe name, a relative requests
+        directory, an empty variant name and invalid settings in defaults.json or from the caller give the code, phase
+        and message of completeRequest.
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-005'
+      status: satisfied
+      summary: >-
+        WI-0076_REQ_005_AC_001 and WI-0076_REQ_005_AC_002 hold: the four gates exit 0; git diff --name-status
+        master...HEAD lists the two lifecycle records and seven owned paths, nothing under schemas/ and neither
+        src/variant.ts nor src/cli/request-command.ts; the two existing test files change only by the added names.
+        completeRequest is changed only by moving the choice of the requests directory into a function of its own, and
+        resolveVariantDigest, which llm variant promote uses, hashes the same inputs as before. README.md lists both
+        names as experimental and docs/library.md describes the function. TC-GATES was reproduced by this review.
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0076-30000000_FIND-003'
+    findings:
+    - id: WI-0076-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. For a request whose defaults.json has an invalid dataPolicy the export resolves to a digest, while
+        completeRequest rejects with CONFIGURATION_INVALID and records no variant digest. llm req --dry-run prints that
+        same digest for such a request. The implementation result records this as a limitation.
+      requestedChange: >-
+        Not pursued: the data policy is no part of a variant, it is none of the failures WI-0076_REQ_004 names, the
+        record of the rejected call holds no digest that the export could differ from, and the run that follows reports
+        the invalid policy.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0076-20000000#result/implementation
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: WI-0076-30000000_FIND-002
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. No test asserts that a split listing rejects when a selectable variant cannot be resolved, which
+        docs/library.md and the doc comment state. With a copy changed to skip such a variant all seven tests still
+        pass. The code of the branch rejects the call.
+      requestedChange: >-
+        Not pursued: no acceptance criterion asks for the case, and the loop has no error handling, so losing the
+        behavior needs a deliberate change to it.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0076-20000000#result/implementation
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: WI-0076-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check runs vitest only and reports all seven cases not-run for this
+        repository, which uses node:test. The fail-without-change proof was therefore made and checked by hand.
+      requestedChange: >-
+        No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already
+        describes this.
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0076-20000000#result/implementation
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0076-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at 36aaa8a was read for source, documents, tests and records, together with
+        src/request-variants.ts, src/request-directory.ts, src/requests-config.ts, src/normalize.ts and src/variant.ts.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0076-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 36aaa8a on Node
+        24.21.0; a further full run with the junit reporter through STATE gate-run reports 644 tests, 644 pass, 0 fail,
+        0 skipped (.claude/.scratch/WI-0076/reviewer-gate-1.txt to reviewer-gate-4.txt, reviewer-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0076-20000000#result/implementation
+      claim: >-
+        On copies below the scratch directory the seven tests pass unchanged; against the merge base fecd36a the test
+        file fails to load for want of the export; and each of twelve mutations of src/request.ts fails at least one
+        test (reviewer-mutate.sh, reviewer-edit.mjs, reviewer-mutant-*.txt). A thirteenth, skipping an unresolvable
+        split variant, fails none (FIND-002). The per-test failures against the merge base are the implementer's record
+        in implementer-base-ns.txt, which was read and not run again.
+      tier: unit
+      source: agent
+    - id: EVID-004
+      kind: command
+      ref: WI-0076-20000000#result/implementation
+      claim: >-
+        A probe that imports the built package by name compares the export with completeRequest in situations the marked
+        tests do not cover (.claude/.scratch/WI-0076/reviewer-probe.mjs, reviewer-probe.txt).
+      tier: cli-audit
+      source: agent
+    - id: EVID-005
+      kind: validation
+      ref: WI-0076-20000000#result/implementation
+      claim: >-
+        sdlc work-item validate passes, sdlc work-item trace exits 0 with 0 gaps and 0 unresolved references, and
+        paths-check and evidence-check report no finding.
+      tier: static
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - >-
+      All evidence is local and provider-free; nothing was run against a real provider, an installed release or
+      langgraph-exec.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0076-30000000_EXEC-REVIEW-001
+      status: succeeded
