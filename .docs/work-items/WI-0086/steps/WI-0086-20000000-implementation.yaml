@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -122,4 +122,42 @@ task:
       - Do not edit any other file. Existing tests stay as they are, and no test of another work item changes.
       - "Run the gates after the final edit: `npm run typecheck`, `npm run build`, `npm test` and `git diff --check`. Record each result and `git diff master...HEAD --stat` in the implementation result."
       - "If WI-0090 lands first, it changes text of docs/ files that this change ships but not a path this task owns: rebase the context branch onto the primary branch (never merge it) and run the gates again. No scope request or amendment is needed."
-  result: null
+  result:
+    status: partially-implemented
+    implementation:
+      summary: 'Step 1 of the plan, committed first so that the fail-without-change proof can run: tests/package-reference.test.ts (new) with the two executable cases of the strategy, built from the checkout by `npm run package` into a temporary directory. The package.json files list and the BUILD_INPUTS of tests/release.test.ts are not changed yet; the cases fail on the current package file (recorded below).'
+      changes:
+      - id: WI-0086-20000000_CHANGE-001
+        type: test-code
+        summary: 'tests/package-reference.test.ts (new): two marked tests, one shared build of the package file. TC-PACKAGE-REFERENCE checks that the package file holds every file under docs/ and samples/ of the checkout and RELEASE.md and SKILL.md. TC-PACKAGE-LINKS checks every relative link of the packaged README.md and of the packaged Markdown files under docs/ against the members of the package file, with a control text whose link to a missing file must be reported.'
+        objectiveRefs:
+        - WI-0086-20000000_OBJ-001
+        - WI-0086-20000000_OBJ-002
+        paths:
+        - tests/package-reference.test.ts
+      testImplementations:
+      - testCaseRef: WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-REFERENCE
+        path: tests/package-reference.test.ts
+        selector: WI-0086-10000000_TC-PACKAGE-REFERENCE the built package file holds the reference files of its README.md
+        traceMarker: WI-0086-10000000_TC-PACKAGE-REFERENCE
+      - testCaseRef: WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-LINKS
+        path: tests/package-reference.test.ts
+        selector: WI-0086-10000000_TC-PACKAGE-LINKS every relative link of the packaged README.md and docs/ files resolves inside the package
+        traceMarker: WI-0086-10000000_TC-PACKAGE-LINKS
+      verification:
+        status: failed
+        objectiveRefs:
+        - WI-0086-20000000_OBJ-001
+        - WI-0086-20000000_OBJ-002
+        tests:
+        - id: WI-0086-20000000_EXEC-RED-1
+          type: integration
+          testCaseRefs:
+          - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-REFERENCE
+          - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-LINKS
+          command: npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/package-reference.test.ts
+          status: failed
+          result: 'Run before any change to package.json, with the new test file only: 2 tests, 0 passed, 2 failed. TC-PACKAGE-REFERENCE fails on the missing members (package/docs/*, package/samples/*, package/RELEASE.md, package/SKILL.md). TC-PACKAGE-LINKS fails on the README.md links to RELEASE.md, SKILL.md, docs/ and samples/ that the package lacks. Output: .claude/.scratch/WI-0086/implementer-red-run-1.log.'
+      limitations:
+      - The plan-currency check (sdlc work-item plan-currency, run before the first change) reported no landing on master since the plan landed at 1cc6c61; nothing to apply.
+      - The implementation is not finished; package.json and tests/release.test.ts change in a later commit of this task.
