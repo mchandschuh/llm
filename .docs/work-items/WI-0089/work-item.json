@@ -1,0 +1,156 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0089",
+  "status": "planned",
+  "title": "Unknown keys in a request bundle's defaults.json are ignored, so a misspelled setting has no effect and no error",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0069, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "A top-level key of `<name>.defaults.json` that llm does not know, `credentials` included, is refused with `CONFIGURATION_INVALID` before any provider call, the same way on every path that resolves the bundle, as requests/README.md already says. Of the two behaviors the request offers, this work item refuses: a bundle that holds such a key today, and runs with the key ignored, stops working until the key is removed or corrected.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0089-unknown-defaults-keys",
+      "created": false,
+      "rationale": "Isolates the refusal and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `llm-WI-0069-reviewer-unknown-defaults-keys`.\n\n## Observed need\n\nFound while reviewing WI-0069; the code was read again on master at f9e589a (v0.7.0). `src/request-directory.ts` parses\n`<name>.defaults.json` as an object, and `requestSettings` and `attemptLimits` in `src/request.ts` read the keys they\nknow. No code was found that refuses another key, `credentials` included.\n\n`requests/README.md`, section \"Request defaults and parameter defaults\", says: \"Unknown top-level settings and\ncredentials are rejected.\"\n\nProbe of the WI-0069 review (scripted provider), not run again: a bundle with an output schema whose defaults.json is\n`{ \"maxCorrectionRound\": 2 }` (the final \"s\" missing) made one provider request and resolved with an answer that fails\nthe schema, with no error. A misspelled `maxProviderRetries` or `maxCorrectionRounds` silently leaves the request without\nretry or correction.\n\n## Required behavior\n\n- Either an unknown top-level key of defaults.json, `credentials` included, is refused with `CONFIGURATION_INVALID` before\n  any provider call, as the contract says, with an error that names the file or the request and the key; or the contract\n  says that unknown keys are ignored. Refusing is preferred, because it is what the published contract promises.\n- The keys in use stay accepted: `parameters`, `dataPolicy`, `provider`, `model`, `thinking`, `maxFailedAttempts`,\n  `maxIterations`, `maxProviderRetries` and `maxCorrectionRounds`.\n- Every way of resolving a bundle gives the same answer: `completeRequest`, `llm req`, `llm req --dry-run`, `llm eval`, and\n  the root export for variant digests that WI-0076 adds.\n- A test fails when the chosen behavior is removed.\n\n## Scope limits\n\n- Refusing keys can break an existing bundle, so the work item states which of the two it does.\n- The keys of a variants file and of the caller's `settings` are not part of this request.\n\n## Dependencies\n\nPlan after WI-0076, or coordinate with it: its request requires the new export to reject with the error `completeRequest`\ngives, and its plan also changes `src/request.ts`.\n\n## Guidelines\n\nSCOPE-1 (configuring requests: request bundles and their defaults).\n",
+    "sha256": "ad98f8a48c84b15159d1db49eb5ec3c95a1d888585ffffee28497cd8aa5a2384"
+  },
+  "dependsOn": [
+    "WI-0032",
+    "WI-0039",
+    "WI-0040",
+    "WI-0043",
+    "WI-0069",
+    "WI-0076"
+  ],
+  "scope": [
+    {
+      "name": "refuse-unknown-defaults-keys",
+      "description": "Refuse an unknown top-level key of defaults.json where the bundle's defaults are loaded, in src/request-directory.ts, and have `llm req` report that refusal through src/cli/arguments.ts and src/cli.ts.",
+      "reason": "Request: \"is refused with `CONFIGURATION_INVALID` before any provider call\" and \"Every way of resolving a bundle gives the same answer\"."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/request-defaults-keys.test.ts.",
+      "reason": "Request: \"A test fails when the chosen behavior is removed.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "variants-and-caller-settings-unchanged",
+      "description": "Do not change which keys a variants file or the caller's `settings` may hold.",
+      "reason": "Request scope limit: \"The keys of a variants file and of the caller's `settings` are not part of this request.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/request-variants.ts",
+        "src/types.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "published-contract-unchanged",
+      "description": "Do not edit the request-directory contract under requests/: it already says that unknown top-level settings and credentials are rejected.",
+      "reason": "Request: \"as the contract says\" and \"Refusing is preferred, because it is what the published contract promises.\"",
+      "forbiddenFileWrites": [
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "other-load-failures-unchanged",
+      "description": "Do not change how `llm req` reports a bundle that fails to load for any other reason.",
+      "reason": "The request is about unknown keys of defaults.json only.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-release",
+      "description": "No release, tag, publication or version change.",
+      "reason": "Agents never release (RELEASE.md).",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0089_REQ_001",
+        "name": "unknown-defaults-key-refused",
+        "description": "A named request whose `<name>.defaults.json` has a top-level key other than `parameters`, `dataPolicy`, `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and `maxCorrectionRounds`, `credentials` included, is refused with `CONFIGURATION_INVALID` before any provider call, with an error that names the request or the defaults file, and the key. Such a key is refused, not ignored.",
+        "reason": "Request: \"Either an unknown top-level key of defaults.json, `credentials` included, is refused with `CONFIGURATION_INVALID` before any provider call, as the contract says, with an error that names the file or the request and the key; [...] Refusing is preferred, because it is what the published contract promises.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0089_REQ_001_AC_001",
+            "description": "For a bundle with an output schema whose defaults.json holds, beside a supported key, one of `maxCorrectionRound`, `maxProviderRetry`, `credentials` or `temperature`, `completeRequest` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` whose message names the request or the defaults file, and that key, and the provider receives no request."
+          }
+        ]
+      },
+      {
+        "id": "WI-0089_REQ_002",
+        "name": "supported-keys-stay-accepted",
+        "description": "The keys in use stay accepted in defaults.json: `parameters`, `dataPolicy`, `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and `maxCorrectionRounds`. Apart from the refusal of another key, existing behavior is unchanged.",
+        "reason": "Request: \"The keys in use stay accepted: `parameters`, `dataPolicy`, `provider`, `model`, `thinking`, `maxFailedAttempts`, `maxIterations`, `maxProviderRetries` and `maxCorrectionRounds`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0089_REQ_002_AC_001",
+            "description": "For a bundle whose defaults.json sets all nine supported keys with valid values, `parameters` matching its parameters schema, `completeRequest` hands the provider one request and resolves with its answer."
+          },
+          {
+            "id": "WI-0089_REQ_002_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0089/; and no existing test file changes."
+          }
+        ]
+      },
+      {
+        "id": "WI-0089_REQ_003",
+        "name": "same-answer-on-every-path",
+        "description": "Every way of resolving a bundle refuses such a key alike: `completeRequest`, `llm req`, `llm req --dry-run`, `llm eval`, `llm variant promote` and the root export `resolveRequestVariantDigests` that WI-0076 adds.",
+        "reason": "Request: \"Every way of resolving a bundle gives the same answer: `completeRequest`, `llm req`, `llm req --dry-run`, `llm eval`, and the root export for variant digests that WI-0076 adds.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0089_REQ_003_AC_001",
+            "description": "For a bundle with an unknown key in its defaults.json, without a variants file and with one, `resolveRequestVariantDigests` rejects with an `LlmFailure` whose `code`, `phase` and `message` equal those of the `LlmFailure` with which `completeRequest` rejects for the same request."
+          },
+          {
+            "id": "WI-0089_REQ_003_AC_002",
+            "description": "For such a bundle, `llm req <name>` and `llm req <name> --dry-run` each exit 1, write nothing to stdout and write to stderr the `configuration_error` document with an error of code `CONFIGURATION_INVALID` whose message names the request or the defaults file, and the key, instead of the usage error; neither starts a provider. `llm req <name>` appends exactly one run record, with status `configuration_error`, and `llm req <name> --dry-run` appends none."
+          },
+          {
+            "id": "WI-0089_REQ_003_AC_003",
+            "description": "`llm eval <name>` exits 1, prints no table, writes an error of code `CONFIGURATION_INVALID` that names the request or the defaults file, and the key, and starts no provider, both when the unknown key is in the defaults.json of the evaluated request and when it is in that of an evaluator request that one of its cases names."
+          },
+          {
+            "id": "WI-0089_REQ_003_AC_004",
+            "description": "For such a bundle with a variants file, `llm variant promote <name> <variant>` exits 1 with an error of code `CONFIGURATION_INVALID` that names the request or the defaults file, and the key, and leaves the variants file byte for byte as it was."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0089/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Brings the code to the published contract, but a bundle with an extra key that runs today is refused afterwards.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
