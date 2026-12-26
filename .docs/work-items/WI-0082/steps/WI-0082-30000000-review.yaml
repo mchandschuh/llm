@@ -1,0 +1,108 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0082
+taskUid: WI-0082-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0082-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the status of an unresolved chat-session store
+objective: Independently review the WI-0082 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0082/work-item.json
+  - .docs/work-items/WI-0082/steps/WI-0082-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0082/steps/WI-0082-20000000-implementation.yaml
+  - src/cli/chat-command.ts
+  informational:
+  - src/cli/agent-command.ts
+  - docs/run-records.md
+dependsOn:
+- WI-0082-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0082/steps/WI-0082-30000000-review.yaml
+  commitSubject: 'WI-0082: review(cli): inspect the status of an unresolved chat-session store'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0082
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the classification, the run record, the unchanged errors, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0082-20000000
+      result:
+        ref: WI-0082-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0082_REQ_001 holds: every failure to resolve the chat-session store in `llm -c` and `llm <prompt>` is
+        printed as a configuration error with exit status 1.'
+      purpose: Verify the printed error.
+      required: true
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0082_REQ_002 holds: the run record of such an invocation has status configuration_error and code CONFIGURATION_INVALID,
+        and there is exactly one.'
+      purpose: Verify the run record.
+      required: true
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0082_REQ_003 holds: the other errors are unchanged, the diff stays in ownedPaths, no existing test changes
+        and the gates pass.'
+      purpose: Verify scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0082-20000000#result/implementation
+      purpose: Inspect the source, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0082/steps/WI-0082-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
