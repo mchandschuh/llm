@@ -1,0 +1,155 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0092",
+  "status": "planned",
+  "title": "A variant that offers run without an allowlist is reported as a usage error, and only when drawn",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0072",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "moderate"
+  },
+  "objective": "An agent whose agent.variants.json declares a variant that, applied to the definition, breaks a rule of agent-definition/v1 is reported as an invalid configuration that names the variants file and the variant, by runAgent and llm agent alike, whichever variant would be chosen, instead of failing only on the runs that draw that variant and, from the command, as a usage error.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0092-agent-variant-rules",
+      "created": false,
+      "rationale": "Isolates the check of agent variants and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound while reviewing WI-0072 (repository llm, branch WI-0072-agent-output-schema-variants at 3860bb6). It matters once\nWI-0072 is on the primary branch.\n\n`agent-definition/v1` requires a non-empty `allowCommands` when `tools` names `run`. `agent-variants/v1` cannot state that\nrule, because a variant takes the members it leaves out from the definition. So a definition with `tools: [read]` and\n`allowCommands: []` accepts a variant `{ \"tools\": [\"run\"] }`.\n\nProbe with such a variant, named `addsRun`:\n\n- `llm agent --agent critic --variant addsRun Go.` exits 2 with `status input_invalid`, code `REQUEST_INVALID`, and the\n  usage line followed by \"the run tool requires at least one --allow-command.\" The message names neither the variant nor\n  the variants file, and the command line is not what is wrong.\n- `runAgent({ agent: 'critic', variant: 'addsRun', ... })` rejects with `CONFIGURATION_INVALID`, \"it does not satisfy\n  https://schemas.handschuh.dev/llm/agent-definition/v1\".\n\nRead from the code, not probed: the check runs on the chosen variant only (`src/run-agent.ts`, `src/cli/agent-command.ts`),\nso under a `split` policy such an agent fails only on the runs that draw that variant, and `llm agent -h` lists it as\navailable.\n\n## Required behavior\n\nAn agent whose variants file declares a variant that, applied to the definition, breaks a rule of `agent-definition/v1` is\nreported as an invalid configuration that names the variants file and the variant, by the library and the command alike,\nwhichever variant would be chosen. The decision whether options of the call (`--allow-command`, `allowCommands`) may supply\nthe missing member belongs to planning; `llm agent --tools run` without an allowlist stays a usage error.\n\n## Scope limits\n\nScope clause SCOPE-8 (agents). No change to `agent-definition/v1`, to the selection of variants or to records.\n",
+    "sha256": "24e3b725ae3f344fb8b98167486e6332afa00643faf3feaf025bbde82470838c"
+  },
+  "dependsOn": [
+    "WI-0048",
+    "WI-0052",
+    "WI-0071",
+    "WI-0072"
+  ],
+  "scope": [
+    {
+      "name": "check-declared-variants",
+      "description": "Check every variant a named agent declares, applied to its definition, against the rules of agent-definition/v1 when the agent is loaded.",
+      "reason": "Request: \"An agent whose variants file declares a variant that, applied to the definition, breaks a rule of `agent-definition/v1` is reported as an invalid configuration that names the variants file and the variant, by the library and the command alike, whichever variant would be chosen.\""
+    },
+    {
+      "name": "tests-and-documentation",
+      "description": "Add tests/agent-variant-rules.test.ts and state the rule in the Variants section of docs/agent.md.",
+      "reason": "The test file proves the requirements; docs/agent.md describes variants and the options of a call, and must say that the options do not complete a variant."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "published-schemas-unchanged",
+      "description": "No change to agent-definition/v1, agent-variants/v1 or any other schema.",
+      "reason": "Request scope limit: \"No change to `agent-definition/v1`, to the selection of variants or to records.\"",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "selection-and-records-unchanged",
+      "description": "No change to how a variant is selected, to what a run records or to the variant digest.",
+      "reason": "Request scope limit: \"No change to `agent-definition/v1`, to the selection of variants or to records.\"",
+      "forbiddenFileWrites": [
+        "src/variant-selection.ts",
+        "src/variant.ts",
+        "src/agent.ts",
+        "src/run-record.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or run store; the test guards and the fake claude CLI do not change.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md, \"Provider-free tests\").",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "tests/fixtures/fake-claude.mjs",
+        "tests/live/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0092_REQ_001",
+        "name": "variant-breaking-a-definition-rule-is-an-invalid-configuration",
+        "description": "A named agent whose agent.variants.json declares a variant that, applied to the definition of agent.md (each member the variant has replaces that of the definition), breaks a rule of agent-definition/v1 must be an invalid configuration. `runAgent` and `llm agent --agent <name>` fail with `CONFIGURATION_INVALID` and a message that names the variants file and the variant, before any provider call, whichever variant is chosen explicitly or by the policy. The options of the call (`--tools`, `--allow-command`, `tools`, `allowCommands`) do not supply a missing member or otherwise make such an agent valid, as they do not for a definition that breaks the rule. `llm agent -h` does not list such an agent as available. The \"Variants\" section of docs/agent.md states this rule.",
+        "reason": "Request: \"An agent whose variants file declares a variant that, applied to the definition, breaks a rule of `agent-definition/v1` is reported as an invalid configuration that names the variants file and the variant, by the library and the command alike, whichever variant would be chosen.\" The request leaves to planning whether options of the call may supply the missing member, and states under \"Observed need\" that `llm agent -h` lists such an agent as available.",
+        "amends": [
+          {
+            "ref": "WI-0072_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0072_REQ_002 has the options of the call replace the values that result from the definition and the selected variant, and refuses a variants file that is invalid. A declared variant that, applied to the definition, breaks a rule of agent-definition/v1 now makes the agent invalid, whether or not it is selected and whatever the options of the call give. For every other agent the options replace the values as before."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0092_REQ_001_AC_001",
+            "description": "For a definition with `tools` `[read]`, `allowCommands` `[]` and a variant `{ \"tools\": [\"run\"] }`, and for a definition with `tools` `[run]`, a non-empty `allowCommands` and a variant `{ \"allowCommands\": [] }`, `runAgent` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` whose message holds the path of agent.variants.json and the name of the breaking variant; the provider receives no request and the run store no record. This holds without the option `variant` when the policy `fixed` selects a valid default and when a `split` policy gives the breaking variant weight 0, with `variant` naming the valid variant and naming the breaking one, and with the options `allowCommands` and `tools` given."
+          },
+          {
+            "id": "WI-0092_REQ_001_AC_002",
+            "description": "`llm agent --agent <name>` for such an agent, without `--variant`, with `--variant` naming a valid variant, with `--variant` naming the breaking one, and with `--variant` naming the breaking one and `--allow-command`, exits 1 with nothing on stdout and on stderr a `configuration_error` object with code `CONFIGURATION_INVALID` whose message holds the path of agent.variants.json and the name of the breaking variant; no provider call is made and no run record is appended."
+          },
+          {
+            "id": "WI-0092_REQ_001_AC_003",
+            "description": "`llm agent -h` exits 0 and does not list such an agent under \"Available agents:\"; it lists it as unavailable with a reason that names the variants file and the variant, and still lists a valid agent of the same directory as available."
+          },
+          {
+            "id": "WI-0092_REQ_001_AC_004",
+            "description": "The \"Variants\" section of docs/agent.md states that every declared variant, applied to the definition, must satisfy agent-definition/v1, or the agent is invalid whichever variant would be chosen, and that the options of the call do not supply a missing `allowCommands`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0092_REQ_002",
+        "name": "existing-behavior",
+        "description": "Behavior must otherwise be unchanged: `llm agent --tools run` without an allowlist stays a usage error, an agent whose variants break no rule of agent-definition/v1 loads and runs as before, and the existing tests pass unchanged.",
+        "reason": "Request: \"`llm agent --tools run` without an allowlist stays a usage error.\" and the scope limit \"No change to `agent-definition/v1`, to the selection of variants or to records.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0092_REQ_002_AC_001",
+            "description": "`llm agent --tools run` without `--allow-command`, without `--agent` and with `--agent` naming a valid agent whose `allowCommands` are empty, exits 2 with nothing on stdout and a usage error that says the run tool requires at least one --allow-command, without a provider call."
+          },
+          {
+            "id": "WI-0092_REQ_002_AC_002",
+            "description": "An agent whose variants are all valid when applied to the definition loads, and each of these variants runs: `{ \"tools\": [\"run\"] }` over a definition with a non-empty `allowCommands`; one with `tools` `[run]` and its own `allowCommands` over a definition with `tools` `[read]` and an empty list; `{ \"tools\": [\"read\"], \"allowCommands\": [] }` over a definition that offers `run`; and one with a `systemPromptFile`."
+          },
+          {
+            "id": "WI-0092_REQ_002_AC_003",
+            "description": "`npm run typecheck`, `npm run build` and `npm test` pass after the final edit, no existing test file and no file under schemas/ changes, and the diff against master holds only the owned paths of the implementation task and paths under .docs/work-items/WI-0092/."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0092/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes how an invalid agent configuration is reported; no option, export or schema is added or removed. An agent with such a variant, which today runs on the other draws or with --allow-command or `allowCommands`, is refused.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

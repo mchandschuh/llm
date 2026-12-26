@@ -1,0 +1,106 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0092
+taskUid: WI-0092-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0092-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the check of declared agent variants
+objective: Independently review the WI-0092 implementation before merge, against its requirements, non-goals and test
+  strategy.
+references:
+  required:
+  - .docs/work-items/WI-0092/work-item.json
+  - .docs/work-items/WI-0092/steps/WI-0092-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0092/steps/WI-0092-20000000-implementation.yaml
+  - src/agent-definition.ts
+  - docs/agent.md
+  informational:
+  - src/agent-variants.ts
+  - src/run-agent.ts
+  - src/cli/agent-command.ts
+  - src/cli/help.ts
+dependsOn:
+- WI-0092-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0092/steps/WI-0092-30000000-review.yaml
+  commitSubject: 'WI-0092: review(agent): inspect the check of declared agent variants'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0092
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the refusal of agents with a breaking variant, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0092-20000000
+      result:
+        ref: WI-0092-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0092_REQ_001 holds: every declared variant, applied to the definition, is checked against
+        agent-definition/v1 when the agent is loaded; runAgent, llm agent and llm agent -h report a breaking one, naming the
+        variants file and the variant, whatever is chosen and whatever the options give, and docs/agent.md says so.'
+      purpose: Verify the refusal and that no path loads variants without the check.
+      required: true
+      evidenceRefs:
+      - WI-0092-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0092_REQ_002 holds: the usage error of --tools run is unchanged, valid variants run, the diff stays in
+        ownedPaths and the gates pass.'
+      purpose: Verify unchanged behavior, scope and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0092-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0092-20000000#result/implementation
+      purpose: Inspect the source, the documentation, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0092/steps/WI-0092-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null
