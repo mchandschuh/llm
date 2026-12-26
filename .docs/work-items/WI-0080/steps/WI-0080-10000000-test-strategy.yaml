@@ -1,0 +1,341 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0080
+taskUid: WI-0080-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for refusing invalid tags
+objective: Define the provider-free cases that prove the refusal of invalid tags by complete and completeRequest, the one rule shared with runAgent and the unchanged behavior.
+references:
+  required:
+    - .docs/work-items/WI-0080/work-item.json
+    - .docs/work-items/WI-0080/work-item-request.md
+    - src/complete.ts
+    - src/request.ts
+    - src/run-agent.ts
+    - src/run-record.ts
+    - tests/call-lifecycle.test.ts
+    - tests/run-agent.test.ts
+  informational:
+    - .docs/work-items/WI-0033/work-item.json
+    - .docs/work-items/WI-0055/work-item.json
+    - .docs/work-items/WI-0071/work-item.json
+    - src/memory-stores.ts
+    - src/testing.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0080/steps/WI-0080-10000000-test-strategy.yaml
+  commitSubject: "WI-0080: docs(planning): plan the refusal of invalid tags"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0080
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Three marked tests in the new file tests/call-tags.test.ts and one operational case. The tests use scripted providers, run stores that validate what they append and temporary directories; none reaches a provider, the network or the user's HOME.
+    inputs:
+      - id: WI-0080-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0080#work-item.json#requirement/WI-0080_REQ_001
+        purpose: "Requirement: refuse-invalid-tags-before-the-provider."
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_001_AC_001
+        purpose: Trace WI-0080_REQ_001_AC_001.
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_001_AC_002
+        purpose: Trace WI-0080_REQ_001_AC_002.
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_001_AC_003
+        purpose: Trace WI-0080_REQ_001_AC_003.
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0080#work-item.json#requirement/WI-0080_REQ_002
+        purpose: "Requirement: one-tags-rule."
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_002_AC_001
+        purpose: Trace WI-0080_REQ_002_AC_001.
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0080#work-item.json#requirement/WI-0080_REQ_003
+        purpose: "Requirement: valid-and-absent-tags-unchanged."
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_003_AC_001
+        purpose: Trace WI-0080_REQ_003_AC_001.
+        required: true
+      - id: WI-0080-10000000_INPUT-REQ-003-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0080#work-item.json#acceptance-criterion/WI-0080_REQ_003_AC_002
+        purpose: Trace WI-0080_REQ_003_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`complete` and `completeRequest` given `tags` that are not a plain object with non-empty names and string values must end without calling the provider and report the invalid tags to the caller as each reports an invalid `operationId`: `complete` returns `input_invalid` with `REQUEST_INVALID`, and `completeRequest` rejects with that code. The refused call appends its run record, as a call refused for its `operationId` does, without the caller's tags."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "`complete` given each of the invalid values `{ '': 'core' }`, `{ team: 1 }`, the string `'core'`, the array `['core']`, `null` and `new Map([['team', 'core']])` returns `input_invalid` with exactly one error, of code `REQUEST_INVALID` and with a message that names `tags`, without a provider request, both for an ordinary request and for a tool-capable one."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: "`completeRequest` given each of the invalid values of WI-0080_REQ_001_AC_001 rejects with an `LlmFailure` of code `REQUEST_INVALID` whose message names `tags`, without a provider request."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: "Each such refused call of `complete` and of `completeRequest` appends exactly one run record that the run store accepts, with status `input_invalid`, `errorCodes` `['REQUEST_INVALID']` and `tags` `{}`, so the refusal reports no `SOURCE_RESOLUTION_FAILED`. The same holds for a call whose `operationId` is `''` and whose tags are invalid too: `complete` returns exactly one `REQUEST_INVALID` error, `completeRequest` rejects with that code, and the one record has no `operationId`."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: One rule must decide for `complete`, `completeRequest` and `runAgent` whether `tags` are valid.
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: "`complete`, `completeRequest` and `runAgent` give the same verdict on each value: all three refuse each of the invalid values of WI-0080_REQ_001_AC_001, `runAgent` as today by rejecting with `REQUEST_INVALID` before any provider request and without a run record, and all three accept `{}`, `{ team: 'core' }`, `{ team: '' }` and an object with a null prototype that holds `team: 'core'`."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: Calls with valid tags, and calls without tags, must behave as they do today.
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: "`complete`, `completeRequest` and `runAgent` given each accepted value of WI-0080_REQ_002_AC_001 call the provider, report no error and append records whose `tags` hold exactly the given pairs; without `tags` they append records with `tags` `{}`."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-003-AC-001
+        required: true
+      - id: REQ-003-AC-002
+        kind: acceptanceCriterion
+        statement: "`npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit with no existing test file changed, and no file under schemas/, no run store and not src/cli/arguments.ts changes."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-003-AC-002
+        required: true
+    invariants:
+      - id: WI-0080-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME.
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001
+          - WI-0080-10000000_INPUT-REQ-002
+          - WI-0080-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0080-10000000_OBJ-001
+        statement: "refuse-invalid-tags-before-the-provider: `complete` and `completeRequest` given `tags` that are not a plain object with non-empty names and string values must end without calling the provider and report the invalid tags to the caller as each reports an invalid `operationId`: `complete` returns `input_invalid` with `REQUEST_INVALID`, and `completeRequest` rejects with that code. The refused call appends its run record, as a call refused for its `operationId` does, without the caller's tags."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-001
+          - WI-0080-10000000_INPUT-REQ-001-AC-001
+          - WI-0080-10000000_INPUT-REQ-001-AC-002
+          - WI-0080-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+      - id: WI-0080-10000000_OBJ-002
+        statement: "one-tags-rule: One rule must decide for `complete`, `completeRequest` and `runAgent` whether `tags` are valid."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-002
+          - WI-0080-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+      - id: WI-0080-10000000_OBJ-003
+        statement: "valid-and-absent-tags-unchanged: Calls with valid tags, and calls without tags, must behave as they do today."
+        inputRefs:
+          - WI-0080-10000000_INPUT-REQ-003
+          - WI-0080-10000000_INPUT-REQ-003-AC-001
+          - WI-0080-10000000_INPUT-REQ-003-AC-002
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the CLI, the run stores or the run-record schemas, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0080-10000000_TC-COMPLETE-REFUSAL
+        title: complete refuses invalid tags before the provider and records the refusal without them
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0080_REQ_001_AC_001 and the complete part of WI-0080_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: complete with scripted providers and a run store that validates what it appends (tests/call-tags.test.ts, new)
+          steps:
+            - Call `complete` with each invalid value of WI-0080_REQ_001_AC_001, on an ordinary request and on a request with `toolOptions`.
+            - "Call it with `operationId` `''` together with the tags `{ '': 'core' }`."
+        expectedOutcome: Every call is refused without a provider request and leaves one record without the tags.
+        passCriteria: Every response has status `input_invalid` and exactly one error, `REQUEST_INVALID`, whose message names `tags` in each call whose `operationId` is valid; no provider receives a request; and each call appends exactly one record with status `input_invalid`, `errorCodes` `['REQUEST_INVALID']`, `tags` exactly `{}` and no `operationId`. Refusing on one path only, accepting a string, array, null or Map, or passing the caller's tags to the record fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-VALIDATING-STORE
+        limitations: []
+      - id: WI-0080-10000000_TC-REQUEST-REFUSAL
+        title: completeRequest rejects invalid tags before the provider and records the rejection without them
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0080_REQ_001_AC_002 and the completeRequest part of WI-0080_REQ_001_AC_003."
+        procedure:
+          executionMode: executable
+          target: completeRequest on a temporary request bundle with scripted providers and a run store that validates what it appends (tests/call-tags.test.ts, new)
+          steps:
+            - Call `completeRequest` with each invalid value of WI-0080_REQ_001_AC_001.
+            - "Call it with `operationId` `''` together with the tags `{ '': 'core' }`."
+        expectedOutcome: Every call rejects without a provider request and leaves one record without the tags.
+        passCriteria: Every call rejects with an `LlmFailure` of code `REQUEST_INVALID`, whose message names `tags` in each call whose `operationId` is valid; no provider receives a request; and each call appends exactly one record with status `input_invalid`, `errorCodes` `['REQUEST_INVALID']`, `tags` exactly `{}` and no `operationId`. A call that resolves, or a rejection that leaves no record, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-VALIDATING-STORE
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0080-10000000_TC-SAME-RULE
+        title: complete, completeRequest and runAgent agree on which tags are valid, and valid tags are recorded as given
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0080_REQ_002_AC_001 and WI-0080_REQ_003_AC_001."
+        procedure:
+          executionMode: executable
+          target: complete, completeRequest and runAgent with scripted providers, run stores that validate what they append and temporary request and workspace directories (tests/call-tags.test.ts, new)
+          steps:
+            - Give each of the three calls every invalid value of WI-0080_REQ_001_AC_001, every accepted value of WI-0080_REQ_002_AC_001 and no `tags`.
+        expectedOutcome: The three calls refuse the same values and accept the same values.
+        passCriteria: For each invalid value none of the three hands a request to its provider, and `runAgent` rejects with `REQUEST_INVALID` and appends no record. For each accepted value all three hand a request to the provider, report no error (`runAgent` ends with `final_answer`) and every appended record has `tags` equal to the given pairs; without `tags` every record has `tags` `{}`. A rule that differs in one of the three calls, or that refuses an empty tag value or a null prototype, fails.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-VALIDATING-STORE
+          - FIX-REQUEST-BUNDLE
+        limitations: []
+      - id: WI-0080-10000000_TC-GATES
+        title: The gates pass and no schema, run store or CLI tag parsing changes
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0080_REQ_003_AC_002."
+        procedure:
+          executionMode: operational
+          target: The WI-0080 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change and every command exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0080/; the only file under tests/ in it is the added tests/call-tags.test.ts; no path under schemas/, no run store and not src/cli/arguments.ts is in it; and the three gates exit 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-VALIDATING-STORE
+        name: validating-run-store
+        purpose: A run store in the process that rejects a record its schema rejects, so a record with invalid tags is not counted as appended.
+        setup: Created by the test.
+        teardown: Dropped by the test.
+        sourceRefs:
+          - WI-0080#work-item.json#requirement/WI-0080_REQ_001
+      - id: FIX-REQUEST-BUNDLE
+        name: temporary-request-bundle
+        purpose: A request bundle for completeRequest.
+        setup: Written to a temporary request directory, as tests/call-lifecycle.test.ts does.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0080#work-item.json#requirement/WI-0080_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+        objectiveRefs:
+          - WI-0080-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0080-10000000_TC-COMPLETE-REFUSAL
+          - WI-0080-10000000_TC-REQUEST-REFUSAL
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+        objectiveRefs:
+          - WI-0080-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0080-10000000_TC-SAME-RULE
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+          - REQ-003-AC-002
+        invariantRefs:
+          - WI-0080-10000000_INV-001
+        objectiveRefs:
+          - WI-0080-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0080-10000000_TC-SAME-RULE
+          - WI-0080-10000000_TC-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0080-10000000_TC-COMPLETE-REFUSAL
+      - WI-0080-10000000_TC-REQUEST-REFUSAL
+      - WI-0080-10000000_TC-SAME-RULE
+      - WI-0080-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - All executable cases are provider-free.
