@@ -1,0 +1,118 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0077",
+  "status": "active",
+  "title": "llm runs summary --status success reports only the last round's tokens and cost of an agent run",
+  "type": "documentation",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0059, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "A record filter such as `llm runs summary --status success` selects only part of an agent run, and the summary then counts only the selected rounds' tokens and cost. Keep that counting, document it in docs/quality-signals.md with `--status success` as the example, and say there how to get the whole spend of the agent runs that succeeded.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0077-summary-partial-agent-run-doc",
+      "created": true,
+      "rationale": "Isolates the documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0059-reviewer-partial-agent-run-selection`.\n\n## Observed need\n\nFound while reviewing WI-0059. A summary takes an agent run's tokens and cost from the round records that the selection\nholds. The rounds that asked for tools have status `tool_calls_pending`, while the last round and the agent run's own\nrecord of a run that ended with a final answer have status `success`. A status filter therefore selects only part of a\nrun.\n\nReproduced on master at f9e589a (v0.7.0) on 2026-12-25 with `runAgent`, the scripted provider, an in-memory run store and\n`summarizeRuns`: one agent run of three rounds that report 100, 150 and 250 input tokens and 0.125, 0.25 and 0.5 USD.\n\n| Records given to `summarizeRuns` | `runs` | input tokens | USD |\n| --- | --- | --- | --- |\n| all | 4 | 500 | 0.875 |\n| those with status `success` | 2 | 250 | 0.5 |\n\nThe WI-0059 review saw the same effect with `llm runs summary --by provider --status success`.\n\nA user who asks for the spend of successful runs gets the spend of the last round only. `docs/quality-signals.md`,\nsection on `llm runs summary`, says that the values come from the round records, and describes a selection that holds\nthe agent run's own record without any of its rounds (`--status tool_rounds_exhausted`). It does not say that a selection\nwith some of the rounds counts only those.\n\n## Required behavior\n\nDecide what a record filter or `--limit` that selects part of an agent run counts for that run. Then either\n\n- document it in `docs/quality-signals.md`, with `--status success` as the example, or\n- change `llm runs summary` so that the values are those of the decided rule, and document that.\n\nThe document also says how a user gets the whole spend of the agent runs that succeeded, or that no filter gives it.\n\n## Scope limits\n\n- No change to how runs are recorded or to what budgets count.\n- A summary of a selection that holds all records of an agent run keeps counting its tokens and cost once.\n\n## Guidelines\n\nSCOPE-3 (monitoring runs: summaries with tokens and cost).\n",
+    "sha256": "31e4a820af48da1ab7fdf7a1b83dd89b9144651cb035482e4feb08833b1b2d7f"
+  },
+  "dependsOn": [
+    "WI-0034",
+    "WI-0049",
+    "WI-0055",
+    "WI-0059"
+  ],
+  "scope": [
+    {
+      "name": "documentation",
+      "description": "State in the `llm runs summary` section of docs/quality-signals.md what a partial selection of an agent run counts and how to get the whole spend of the agent runs that succeeded.",
+      "reason": "Request: \"document it in `docs/quality-signals.md`, with `--status success` as the example\" and \"The document also says how a user gets the whole spend of the agent runs that succeeded, or that no filter gives it.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/runs-summary-partial-agent-run.test.ts with the marked tests of the test strategy.",
+      "reason": "The documented statements are proven against the CLI without a provider."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "behavior-unchanged",
+      "description": "Do not change what `llm runs summary` or `summarizeRuns` count, how runs are recorded or what budgets count.",
+      "reason": "The request permits documenting the rule instead of changing it, and its scope limits say: \"No change to how runs are recorded or to what budgets count.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0077_REQ_001",
+        "name": "partial-selection-documented",
+        "description": "`docs/quality-signals.md`, where it describes `llm runs summary`, must state what a record filter or `--limit` that selects part of an agent run counts for that run, as the summary counts it today, with `--status success` as the example.",
+        "reason": "Request: \"Decide what a record filter or `--limit` that selects part of an agent run counts for that run. Then either document it in `docs/quality-signals.md`, with `--status success` as the example, or change `llm runs summary` ...\" Decided: the counting stays as it is and is documented.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0077_REQ_001_AC_001",
+            "description": "The `llm runs summary` section of docs/quality-signals.md states that a record filter or `--limit` that selects part of an agent run counts, for that run, the tokens and cost of the selected round records only, and gives `--status success` as the example: of a run that ended with a final answer it selects the last round and the agent run's own record, so only the last round's tokens and cost are counted."
+          }
+        ]
+      },
+      {
+        "id": "WI-0077_REQ_002",
+        "name": "whole-spend-of-successful-runs",
+        "description": "The same section must say how a user gets the whole spend of the agent runs that succeeded.",
+        "reason": "Request: \"The document also says how a user gets the whole spend of the agent runs that succeeded, or that no filter gives it.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0077_REQ_002_AC_001",
+            "description": "The section says that no filter of `llm runs summary` selects the agent runs that succeeded with all their rounds, and that their whole spend is the sum of `usage` and `cost` over the records marked `aggregatesChildRuns` among the runs with status `success`, which `llm runs --status success --format=jsonl` prints; and that such a record's `cost` is `unknown`, not a partial sum, when not every round reported a cost in one currency."
+          }
+        ]
+      },
+      {
+        "id": "WI-0077_REQ_003",
+        "name": "behavior-unchanged",
+        "description": "`llm runs summary` and `summarizeRuns` must count as before, a selection that holds all records of an agent run counting its tokens and cost once, and runs must be recorded and budgets must count as before.",
+        "reason": "Request scope limits: \"No change to how runs are recorded or to what budgets count.\" and \"A summary of a selection that holds all records of an agent run keeps counting its tokens and cost once.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0077_REQ_003_AC_001",
+            "description": "On the context branch the diff against master changes no file under src/ or schemas/ and no existing test file, only the implementation task's ownedPaths and .docs/work-items/WI-0077/; and the configured gates exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0077/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Documentation and tests only. No command, option, output, export or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

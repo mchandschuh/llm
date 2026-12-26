@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0081",
+  "round": 1,
+  "commit": "a78e497e9feb8c2e12b848c26f0b79fe9be16990",
+  "verdict": "accept",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0081-10000000_TC-LINKS-MUTANT-FAILS",
+      "problem": "The command starts with a bare `tsx`, which is not on PATH (`command -v tsx` finds nothing); the package.json scripts find it only because npm adds node_modules/.bin. The procedure also speaks of a scratch copy of src/agent.ts and then of restoring the source. A copy of that one file is never loaded, because the test would import the CLI from ../src, and restoring the source implies an edit in place instead. The case's evidenceTier is unit while its type is integration and its run goes through the CLI and an adapter module.",
+      "fix": "Use `node --import tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-store-adapter-links.test.ts`. Say which of the two is meant: a copy of the source tree and tests under .claude/.scratch/WI-0081/, with dependencies available, changed and run there; or an uncommitted edit of src/agent.ts in place that is restored after the run. Set evidenceTier to integration."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "dependsOn",
+      "problem": "The case runs `llm agent -c`, which WI-0050_REQ_001 defines, but WI-0050 is neither in dependsOn nor among the items the Decisions section says it considered and rejected. It is complete and also a dependency of WI-0073, so scheduling is unaffected.",
+      "fix": "Add WI-0050 to dependsOn with the reason `llm agent -c` (WI-0050_REQ_001)."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 3,
+      "subject": "non-goal no-source-or-documentation-change",
+      "problem": "The request excludes documentation changes and WI-0081_REQ_002_AC_001 says no documentation file changes, but forbiddenFileWrites lists README.md and SKILL.md and not the tracked docs/ directory. The diff inspection of TC-GATES and the ownedPaths would still catch such a change.",
+      "fix": "Add `docs/` to forbiddenFileWrites and to the lists of paths in the non-goal description and in the implementation task's nonGoals."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 10,
+      "subject": "planning commit Decisions",
+      "problem": "Two statements are inaccurate. (a) `No work item on master is planned or active`: master holds `WI-0076: chore(work-item): start processing branch` (fecd36a, 2026-12-25T21:58:00-05:00), committed before the planning commit (21:58:35). WI-0076's implementation ownedPaths do not include the new test file, so there is still no overlap. (b) The request's sentence that the test protects behavior WI-0073_REQ_001 already requires is called `not accurate`: WI-0073_REQ_001 also says `Every use of the configured store resolves it this way: ... every llm command that uses the configured run store`, which the factory-only change breaks. Only the link semantics come from WI-0049 and WI-0055, as the requirement's reason says.",
+      "fix": "No change to the records is needed. If the plan is revised, correct both sentences in the new commit's Decisions section."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": ["SR-3"],
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-1"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": ["SR-2", "SR-4"],
+    "11": "pass"
+  },
+  "unverified": [
+    "The new test does not exist yet, and neither it nor the factory-only mutant was run. That the mutant fails the planned assertions is read from src/agent.ts: without a recording target no child record with parentRunId and no agent record is appended.",
+    "The request's factory-only measurement at f7564c8 was not rerun.",
+    "npm run typecheck and npm test were not run, so whether the suite passes on the current base, which TC-GATES needs, is not known."
+  ]
+}

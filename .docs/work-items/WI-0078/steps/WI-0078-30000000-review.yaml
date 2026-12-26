@@ -1,0 +1,99 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0078
+taskUid: WI-0078-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0078-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the scoped package path test and the amendment of WI-0056
+objective: Independently review the WI-0078 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0078/work-item.json
+    - .docs/work-items/WI-0078/steps/WI-0078-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0078/steps/WI-0078-20000000-implementation.yaml
+    - scripts/install_agent_skill.mjs
+  informational:
+    - .docs/work-items/WI-0056/work-item.json
+    - .docs/work-items/WI-0065/work-item.json
+dependsOn:
+  - WI-0078-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0078/steps/WI-0078-30000000-review.yaml
+  commitSubject: "WI-0078: review(installer): inspect the scoped package path test"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0078
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the new test file, the amends record of WI-0078_REQ_001, the scope and the gates.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0078-20000000
+      result:
+        ref: WI-0078-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0078_REQ_001 holds: the requirement names the scoped and the old path, its amends entries name WI-0056_REQ_001_AC_001 and WI-0056_REQ_002_AC_001 with kind amends and a reason, and a foreign directory at the old path does not make the installer refuse."
+        purpose: Verify the amendment record and the old-name boundary case.
+        required: true
+        evidenceRefs:
+          - WI-0078-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0078_REQ_002 holds: the scoped refusal case uses a fixture named @mchandschuh/llm, proves the refusal before npm link with the directory unchanged, and the existing installer test, the installer and the package are unchanged."
+        purpose: Verify the scoped refusal test and the scope.
+        required: true
+        evidenceRefs:
+          - WI-0078-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0078-20000000#result/implementation
+        purpose: Inspect the new test file, the recorded fail-without-change run and the gates.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve publication, packaging, behavior on Windows or with other npm versions, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0078/steps/WI-0078-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null
