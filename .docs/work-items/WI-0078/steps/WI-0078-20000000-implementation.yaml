@@ -59,7 +59,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -107,4 +107,39 @@ task:
       - "Record the operational case WI-0078-10000000_TC-AMENDS-RECORDED: run sdlc work-item validate and sdlc work-item amendments for WI-0056 on the context branch and record their exit statuses and the lines that name WI-0078_REQ_001. Its marker is not used: the case is operational."
       - "Run npm run typecheck, npm test and git diff --check after the final edit, and record them with git diff master...HEAD --stat as the evidence of the gates. Do not change the existing installer test file to make a case pass."
       - If a work item that changes scripts/install_agent_skill.mjs or the package name landed first, rebase onto the primary branch and keep its behavior; if the scoped path or the old path moved, request the new paths with STATE scope-request and the changed wording of a criterion or case with STATE amend-request; do not flag the work item for either.
-  result: null
+  result:
+    status: partially-implemented
+    implementation:
+      summary: 'New tests/install-agent-skill-package-name.test.ts with the two executable marked cases of the WI-0078 strategy. Each runs a copy of the installer in a temporary Git checkout whose package is named @mchandschuh/llm, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The installer, the package, the existing installer test file and the skill links are unchanged. The strategy record is set to awaiting-review. Verification is not yet run.'
+      changes:
+        - id: WI-0078-20000000_CHANGE-001
+          type: test-code
+          summary: 'New tests/install-agent-skill-package-name.test.ts. TC-SCOPED-FOREIGN-PACKAGE: a foreign directory at <prefix>/lib/node_modules/@mchandschuh/llm is refused before npm link, npm link does not run, and the prefix listing and the directory content are unchanged. TC-OLD-NAME-NOT-INSPECTED: a foreign directory at <prefix>/lib/node_modules/llm does not make the installer refuse; the run exits 0, the scoped package link and <prefix>/bin/llm lead to the checkout, and the old-name directory is unchanged. The helpers are copied from tests/install-agent-skill.test.ts; the checkout helper takes the package name and keeps the bin entry llm.'
+          objectiveRefs:
+            - WI-0078-20000000_OBJ-001
+          paths:
+            - tests/install-agent-skill-package-name.test.ts
+        - id: WI-0078-20000000_CHANGE-002
+          type: documentation
+          summary: 'Strategy record WI-0078-10000000: task.status set to awaiting-review as the lifecycle of the test strategy after this implementation, the only change to that record; result.status stays defined and no test case is added or changed.'
+          objectiveRefs:
+            - WI-0078-20000000_OBJ-002
+          paths:
+            - .docs/work-items/WI-0078/steps/WI-0078-10000000-test-strategy.yaml
+      testImplementations:
+        - testCaseRef: WI-0078-10000000#test-case/WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+          path: tests/install-agent-skill-package-name.test.ts
+          selector: WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE the installer refuses a foreign directory at the scoped package path before npm link
+          traceMarker: WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE
+        - testCaseRef: WI-0078-10000000#test-case/WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+          path: tests/install-agent-skill-package-name.test.ts
+          selector: WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED the installer accepts a foreign directory at the old package path for a package named @mchandschuh/llm
+          traceMarker: WI-0078-10000000_TC-OLD-NAME-NOT-INSPECTED
+    verification:
+      status: not-run
+      objectiveRefs:
+        - WI-0078-20000000_OBJ-001
+        - WI-0078-20000000_OBJ-002
+      tests: []
+    limitations:
+      - Verification is not yet run; this interim record exists so that the work item's proof-check can read the recorded test implementations.
