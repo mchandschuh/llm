@@ -1,0 +1,152 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0082",
+  "status": "planned",
+  "title": "llm -c reports and records a chat-session store that cannot be resolved as input_invalid",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0073, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "`llm -c <prompt>` and `llm <prompt>` report a chat-session store that cannot be resolved as `configuration_error` with code `CONFIGURATION_INVALID` and phase `configuration`, in the printed error and in the run record, instead of `input_invalid` / `REQUEST_INVALID`.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0082-chat-store-error-status",
+      "created": false,
+      "rationale": "Isolates the changed error classification and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0073-reviewer-chat-store-error-status`.\n\n## Observed need\n\nReproduced on master at f9e589a (v0.7.0) on 2026-12-25 with the built CLI, an isolated `HOME` and\n`LLM_CHAT_SESSION_STORE=nope`. `llm -c hello` exits 1 and writes:\n\n```\n{\"status\":\"input_invalid\",\"errors\":[{\"code\":\"REQUEST_INVALID\",\"phase\":\"request\",\"message\":\"Unknown chat session store implementation: nope.\"}]}\n```\n\nThe run record it appends says the same: `status` `input_invalid`, `errorCodes` `[\"REQUEST_INVALID\"]`.\n\nThe failure is a configuration error. The catch block of `runChatCommand` in `src/cli/chat-command.ts` prints and records\nevery error it catches as `input_invalid` / `REQUEST_INVALID`, whatever its code, although the error it holds has the code\n`CONFIGURATION_INVALID` and the block already tells that case apart to choose the exit status. An adapter module of\nWI-0073 that is missing or fails to load takes the same path (read from the code, not run). A script that reads `status`\nor `code`, and a user who filters `llm runs --status`, is told that the request was wrong.\n\n`llm agent -c` reports the same failure as `configuration_error` (`src/cli/agent-command.ts`, read, not run).\n\n## Required behavior\n\n- `llm -c`, and the chat turns that share this path, report a chat-session store that cannot be resolved as\n  `configuration_error` with code `CONFIGURATION_INVALID` and phase `configuration`.\n- The run record of that invocation has the same status and code.\n- The exit status stays 1, and the other errors of the command stay as they are.\n- A test covers the printed error and the run record.\n\n## Scope limits\n\n- Only the classification of a store that cannot be resolved. No change to stores, schemas or configuration.\n- WI-0073_REQ_001 says each caller handles such a failure \"as it handles a store that cannot be resolved today\". Planning\n  decides whether this work item has to declare an amendment of it.\n\n## Guidelines\n\nSCOPE-9 (chat sessions and the pluggable stores that hold them). The run record part falls under SCOPE-3 (monitoring\nruns).\n",
+    "sha256": "d8af050704e3242704f5abe9dd48d0a630e36248f1fd5cc8dd60eefaa3578cec"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0073"
+  ],
+  "scope": [
+    {
+      "name": "chat-store-classification",
+      "description": "In src/cli/chat-command.ts, report and record a failure to resolve the chat-session store as a configuration error, and test it in tests/chat-store-resolution.test.ts.",
+      "reason": "Request: \"Only the classification of a store that cannot be resolved.\" and \"A test covers the printed error and the run record.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "classification-only",
+      "description": "Do not change how a chat-session store or run store is resolved or behaves, any schema or any configuration.",
+      "reason": "Request scope limit: \"Only the classification of a store that cannot be resolved. No change to stores, schemas or configuration.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/chat-session-store.ts",
+        "src/chat-session-config.ts",
+        "src/store-adapters.ts",
+        "src/memory-stores.ts",
+        "src/run-store.ts",
+        "src/run-store-config.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "agent-command-unchanged",
+      "description": "Do not change `llm agent`, which already reports this failure as `configuration_error`.",
+      "reason": "Request: \"`llm agent -c` reports the same failure as `configuration_error`\"; the required behavior names `llm -c` and the chat turns that share its path.",
+      "forbiddenFileWrites": [
+        "src/cli/agent-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "test-guards",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or configuration; do not change the test guards.",
+      "reason": "Repository rule: `npm test` never calls a real provider (.docs/vision.md).",
+      "forbiddenFileWrites": [
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-release",
+      "description": "No release, tag, publication, version change or remote change.",
+      "reason": "Release and publication are outside this work item (RELEASE.md).",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0082_REQ_001",
+        "name": "unresolved-store-is-a-configuration-error",
+        "description": "When resolving the chat-session store fails in `llm -c <prompt>` or in `llm <prompt>` (which continues the `LLM_CHAT_ID` session), the command must write to stderr one JSON error object with status `configuration_error` and exactly one error, with code `CONFIGURATION_INVALID`, phase `configuration` and the failure's message, and exit 1. This covers every failure of getting the store, before any session is loaded: a type that nothing resolves, an adapter module that is missing or fails to load, and a store function that throws, whatever error it throws. As today, nothing is written to stdout and no provider is called.",
+        "reason": "Request: \"`llm -c`, and the chat turns that share this path, report a chat-session store that cannot be resolved as `configuration_error` with code `CONFIGURATION_INVALID` and phase `configuration`.\" and \"The exit status stays 1\".",
+        "amends": [
+          {
+            "ref": "WI-0073_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0073_REQ_001 has each caller handle a store that cannot be resolved as it handled one before WI-0073, which for `llm -c` and `llm <prompt>` was `input_invalid` / `REQUEST_INVALID`. Those two commands now report a chat-session store that cannot be resolved as `configuration_error` / `CONFIGURATION_INVALID` / `configuration`. How a store is resolved, which failures resolution raises, the exit status and every other caller are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0082_REQ_001_AC_001",
+            "description": "With `LLM_CHAT_SESSION_STORE` naming a type that nothing resolves, `llm -c <prompt>`, and `llm <prompt>` with `LLM_CHAT_ID` set, each exit 1, write nothing to stdout, call no provider and write to stderr exactly the object `{\"status\":\"configuration_error\",\"errors\":[{\"code\":\"CONFIGURATION_INVALID\",\"phase\":\"configuration\",\"message\":\"Unknown chat session store implementation: <type>.\"}]}`."
+          },
+          {
+            "id": "WI-0082_REQ_001_AC_002",
+            "description": "With user-level configuration naming an adapter module that does not exist as the chat-session store, and with a registered chat-session store type whose factory throws an error that is not of code `CONFIGURATION_INVALID`, `llm -c <prompt>` exits 1, calls no provider and writes to stderr one object with status `configuration_error` and one error with code `CONFIGURATION_INVALID`, phase `configuration` and the failure's message."
+          }
+        ]
+      },
+      {
+        "id": "WI-0082_REQ_002",
+        "name": "run-record-states-the-same",
+        "description": "The run record of an invocation that WI-0082_REQ_001 covers must have status `configuration_error` and errorCodes `[\"CONFIGURATION_INVALID\"]`.",
+        "reason": "Request: \"The run record of that invocation has the same status and code.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0082_REQ_002_AC_001",
+            "description": "With a run store that can be resolved, each invocation of WI-0082_REQ_001_AC_001 and WI-0082_REQ_001_AC_002 appends exactly one run record, with status `configuration_error` and errorCodes `[\"CONFIGURATION_INVALID\"]`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0082_REQ_003",
+        "name": "other-errors-unchanged",
+        "description": "Every other error of `llm -c` and `llm <prompt>` keeps its status, code, phase, exit status and run record, failures of a store that has been resolved included.",
+        "reason": "Request: \"The exit status stays 1, and the other errors of the command stay as they are.\" and the scope limit \"Only the classification of a store that cannot be resolved.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0082_REQ_003_AC_001",
+            "description": "`llm -c --chat-id <invalid id> <prompt>` still exits 2 with status `input_invalid`, code `REQUEST_INVALID` and phase `request`; and `llm <prompt>` with a store that resolves and whose `load` rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` still exits 1 with status `input_invalid`, code `REQUEST_INVALID` and phase `request`. Each appends exactly one run record with status `input_invalid` and errorCodes `[\"REQUEST_INVALID\"]`."
+          },
+          {
+            "id": "WI-0082_REQ_003_AC_002",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0082/; and no existing test file changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0082/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Corrects the status, code and phase of one failure of the chat commands; no command, option, schema or exit status changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0080",
+  "status": "planned",
+  "title": "complete and completeRequest: refuse tags that no run record can hold before the provider is called",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0071, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "The library calls `complete` and `completeRequest` accept `tags` that no run record can hold, so the provider is called and paid for and no record is left. Both must refuse such tags before the provider is called, by the rule `runAgent` already applies, and behave as today for valid tags and without tags.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0080-refuse-invalid-tags",
+      "created": false,
+      "rationale": "Isolates the refusal of invalid tags and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `WI-0071-reviewer-complete-invalid-tags`.\n\n## Observed need\n\nThe library calls `complete` and `completeRequest` accept `tags` that no run-record version can hold: every version\nrequires non-empty tag names and string values. Reproduced on master at f9e589a (v0.7.0) on 2026-12-25 with the scripted\nprovider and an in-memory run store:\n\n| Call | `tags` | Provider requests | Records | Errors returned |\n| --- | --- | --- | --- | --- |\n| `complete` | `{ team: 'core' }` | 1 | 1 | none |\n| `complete` | `{ '': 'core' }` | 1 | 0 | `SOURCE_RESOLUTION_FAILED`, with status `success` |\n| `completeRequest` (`summarize`) | `{ team: 'core' }` | 1 | 1 | none |\n| `completeRequest` (`summarize`) | `{ '': 'core' }` | 1 | 0 | `SOURCE_RESOLUTION_FAILED`, and the call resolves |\n\nSo the provider is called and paid for, and the run leaves no record. From reading `src/budgets.ts`, which sums the\nrecords of the run store, such a run is then not counted toward a configured budget; that effect was not run.\n\nThe CLI refuses an empty `--tag` key already (`src/cli/arguments.ts`), so only library callers are affected. `runAgent`\nrefuses such tags with `REQUEST_INVALID` before anything is read or called (`isTags` in `src/run-agent.ts`).\n\n## Required behavior\n\n- `complete` and `completeRequest` given `tags` that are not a plain object with non-empty names and string values end\n  without calling the provider and report the invalid tags to the caller, the way each reports an invalid `operationId`:\n  `complete` returns `input_invalid` with `REQUEST_INVALID`, `completeRequest` rejects with that code.\n- The same rule decides for `complete`, `completeRequest` and `runAgent`.\n- Valid tags, and calls without tags, behave as they do today.\n\n## Scope limits\n\n- No change to the run-record schemas or to the run stores.\n- No change to the CLI's `--tag` handling.\n\n## Guidelines\n\nSCOPE-2 (running requests) and SCOPE-7 (limiting spend, which depends on every paid call being recorded).\n",
+    "sha256": "07bcbcf487b692857aff73dce5652b297cdac26884da881b6b04e29ae3a2bc29"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0055",
+    "WI-0071"
+  ],
+  "scope": [
+    {
+      "name": "refusal",
+      "description": "Refuse invalid `tags` in `complete` and `completeRequest` before the provider is called, and keep them out of the record of the refused call.",
+      "reason": "Request: \"end without calling the provider and report the invalid tags to the caller\"."
+    },
+    {
+      "name": "shared-rule",
+      "description": "Move the tags rule of `runAgent` to one place that all three calls use.",
+      "reason": "Request: \"The same rule decides for `complete`, `completeRequest` and `runAgent`.\""
+    },
+    {
+      "name": "tests-and-description",
+      "description": "Add tests/call-tags.test.ts and say at `tags` in src/types.ts and in docs/run-records.md that other values refuse the call.",
+      "reason": "The behavior is proven by provider-free tests, and the places that describe `tags` must describe the call as implemented."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "records-and-stores-unchanged",
+      "description": "Change no run-record schema and no run store.",
+      "reason": "Request scope limit: \"No change to the run-record schemas or to the run stores.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/run-store.ts",
+        "src/run-store-config.ts",
+        "src/memory-stores.ts",
+        "src/store-adapters.ts",
+        "src/store-conformance.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "cli-tag-handling-unchanged",
+      "description": "Do not change the CLI's `--tag` handling.",
+      "reason": "Request scope limit: \"No change to the CLI's `--tag` handling.\"",
+      "forbiddenFileWrites": [
+        "src/cli/arguments.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME; do not change the test guards or requests/.",
+      "reason": "Repository rule: `npm test` never calls a real provider.",
+      "forbiddenFileWrites": [
+        "tests/support/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0080_REQ_001",
+        "name": "refuse-invalid-tags-before-the-provider",
+        "description": "`complete` and `completeRequest` given `tags` that are not a plain object with non-empty names and string values must end without calling the provider and report the invalid tags to the caller as each reports an invalid `operationId`: `complete` returns `input_invalid` with `REQUEST_INVALID`, and `completeRequest` rejects with that code. The refused call appends its run record, as a call refused for its `operationId` does, without the caller's tags.",
+        "reason": "Request: \"`complete` and `completeRequest` given `tags` that are not a plain object with non-empty names and string values end without calling the provider and report the invalid tags to the caller, the way each reports an invalid `operationId`: `complete` returns `input_invalid` with `REQUEST_INVALID`, `completeRequest` rejects with that code.\"",
+        "amends": [
+          {
+            "ref": "WI-0033_REQ_007",
+            "kind": "amends",
+            "reason": "WI-0033_REQ_007 writes `CompletionOptions.tags` and the chat session option `tags` to the records of those calls. A call of `complete` or `completeRequest`, a chat turn that runs `complete` included, given tags that are not a plain object with non-empty names and string values is now refused and its record does not carry them; valid tags are written as before."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0080_REQ_001_AC_001",
+            "description": "`complete` given each of the invalid values `{ '': 'core' }`, `{ team: 1 }`, the string `'core'`, the array `['core']`, `null` and `new Map([['team', 'core']])` returns `input_invalid` with exactly one error, of code `REQUEST_INVALID` and with a message that names `tags`, without a provider request, both for an ordinary request and for a tool-capable one."
+          },
+          {
+            "id": "WI-0080_REQ_001_AC_002",
+            "description": "`completeRequest` given each of the invalid values of WI-0080_REQ_001_AC_001 rejects with an `LlmFailure` of code `REQUEST_INVALID` whose message names `tags`, without a provider request."
+          },
+          {
+            "id": "WI-0080_REQ_001_AC_003",
+            "description": "Each such refused call of `complete` and of `completeRequest` appends exactly one run record that the run store accepts, with status `input_invalid`, `errorCodes` `['REQUEST_INVALID']` and `tags` `{}`, so the refusal reports no `SOURCE_RESOLUTION_FAILED`. The same holds for a call whose `operationId` is `''` and whose tags are invalid too: `complete` returns exactly one `REQUEST_INVALID` error, `completeRequest` rejects with that code, and the one record has no `operationId`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0080_REQ_002",
+        "name": "one-tags-rule",
+        "description": "One rule must decide for `complete`, `completeRequest` and `runAgent` whether `tags` are valid.",
+        "reason": "Request: \"The same rule decides for `complete`, `completeRequest` and `runAgent`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0080_REQ_002_AC_001",
+            "description": "`complete`, `completeRequest` and `runAgent` give the same verdict on each value: all three refuse each of the invalid values of WI-0080_REQ_001_AC_001, `runAgent` as today by rejecting with `REQUEST_INVALID` before any provider request and without a run record, and all three accept `{}`, `{ team: 'core' }`, `{ team: '' }` and an object with a null prototype that holds `team: 'core'`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0080_REQ_003",
+        "name": "valid-and-absent-tags-unchanged",
+        "description": "Calls with valid tags, and calls without tags, must behave as they do today.",
+        "reason": "Request: \"Valid tags, and calls without tags, behave as they do today.\" and the scope limits \"No change to the run-record schemas or to the run stores.\" and \"No change to the CLI's `--tag` handling.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0080_REQ_003_AC_001",
+            "description": "`complete`, `completeRequest` and `runAgent` given each accepted value of WI-0080_REQ_002_AC_001 call the provider, report no error and append records whose `tags` hold exactly the given pairs; without `tags` they append records with `tags` `{}`."
+          },
+          {
+            "id": "WI-0080_REQ_003_AC_002",
+            "description": "`npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit with no existing test file changed, and no file under schemas/, no run store and not src/cli/arguments.ts changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0080/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes paid calls that leave no run record. Calls with tags that no run record can hold are now refused; no export, option or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

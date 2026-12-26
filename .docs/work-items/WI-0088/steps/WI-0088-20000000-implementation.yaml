@@ -1,0 +1,128 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0088
+taskUid: WI-0088-20000000
+orderKey: "20000000"
+parentTaskUid: WI-0088-10000000
+taskType: implementation
+processingStatus: unprocessed
+title: Revoke D12 and remove the README line limit from the WI-0029 test
+objective: Record in D12 that the confirmation rule is revoked, with the other statements of it, remove the list of confirmed ranges and its assertion from the WI-0029 test, and record the evidence of every WI-0088 test case.
+references:
+  required:
+    - .docs/work-items/WI-0088/work-item.json
+    - .docs/work-items/WI-0088/work-item-request.md
+    - .docs/work-items/WI-0088/steps/WI-0088-10000000-test-strategy.yaml
+    - requests/decisions.md
+    - requests/README.md
+    - tests/request-directories.test.ts
+  informational:
+    - tests/documentation.test.ts
+    - tests/variant-coverage.test.ts
+    - tests/request-retry.test.ts
+dependsOn:
+  - WI-0088-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0088/steps/WI-0088-20000000-implementation.yaml
+    - requests/decisions.md
+    - tests/request-directories.test.ts
+    - tests/decision-records.test.ts
+  commitSubject: "WI-0088: docs(decision): retire the README confirmation rule"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: diff-check
+      executable: git
+      arguments:
+        - diff
+        - --check
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: Change the entry D12 of requests/decisions.md to a revocation, remove the line limit from the WI-0029 documentation test, and add tests/decision-records.test.ts (a new file) with the test of D12.
+    changeTypes:
+      - documentation
+      - test-code
+    changeIntent: maintenance
+    inputs:
+      - id: WI-0088-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0088#work-item.json#requirement/WI-0088_REQ_001
+        purpose: Implement WI-0088_REQ_001.
+        required: true
+      - id: WI-0088-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0088#work-item.json#requirement/WI-0088_REQ_002
+        purpose: Implement WI-0088_REQ_002.
+        required: true
+      - id: WI-0088-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0088#work-item.json#requirement/WI-0088_REQ_003
+        purpose: Implement WI-0088_REQ_003.
+        required: true
+    objectives:
+      - id: WI-0088-20000000_OBJ-001
+        statement: Make D12 record the revocation.
+        inputRefs:
+          - WI-0088-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0088-10000000#test-case/WI-0088-10000000_TC-D12-REVOKED
+      - id: WI-0088-20000000_OBJ-002
+        statement: Remove the line limit from the WI-0029 test and nothing else.
+        inputRefs:
+          - WI-0088-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0088-10000000#test-case/WI-0088-10000000_TC-ANY-LINE-MAY-CHANGE
+      - id: WI-0088-20000000_OBJ-003
+        statement: Have D12 revoke the other statements of the rule, and change nothing else.
+        inputRefs:
+          - WI-0088-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0088-10000000#test-case/WI-0088-10000000_TC-D12-REVOKED
+          - WI-0088-10000000#test-case/WI-0088-10000000_TC-NO-OTHER-DEMAND
+          - WI-0088-10000000#test-case/WI-0088-10000000_TC-CHANGED-PATHS-AND-GATES
+    ownedPaths:
+      - requests/decisions.md
+      - tests/request-directories.test.ts
+      - tests/decision-records.test.ts
+    nonGoals:
+      - Do not change requests/README.md, requests/summarize/ or any decision entry other than D12, and add no new decision entry.
+      - Do not change the assertions of tests/variant-coverage.test.ts and tests/request-retry.test.ts that read the confirmations recorded in D21 and D22.
+    steps:
+      - Change the entry D12 of requests/decisions.md as WI-0088_REQ_001 and WI-0088_REQ_003 state. Keep the heading's number. Cite WI-0088 for the four places, because commit 23c0933 names only "the human-confirmation rule (D12)".
+      - In tests/request-directories.test.ts remove the list confirmed, the constants diff and outside, the assertion on outside and the helper changedBaselineLines. Keep the rest of the test, its title and its WI-0029 marker, and add no WI-0088 marker to it.
+      - Add tests/decision-records.test.ts with one test for WI-0088-10000000_TC-D12-REVOKED, its title starting with that id and the line "// SDLC-TEST-CASE:" with the id directly above it. No other WI-0088 test case is executable, so none gets a marker.
+      - Run the operational and inspection cases and record one verification.tests entry for every WI-0088 test case. Make the trial edits of TC-ANY-LINE-MAY-CHANGE only in a clone below .claude/.scratch/WI-0088/.
+      - If another work item has landed first and extended the list confirmed or added a decision entry or a new statement of the rule, rebase onto master, remove the list as it then stands and leave the new entry as it is. For a new statement of the rule outside the four places, request the wording of WI-0088_REQ_003 and of the test cases that name the places with STATE amend-request.
+  result: null
