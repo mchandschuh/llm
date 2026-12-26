@@ -44,7 +44,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -96,4 +96,146 @@ task:
         ref: requests/decisions.md
         purpose: The decision record that states and revokes the rule.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: 'Round 1, branch tip c38f567. Accepted. Every WI-0088 acceptance criterion holds and there is no high
+      finding. The four configured gates and git diff --check exit 0 (npm test 638 tests, 638 pass, 0 fail, 0 skipped).
+      Trace: 8 rows, 0 gaps. Three lesser findings: FIND-001 is drafted as a request for the user to approve; FIND-002
+      and FIND-003 are not pursued.'
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: WI-0088_REQ_001_AC_001 holds. D12 says it is revoked, by Michael Handschuh on 2026-12-25 in commit
+        23c0933, and gives the old sentence after that as what D12 said before. git show 23c0933 prints the author,
+        that date and the quoted sentence "I am also revoking the human-confirmation rule (D12).", and the commit
+        is on master. The new test fails on the decisions.md of master and on each of 12 mutations of the entry.
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: 'WI-0088_REQ_002_AC_001 and WI-0088_REQ_002_AC_002 hold. The diff of tests/request-directories.test.ts
+        adds no line and removes 22: the helper changedBaselineLines and the lines of confirmed, diff, outside and
+        its assertion. With README line 11, 200 or 807 changed, the changed test passes and the test of master fails
+        on its line limit. With a bundle asset also changed it fails on the list of files changed under requests/.
+        Title, marker and every other assertion stay.'
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0088-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: WI-0088_REQ_003_AC_001, WI-0088_REQ_003_AC_002 and WI-0088_REQ_003_AC_003 hold. D12 names D08, D10
+        and the two sections of requests/README.md, revokes the confirmation they ask for and keeps the rest. A search
+        of the tracked files outside .docs/work-items/ found no other statement of the rule and no test that demands
+        a confirmation for a future edit. Outside the records three paths change, all owned, and decisions.md equals
+        master outside D12. The gates exit 0. Every test case has a recorded passing execution, and each was reproduced
+        or repeated by this review.
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0088-30000000_FIND-001'
+      - '#finding/WI-0088-30000000_FIND-003'
+    findings:
+    - id: WI-0088-30000000_FIND-001
+      severity: informational
+      status: waived
+      message: Lesser. requests/README.md (sections "Authority and operator edit gate" and "Work-item contract references
+        and edit gate") and the entries D08 and D10 still state the revoked rule in their own words; only D12 records
+        that it is revoked there. A reader of the contract who does not read D12 can still stop for the operator.
+        The request excluded changing these places.
+      requestedChange: Not fixed here. Drafted as the request llm-WI-0088-reviewer-revoked-rule-statements in requires-approval/
+        of the main checkout, for the user to approve.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0088-20000000#result/implementation
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+    - id: WI-0088-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: Lesser. The WI-0029 test still asserts that exactly requests/README.md and requests/decisions.md differ
+        under requests/ from its baseline commit, so a later change of a bundle there has to edit that test.
+      requestedChange: 'Not pursued: the request left this to planning, WI-0088_REQ_002 keeps the assertion, it demands
+        no confirmation, and it fails visibly.'
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0088-20000000#result/implementation
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+    - id: WI-0088-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: Lesser. D22 still says "The text of D12 is left as it is, because this work item adds only this entry",
+        while D12 is now changed.
+      requestedChange: 'Not pursued: the sentence records what WI-0069 did, D12 names WI-0088 as the later change,
+        and the request excludes changing other entries.'
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0088-20000000#result/implementation
+      evidenceRefs:
+      - WI-0088-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0088-20000000#result/implementation
+      claim: Read git diff master...c38f567, the work item, its records, the strategy review and the three commits.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0088-20000000#result/implementation
+      claim: 'At c38f567, through STATE gate-run: the npm ci check, npm run typecheck, npm run build and npm test
+        exit 0 (.claude/.scratch/WI-0088/reviewer-gate-1.txt to reviewer-gate-4.txt), and a second full run with the
+        JUnit reporter has 638 test cases, 0 failures and 0 skipped (reviewer-junit.xml). git diff --check master...HEAD
+        exits 0.'
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0088-20000000#result/implementation
+      claim: 'In a scratch clone of c38f567: the fail-without-change proof, 12 mutations of D12 (each fails the new
+        test), the trial edits of README lines 11, 200 and 807 with the test of the branch and of master, the changed
+        bundle asset, and the comparison of decisions.md without D12 (.claude/.scratch/WI-0088/reviewer-trials.py,
+        reviewer-trials.txt, reviewer-run3.txt).'
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: command
+      ref: WI-0088-20000000#result/implementation
+      claim: 'sdlc work-item trace: 8 rows, 0 gaps, 0 unresolved references. paths-check and evidence-check: no finding.
+        STATE validate and work-item validate: valid. amendments: the WI-0088 requirements are in force and amend
+        WI-0069_REQ_005. plan-currency: no landing touches the plan, also after master moved to 7dbe8a6 during the
+        review. The repository guidelines declare no escalation area. proof-check: not-run 1, because it needs vitest.'
+      tier: cli-audit
+      source: agent
+    - id: EVID-005
+      kind: repository-state
+      ref: WI-0088-20000000#result/implementation
+      claim: git grep for "confirm" and for other words of approval over the tracked files outside .docs/work-items/,
+        and git show 23c0933.
+      tier: inspection
+      source: repository
+    limitations:
+    - sdlc work-item merge-check is not a command of this sdlc 0.20.0 build, so no merge result is recorded.
+    - The gates ran on the branch tip. master moved to 7dbe8a6 during the review; git merge-tree merges it without
+      a conflict and it changes none of the paths this branch changes, but the gates did not run on the merged tree.
+    - Commit 23c0933 is empty and agents commit under the same Git identity, so Git alone cannot establish that Michael
+      Handschuh wrote it. D12 rests on that commit as D22 and the request record it.
+    - Commit 23c0933 names D12 only. That the confirmation asked for in D08, D10 and requests/README.md is revoked
+      with it rests on the request, whose draft is recorded as approved by the user.
+    - The new test checks strings and their order, not the sense of the sentences; that was read by this review.
+    nonClaims:
+    - This review does not claim production readiness or a release.
+    - This decision does not authorize integration or deployment.
+    executionReceipt:
+      executionId: WI-0088-30000000_EXEC-REVIEW-001
+      status: succeeded

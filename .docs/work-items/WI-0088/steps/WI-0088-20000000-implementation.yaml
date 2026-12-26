@@ -65,7 +65,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -125,4 +125,85 @@ task:
       - Add tests/decision-records.test.ts with one test for WI-0088-10000000_TC-D12-REVOKED, its title starting with that id and the line "// SDLC-TEST-CASE:" with the id directly above it. No other WI-0088 test case is executable, so none gets a marker.
       - Run the operational and inspection cases and record one verification.tests entry for every WI-0088 test case. Make the trial edits of TC-ANY-LINE-MAY-CHANGE only in a clone below .claude/.scratch/WI-0088/.
       - If another work item has landed first and extended the list confirmed or added a decision entry or a new statement of the rule, rebase onto master, remove the list as it then stands and leave the new entry as it is. For a new statement of the rule outside the four places, request the wording of WI-0088_REQ_003 and of the test cases that name the places with STATE amend-request.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "D12 of requests/decisions.md is a revocation, the line limit is removed from the WI-0029 documentation test, and tests/decision-records.test.ts tests D12. No source, schema, script, documentation or requests/README.md change."
+      changes:
+        - id: WI-0088-20000000_CHANGE-001
+          type: documentation
+          objectiveRefs:
+            - WI-0088-20000000_OBJ-001
+            - WI-0088-20000000_OBJ-003
+          summary: "D12 says that the rule is revoked, by Michael Handschuh on 2026-12-25 in commit 23c0933, quotes what that commit says, records that the confirmation asked for in D08, D10 and two sections of requests/README.md is revoked with it, and gives the old sentence as what D12 said before. Its heading keeps the number and ends with (revoked). No other entry changes."
+          paths:
+            - requests/decisions.md
+        - id: WI-0088-20000000_CHANGE-002
+          type: test-code
+          objectiveRefs:
+            - WI-0088-20000000_OBJ-002
+          summary: "The WI-0029 documentation test loses the list confirmed, the constants diff and outside, the assertion on outside and the helper changedBaselineLines with its comment. 22 lines are removed and none added."
+          paths:
+            - tests/request-directories.test.ts
+        - id: WI-0088-20000000_CHANGE-003
+          type: test-code
+          objectiveRefs:
+            - WI-0088-20000000_OBJ-001
+            - WI-0088-20000000_OBJ-003
+          summary: "New file with the marked test of D12."
+          paths:
+            - tests/decision-records.test.ts
+      testImplementations:
+        - testCaseRef: WI-0088-10000000#test-case/WI-0088-10000000_TC-D12-REVOKED
+          path: tests/decision-records.test.ts
+          selector: "WI-0088-10000000_TC-D12-REVOKED D12 records the revocation and the places revoked with it"
+          traceMarker: WI-0088-10000000_TC-D12-REVOKED
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0088-20000000_OBJ-001
+        - WI-0088-20000000_OBJ-002
+        - WI-0088-20000000_OBJ-003
+      tests:
+        - id: WI-0088-20000000_EXEC-D12
+          type: integration
+          testCaseRefs:
+            - WI-0088-10000000#test-case/WI-0088-10000000_TC-D12-REVOKED
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/decision-records.test.ts tests/request-directories.test.ts"
+          status: passed
+          result: "17 tests, 17 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0088/implementer-focused.txt. The same tests are part of npm test (EXEC-GATES)."
+        - id: WI-0088-20000000_EXEC-D12-FAIL-BEFORE
+          type: cli-audit
+          testCaseRefs:
+            - WI-0088-10000000#test-case/WI-0088-10000000_TC-D12-REVOKED
+          command: "bash .claude/.scratch/WI-0088/implementer-runs.sh <worktree> (first run: a scratch clone of commit a16d4cf with requests/decisions.md of master 0390345, then the test tests/decision-records.test.ts)"
+          status: passed
+          result: "Fail-without-change proof: exit 1, 1 test, 0 passed, 1 failed with 'D12 contains \"revoked\"', output in .claude/.scratch/WI-0088/implementer-proof-d12.txt. No new test passes without the change."
+        - id: WI-0088-20000000_EXEC-ANY-LINE
+          type: cli-audit
+          testCaseRefs:
+            - WI-0088-10000000#test-case/WI-0088-10000000_TC-ANY-LINE-MAY-CHANGE
+          command: "bash .claude/.scratch/WI-0088/implementer-runs.sh <worktree> (runs 1 to 3 in a scratch clone of commit a16d4cf below .claude/.scratch/WI-0088/, each with --test-name-pattern=WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT on tests/request-directories.test.ts); git diff master...HEAD -- tests/request-directories.test.ts"
+          status: passed
+          result: "The trial edit appends ' (trial edit)' to line 200 of requests/README.md, which is blank on the branch; git diff --numstat showed 1 added and 1 removed line before each run. Run 1 (changed test file): exit 0, 1 test passed. Run 2 (test file of master): exit 1 with 'requests/README.md changes only the operator-confirmed passages', the lines outside the ranges being baseline lines 153 and 154. Run 3 (changed test file, plus a line appended to requests/summarize/summarize.prompt.md): exit 1 on the list of files changed under requests/, with requests/summarize/summarize.prompt.md in the difference. Outputs in .claude/.scratch/WI-0088/implementer-run-1.txt to implementer-run-3.txt. The diff of the test file has 0 added and 22 removed lines: the helper changedBaselineLines with its comment and blank line, and the lines of confirmed, diff, outside and the assertion on outside. The title, the marker and every other assertion stay. The clone was removed afterwards."
+        - id: WI-0088-20000000_EXEC-NO-OTHER-DEMAND
+          type: inspection
+          testCaseRefs:
+            - WI-0088-10000000#test-case/WI-0088-10000000_TC-NO-OTHER-DEMAND
+          target: "git grep -niE confirm -- . ':(exclude).docs/work-items' at commit a16d4cf (23 hits, .claude/.scratch/WI-0088/implementer-confirm-hits.txt; later commits change only .docs/work-items/), the entry D12, and git show 23c0933"
+          status: passed
+          result: "Every hit with its class. Statement of the rule, in a place D12 names: requests/README.md:11 (section Authority and operator edit gate); requests/README.md:807 and 810 (section Work-item contract references and edit gate); requests/decisions.md:57 (D08); requests/decisions.md:73 (D10). D12 itself: requests/decisions.md:82 (heading, marked revoked), 86 (the commit's words and that no confirmation is required), 89 (what is revoked with it), 102 (the former rule, given as what D12 said before). Record of a confirmation that was given: requests/decisions.md:136 (D15, WI-0021), 157 (D17, WI-0023), 208 (D20), 233 (D21), 247 (D22), 250 (D22, quoting the revocation); tests/request-directories.test.ts:487 (reads D20); tests/request-retry.test.ts:733 (reads D22); tests/variant-coverage.test.ts:424 and 425 (read D21). Not a statement of the rule and no demand: docs/providers.md:128 (confirm a provider with a live test); tests/decision-records.test.ts:10 (the former sentence, used to check that the revocation precedes it); tests/request-directories.test.ts:464 (the unchanged title of the WI-0029 test); tests/request-help.test.ts:332 (a comment; its assertion compares two past commits, so a later edit cannot fail it). No test fails because an edit of requests/README.md has no recorded confirmation. A second search at the same commit, git grep -niE 'approv|operator|sign[- ]?off|permission' outside .docs/work-items/, tests/, src/ and package-lock.json (26 lines, .claude/.scratch/WI-0088/implementer-second-search.txt), found no further statement of the rule. D12 says the revocation in plain words, names the four places and that their confirmation demand is revoked, keeps the rest of what they state, and quotes commit 23c0933 as git show prints it: 'I am also revoking the human-confirmation rule (D12).'"
+        - id: WI-0088-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0088-10000000#test-case/WI-0088-10000000_TC-CHANGED-PATHS-AND-GATES
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --check; git diff --check master...HEAD; git diff --name-only master...HEAD; python3 -I .claude/.scratch/WI-0088/implementer-compare.py"
+          status: passed
+          result: "All four gates exit 0 after the last change outside the records, output in .claude/.scratch/WI-0088/implementer-gate-1.txt to implementer-gate-4.txt; npm test: 638 tests, 638 passed, 0 failed, 0 skipped. Both diff checks exit 0. Outside .docs/work-items/WI-0088/ the branch changes exactly requests/decisions.md, tests/decision-records.test.ts and tests/request-directories.test.ts. requests/decisions.md of master and of the branch with the D12 entry cut out are equal byte for byte (12249 bytes)."
+    limitations:
+      - "Plan currency: sdlc work-item plan-currency reported no landing on master since the plan landed."
+      - "The four places D12 names keep their old words, because the request excludes changing requests/README.md and other decision entries; a reader who does not read D12 still finds the old rule there."
+      - "D22 still says 'The text of D12 is left as it is, because this work item adds only this entry'. It records what WI-0069 did and stays unchanged under the non-goal no-other-decision-entry."
+      - "sdlc work-item proof-check, run on commit a16d4cf, ran no test: exit 0, fails 0, passes-without-change 0, not-run 1, 'the dependencies are not installed: neither the repository nor its main checkout has node_modules with vitest' (output in .claude/.scratch/WI-0088/implementer-proof-check.txt). This repository uses the Node.js test runner through tsx. The fail-without-change proof is EXEC-D12-FAIL-BEFORE. It is not listed as an execution of the test case because it executed none."
+      - "The test of D12 checks strings and their order; whether the sentences are right is the inspection EXEC-NO-OTHER-DEMAND."
+      - "All evidence is local and provider-free."
