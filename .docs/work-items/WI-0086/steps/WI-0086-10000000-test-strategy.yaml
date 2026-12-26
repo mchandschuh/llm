@@ -1,0 +1,246 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0086
+taskUid: WI-0086-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for shipping the reference with the package
+objective: Define evidence that the built package file holds the reference files that README.md points to, and that every relative link of the packaged README.md and docs/ files resolves inside it.
+references:
+  required:
+    - .docs/work-items/WI-0086/work-item.json
+    - .docs/work-items/WI-0086/work-item-request.md
+    - package.json
+    - scripts/build_package.mjs
+    - tests/release.test.ts
+    - tests/documentation.test.ts
+  informational:
+    - README.md
+    - RELEASE.md
+    - SKILL.md
+    - docs/library.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0086/steps/WI-0086-10000000-test-strategy.yaml
+  commitSubject: "WI-0086: docs(planning): plan shipping the reference with the package"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0086
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: One new test file, tests/package-reference.test.ts, builds the package file once and checks its reference members and its relative links; one operational case runs the gates. No case reaches the network, a registry or GitHub.
+    inputs:
+      - id: WI-0086-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0086#work-item.json#requirement/WI-0086_REQ_001
+        purpose: Define evidence for WI-0086_REQ_001.
+        required: true
+      - id: WI-0086-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0086#work-item.json#acceptance-criterion/WI-0086_REQ_001_AC_001
+        purpose: Trace WI-0086_REQ_001_AC_001.
+        required: true
+      - id: WI-0086-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0086#work-item.json#requirement/WI-0086_REQ_002
+        purpose: Define evidence for WI-0086_REQ_002.
+        required: true
+      - id: WI-0086-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0086#work-item.json#acceptance-criterion/WI-0086_REQ_002_AC_001
+        purpose: Trace WI-0086_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The package file that `npm run package` builds holds the reference that README.md points to, namely the files under docs/, the samples those documents link, and the documents RELEASE.md and SKILL.md that README.md links.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: The package file holds, as members under `package/`, every file under docs/ and every file under samples/ of the checkout, and the files RELEASE.md and SKILL.md.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: Every relative link of the packaged README.md, and of every packaged file under docs/, resolves inside the package, so that a reader of an installed package can open each link target.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: In the built package file, the target of each relative link of package/README.md and of each Markdown file under package/docs/ resolves inside the package. With its fragment and any trailing slash removed, the target, resolved against the directory of the linking file, is either a member of the package file or a directory that holds at least one member.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-002-AC-001
+        required: true
+    invariants:
+      - id: WI-0086-10000000_INV-001
+        statement: No test case reaches the network, a package registry, GitHub or a provider, or reads or writes the user's HOME, the npm cache or the dist/ directory of the checkout; each process a test starts gets a HOME and TMPDIR of the test's own and no `npm_config_*` variable.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-001
+          - WI-0086-10000000_INPUT-REQ-001-AC-001
+          - WI-0086-10000000_INPUT-REQ-002
+          - WI-0086-10000000_INPUT-REQ-002-AC-001
+        required: true
+    objectives:
+      - id: WI-0086-10000000_OBJ-001
+        statement: Verify WI-0086_REQ_001.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-001
+          - WI-0086-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0086-10000000_INV-001
+      - id: WI-0086-10000000_OBJ-002
+        statement: Verify WI-0086_REQ_002.
+        inputRefs:
+          - WI-0086-10000000_INPUT-REQ-002
+          - WI-0086-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0086-10000000_INV-001
+    nonGoals:
+      - Do not test npm, Node or GitHub themselves, or open the links in a browser or an editor.
+      - Do not repeat the install, publish or library checks of WI-0065, which tests/release.test.ts already runs.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0086-10000000_TC-PACKAGE-REFERENCE
+        title: The built package file holds the reference files of its README.md
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0086_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: "`npm run package` and the package file it writes (tests/package-reference.test.ts, new)"
+          steps:
+            - Build the package file with the build command into a temporary directory outside the checkout.
+            - List the members of the package file.
+          command: npm test
+        expectedOutcome: The build exits 0 and the package file lists the reference files.
+        passCriteria: "The member list holds the `package/` path of every file under docs/ and of every file under samples/ of the checkout, and `package/RELEASE.md` and `package/SKILL.md`. A package file that holds docs/ alone, or docs/ and samples/ without RELEASE.md and SKILL.md, fails the case."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUILT-PACKAGE
+        limitations: []
+      - id: WI-0086-10000000_TC-PACKAGE-LINKS
+        title: Every relative link of the packaged README.md and docs/ files resolves inside the package
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0086_REQ_002_AC_001. The same check, run on a text that links a file the package lacks, reports that link, so an empty report is evidence."
+        procedure:
+          executionMode: executable
+          target: "the packaged README.md and the packaged Markdown files under docs/ of the package file of WI-0086-10000000_TC-PACKAGE-REFERENCE (tests/package-reference.test.ts, new)"
+          steps:
+            - Read the packaged README.md and each packaged Markdown file under docs/ from the package file.
+            - For each relative link in them, check that its target, with the fragment and any trailing slash removed, is a member of the package file or a directory that holds at least one member of it.
+            - Run the same check on a text with one link to docs/no-such-file.md.
+          command: npm test
+        expectedOutcome: The check reports no unresolved link for the packaged files and reports the link to the missing file in the control text.
+        passCriteria: "The list of unresolved links for the packaged files is empty, a link to a directory counting as resolved when the package file holds a member under it. A package file that holds docs/ alone leaves the README.md links to RELEASE.md and SKILL.md unresolved and fails the case. The links are read from the package file, never from the checkout."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUILT-PACKAGE
+        limitations:
+          - The check proves that each target is a file of the package; it does not prove that a reader's viewer opens it.
+      - id: WI-0086-10000000_TC-QUALITY-GATES
+        title: Gates pass and the change stays in scope
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0086_REQ_001_AC_001 and WI-0086_REQ_002_AC_001 in the full suite, including the existing release test, whose build inputs the change extends."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result.
+            - Run git diff master...HEAD --stat and record that nothing under src/, bin/, schemas/, requests/, samples/, scripts/, .github/ or the documentation files changed.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0.
+        passCriteria: Exit status 0 for the whole command, the diff statement recorded, and each executable case of this strategy marked exactly once.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-BUILT-PACKAGE
+        name: built-package
+        purpose: One package file built from the checkout, which the two cases share so that the suite builds it once.
+        setup: Build into a temporary directory outside the checkout, with a temporary HOME.
+        teardown: Remove the temporary directories.
+        sourceRefs:
+          - WI-0086#work-item.json#requirement/WI-0086_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0086-10000000_INV-001
+        objectiveRefs:
+          - WI-0086-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0086-10000000_TC-PACKAGE-REFERENCE
+        rationale: The package file holds the reference files.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0086-10000000_INV-001
+        objectiveRefs:
+          - WI-0086-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0086-10000000_TC-PACKAGE-LINKS
+        rationale: Every relative link of the packaged files resolves inside the package.
+      - id: COV-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0086-10000000_INV-001
+        objectiveRefs:
+          - WI-0086-10000000_OBJ-001
+          - WI-0086-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0086-10000000_TC-QUALITY-GATES
+        rationale: Gates pass and the change stays in scope.
+    minimumRequiredTestCaseRefs:
+      - WI-0086-10000000_TC-PACKAGE-REFERENCE
+      - WI-0086-10000000_TC-PACKAGE-LINKS
+      - WI-0086-10000000_TC-QUALITY-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The cases check the members and the links of the package file; they do not install the package or open the documents.

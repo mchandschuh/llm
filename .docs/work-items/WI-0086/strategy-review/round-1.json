@@ -1,0 +1,34 @@
+{
+  "workItemId": "WI-0086",
+  "round": 1,
+  "commit": "d1ed2f7d085624aa3e00728a58bb9b654ba74717",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 4,
+      "subject": "WI-0086_REQ_002_AC_001, WI-0086-10000000_TC-PACKAGE-LINKS",
+      "problem": "The criterion and the case cannot be met. README.md links two directories: line 144 `[`docs/`](docs)` and line 165 `[`schemas/`](schemas)`. AC-001 and the case require every relative link target to be a member of the package file, and the file that npm pack writes holds file members only, with no directory members. So `package/docs` and `package/schemas` are never members, the list of unresolved links is never empty, and the implementer cannot fix it because README.md is in the forbiddenFileWrites of no-documentation-change. Checked with npm 11.19.0: npm pack of a copy of README.md, RELEASE.md, SKILL.md, docs/, samples/, schemas/, requests/ and bin/ with the planned files list gives 86 members, none ending in `/`; a member check over README.md and docs/*.md reports exactly `docs -> package/docs` and `schemas -> package/schemas` (.claude/.scratch/WI-0086/sr-members.txt, sr-links.mjs, sr-links.txt). The planning commit's Validation line rests on a different check: planner-links.mjs tests that the target exists in the checkout and that its first path segment is packaged, so directories pass it.",
+      "fix": "Define a resolved link so that a directory counts: the target, resolved against the linking file's directory, with its `#fragment` and any trailing `/` removed, is either a member of the package file or a directory that holds at least one member (some member starts with `<target>/`). Apply that wording to AC-001 of WI-0086_REQ_002 in work-item.json, to the strategy's REQ-002-AC-001 statement, to step 2 and passCriteria of TC-PACKAGE-LINKS, to WI-0086-20000000_OBJ-002 and to review CRIT-002. The control link docs/no-such-file.md matches neither form, so it is still reported. Keep README.md unchanged."
+    }
+  ],
+  "checklist": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": ["SR-1"],
+    "5": "pass",
+    "6": ["SR-1"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "`npm run package` itself was not run; the member list comes from npm pack, the packing step scripts/build_package.mjs ends with (line 172), run on a copy of the planned files without dist/ and node_modules/.",
+    "The directory-member behavior was checked with npm 11.19.0 only, not with another npm version.",
+    "The test suite and the typecheck were not run."
+  ]
+}

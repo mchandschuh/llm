@@ -1,0 +1,119 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0086",
+  "status": "planned",
+  "title": "Ship the reference under docs/ with the installed llm package",
+  "type": "bugfix",
+  "priority": "medium",
+  "authoredBy": "sdlc-reviewer WI-0066, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Ship the reference under docs/ with the installed llm package: the package file holds docs/, the samples those documents link, RELEASE.md and SKILL.md, and every relative link of the packaged README.md and of the packaged docs/ files resolves inside the package file.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0086-package-reference",
+      "created": false,
+      "rationale": "Isolates the package file list, the build inputs of the release test and the new link test from master until the gates and review pass."
+    }
+  },
+  "dependsOn": [],
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `llm-WI-0066-reviewer-docs-in-package`.\n\n## Observed need\n\nWI-0066 moved the detailed reference from README.md and SKILL.md into 14 files under `docs/`. The package does not hold\nthem. Checked on master at f9e589a (v0.7.0) on 2026-12-25: `files` in `package.json` is `bin/`, `dist/`, `schemas/` and\n`requests/`, and `npm pack --dry-run` lists no path under `docs/`.\n\nSo in an installed package every README.md link into `docs/` leads nowhere, and the reference that the installed README.md\nused to hold is no longer installed. README.md also links `RELEASE.md` and `SKILL.md`, which `files` does not name either.\n\nShipping `docs/` alone moves the problem: files under `docs/` link `../samples/...` (`docs/library.md`, `docs/testing.md`,\n`docs/quality-signals.md`) and `../RELEASE.md` (`docs/library.md`), which `files` does not name.\n\nWI-0066 could not change this, because its non-goals exclude `package.json` and `scripts/build_package.mjs`. Version 0.7.0\nis tagged in this state; whether a release of it was published was not checked.\n\n## Required behavior\n\n- A person who has only the installed package can reach the reference that its README.md points to: either the package\n  holds `docs/`, or the packaged README.md links a location that a reader of an installed package can open.\n- Every relative link of the packaged README.md, and of every packaged file under `docs/`, resolves inside the package.\n  The links to `RELEASE.md`, `SKILL.md` and `samples/` are included in this.\n- A test proves both against the built package file.\n\n## Scope limits\n\n- Packaging and links only; no change to llm behavior or to what the documents say otherwise.\n- No publishing, tagging or release.\n\n## Guidelines\n\nSCOPE-10 (using llm from other programs: a supported way to consume the package).\n",
+    "sha256": "88eba4fd89ee8a6a2e732030237b14e12ef5ce2cecbcbd643387cf61a1484d74"
+  },
+  "scope": [
+    {
+      "name": "package-files",
+      "description": "The `files` list of package.json names `docs/`, `samples/`, `RELEASE.md` and `SKILL.md` in addition to what it names today. scripts/build_package.mjs already copies every entry of that list, so the build itself does not change.",
+      "reason": "Request: \"Shipping `docs/` alone moves the problem: files under `docs/` link `../samples/...` and `../RELEASE.md`\", and \"Packaging and links only.\""
+    },
+    {
+      "name": "package-tests",
+      "description": "The build inputs that tests/release.test.ts copies for its build (`BUILD_INPUTS`), and a new test file that checks the built package file: its reference members and every relative link of its README.md and docs/ files.",
+      "reason": "Request: \"A test proves both against the built package file.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-documentation-change",
+      "description": "Do not change README.md, RELEASE.md, SKILL.md or any file under docs/ or samples/. The links resolve once the files are in the package.",
+      "reason": "Request scope limit: \"no change to llm behavior or to what the documents say otherwise.\"",
+      "forbiddenFileWrites": [
+        "README.md",
+        "RELEASE.md",
+        "SKILL.md",
+        "docs/",
+        "samples/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-behavior-change",
+      "description": "Change no source, binary, schema or request file, and no command, export or behavior of llm.",
+      "reason": "Request scope limit: \"Packaging and links only; no change to llm behavior.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "schemas/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-publishing",
+      "description": "Do not publish, tag or release, and do not change the build, publish or install script or the release workflow.",
+      "reason": "Request scope limit: \"No publishing, tagging or release.\"",
+      "forbiddenFileWrites": [
+        "scripts/",
+        ".github/"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0086_REQ_001",
+        "name": "package-reference-documents",
+        "description": "The package file that `npm run package` builds holds the reference that README.md points to: the files under `docs/`, the samples that those documents link (`samples/`), and the documents RELEASE.md and SKILL.md that README.md links. A person who has only the installed package can reach them.",
+        "reason": "Request: \"Ship the reference under docs/ with the installed llm package\"; Required behavior: \"A person who has only the installed package can reach the reference that its README.md points to\".",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0086_REQ_001_AC_001",
+            "description": "The package file holds, as members under `package/`, every file under `docs/` and every file under `samples/` of the checkout, and the files `RELEASE.md` and `SKILL.md`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0086_REQ_002",
+        "name": "package-links-resolve",
+        "description": "Every relative link of the packaged README.md, and of every packaged file under docs/, resolves inside the package, so that a reader of an installed package can open each link target.",
+        "reason": "Request: Required behavior: \"Every relative link of the packaged README.md, and of every packaged file under docs/, resolves inside the package. The links to RELEASE.md, SKILL.md and samples/ are included in this.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0086_REQ_002_AC_001",
+            "description": "In the built package file, the target of each relative link of `package/README.md` and of each Markdown file under `package/docs/` resolves inside the package: with its `#fragment` and any trailing `/` removed, the target, resolved against the directory of the linking file, is either a member of the package file or a directory that holds at least one member (a member whose path begins with the target followed by `/`). A link with a scheme (for example `https:`) or that is only a fragment is not a relative link and is not checked."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0086/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Adds documents and samples to the installed package; no export, option, schema or command changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
