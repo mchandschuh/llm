@@ -10,7 +10,7 @@ import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 import { appendRunRecord, withStoreError } from './run-store.js';
 import { checkBudgets, type BudgetAllowance } from './budgets.js';
-import { buildRunRecord, completionInputDigest, newRunTrace, stopReasonOf, withOperationId } from './run-record.js';
+import { buildRunRecord, completionInputDigest, INVALID_TAGS_MESSAGE, isTags, newRunTrace, stopReasonOf, withOperationId } from './run-record.js';
 import { CallReporter, isOperationId } from './call-events.js';
 import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
 
@@ -568,7 +568,8 @@ export async function recordRun(response: LlmResponse, run: RunContext, options:
     toolCalls: response.toolCalls,
     trace: run.trace,
     schemaValid,
-    tags: options.tags,
+    // A call refused for its tags, or for its operationId beside them, is recorded without tags no record can hold.
+    tags: isTags(options.tags) ? options.tags : undefined,
   }), options.operationId);
   const signals = schemaValid === null ? [] : [deterministicSignal(record.runId, SCHEMA_VALID_METRIC, schemaValid ? 1 : 0)];
   const storeError = await appendRunRecord(record, options.runStore, signals);
@@ -588,10 +589,13 @@ export async function endWithoutRecord(reporter: CallReporter, run: RunContext, 
   await reporter.ended({ ...run.fields(), status: failureStatus(failure), errorCodes: [failure.code] });
 }
 
-/** The response of a call whose `operationId` is not one llm carries: refused before anything else is done. */
-function operationIdRefusal(options: CompletionOptions, run: RunContext): LlmResponse | undefined {
-  if (options.operationId === undefined || isOperationId(options.operationId)) return undefined;
-  const result = response(run, 'input_invalid', null, 0, 0, [errorFromFailure(new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.'))]);
+/** The response of a call whose `operationId` llm does not carry or whose `tags` no run record can hold: refused before anything else is done. */
+function optionsRefusal(options: CompletionOptions, run: RunContext): LlmResponse | undefined {
+  const message = options.operationId !== undefined && !isOperationId(options.operationId) ? 'operationId must be a non-empty string.'
+    : options.tags !== undefined && !isTags(options.tags) ? INVALID_TAGS_MESSAGE
+      : undefined;
+  if (message === undefined) return undefined;
+  const result = response(run, 'input_invalid', null, 0, 0, [errorFromFailure(new LlmFailure('REQUEST_INVALID', 'request', message))]);
   emitDebug(options.debug, 'llm.response', result);
   return result;
 }
@@ -601,7 +605,7 @@ export async function complete(request: LlmRequest | unknown, options: Completio
   const reporter = new CallReporter(options.observer, run.runId, options.operationId);
   await reporter.started();
   try {
-    const result = operationIdRefusal(options, run) ?? (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
+    const result = optionsRefusal(options, run) ?? (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
       ? await completeToolInternal(request, options, run, reporter)
       : await completeV1Internal(request, options, run, reporter));
     return await recordRun(result, run, options, reporter);

@@ -247,7 +247,9 @@ Callers attach tags to their runs: `CompletionOptions.tags` (`tags` of
 keys to string values, and the CLI takes a repeatable `--tag key=value` on every
 completion command. The value is split at its first `=`. A value without `=`,
 an empty key and a key given twice are usage errors (exit 2) that append no
-record.
+record. The `tags` of a library call must be a plain object with non-empty names
+and string values: any other value refuses the call with `REQUEST_INVALID`
+before the provider is called.
 
 ```text
 llm -p 'Say hello.' --tag team=core --tag run=7

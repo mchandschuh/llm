@@ -302,7 +302,7 @@ export interface ChatFactoryCreateSessionOptions {
   readonly configurationRoot?: string;
   /** The run store every turn of the session appends its run record to; the configured store when absent. */
   readonly runStore?: import('./run-store.js').RunStore;
-  /** Tags written to the run record of every turn of the session. */
+  /** Tags written to the run record of every turn of the session: a plain object with non-empty names and string values. Any other value refuses the turn before the provider. */
   readonly tags?: Readonly<Record<string, string>>;
 }
 
@@ -447,7 +447,7 @@ export interface CompletionOptions {
   readonly conversationHistory?: readonly LlmChatMessage[];
   /** The run store the call appends its run record to; the configured store (`resolveRunStoreConfig`) when absent. */
   readonly runStore?: import('./run-store.js').RunStore;
-  /** Tags written to the run record of the call: string keys to string values. */
+  /** Tags written to the run record of the call: a plain object with non-empty names and string values. Any other value refuses the call before the provider. */
   readonly tags?: Readonly<Record<string, string>>;
   /**
    * Receives each event of the call, in order: its start, each provider attempt and its one final outcome, without

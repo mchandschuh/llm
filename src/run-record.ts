@@ -151,6 +151,17 @@ export interface RunRecordInput {
   readonly parentRunId?: string;
 }
 
+/** What `complete`, `completeRequest` and `runAgent` say when they refuse the `tags` of a call. */
+export const INVALID_TAGS_MESSAGE = 'tags must be a plain object with non-empty names and string values.';
+
+/** Whether a run record can hold the value as its `tags`: a plain object with non-empty names and string values. */
+export function isTags(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return false;
+  return Object.entries(value).every(([name, tag]) => name !== '' && typeof tag === 'string');
+}
+
 /** Build the record of one run from its run fields and counters. */
 export function buildRunRecord(input: RunRecordInput): RunRecord {
   const { fields } = input;

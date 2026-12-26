@@ -10,6 +10,7 @@ import { runAgentSession, type AgentProviderSettings, type AgentRun } from './ag
 import { isOperationId } from './call-events.js';
 import type { ChatSessionStore } from './chat-session-store.js';
 import { boundedMessage, LlmFailure } from './errors.js';
+import { INVALID_TAGS_MESSAGE, isTags } from './run-record.js';
 import type { RunStore } from './run-store.js';
 import { REQUEST_SCHEMA, type LlmProvider, type LlmRequest, type ToolDefinition } from './types.js';
 import { createWorkspaceTools, type WorkspaceTools } from './workspace-tools.js';
@@ -98,20 +99,12 @@ export function newChatId(): string {
   return `chat-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
 }
 
-/** Whether a run record can hold the value as its `tags`: a plain object with non-empty names and string values. */
-function isTags(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return false;
-  return Object.entries(value).every(([name, tag]) => name !== '' && typeof tag === 'string');
-}
-
 /** Everything a run needs before its first provider call; throws when the run cannot start. */
 async function prepare(options: RunAgentOptions) {
   if (typeof options.prompt !== 'string' || options.prompt === '') throw new LlmFailure('REQUEST_INVALID', 'request', 'prompt must be a non-empty string.');
   if (options.operationId !== undefined && !isOperationId(options.operationId)) throw new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.');
   // The run store would refuse every record of the run, and a failed append of an agent run is not reported.
-  if (options.tags !== undefined && !isTags(options.tags)) throw new LlmFailure('REQUEST_INVALID', 'request', 'tags must be a plain object with non-empty names and string values.');
+  if (options.tags !== undefined && !isTags(options.tags)) throw new LlmFailure('REQUEST_INVALID', 'request', INVALID_TAGS_MESSAGE);
   if (options.variant !== undefined && typeof options.variant !== 'string') throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', 'variant must be the name of a variant.');
   let definition: InlineAgentDefinition;
   let requestName: string | undefined;
