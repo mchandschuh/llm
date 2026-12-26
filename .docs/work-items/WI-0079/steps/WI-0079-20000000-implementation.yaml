@@ -72,7 +72,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: "planned"
+  status: "implemented"
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result"
@@ -164,4 +164,114 @@ task:
       - "Entry points. Take the copy in `complete` (src/complete.ts) and in `completeRequestOf` (src/request.ts) before their first await, so before `reporter.started()`, which also runs the observer. Hand the copy to `checkBudgets` as `callerLimit` on the ordinary path, the tool-capable path and in `delegate`, and read `options.remainingBudget` nowhere else; do not assign to the caller's options object. A copy taken inside checkBudgets alone does not meet WI-0079_REQ_001."
       - "Documentation. Add to the section \"A caller's limit for one call\" of docs/budgets.md the sentence `A caller limit that is invalid or used up refuses the call before the budget configuration is read.` and keep the sentences the section has, which tests/budget-caller-limit.test.ts pins. Do not claim that the caller limit wins over every unreadable config.json: completeRequest reads config.json for the data policy before the budget check, so a config.json that is not valid JSON rejects it with CONFIGURATION_INVALID whatever the limit."
       - "Record fail-before evidence for TC-CHANGE-DURING-READ, TC-CHANGE-AFTER-CALL and TC-DOCUMENTATION against master; TC-REFUSAL-ORDER passes there by design. Run the gates after the final edit and record verification.tests entries for WI-0079-10000000_TC-GATES."
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "complete, on its ordinary and tool-capable paths, and completeRequest copy the caller limit, its deadline included, before their first await, and use only the copy for the budget check and every provider request. docs/budgets.md states that an invalid or used-up caller limit refuses the call before the budget configuration is read."
+      changes:
+        - id: "WI-0079-20000000_CHANGE-001"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0079-20000000_OBJ-001"
+          summary: "src/budgets.ts has copyCallerLimit, not exported from the package root: it reads tokens, costUsd and deadline by name, gives a Date deadline a new Date of the same time, returns a value that is not an object unchanged, and returns for a member that cannot be read a copy that throws the same error when checkBudgets reads it. It refuses nothing; checkBudgets is unchanged."
+          paths:
+            - "src/budgets.ts"
+        - id: "WI-0079-20000000_CHANGE-002"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0079-20000000_OBJ-001"
+            - "WI-0079-20000000_OBJ-003"
+          summary: "complete and completeRequestOf take the copy before reporter.started(), which also runs the observer, and pass it down as a parameter to the budget check of all three paths. options.remainingBudget is read in no other place and the caller's options object is not assigned to."
+          paths:
+            - "src/complete.ts"
+            - "src/request.ts"
+        - id: "WI-0079-20000000_CHANGE-003"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0079-20000000_OBJ-002"
+          summary: "The section \"A caller's limit for one call\" of docs/budgets.md states that a caller limit that is invalid or used up refuses the call before the budget configuration is read; its other sentences are unchanged."
+          paths:
+            - "docs/budgets.md"
+        - id: "WI-0079-20000000_CHANGE-004"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0079-20000000_OBJ-001"
+            - "WI-0079-20000000_OBJ-002"
+            - "WI-0079-20000000_OBJ-003"
+          summary: "Five marked tests in the new file: the four planned cases and TC-UNREADABLE-LIMIT, added during implementation. TC-CHANGE-AFTER-CALL also gives each kind of call a limit whose members are prototype getters (strategy review finding SR-2). No existing test file changes."
+          paths:
+            - "tests/budget-caller-limit-snapshot.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-DURING-READ"
+          path: "tests/budget-caller-limit-snapshot.test.ts"
+          selector: "WI-0079-10000000_TC-CHANGE-DURING-READ a change to the caller limit during the run store read has no effect"
+          traceMarker: "WI-0079-10000000_TC-CHANGE-DURING-READ"
+        - testCaseRef: "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+          path: "tests/budget-caller-limit-snapshot.test.ts"
+          selector: "WI-0079-10000000_TC-CHANGE-AFTER-CALL a change to the caller limit right after the call is made has no effect"
+          traceMarker: "WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+        - testCaseRef: "WI-0079-10000000#test-case/WI-0079-10000000_TC-REFUSAL-ORDER"
+          path: "tests/budget-caller-limit-snapshot.test.ts"
+          selector: "WI-0079-10000000_TC-REFUSAL-ORDER an invalid or used-up limit refuses the call under a budgets value that breaks the rules"
+          traceMarker: "WI-0079-10000000_TC-REFUSAL-ORDER"
+        - testCaseRef: "WI-0079-10000000#test-case/WI-0079-10000000_TC-DOCUMENTATION"
+          path: "tests/budget-caller-limit-snapshot.test.ts"
+          selector: "WI-0079-10000000_TC-DOCUMENTATION the budget reference states that the caller limit is refused before the configuration is read"
+          traceMarker: "WI-0079-10000000_TC-DOCUMENTATION"
+        - testCaseRef: "WI-0079-10000000#test-case/WI-0079-10000000_TC-UNREADABLE-LIMIT"
+          path: "tests/budget-caller-limit-snapshot.test.ts"
+          selector: "WI-0079-10000000_TC-UNREADABLE-LIMIT a caller limit with a member that cannot be read ends the call as before"
+          traceMarker: "WI-0079-10000000_TC-UNREADABLE-LIMIT"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0079-20000000_OBJ-001"
+        - "WI-0079-20000000_OBJ-002"
+        - "WI-0079-20000000_OBJ-003"
+      tests:
+        - id: "WI-0079-20000000_EXEC-RED"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-DURING-READ"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-REFUSAL-ORDER"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-DOCUMENTATION"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-UNREADABLE-LIMIT"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-caller-limit-snapshot.test.ts, through STATE gate-run, with the test file added and no production or document change yet"
+          status: "passed"
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0079/implementer-fail-before.log: 5 tests, 3 failed, 2 passed. Failed: CHANGE-DURING-READ (the provider received tokens 0, costUsd -1 and the epoch), CHANGE-AFTER-CALL (the call ended as budget_exceeded for the changed values) and DOCUMENTATION (the sentence is missing). Passed either way by design: REFUSAL-ORDER, which pins the order master already has, and UNREADABLE-LIMIT, which pins how master ends a call whose limit cannot be read."
+        - id: "WI-0079-20000000_EXEC-GREEN"
+          type: "integration"
+          testCaseRefs:
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-DURING-READ"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-REFUSAL-ORDER"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-DOCUMENTATION"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-UNREADABLE-LIMIT"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-caller-limit-snapshot.test.ts tests/budget-caller-limit.test.ts, through STATE gate-run, after the change"
+          status: "passed"
+          result: "12 tests, 12 passed, 0 failed (.claude/.scratch/WI-0079/implementer-pass-after.log)."
+        - id: "WI-0079-20000000_EXEC-MUTANTS"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-DURING-READ"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-CHANGE-AFTER-CALL"
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-UNREADABLE-LIMIT"
+          command: "The same command with copyCallerLimit in src/budgets.ts broken on purpose, one way per run, and restored afterwards"
+          status: "passed"
+          result: "Each breakage is caught (implementer-mutant-*.log): a spread copy fails CHANGE-AFTER-CALL; keeping the caller's Date fails CHANGE-DURING-READ and CHANGE-AFTER-CALL; no handling of a member that cannot be read fails UNREADABLE-LIMIT."
+        - id: "WI-0079-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0079-10000000#test-case/WI-0079-10000000_TC-GATES"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD"
+          status: "passed"
+          result: "After the final source, test and document edit all four gate commands exit 0; npm test ran 642 tests, 642 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0079/implementer-gate-1.log to implementer-gate-4.log). The changed paths are this record, the test strategy, docs/budgets.md, src/budgets.ts, src/complete.ts, src/request.ts and the added tests/budget-caller-limit-snapshot.test.ts: the only file under tests/ is the added one, and nothing under schemas/ and no provider adapter changes."
+    limitations:
+      - "sdlc work-item proof-check reports all five executable cases as not-run (.claude/.scratch/WI-0079/implementer-proof-check.log): it looks for vitest, and this repository runs its tests with node:test. The fail-without-change proof is the run by hand in WI-0079-20000000_EXEC-RED. A request draft for this gap already exists (WI-0081-implementer-proof-check-node-test-runner)."
+      - "The test strategy lists neither the test case added here nor the getter-limit variant in the objectives of this task's intent; the added case is in the strategy's coverage and minimum required cases."
+      - "The values are taken when complete or completeRequest is called. A direct caller of the internal checkBudgets, which the package root does not export, is not covered."
+      - "The provider requests of one call share one copy of the limit's Date, as before they shared the caller's: an injected provider that changes the object it receives still affects a later request of the same call."
+      - "WI-0076 landed on master after this branch was cut and changes src/request.ts in the variant-digest functions only; the branch was not rebased."
+      - "completeRequest reads config.json for the data policy before the budget check, so a config.json that is not valid JSON rejects it with CONFIGURATION_INVALID whatever the caller limit; the added sentence speaks of the budget configuration only."
+      - "The cases use scripted providers; they do not show what a real provider does with the limit it receives."

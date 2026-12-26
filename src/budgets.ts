@@ -291,6 +291,26 @@ function checkCallerLimit(limit: RemainingBudget, now: Date): void {
   if (deadline !== undefined && deadline.getTime() <= now.getTime()) throw usedUp(`deadline ${deadline.toISOString()} is not after the current time`);
 }
 
+/**
+ * A copy of a caller's limit, its `deadline` included, taken when a call is made, so that what the caller changes
+ * afterwards has no effect on the call. It refuses nothing: a value that is not an object is returned unchanged, and
+ * `checkBudgets` refuses the copy as it would the limit. The members are read by name, so one that a getter offers is
+ * copied, and a member that cannot be read fails again with its error when the copy is checked.
+ */
+export function copyCallerLimit(limit: RemainingBudget | undefined): RemainingBudget | undefined {
+  if (!isObject(limit)) return limit;
+  try {
+    const { tokens, costUsd, deadline } = limit;
+    return { tokens, costUsd, deadline: deadline instanceof Date ? new Date(deadline.getTime()) : deadline };
+  } catch (error) {
+    return {
+      get tokens(): never {
+        throw error;
+      },
+    };
+  }
+}
+
 /** The smaller of the two values of one member, or the only one that is known. */
 function smallest(configured: number | undefined, caller: number | undefined): number | undefined {
   if (configured === undefined) return caller;

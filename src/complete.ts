@@ -9,7 +9,7 @@ import { RESPONSE_SCHEMA } from './types.js';
 import { LlmFailure as Failure } from './errors.js';
 import { debugException, emitDebug } from './debug.js';
 import { appendRunRecord, withStoreError } from './run-store.js';
-import { checkBudgets, type BudgetAllowance } from './budgets.js';
+import { checkBudgets, copyCallerLimit, type BudgetAllowance } from './budgets.js';
 import { buildRunRecord, completionInputDigest, INVALID_TAGS_MESSAGE, isTags, newRunTrace, stopReasonOf, withOperationId } from './run-record.js';
 import { CallReporter, isOperationId } from './call-events.js';
 import { deterministicSignal, SCHEMA_VALID_METRIC } from './signal.js';
@@ -141,11 +141,12 @@ export function failureStatus(failure: LlmFailure): LlmResponse['status'] {
 
 /**
  * Check the budgets that apply to this call. Returns what the call learns from them, or the response that ends it:
- * `budget_exceeded` for a refusal, `configuration_error` when the budgets or the spend cannot be known.
+ * `budget_exceeded` for a refusal, `configuration_error` when the budgets or the spend cannot be known. `callerLimit` is
+ * the copy of `options.remainingBudget` taken when the call was made.
  */
-async function budgetGate(options: CompletionOptions, run: RunContext): Promise<{ readonly allowance: BudgetAllowance } | { readonly refusal: LlmResponse }> {
+async function budgetGate(options: CompletionOptions, callerLimit: CompletionOptions['remainingBudget'], run: RunContext): Promise<{ readonly allowance: BudgetAllowance } | { readonly refusal: LlmResponse }> {
   try {
-    return { allowance: await checkBudgets({ runStore: options.runStore, callerLimit: options.remainingBudget, signal: options.signal }) };
+    return { allowance: await checkBudgets({ runStore: options.runStore, callerLimit, signal: options.signal }) };
   } catch (error) {
     // Aborted while the budgets were read: the outcome of a call cancelled before its provider call.
     if (error instanceof Failure && error.code === 'CANCELLED') {
@@ -280,7 +281,7 @@ function completeCancellation(options: CompletionOptions, phase: string, iterati
   emitDebug(options.debug, 'llm.cancelled', { phase, iterations, toolRounds, toolCalls });
 }
 
-async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
+async function completeToolInternalImpl(request: LlmRequest | unknown, options: CompletionOptions, callerLimit: CompletionOptions['remainingBudget'], run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
@@ -296,7 +297,7 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
     const failure = error instanceof Failure ? error : new Failure('REQUEST_INVALID', 'request', 'Request preparation failed.');
     return toolResponse(run, failureStatus(failure), null, 0, 0, 0, 0, [], [errorFromFailure(failure)]);
   }
-  const budget = await budgetGate(options, run);
+  const budget = await budgetGate(options, callerLimit, run);
   if ('refusal' in budget) return budget.refusal;
   let provider: LlmProvider;
   try {
@@ -440,13 +441,13 @@ async function completeToolInternalImpl(request: LlmRequest | unknown, options: 
   return toolResponse(run, 'output_invalid', null, failedAttempts, iterations, toolRounds, totalToolCalls, completedToolResults, [toolFailure('OUTPUT_INVALID', 'Provider output did not satisfy the configured output schema.', 'output-validation')]);
 }
 
-async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
-  const result = await completeToolInternalImpl(request, options, run, reporter);
+async function completeToolInternal(request: LlmRequest | unknown, options: CompletionOptions, callerLimit: CompletionOptions['remainingBudget'], run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
+  const result = await completeToolInternalImpl(request, options, callerLimit, run, reporter);
   emitDebug(options.debug, 'llm.response', result);
   return result;
 }
 
-async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions, run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
+async function completeV1Internal(request: LlmRequest | unknown, options: CompletionOptions, callerLimit: CompletionOptions['remainingBudget'], run: RunContext, reporter: CallReporter): Promise<LlmResponse> {
   let normalized: NormalizedRequest;
   try {
     normalized = await normalizeRequest(request, options);
@@ -465,7 +466,7 @@ async function completeV1Internal(request: LlmRequest | unknown, options: Comple
     return result;
   }
 
-  const budget = await budgetGate(options, run);
+  const budget = await budgetGate(options, callerLimit, run);
   if ('refusal' in budget) {
     emitDebug(options.debug, 'llm.response', budget.refusal);
     return budget.refusal;
@@ -603,11 +604,13 @@ function optionsRefusal(options: CompletionOptions, run: RunContext): LlmRespons
 export async function complete(request: LlmRequest | unknown, options: CompletionOptions = {}): Promise<LlmResponse> {
   const run = new RunContext();
   const reporter = new CallReporter(options.observer, run.runId, options.operationId);
+  // Taken before the first await: a later change of the caller's object has no effect on the call.
+  const callerLimit = copyCallerLimit(options.remainingBudget);
   await reporter.started();
   try {
     const result = optionsRefusal(options, run) ?? (request && typeof request === 'object' && 'toolOptions' in request && (request as { toolOptions?: unknown }).toolOptions !== undefined
-      ? await completeToolInternal(request, options, run, reporter)
-      : await completeV1Internal(request, options, run, reporter));
+      ? await completeToolInternal(request, options, callerLimit, run, reporter)
+      : await completeV1Internal(request, options, callerLimit, run, reporter));
     return await recordRun(result, run, options, reporter);
   } catch (error) {
     await endWithoutRecord(reporter, run, error);

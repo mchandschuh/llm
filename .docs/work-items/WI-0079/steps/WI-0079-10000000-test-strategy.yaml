@@ -51,12 +51,12 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: "defined"
+  status: "awaiting-review"
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result"
   intent:
-    summary: "Four marked tests in the new file tests/budget-caller-limit-snapshot.test.ts and one operational case. The tests use createScriptedProvider, in-memory run stores and budgets in temporary LLM_CONFIG directories; none reaches a provider, the network or the user's HOME."
+    summary: "Five marked tests in the new file tests/budget-caller-limit-snapshot.test.ts, one of them added during implementation, and one operational case. The tests use createScriptedProvider, in-memory run stores and budgets in temporary LLM_CONFIG directories; none reaches a provider, the network or the user's HOME."
     inputs:
       - id: "WI-0079-10000000_INPUT-REQ-001"
         kind: "requirement"
@@ -282,6 +282,23 @@ task:
         evidenceTier: "cli-audit"
         fixtureRefs: []
         limitations: []
+      - id: "WI-0079-10000000_TC-UNREADABLE-LIMIT"
+        title: "A caller limit with a member that cannot be read ends the call as before"
+        type: "integration"
+        requirementLevel: "required"
+        purpose: "Added during implementation: Negative case: covers WI-0079_REQ_003_AC_001. The copy reads the members when the call is made, before any error handling of the call, so a getter that throws would otherwise make complete reject instead of returning a recorded response."
+        procedure:
+          executionMode: "executable"
+          target: "complete and completeRequest with a scripted provider and in-memory run stores (tests/budget-caller-limit-snapshot.test.ts, new)"
+          steps:
+            - "Without a budget, make an ordinary complete, a tool-capable complete and a completeRequest with a caller limit whose tokens getter throws."
+        expectedOutcome: "Each call ends as it did before the copy was introduced."
+        passCriteria: "Both complete calls resolve with status configuration_error and one CONFIGURATION_INVALID error and record that status, completeRequest rejects with the thrown error and records PROVIDER_REQUEST_FAILED, and the provider receives no request. A copy that lets the error of the getter leave complete fails."
+        evidenceTier: "integration"
+        fixtureRefs:
+          - "FIX-REQUEST-BUNDLE"
+        limitations:
+          - "It pins what master does, so it passes without the change."
     fixtures:
       - id: "FIX-CHANGING-LIMIT"
         name: "caller-limit-changed-by-the-caller"
@@ -341,6 +358,7 @@ task:
           - "WI-0079-10000000_OBJ-003"
         testCaseRefs:
           - "WI-0079-10000000_TC-GATES"
+          - "WI-0079-10000000_TC-UNREADABLE-LIMIT"
         rationale: "Every acceptance criterion is proven by at least one case that fails when the criterion is violated."
     minimumRequiredTestCaseRefs:
       - "WI-0079-10000000_TC-CHANGE-DURING-READ"
@@ -348,6 +366,7 @@ task:
       - "WI-0079-10000000_TC-REFUSAL-ORDER"
       - "WI-0079-10000000_TC-DOCUMENTATION"
       - "WI-0079-10000000_TC-GATES"
+      - "WI-0079-10000000_TC-UNREADABLE-LIMIT"
     recommendedTestCaseRefs: []
     evidenceLimitations:
       - "This strategy defines evidence but does not claim execution or pass status."
