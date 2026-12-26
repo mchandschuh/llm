@@ -1,0 +1,125 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0076
+taskUid: WI-0076-30000000
+orderKey: '30000000'
+parentTaskUid: WI-0076-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the variant digests of a named request without parameter values
+objective: Independently review the WI-0076 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+  - .docs/work-items/WI-0076/work-item.json
+  - .docs/work-items/WI-0076/steps/WI-0076-10000000-test-strategy.yaml
+  - .docs/work-items/WI-0076/steps/WI-0076-20000000-implementation.yaml
+  - src/request.ts
+  - src/index.ts
+  - README.md
+  - docs/library.md
+  informational:
+  - src/variant.ts
+  - package.json
+dependsOn:
+- WI-0076-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0076/steps/WI-0076-30000000-review.yaml
+  commitSubject: 'WI-0076: review(request): inspect the variant digests export'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: complete-tests
+    executable: npm
+    arguments:
+    - test
+    expectedExitCode: 0
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0076
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the new export, its digests and errors, the documentation, the tests, scope and traceability.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0076-20000000
+      result:
+        ref: WI-0076-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+    - id: CRIT-001
+      statement: 'WI-0076_REQ_001 holds: the root export gives the recorded variant digest of a completeRequest call with
+        the same options, with and without a variants file, from the one definition of the variant inputs.'
+      purpose: Verify the digest.
+      required: true
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: CRIT-002
+      statement: 'WI-0076_REQ_002 holds: the export needs no parameter value and runs no validation function, creates and
+        calls no provider and appends no run record.'
+      purpose: Verify that nothing is run.
+      required: true
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: CRIT-003
+      statement: 'WI-0076_REQ_003 holds: a split policy without a variant gives exactly the variants it can select with
+        their weights and digests without a draw, the caller settings applied to each digest, and with a variant one
+        digest.'
+      purpose: Verify the split policy.
+      required: true
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: CRIT-004
+      statement: 'WI-0076_REQ_004 holds: an unresolvable request rejects with the error of completeRequest.'
+      purpose: Verify the errors.
+      required: true
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    - id: CRIT-005
+      statement: 'WI-0076_REQ_005 holds: the digest computation, the variant schemas, the dry-run and completeRequest are
+        unchanged, the export is documented as experimental, the diff stays in ownedPaths and the gates pass.'
+      purpose: Verify scope, documentation and the gates.
+      required: true
+      evidenceRefs:
+      - WI-0076-20000000#result/implementation
+    evidenceRequirements:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0076-20000000#result/implementation
+      purpose: Inspect the source, the documents, the tests and the recorded fail-before and gate runs.
+      required: true
+      minimumTier: inspection
+    nonGoals:
+    - id: NON-001
+      statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+    - id: CTX-001
+      kind: other
+      ref: .docs/work-items/WI-0076/steps/WI-0076-10000000-test-strategy.yaml
+      purpose: Check each test case against its implementation and evidence.
+      required: true
+  result: null

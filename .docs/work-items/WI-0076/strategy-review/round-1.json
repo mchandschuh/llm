@@ -1,0 +1,58 @@
+{
+  "workItemId": "WI-0076",
+  "round": 1,
+  "commit": "dd608b8f401843080b9194e57e21618e37627100",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0076_REQ_003_AC_001",
+      "problem": "No criterion or test case passes caller `settings` to the split listing. The request says the export takes, with the meaning they have in `completeRequest`, 'the settings of the caller', and that the digest equals the one of a `completeRequest` call 'with the same options'. WI-0076_REQ_003 says only 'the digest of that variant', AC_001 compares with a call 'with that `variant`', TC-SPLIT-LISTS-VARIANTS calls the export without settings, and the settings comparisons of WI-0076_REQ_001_AC_002 are on non-split requests. An implementation that lists the split variants by mapping the existing `resolveVariantDigest(directory, variant)` (src/request.ts, lines 234-247, which takes no caller settings) over the weights passes all eight cases and returns wrong digests for a caller with settings.",
+      "fix": "State in WI-0076_REQ_003 and in WI-0076_REQ_003_AC_001 that the caller's `settings` apply to every listed digest, and mirror this in the strategy's statements REQ-003, REQ-003-AC-001 and OBJ-003 and in the split step of the implementation task. In TC-SPLIT-LISTS-VARIANTS add one call with `settings` (for example `model`, set to a value no variant has): each listed digest equals the `variant.digest` of the `completeRequest` record for that `variant` with the same settings and differs from the one listed without them. No new test case."
+    },
+    {
+      "id": "SR-2",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0076_REQ_001_AC_001",
+      "problem": "No criterion or test case requires a chosen variant that has its own templates. WI-0076_REQ_001 says the digest covers 'the templates and schemas of the request and of the chosen variant', and the request wants an edited prompt to change the digest. AC_001 asks only for 'a variant other than the default', AC_002 only for 'a variant that has tools and limits', and TC-DIGEST-EQUALS-RECORD only that the two variants give different digests, which a different model already does. An implementation that applies the variant's settings and tools but takes the prompt and schemas from the base bundle (`directory.assets` instead of the chosen variant's `assets`) passes every case whose variants differ in settings only.",
+      "fix": "In WI-0076_REQ_001_AC_001 (and the strategy statement REQ-001-AC-001 and the step of TC-DIGEST-EQUALS-RECORD) state that the variant that is not the default names its own `promptFile`, `systemPromptFile` and `outputSchemaFile`, each with content that differs from the base file. The existing comparison with the run record then fails when a base template is hashed. No new test case."
+    },
+    {
+      "id": "SR-3",
+      "severity": "advisory",
+      "checklistItem": 2,
+      "subject": "WI-0076-10000000_TC-NO-PARAMETERS-NO-RUN",
+      "problem": "Neither the criterion nor the case says where the rejecting validation function is declared. A validator on a property is not invoked when the property is absent (src/request-parameter-validation.ts, `instances`), so with it on the required parameter an implementation that runs the validators over an empty parameter object passes; only a validator on the schema root runs then.",
+      "fix": "In WI-0076_REQ_002_AC_001 and the step of the case say that the rejecting `x-llm-req-parameter.validation` function is declared on the root of the parameters schema."
+    },
+    {
+      "id": "SR-4",
+      "severity": "advisory",
+      "checklistItem": 4,
+      "subject": "WI-0076_REQ_001",
+      "problem": "`amends` names WI-0061_REQ_002, the rule that every type an export refers to is exported, which this work item does not change. `work-item amendments` would report it as amended and, once WI-0076 is complete, as not in force. What the new function changes is the fixed set of root exports of WI-0051_REQ_001_AC_001, which WI-0061 itself amended directly.",
+      "fix": "Change the `ref` to WI-0051_REQ_001_AC_001, reword the `reason` to say that the root also exports `resolveRequestVariantDigests` and `RequestVariantDigests`, and update the Amendments line of the planning commit's Decisions."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1", "SR-2"],
+    "2": ["SR-3"],
+    "3": "pass",
+    "4": ["SR-4"],
+    "5": "pass",
+    "6": "pass",
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "The tests, typecheck and build were not run: whether the three gates pass on master today is not established.",
+    "The counterexample implementations of SR-1, SR-2 and SR-3 were derived from reading src/request.ts and src/request-parameter-validation.ts, not built and run.",
+    "The request's statements about langgraph-exec (its WI-0016, WI-0017 and WI-0022) were not checked in that repository."
+  ]
+}
