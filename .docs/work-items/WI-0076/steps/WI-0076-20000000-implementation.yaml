@@ -80,7 +80,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -233,4 +233,76 @@ task:
       function in docs/library.md: its options, its two results and that it needs no parameters and runs nothing.'
     - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and record verification.tests
       entries for WI-0076-10000000_TC-GATES.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: The package root exports resolveRequestVariantDigests and the type RequestVariantDigests. The export resolves
+        the variant digest of a named request without parameter values, or lists every selectable variant of a split policy.
+      changes:
+      - id: WI-0076-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0076-20000000_OBJ-001
+        - WI-0076-20000000_OBJ-002
+        - WI-0076-20000000_OBJ-003
+        - WI-0076-20000000_OBJ-004
+        summary: 'src/request.ts adds resolveRequestVariantDigests and RequestVariantDigests. resolveVariantDigest, which llm variant promote uses, and the new export share digestWithoutParameters, which takes the digest from variantInputs and variantDigest, so there is still one definition of a variant. loadRequest and the export share requestsDirectoryOf. src/index.ts exports the function and the type.'
+        paths:
+        - src/request.ts
+        - src/index.ts
+      - id: WI-0076-20000000_CHANGE-002
+        type: documentation
+        objectiveRefs:
+        - WI-0076-20000000_OBJ-005
+        summary: 'README.md "Library API" lists both names under "Experimental exports" and docs/library.md describes the function.'
+        paths:
+        - README.md
+        - docs/library.md
+      - id: WI-0076-20000000_CHANGE-003
+        type: test-code
+        objectiveRefs:
+        - WI-0076-20000000_OBJ-001
+        - WI-0076-20000000_OBJ-002
+        - WI-0076-20000000_OBJ-003
+        - WI-0076-20000000_OBJ-004
+        - WI-0076-20000000_OBJ-005
+        summary: 'Seven marked tests in the new file tests/request-variant-digests.test.ts. The pinned lists of tests/library-api.test.ts and tests/root-export-values.test.ts get the added names and nothing else.'
+        paths:
+        - tests/request-variant-digests.test.ts
+        - tests/library-api.test.ts
+        - tests/root-export-values.test.ts
+      testImplementations:
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-DIGEST-EQUALS-RECORD
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-DIGEST-EQUALS-RECORD gives the recorded digest of a request with and without a variants file
+        traceMarker: WI-0076-10000000_TC-DIGEST-EQUALS-RECORD
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-DIGEST-HASHED-INPUTS
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-DIGEST-HASHED-INPUTS hashes the task schema, attempt limits, tools, caller settings and the request configurationRoot names
+        traceMarker: WI-0076-10000000_TC-DIGEST-HASHED-INPUTS
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-NO-PARAMETERS-NO-RUN
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-NO-PARAMETERS-NO-RUN runs no validation function and no provider and records nothing
+        traceMarker: WI-0076-10000000_TC-NO-PARAMETERS-NO-RUN
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-SPLIT-LISTS-VARIANTS
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-SPLIT-LISTS-VARIANTS lists every variant a split policy can select, with digest and weight
+        traceMarker: WI-0076-10000000_TC-SPLIT-LISTS-VARIANTS
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-SPLIT-EXPLICIT-VARIANT
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-SPLIT-EXPLICIT-VARIANT gives one digest for an explicit variant of a split request, also one of weight 0
+        traceMarker: WI-0076-10000000_TC-SPLIT-EXPLICIT-VARIANT
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-RESOLUTION-ERRORS
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-RESOLUTION-ERRORS rejects a request that cannot be resolved as completeRequest does
+        traceMarker: WI-0076-10000000_TC-RESOLUTION-ERRORS
+      - testCaseRef: WI-0076-10000000#test-case/WI-0076-10000000_TC-DOCUMENTATION
+        path: tests/request-variant-digests.test.ts
+        selector: WI-0076-10000000_TC-DOCUMENTATION lists the export as experimental and describes it
+        traceMarker: WI-0076-10000000_TC-DOCUMENTATION
+    verification:
+      status: not-run
+      objectiveRefs: []
+      tests: []
+    limitations:
+    - All evidence is local and provider-free; no case establishes behavior against a real provider or in an installed release.

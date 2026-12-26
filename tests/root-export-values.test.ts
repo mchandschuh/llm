@@ -52,6 +52,7 @@ const PINNED_ROOT_VALUES: readonly string[] = [
   'recordSignal',
   'resolveChatSessionStore',
   'resolveChatSessionStoreConfig',
+  'resolveRequestVariantDigests',
   'resolveRunStore',
   'resolveRunStoreConfig',
   'runAgent',

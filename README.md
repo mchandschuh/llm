@@ -244,7 +244,8 @@ carry.
   `resolveChatSessionStoreConfig`, `ChatSessionStoreConfigResolutionOptions`,
   `PersistedSession`, `PersistedAgentSession`, `AgentSessionToPersist`,
   `AgentSessionSettings`, `AgentSessionToolName`
-- Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`
+- Variant digest: `variantDigest`, `VariantInputs`, `RequestVariant`,
+  `resolveRequestVariantDigests`, `RequestVariantDigests`
 - Run records and run stores: `RUN_RECORD_SCHEMA`, `RUN_RECORD_V3_SCHEMA`,
   `RUN_RECORD_V5_SCHEMA`, `RunRecord`, `RunRecordV3`, `RunStore`, `RunStoreFactory`,
   `RunStoreFactoryFunction`, `RunStoreConfig`, `RunStoreTimeRange`,

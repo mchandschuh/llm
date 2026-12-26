@@ -64,6 +64,17 @@ The public exports also include:
   `RunSummaryGrouping` and `RunSummaryMetric` types (the summary behind `llm runs summary`);
 - `variantDigest(inputs)` for the digest of a request variant, with the
   `VARIANT_SCHEMA` constant and the `VariantInputs` and `RequestVariant` types;
+- `resolveRequestVariantDigests({ requestName, requestsDirectory, configurationRoot, variant, settings })`
+  for the variant digest of a [named request](requests.md#dynamic-requests) without its parameter values, with
+  the `RequestVariantDigests` type of its result. Each option means what it means in `completeRequest`, and only
+  `requestName` is required. For a request with or without a variants file it resolves to `{ digest }`, the
+  `variant.digest` that the run record of a `completeRequest` call with the same options holds. For a request
+  whose `split` policy draws the variant, and without `variant`, it draws nothing and resolves to
+  `{ variants }`: one `{ name, digest, weight }` for every variant with a weight greater than 0, the ones the
+  policy can select. It needs no parameters and runs nothing: no parameter validation function, no provider and
+  no run record. A request that is not found, has an invalid variants file or is asked for an undeclared variant
+  rejects with the error `completeRequest` gives for it, and a selectable variant of a split policy that cannot
+  be resolved, such as one that names a missing file, rejects the whole call;
 - `ClaudeProvider` (the default `claude` adapter) and `OpenRouterProvider`;
 - `createProvider`, `REGISTERED_PROVIDERS`, `DEFAULT_PROVIDER`, and `DEFAULT_MODELS` for provider selection;
 - `chatFactory`, which creates independent `LlmChatSession` instances with
