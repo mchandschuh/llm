@@ -1,0 +1,249 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0081
+taskUid: WI-0081-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the agent store-adapter record-link test strategy
+objective: Define evidence that a test fails when `llm agent -c`, with a store adapter as the configured run store, leaves in that store no run record with aggregatesChildRuns true and no child record linked to it, and that the change is a test only.
+references:
+  required:
+    - .docs/work-items/WI-0081/work-item.json
+    - .docs/work-items/WI-0081/work-item-request.md
+    - tests/store-adapters.test.ts
+    - src/agent.ts
+    - tests/fixtures/fake-claude.mjs
+    - package.json
+  informational:
+    - tests/agent-child-runs.test.ts
+    - tests/support/run-store-guard.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0081/steps/WI-0081-10000000-test-strategy.yaml
+  commitSubject: "WI-0081: docs(planning): plan the agent store-adapter record-link test"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0081
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: One marked test in the new file tests/agent-store-adapter-links.test.ts runs llm agent -c with a store adapter as the configured run store and asserts the links of the records the adapter receives. A mutation case shows that the test fails on the factory-only change the request describes, and an operational case runs the gates and inspects the diff. No case touches the user's HOME or configuration, the network or a provider.
+    inputs:
+      - id: WI-0081-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0081#work-item.json#requirement/WI-0081_REQ_001
+        purpose: Define evidence for WI-0081_REQ_001.
+        required: true
+      - id: WI-0081-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0081#work-item.json#acceptance-criterion/WI-0081_REQ_001_AC_001
+        purpose: Trace WI-0081_REQ_001_AC_001.
+        required: true
+      - id: WI-0081-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0081#work-item.json#requirement/WI-0081_REQ_002
+        purpose: Define evidence for WI-0081_REQ_002.
+        required: true
+      - id: WI-0081-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0081#work-item.json#acceptance-criterion/WI-0081_REQ_002_AC_001
+        purpose: Trace WI-0081_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: A test fails when llm agent -c, with a store adapter as the configured run store, does not leave in that store a record with aggregatesChildRuns true and at least one record whose parentRunId is the runId of that record.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: After one llm agent -c run with a store adapter as the configured run store, the test passes on the current source, and it fails when the adapter holds no record with aggregatesChildRuns true, or holds no record whose parentRunId is the runId of that record.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The change is a test only.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: The branch changes no file under src/, bin/ or schemas/ and no documentation file, and the suite passes with the new test file.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-002-AC-001
+        required: true
+    invariants:
+      - id: WI-0081-10000000_INV-001
+        statement: The test and its runs use temporary directories for the home, the configuration and the workspace, and a fake provider reply; they never read or write the user's HOME or configuration, the repository's own .docs data, the network or a real provider.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-001
+          - WI-0081-10000000_INPUT-REQ-002
+        required: true
+    objectives:
+      - id: WI-0081-10000000_OBJ-001
+        statement: Verify WI-0081_REQ_001.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-001
+          - WI-0081-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0081-10000000_INV-001
+      - id: WI-0081-10000000_OBJ-002
+        statement: Verify WI-0081_REQ_002.
+        inputRefs:
+          - WI-0081-10000000_INPUT-REQ-002
+          - WI-0081-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0081-10000000_INV-001
+    nonGoals:
+      - Do not retest the child records of several rounds, the aggregated record's sums, the run-store adapter resolution or the chat-session store; the tests of WI-0049, WI-0055 and WI-0073 prove them.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0081-10000000_TC-AGENT-ADAPTER-LINKS
+        title: llm agent -c leaves an aggregating record and a linked child record in the configured store adapter
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0081_REQ_001_AC_001. Prove that the records a one-round llm agent -c run gives the adapter hold both links that the request requires, on the current source."
+        procedure:
+          executionMode: executable
+          target: tests/agent-store-adapter-links.test.ts (new), the test of llm agent -c run through the configured store adapter
+          steps:
+            - Configure a store adapter, a module of the test's own temporary directory, as the run store and the chat-session store of a temporary configuration, with the working directory and the home of the run in temporary directories.
+            - Run llm agent -c with a prompt, a temporary workspace and one fake provider reply that gives a final answer in the first round.
+            - Read the records the adapter received after the run.
+          command: npm test
+        expectedOutcome: The test passes and the run exits 0.
+        passCriteria: The adapter holds one record with aggregatesChildRuns true, whose runId is R, and at least one other record whose parentRunId is R. The assertions of the test name both facts, so the test fails when either is absent.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-ADAPTER-PROBE
+          - FIX-FAKE-CLAUDE
+        limitations:
+          - A one-round run; the links of several rounds are proven by the tests of WI-0049.
+      - id: WI-0081-10000000_TC-LINKS-MUTANT-FAILS
+        title: The test fails when the run store is resolved from the store factory alone
+        type: integration
+        requirementLevel: required
+        purpose: "Negative: covers WI-0081_REQ_001_AC_001. Prove that the test of WI-0081-10000000_TC-AGENT-ADAPTER-LINKS fails on the cheapest wrong implementation the request describes: src/agent.ts resolves the run store from RunStoreFactory alone, so that the records of the run lose the links the adapter must hold."
+        procedure:
+          executionMode: operational
+          target: A scratch copy of src/agent.ts in which recordingTarget and namedRunStore resolve the store only through RunStoreFactory, with the new test file run against it (not committed)
+          steps:
+            - Make the change in a scratch copy outside the branch, run the new test file against it, and restore the source.
+            - Record the failing assertion and the run's exit status in the implementation result.
+          command: tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-store-adapter-links.test.ts
+        expectedOutcome: The run exits with a failed test on the assertion of the aggregating record or of the child link.
+        passCriteria: The test fails on the scratch copy for the missing link, and the same file passes on the current source (WI-0081-10000000_TC-AGENT-ADAPTER-LINKS). A test that passes on the scratch copy fails this case.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-ADAPTER-PROBE
+          - FIX-FAKE-CLAUDE
+        limitations:
+          - The mutant is the one the request describes, reproduced by the planner's reading of src/agent.ts; no other wrong implementation is enumerated.
+      - id: WI-0081-10000000_TC-GATES
+        title: The gates pass and the change touches only tests and the work item's records
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0081_REQ_002_AC_001. Prove that the suite passes with the new file and that the branch changes no source, schema or documentation file."
+        procedure:
+          executionMode: operational
+          target: The repository gates and the diff of the context branch against master
+          steps:
+            - Run the typecheck and the suite after the final edit, and record both in the implementation result.
+            - Run git diff master...HEAD --name-only and record that every path is under tests/ or under .docs/work-items/WI-0081/.
+          command: npm run typecheck && npm test && git diff --check
+        expectedOutcome: Every command exits 0 and the diff lists only the allowed paths.
+        passCriteria: Exit status 0 for the whole command, and the recorded diff holds no path under src/, bin/ or schemas/ and no documentation file. Either one fails this case.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-ADAPTER-PROBE
+        name: probe-store-adapter
+        purpose: A store adapter that holds, in memory, the records the run appends, so that the test reads what the adapter received.
+        setup: The test writes an ES module into a temporary directory of its own that exports createRunStore and createChatSessionStore, and names it as the storeAdapters entry of a temporary configuration.
+        teardown: Remove the temporary directory and the configuration the test wrote.
+        sourceRefs:
+          - WI-0081#work-item.json#requirement/WI-0081_REQ_001
+      - id: FIX-FAKE-CLAUDE
+        name: fake-claude
+        purpose: The existing fake provider command, a local script that answers each invocation from the JSON replies the test configures, and refuses when it has none.
+        setup: The test makes the fake command the provider for the run and queues one reply that gives a final answer in the first round.
+        teardown: Remove the temporary files of the queued replies.
+        sourceRefs:
+          - WI-0081#work-item.json#requirement/WI-0081_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0081-10000000_INV-001
+        objectiveRefs:
+          - WI-0081-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0081-10000000_TC-AGENT-ADAPTER-LINKS
+        rationale: The positive case shows that the current source leaves both links in the adapter, and that the test reads them.
+      - id: COV-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0081-10000000_INV-001
+        objectiveRefs:
+          - WI-0081-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0081-10000000_TC-LINKS-MUTANT-FAILS
+        rationale: The factory-only change, the cheapest wrong implementation, makes the same test fail, so the test would detect the lost links.
+      - id: COV-003
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0081-10000000_INV-001
+        objectiveRefs:
+          - WI-0081-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0081-10000000_TC-GATES
+        rationale: The gates and the diff inspection show that the suite passes and that only tests and this work item's records changed.
+    minimumRequiredTestCaseRefs:
+      - WI-0081-10000000_TC-AGENT-ADAPTER-LINKS
+      - WI-0081-10000000_TC-LINKS-MUTANT-FAILS
+      - WI-0081-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The links are proven for a one-round run only; the several-round links belong to WI-0049.
+      - The mutant is the factory-only change the request describes; other wrong implementations are not enumerated.
