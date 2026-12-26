@@ -60,7 +60,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -103,4 +103,55 @@ task:
       - "Write tests/agent-store-adapter-links.test.ts with one test for WI-0081-10000000_TC-AGENT-ADAPTER-LINKS, carrying exactly one `// SDLC-TEST-CASE: WI-0081-10000000_TC-AGENT-ADAPTER-LINKS` marker and the case id in its title. Keep the helpers it needs in that file: the test is the only user of them."
       - "Run WI-0081-10000000_TC-LINKS-MUTANT-FAILS in a scratch copy of src/agent.ts, with recordingTarget and namedRunStore resolving only through RunStoreFactory, record the failing assertion, and restore the source."
       - "Run WI-0081-10000000_TC-GATES after the final edit and record the outputs and the diff against master in the implementation result."
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: "One new test file, tests/agent-store-adapter-links.test.ts, holds the marked test WI-0081-10000000_TC-AGENT-ADAPTER-LINKS. It runs llm agent -c in-process with a store adapter module named in the home configuration as the run store and the chat-session store, against the fake claude CLI with one final answer in the first round, and reads the records the adapter received from the file its module writes. Its helpers are private to the file. No source, schema, documentation or existing test file changed. Plan currency: `sdlc work-item plan-currency` reported no landing on master since the plan landed (no finding), so nothing needed applying. The factory-only mutant (src/agent.ts recordingTarget and namedRunStore resolving through RunStoreFactory.createRunStore(resolveRunStoreConfig()) instead of resolveRunStore()) makes the test fail on the missing aggregating record; the current source passes it; src/agent.ts was restored byte for byte (sha256 609d512c2ecd8e1949ee21ca7f767eebba1667cfb07193197a23d618e2d81bfe). `sdlc work-item proof-check` reported the test not-run (see limitations), so the fail-without-change proof is the mutant run recorded in EXEC-001."
+      changes:
+        - id: "WI-0081-20000000_CHANGE-001"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0081-20000000_OBJ-001"
+          summary: "New test file tests/agent-store-adapter-links.test.ts with one marked test (WI-0081-10000000_TC-AGENT-ADAPTER-LINKS): the adapter's records must hold a record with aggregatesChildRuns true and a record whose parentRunId is its runId."
+          paths:
+            - "tests/agent-store-adapter-links.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0081-10000000#test-case/WI-0081-10000000_TC-AGENT-ADAPTER-LINKS"
+          path: "tests/agent-store-adapter-links.test.ts"
+          selector: "WI-0081-10000000_TC-AGENT-ADAPTER-LINKS llm agent -c leaves an aggregating record and a linked child record in the configured store adapter"
+          traceMarker: "WI-0081-10000000_TC-AGENT-ADAPTER-LINKS"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0081-20000000_OBJ-001"
+        - "WI-0081-20000000_OBJ-002"
+      tests:
+        - id: "WI-0081-20000000_EXEC-001"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0081-10000000#test-case/WI-0081-10000000_TC-LINKS-MUTANT-FAILS"
+          target: "A scratch copy of src/agent.ts in which recordingTarget and namedRunStore resolve the run store through RunStoreFactory.createRunStore(resolveRunStoreConfig()) only (not committed; the file was restored and its sha256 matches the committed one)."
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-store-adapter-links.test.ts (run with the mutant in src/agent.ts)"
+          status: "passed"
+          result: "Exit status 1. The test failed on the assertion 'the store adapter holds no record with aggregatesChildRuns: true'; the adapter held one record, aggregatesChildRuns false, parentRunId null. The failing output is in .claude/.scratch/WI-0081/implementer-mutant-run.txt of the worktree. The same file passes on the current source (exit 0, see EXEC-002), so the case's pass criteria are met."
+        - id: "WI-0081-20000000_EXEC-002"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0081-10000000#test-case/WI-0081-10000000_TC-GATES"
+          target: "The repository gates of the work item and the diff of the context branch against master."
+          command: "npm run typecheck && npm test && git diff --check; then git diff master...HEAD --name-only (run through STATE gate-run for each gate; the install gate of STATE gates was run first)"
+          status: "passed"
+          result: "Gates after the final edit, each through STATE gate-run: '[ -L node_modules ] || npm ci' exit 0; 'npm run typecheck' exit 0; 'npm run build' exit 0; 'npm test' exit 0 with tests 638, pass 638, fail 0, cancelled 0, skipped 0, todo 0, and the new test ran and passed. 'git diff --check master...HEAD' exit 0. The branch diff against master names two paths: .docs/work-items/WI-0081/steps/WI-0081-20000000-implementation.yaml and tests/agent-store-adapter-links.test.ts; no path under src/, bin/ or schemas/ and no documentation file. 'STATE validate --work-item WI-0081' exit 0 with no findings. 'sdlc work-item validate --work-item WI-0081 --json' exit 0 and 'sdlc task validate --task WI-0081-20000000 --json' exit 0."
+        - id: "WI-0081-20000000_EXEC-003"
+          type: "integration"
+          testCaseRefs:
+            - "WI-0081-10000000#test-case/WI-0081-10000000_TC-AGENT-ADAPTER-LINKS"
+          target: "The new test file on the current source, with llm agent -c run in-process against a probe store adapter and the fake claude CLI, in temporary directories."
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-store-adapter-links.test.ts (current source, no mutant)"
+          status: "passed"
+          result: "Exit status 0; tests 1, pass 1, fail 0. The same test also passed in the full suite run of EXEC-002 (npm test, exit 0, 638 pass)."
+    limitations:
+      - "sdlc work-item proof-check reported WI-0081_TC-AGENT-ADAPTER-LINKS as not-run with the reason 'the dependencies are not installed: neither the repository nor its main checkout has node_modules with vitest'. Its probe looks for node_modules/vitest/vitest.mjs, but this repository runs node:test through tsx (package.json test script), so the probe cannot run this repository's tests. This is a tooling limitation to queue for sdlc, not a failing test. The fail-without-change evidence is therefore the factory-only mutant run (EXEC-001)."
+      - "The mutation case covers one wrong implementation, the factory-only resolution the request describes; no other mutant was run."
+      - "The test runs llm agent -c in-process against the fake claude CLI and a probe store adapter in temporary directories; the links are proven for a one-round run only, as the strategy states."
+      - "The test strategy record was not changed: it is outside this task's ownedPaths, and its status stays as the planner set it."
