@@ -1,0 +1,138 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0083
+taskUid: WI-0083-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Name the summary and every option of llm runs in the help and usage text
+objective: Add the summary usage line and its groupings to the help, name `--operation` and `--parent` in the usage line of `llm runs`, export RUNS_OPTIONS, re-pin the two pinned usage lines, and add the marked tests of the strategy.
+references:
+  required:
+    - .docs/work-items/WI-0083/work-item.json
+    - .docs/work-items/WI-0083/steps/WI-0083-10000000-test-strategy.yaml
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - tests/data-policies.test.ts
+    - tests/runs-cache-reuse.test.ts
+  informational:
+    - src/cli/runs-summary-command.ts
+    - src/run-filter.ts
+    - README.md
+dependsOn:
+  - WI-0083-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0083/steps/WI-0083-20000000-implementation.yaml
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - tests/data-policies.test.ts
+    - tests/runs-help.test.ts
+  commitSubject: "WI-0083: feat(help): name the summary and every option of llm runs in the help"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0083
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: The summary usage line and its groupings in `llm --help` and `llm runs -h` (src/cli/help.ts), `--operation` and `--parent` in RUNS_USAGE and the exported RUNS_OPTIONS (src/cli/arguments.ts), the re-pinned usage lines of tests/data-policies.test.ts, and four marked tests in tests/runs-help.test.ts (new).
+    changeTypes:
+      - production-code
+      - test-code
+    changeIntent: feature
+    inputs:
+      - id: WI-0083-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0083#work-item.json#requirement/WI-0083_REQ_001
+        purpose: "Requirement: summary-help-lines."
+        required: true
+      - id: WI-0083-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0083#work-item.json#requirement/WI-0083_REQ_002
+        purpose: "Requirement: runs-usage-names-every-option."
+        required: true
+      - id: WI-0083-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0083#work-item.json#requirement/WI-0083_REQ_003
+        purpose: "Requirement: usage-and-refusals-unchanged."
+        required: true
+    objectives:
+      - id: WI-0083-20000000_OBJ-001
+        statement: The help of `llm --help` and of `llm runs -h` names the summary usage line, and `llm runs -h` describes the `--by` groupings.
+        inputRefs:
+          - WI-0083-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0083-10000000#test-case/WI-0083-10000000_TC-HELP-SUMMARY
+          - WI-0083-10000000#test-case/WI-0083-10000000_TC-BY-GROUPINGS
+      - id: WI-0083-20000000_OBJ-002
+        statement: The usage line of `llm runs` names every option of RUNS_OPTIONS in `llm runs -h` and in its usage error.
+        inputRefs:
+          - WI-0083-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0083-10000000#test-case/WI-0083-10000000_TC-RUNS-USAGE-OPTIONS
+      - id: WI-0083-20000000_OBJ-003
+        statement: The summary stays a usage error, the cache-reuse usage line stays as it is, and the gates pass.
+        inputRefs:
+          - WI-0083-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0083-10000000#test-case/WI-0083-10000000_TC-SUMMARY-REFUSED
+          - WI-0083-10000000#test-case/WI-0083-10000000_TC-GATES
+    ownedPaths:
+      - .docs/work-items/WI-0083/steps/WI-0083-20000000-implementation.yaml
+      - src/cli/arguments.ts
+      - src/cli/help.ts
+      - tests/data-policies.test.ts
+      - tests/runs-help.test.ts
+    nonGoals:
+      - Do not change parsing, a default, an exit status or any output except the help and usage lines named in the requirements.
+      - Do not change the usage line of `llm runs cache-reuse`, `llm runs summary -h` or the usage line of `llm req` (src/cli/request-help.ts).
+      - Change no documentation (README.md, SKILL.md, docs/), no schema and no library export (src/index.ts).
+      - Tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or run store; do not change tests/support/.
+      - Do not push, tag, publish, or modify remote repositories or provider state.
+    steps:
+      - "Tests first. Add tests/runs-help.test.ts (new) with one test for each of the four executable cases (WI-0083-10000000_TC-HELP-SUMMARY, WI-0083-10000000_TC-BY-GROUPINGS, WI-0083-10000000_TC-RUNS-USAGE-OPTIONS, WI-0083-10000000_TC-SUMMARY-REFUSED), each with one `// SDLC-TEST-CASE: <id>` marker line above it and the case id in its title. Call the CLI entry point and capture its output as tests/runs-cache-reuse.test.ts does; its helpers stay in this file. The tests read no run store and no HOME. The test for WI-0083-10000000_TC-RUNS-USAGE-OPTIONS reads the names of RUNS_OPTIONS through a namespace import of src/cli/arguments.ts (`import * as args from '../src/cli/arguments.js'`), not a named import, so that a missing export fails only the test that reads it and the file still loads at the merge base."
+      - Usage line. In src/cli/arguments.ts, export the constant RUNS_OPTIONS without changing its members or the parsing. Change RUNS_USAGE to name `[--operation <id>]` after `[--status <s>]` and `[--parent <run-id>]` after `[--metric <name>[<op><value>]]`, and keep the rest of the text as it is. Do not change RUNS_CACHE_REUSE_USAGE or RUNS_SUMMARY_USAGE.
+      - Help text. In src/cli/help.ts, print RUNS_SUMMARY_USAGE in printHelp directly after the usage line of `llm runs` (a trailing comment is allowed) and in printRunsHelp in the usage block directly after RUNS_CACHE_REUSE_USAGE. In printRunsHelp add one new paragraph, without rewording any existing line, that says `llm runs summary` groups the runs its filter options select by the value of `--by` (request, variant, model, provider, operation or tag:<key>), that the runs without that value form one group, that it takes the filter options of `llm runs` except `--metric` and `--parent`, and that `--format` is table or json. The paragraph is its own paragraph, separated by an empty line as the existing paragraphs are.
+      - "Re-pin. In tests/data-policies.test.ts change only the two literal usage values: the `llm runs` entry of PREVIOUS_USAGE_LINES, and the first entry of PREVIOUS_RUNS_HELP_LINES, which carries the `Usage: ` prefix, to the new RUNS_USAGE text. Add no test, no marker and no other change to that file."
+      - Gates. After the final edit run `npm run typecheck`, `npm run build`, `npm test` and `sdlc work-item validate --work-item WI-0083 --json`, and record each exit status as the verification of WI-0083-10000000_TC-GATES. Run `sdlc work-item proof-check --work-item WI-0083 --json` and record its report as the fail-before evidence of the executable cases. At the merge base the three cases that this change makes pass (WI-0083-10000000_TC-HELP-SUMMARY, WI-0083-10000000_TC-BY-GROUPINGS and WI-0083-10000000_TC-RUNS-USAGE-OPTIONS) are expected to report `fails`; WI-0083-10000000_TC-SUMMARY-REFUSED is expected to report `passes-without-change`, because the behavior it guards is not altered by this change.
+      - Ordering. WI-0084 (planned on the primary branch, not yet complete) changes the statement about the cache-reuse quotient that `llm runs -h` prints (src/cli/help.ts, printRunsHelp), and its ownedPaths include src/cli/help.ts. If it has landed first, rebase the context branch onto the primary branch, keep its wording of that statement, and add this change beside it; do not reword its lines.
+  result: null

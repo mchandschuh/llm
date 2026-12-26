@@ -1,0 +1,119 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0083
+taskUid: WI-0083-30000000
+orderKey: "30000000"
+parentTaskUid: null
+taskType: review
+processingStatus: unprocessed
+title: Review the runs usage help against the requirements
+objective: Independently review the WI-0083 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0083/work-item.json
+    - .docs/work-items/WI-0083/steps/WI-0083-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0083/steps/WI-0083-20000000-implementation.yaml
+    - src/cli/arguments.ts
+    - src/cli/help.ts
+    - tests/data-policies.test.ts
+    - tests/runs-help.test.ts
+  informational:
+    - tests/runs-cache-reuse.test.ts
+dependsOn:
+  - WI-0083-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0083/steps/WI-0083-30000000-review.yaml
+  commitSubject: "WI-0083: review(help): inspect the runs usage help"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0083
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the help and usage text, the exported option list, the re-pinned usage lines, the tests and the scope limits.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0083-20000000
+      result:
+        ref: WI-0083-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0083_REQ_001 holds: `llm --help` and `llm runs -h` print the summary usage line, and `llm runs -h` describes the --by groupings outside its usage lines."
+        purpose: Verify the summary help.
+        required: true
+        evidenceRefs:
+          - WI-0083-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0083_REQ_002 holds: the usage line of `llm runs` names every name of RUNS_OPTIONS, and the test reads those names from RUNS_OPTIONS and not from a copy."
+        purpose: Verify the usage line and its test.
+        required: true
+        evidenceRefs:
+          - WI-0083-20000000#result/implementation
+      - id: CRIT-003
+        statement: "WI-0083_REQ_003 holds: `llm runs summary -h` still exits 2, the cache-reuse usage line is unchanged, and no other output, option or exit status changes."
+        purpose: Verify that nothing else changed.
+        required: true
+        evidenceRefs:
+          - WI-0083-20000000#result/implementation
+      - id: CRIT-004
+        statement: The re-pinned tests/data-policies.test.ts changes only the two literal usage values, removes no assertion and no marker, and adds no test.
+        purpose: Verify the re-pin.
+        required: true
+        evidenceRefs:
+          - WI-0083-20000000#result/implementation
+      - id: CRIT-005
+        statement: Every marker of the four executable cases appears once, every changed path lies in ownedPaths, and the gate record of WI-0083-10000000_TC-GATES is present.
+        purpose: Verify traceability and scope.
+        required: true
+        evidenceRefs:
+          - WI-0083-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0083-20000000#result/implementation
+        purpose: Inspect the source, the help texts, the tests and the recorded gate runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve a release, a tag or remote publication.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0083/steps/WI-0083-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and evidence.
+        required: true
+  result: null

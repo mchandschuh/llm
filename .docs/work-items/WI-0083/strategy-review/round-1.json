@@ -1,0 +1,41 @@
+{
+  "workItemId": "WI-0083",
+  "round": 1,
+  "commit": "3dbe3322f525f9bbb5db4ffb55218172554b9a9e",
+  "verdict": "revise",
+  "findings": [
+    {
+      "id": "SR-1",
+      "severity": "required",
+      "checklistItem": 1,
+      "subject": "WI-0083-10000000_TC-BY-GROUPINGS",
+      "problem": "The case cannot prove WI-0083_REQ_001_AC_002 as written, because its definition of a usage line (one that starts with `Usage:` or with `llm runs `) does not fit the output of `llm runs -h`. (a) The usage lines after the first are printed with 7 leading spaces, and unlike TC-HELP-SUMMARY this case does not strip them: the added summary usage line then counts as non-usage text and alone names `--by` and all six groupings, so the case passes with no description. Reproduced with .claude/.scratch/WI-0083/strategy-reviewer-filter.py. (b) If the lines are stripped first, prose lines that start with `llm runs ` are dropped too; four of today's paragraphs start that way, so the planned paragraph about `llm runs summary` would likely lose its first line, the one most likely to name `--by`. (c) `a run of consecutive lines` has no bound: `request`, `variant`, `model`, `provider` and `operation` already appear in the existing text outside the usage lines, so a description that omits some of those groupings can pass.",
+      "fix": "In the steps and passCriteria of TC-BY-GROUPINGS: the usage block is the stdout lines before the first empty line, and exactly those are left out; split the rest into paragraphs at empty lines; pass only when one paragraph contains `--by` and also each of `request`, `variant`, `model`, `provider`, `operation` and `tag:<key>`. Drop the `starts with Usage: or llm runs ` definition and the `run of consecutive lines` wording. In expectedOutcome, say one paragraph (the one implementation step 3 adds) instead of `prose or in an option description`. No new case, and the acceptance criterion can stay as it is."
+    },
+    {
+      "id": "SR-2",
+      "severity": "advisory",
+      "checklistItem": 6,
+      "subject": "WI-0083-20000000 implementation steps (fail-before evidence)",
+      "problem": "RUNS_OPTIONS is not exported at the merge base. A tests/runs-help.test.ts that imports it by name and uses it fails to load there (`SyntaxError: ... does not provide an export named`, checked with tsx on a missing name), so the step `sdlc work-item proof-check` would report all four cases as `fails` because of the import and not because of the help text, TC-SUMMARY-REFUSED included, whose behavior this change does not alter.",
+      "fix": "In implementation step 1, say that the test reads the parser constants through a namespace import (`import * as args from '../src/cli/arguments.js'`), and in the Gates step that `passes-without-change` is the expected proof-check result for TC-SUMMARY-REFUSED."
+    }
+  ],
+  "checklist": {
+    "1": ["SR-1"],
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass",
+    "6": ["SR-1", "SR-2"],
+    "7": "pass",
+    "8": "pass",
+    "9": "pass",
+    "10": "pass",
+    "11": "pass"
+  },
+  "unverified": [
+    "`sdlc work-item proof-check` was not run: tests/runs-help.test.ts does not exist yet. SR-2 rests on the missing-export load error of tsx.",
+    "A scratch prototype of the planned source change and re-pin passed `npm run build`, `npm run typecheck` and 636 of 637 tests. The one failure, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, compares `git diff` of requests/ with a fixed commit and saw no files in the untracked scratch copy, so `npm test` on the context branch is not proven by this run."
+  ]
+}
