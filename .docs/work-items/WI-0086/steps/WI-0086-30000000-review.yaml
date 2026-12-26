@@ -1,0 +1,106 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0086
+taskUid: WI-0086-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0086-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the package reference and its links
+objective: Independently review the WI-0086 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0086/work-item.json
+    - .docs/work-items/WI-0086/steps/WI-0086-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0086/steps/WI-0086-20000000-implementation.yaml
+    - package.json
+    - tests/release.test.ts
+  informational:
+    - scripts/build_package.mjs
+    - tests/documentation.test.ts
+dependsOn:
+  - WI-0086-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0086/steps/WI-0086-30000000-review.yaml
+  commitSubject: "WI-0086: review(package): inspect the package reference and its links"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0086
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the two files-list entries, the build inputs, the new test file, the non-goals and the recorded gate run.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0086-20000000
+      result:
+        ref: WI-0086-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0086_REQ_001 holds: the package file that `npm run package` builds holds every file under docs/ and samples/, RELEASE.md and SKILL.md, and the test proves it on the built file."
+        purpose: Verify the reference files are in the package.
+        required: true
+        evidenceRefs:
+          - WI-0086-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0086_REQ_002 holds: every relative link of the packaged README.md and docs/ files names a member of the package file or a directory that holds a member of it, and the control text shows the check can fail."
+        purpose: Verify the links.
+        required: true
+        evidenceRefs:
+          - WI-0086-20000000#result/implementation
+      - id: CRIT-003
+        statement: The change touches only the files of the implementation task and no non-goal path; no document, sample, source or script changed, and nothing was published or tagged.
+        purpose: Verify the scope.
+        required: true
+        evidenceRefs:
+          - WI-0086-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0086-20000000#result/implementation
+        purpose: Inspect package.json, tests/release.test.ts, tests/package-reference.test.ts and the recorded gate run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not claim that a release on GitHub has run or that GitHub accepts the package.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0086/steps/WI-0086-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and its evidence.
+        required: true
+  result: null
