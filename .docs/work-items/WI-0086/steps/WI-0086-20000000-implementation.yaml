@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -123,18 +123,34 @@ task:
       - "Run the gates after the final edit: `npm run typecheck`, `npm run build`, `npm test` and `git diff --check`. Record each result and `git diff master...HEAD --stat` in the implementation result."
       - "If WI-0090 lands first, it changes text of docs/ files that this change ships but not a path this task owns: rebase the context branch onto the primary branch (never merge it) and run the gates again. No scope request or amendment is needed."
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: 'Step 1 of the plan, committed first so that the fail-without-change proof can run: tests/package-reference.test.ts (new) with the two executable cases of the strategy, built from the checkout by `npm run package` into a temporary directory. The package.json files list and the BUILD_INPUTS of tests/release.test.ts are not changed yet; the cases fail on the current package file (recorded below).'
+      summary: 'The package file ships the reference. package.json names docs/, samples/, RELEASE.md and SKILL.md in its files list, so `npm run package` copies them into the package file, and tests/release.test.ts lists them in BUILD_INPUTS, so that its build of a copy of the checkout finds them. tests/package-reference.test.ts (new, committed first) proves both executable cases on the built package file. Nothing under src/, bin/, schemas/, requests/, samples/, scripts/ or .github/ and no document changed; package-lock.json is unchanged.'
       changes:
       - id: WI-0086-20000000_CHANGE-001
         type: test-code
-        summary: 'tests/package-reference.test.ts (new): two marked tests, one shared build of the package file. TC-PACKAGE-REFERENCE checks that the package file holds every file under docs/ and samples/ of the checkout and RELEASE.md and SKILL.md. TC-PACKAGE-LINKS checks every relative link of the packaged README.md and of the packaged Markdown files under docs/ against the members of the package file, with a control text whose link to a missing file must be reported.'
+        summary: 'tests/package-reference.test.ts (new), committed in the first commit of this task: two marked tests sharing one build of the package file, made by `npm run package -- --out <temporary directory>` from the checkout with a temporary HOME and TMPDIR and no npm_config_* variable. TC-PACKAGE-REFERENCE checks that the package file holds every file under docs/ and samples/ of the checkout, and RELEASE.md and SKILL.md. TC-PACKAGE-LINKS checks every relative link of package/README.md and of the packaged Markdown files under package/docs/ against the members of the package file, a link with a scheme or only a fragment excluded, the fragment and trailing slash removed, a directory counting as resolved when it holds a member; a control text with a link to docs/no-such-file.md must report that link.'
         objectiveRefs:
         - WI-0086-20000000_OBJ-001
         - WI-0086-20000000_OBJ-002
         paths:
         - tests/package-reference.test.ts
+      - id: WI-0086-20000000_CHANGE-002
+        type: configuration
+        summary: 'package.json: docs/, samples/, RELEASE.md and SKILL.md appended to the files list after requests/. No other line of package.json and no line of package-lock.json changed.'
+        objectiveRefs:
+        - WI-0086-20000000_OBJ-001
+        - WI-0086-20000000_OBJ-002
+        paths:
+        - package.json
+      - id: WI-0086-20000000_CHANGE-003
+        type: test-code
+        summary: 'tests/release.test.ts: docs, samples, RELEASE.md and SKILL.md added to BUILD_INPUTS, a list entry only. No test is changed or added, no marker is added and the file keeps its markers and titles.'
+        objectiveRefs:
+        - WI-0086-20000000_OBJ-001
+        - WI-0086-20000000_OBJ-002
+        paths:
+        - tests/release.test.ts
       testImplementations:
       - testCaseRef: WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-REFERENCE
         path: tests/package-reference.test.ts
@@ -144,20 +160,36 @@ task:
         path: tests/package-reference.test.ts
         selector: WI-0086-10000000_TC-PACKAGE-LINKS every relative link of the packaged README.md and docs/ files resolves inside the package
         traceMarker: WI-0086-10000000_TC-PACKAGE-LINKS
-      verification:
-        status: failed
-        objectiveRefs:
-        - WI-0086-20000000_OBJ-001
-        - WI-0086-20000000_OBJ-002
-        tests:
-        - id: WI-0086-20000000_EXEC-RED-1
-          type: integration
-          testCaseRefs:
-          - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-REFERENCE
-          - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-LINKS
-          command: npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/package-reference.test.ts
-          status: failed
-          result: 'Run before any change to package.json, with the new test file only: 2 tests, 0 passed, 2 failed. TC-PACKAGE-REFERENCE fails on the missing members (package/docs/*, package/samples/*, package/RELEASE.md, package/SKILL.md). TC-PACKAGE-LINKS fails on the README.md links to RELEASE.md, SKILL.md, docs/ and samples/ that the package lacks. Output: .claude/.scratch/WI-0086/implementer-red-run-1.log.'
-      limitations:
-      - The plan-currency check (sdlc work-item plan-currency, run before the first change) reported no landing on master since the plan landed at 1cc6c61; nothing to apply.
-      - The implementation is not finished; package.json and tests/release.test.ts change in a later commit of this task.
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0086-20000000_OBJ-001
+      - WI-0086-20000000_OBJ-002
+      tests:
+      - id: WI-0086-20000000_EXEC-GREEN-1
+        type: integration
+        testCaseRefs:
+        - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-REFERENCE
+        - WI-0086-10000000#test-case/WI-0086-10000000_TC-PACKAGE-LINKS
+        command: npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/package-reference.test.ts
+        status: passed
+        result: 'With the changes of this commit: 2 tests, 2 passed, 0 failed. Output: .claude/.scratch/WI-0086/implementer-green-run-1.log.'
+      - id: WI-0086-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0086-10000000#test-case/WI-0086-10000000_TC-QUALITY-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+        status: passed
+        result: 'Each run after the final edit of code and tests, through STATE gate-run: [ -L node_modules ] || npm ci exit 0; npm run typecheck exit 0; npm run build exit 0; npm test exit 0 with 639 tests, 639 passed, 0 failed, 0 skipped, 0 cancelled (the two new cases included); git diff --check exit 0. Logs under .claude/.scratch/WI-0086/implementer-gate-*.log.'
+      - id: WI-0086-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0086-10000000#test-case/WI-0086-10000000_TC-QUALITY-GATES
+        command: git diff master...HEAD --stat
+        status: passed
+        result: 'Changed on the branch: .docs/work-items/WI-0086/steps/WI-0086-10000000-test-strategy.yaml (task status only), .docs/work-items/WI-0086/steps/WI-0086-20000000-implementation.yaml, package.json, tests/package-reference.test.ts and tests/release.test.ts (sdlc work-item paths-check: no finding). Nothing under src/, bin/, schemas/, requests/, samples/, scripts/ or .github/ and no README.md, RELEASE.md, SKILL.md, docs/ or package-lock.json file changed.'
+    limitations:
+    - 'Fail-without-change proof, recorded here and not as an execution entry, so that the trace reads only the passing runs: npx tsx --test tests/package-reference.test.ts, run before the commit that changes package.json and tests/release.test.ts, on the tests of commit 1470a36 with those two files at their merge-base content, gave 2 tests, 0 passed, 2 failed. TC-PACKAGE-REFERENCE failed on the members of the package file that are missing (docs/, samples/, RELEASE.md, SKILL.md). TC-PACKAGE-LINKS failed on the unresolved README.md links to RELEASE.md, SKILL.md, docs/ and samples/; the docs/ files were not packaged, so their links were not scanned in that run. Output: .claude/.scratch/WI-0086/implementer-red-run-1.log. sdlc work-item proof-check reports both cases not-run in this repository: it probes node_modules/vitest/vitest.mjs (dist/core/work-item-proof-check.js of the installed bundle), and this repository runs its tests with tsx --test. Its report: .claude/.scratch/WI-0086/implementer-proof-check-1.json.'
+    - 'Plan currency: sdlc work-item plan-currency, run before the first change, reported no landing on master since the plan landed at 1cc6c61; nothing to apply.'
+    - 'The package file is built from the checkout as it stands, so the cases check the reference of the checkout; they do not install the package or open the documents, as the strategy states.'
+    - 'Observed, not inferred: with the four BUILD_INPUTS entries removed from tests/release.test.ts, that file gave 10 tests, 2 passed, 8 failed; each of the eight build-dependent cases failed with ENOENT on lstat of docs/ in the copy of the checkout, because build_package.mjs copies every files entry. With the entries, the file passes in the full suite run (639 of 639). Output: .claude/.scratch/WI-0086/implementer-release-without-entries.log. The entries are therefore required by the change, and no release test is re-pinned or gains proof from it.'
