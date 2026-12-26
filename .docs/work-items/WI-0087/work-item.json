@@ -1,0 +1,136 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0087",
+  "status": "planned",
+  "title": "llm req --format=full states failedAttempts 0 and iterations 1 for a call that made several attempts",
+  "type": "bugfix",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0069",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make `failedAttempts` and `iterations` of the response that `llm req --format=full` prints agree with the run record of the call, also when the call was retried or corrected, and say in the request reference what the two members mean for `llm req`, including the response/v3 maximum of 10. No schema, option, run record or printing of a rejected call changes.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0087-response-attempt-counts",
+      "created": false,
+      "rationale": "Isolates the change of what llm req prints and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound while reviewing WI-0069 (repository llm, branch WI-0069-request-retry-and-correction at 03157e4), which gives a\nnamed request the opt-in limits `maxProviderRetries` and `maxCorrectionRounds`.\n\n`responseFromProvider` in `src/cli/request-command.ts` builds the response/v3 envelope with the constants\n`failedAttempts: 0` and `iterations: 1`. That was right while a named request made one provider call. With a limit set\nit is not.\n\nProbe (fake claude CLI, a bundle with `maxProviderRetries` 1 and `maxCorrectionRounds` 1; the CLI first answers\nagainst the schema, then fails, then answers validly): `llm req claude --format=full` printed `\"failedAttempts\": 0` and\n`\"iterations\": 1`. The fake CLI was invoked three times, and the run record of the same call has `attempts` 3,\n`failedAttempts` 1 and `correctionRetries` 1.\n\nWI-0069 could not change it: its non-goal `no-option-for-eval-or-the-command-line` forbids writes to\n`src/cli/request-command.ts`. The planning review of WI-0069 noted it as SR-1.\n\n## Required behavior\n\nFor a `llm req` call that made several attempts, the counts of the printed response agree with the run record of the\ncall, or the documents say what these two members mean for `llm req`. A test fails when the agreement is removed.\n\n## Scope limits\n\nScope clause SCOPE-2 (running requests). No new response schema version, no option for the limits, and no change to\nwhat a run record holds or to how `llm req` prints a call that rejects.\n",
+    "sha256": "01c544135f6a11e685d62fbbf864cabf39a293b0224af8b0d081713753382683"
+  },
+  "dependsOn": [
+    "WI-0033",
+    "WI-0042",
+    "WI-0055",
+    "WI-0069"
+  ],
+  "scope": [
+    {
+      "name": "counts-from-the-call",
+      "description": "The response/v3 envelope that `llm req` builds states the `failedAttempts` and `iterations` of the call instead of the constants 0 and 1, with a new test file.",
+      "reason": "Request: \"For a `llm req` call that made several attempts, the counts of the printed response agree with the run record of the call\" and \"A test fails when the agreement is removed.\""
+    },
+    {
+      "name": "document-the-members",
+      "description": "docs/requests.md says what the two members mean for `llm req`, including the maximum of 10 for `iterations`.",
+      "reason": "Request: \"or the documents say what these two members mean for `llm req`\". The response/v3 maximum makes agreement impossible for a call with 11 answers, so the documents state that case."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-response-schema-change",
+      "description": "No new response schema version and no change to a published schema, the maximum of `iterations` in response/v3 included.",
+      "reason": "Request scope limit: \"No new response schema version\".",
+      "forbiddenFileWrites": [
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-limit-option",
+      "description": "Give `llm req` and `llm summarize` no option for `maxProviderRetries` or `maxCorrectionRounds`.",
+      "reason": "Request scope limit: \"no option for the limits\".",
+      "forbiddenFileWrites": [
+        "src/cli/arguments.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "run-record-unchanged",
+      "description": "Do not change what a run record holds or how it is stored.",
+      "reason": "Request scope limit: \"no change to what a run record holds\".",
+      "forbiddenFileWrites": [
+        "src/run-record.ts",
+        "src/run-store.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "rejected-call-output-unchanged",
+      "description": "Do not change how `llm req` prints a call that rejects.",
+      "reason": "Request scope limit: \"no change to ... how `llm req` prints a call that rejects.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0087_REQ_001",
+        "name": "printed-counts-agree-with-run-record",
+        "description": "For a `llm req` call that resolves, the response/v3 envelope that `--format=full` prints must state `failedAttempts` equal to the `failedAttempts` of the run record of the call, and `iterations` equal to the `attempts` of that record minus its `failedAttempts` (the answers the provider gave), at most 10, the response/v3 maximum of `iterations`. Everything else that `llm req` prints stays as it is.",
+        "reason": "Request: \"For a `llm req` call that made several attempts, the counts of the printed response agree with the run record of the call\" and the scope limits \"No new response schema version ... and no change to ... how `llm req` prints a call that rejects.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0087_REQ_001_AC_001",
+            "description": "For a call of a bundle whose limits allow it, in which the provider fails three times, then answers against the output schema, then answers validly, `llm req <name> --format=full` exits 0 and prints a response that validates against response/v3 with `failedAttempts` 3 and `iterations` 2, and the one run record of the call has the printed `runId`, `attempts` 5 and `failedAttempts` 3."
+          },
+          {
+            "id": "WI-0087_REQ_001_AC_002",
+            "description": "An attempt that rejected counts in `failedAttempts` whether its call event ends with the result `failed` or `unknown`: a call whose provider rejects once with an `LlmFailure` of a code other than `PROVIDER_REQUEST_FAILED` and once with an `Error` that is no `LlmFailure`, and then answers validly, prints `failedAttempts` 2 and `iterations` 1, and its run record has `attempts` 3 and `failedAttempts` 2."
+          },
+          {
+            "id": "WI-0087_REQ_001_AC_003",
+            "description": "A call with `maxCorrectionRounds` 10 whose eleventh answer is the first valid one prints `iterations` 10 and `failedAttempts` 0 in a response that validates against response/v3, and its run record has `attempts` 11 and `failedAttempts` 0."
+          },
+          {
+            "id": "WI-0087_REQ_001_AC_004",
+            "description": "A call that sets no limit prints `failedAttempts` 0 and `iterations` 1, and a call that rejects after it used up a limit prints nothing on stdout, exits 1 and writes to stderr an object with `status` `configuration_error` and `errors` only, as today."
+          }
+        ]
+      },
+      {
+        "id": "WI-0087_REQ_002",
+        "name": "members-documented",
+        "description": "The request reference must say what `failedAttempts` and `iterations` of the response that `llm req --format=full` prints mean.",
+        "reason": "Request: \"or the documents say what these two members mean for `llm req`\". It applies to the one case where the printed count and the run record cannot agree.",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0087_REQ_002_AC_001",
+            "description": "The \"Retry and correction\" section of docs/requests.md states that in the `--format=full` response of `llm req`, `failedAttempts` is the number of provider requests of the call that rejected, `iterations` the number that were answered (`attempts` minus `failedAttempts` of the run record), and that `iterations` is at most 10, so a call with 11 answers prints 10 while its run record counts all of them."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0087/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Corrects two values that `llm req --format=full` prints for a retried or corrected call; the response schema, the library API, the run record and the options are unchanged.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

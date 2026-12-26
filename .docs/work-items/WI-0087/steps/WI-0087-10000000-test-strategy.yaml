@@ -1,0 +1,338 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0087
+taskUid: WI-0087-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the attempt counts that llm req prints
+objective: Define the provider-free cases that prove the printed counts agree with the run record, the case the response/v3 maximum limits, the unchanged behavior and the documented meaning.
+references:
+  required:
+    - .docs/work-items/WI-0087/work-item.json
+    - .docs/work-items/WI-0087/work-item-request.md
+    - src/cli/request-command.ts
+    - tests/request-retry.test.ts
+    - tests/request-cli.test.ts
+  informational:
+    - src/request.ts
+    - src/call-events.ts
+    - schemas/response/v3/response.schema.json
+    - docs/requests.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0087/steps/WI-0087-10000000-test-strategy.yaml
+  commitSubject: "WI-0087: docs(planning): plan the attempt counts that llm req prints"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0087
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: 4 marked tests in the new file tests/request-response-counts.test.ts (counts against the run record, both kinds of rejected attempt, the response/v3 maximum, unchanged behavior) and two recorded cases (documentation inspection and the gates). No test reaches a provider or reads the repository's own .docs data or the user's HOME.
+    inputs:
+      - id: WI-0087-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0087#work-item.json#requirement/WI-0087_REQ_001
+        purpose: "Requirement: printed-counts-agree-with-run-record."
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0087#work-item.json#acceptance-criterion/WI-0087_REQ_001_AC_001
+        purpose: Trace WI-0087_REQ_001_AC_001.
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0087#work-item.json#acceptance-criterion/WI-0087_REQ_001_AC_002
+        purpose: Trace WI-0087_REQ_001_AC_002.
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0087#work-item.json#acceptance-criterion/WI-0087_REQ_001_AC_003
+        purpose: Trace WI-0087_REQ_001_AC_003.
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-001-AC-004
+        kind: acceptanceCriterion
+        ref: WI-0087#work-item.json#acceptance-criterion/WI-0087_REQ_001_AC_004
+        purpose: Trace WI-0087_REQ_001_AC_004.
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0087#work-item.json#requirement/WI-0087_REQ_002
+        purpose: "Requirement: members-documented."
+        required: true
+      - id: WI-0087-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0087#work-item.json#acceptance-criterion/WI-0087_REQ_002_AC_001
+        purpose: Trace WI-0087_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "For a `llm req` call that resolves, the response/v3 envelope that `--format=full` prints must state `failedAttempts` equal to the `failedAttempts` of the run record of the call, and `iterations` equal to the `attempts` of that record minus its `failedAttempts`, at most 10. Everything else that `llm req` prints stays as it is."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "For a call in which the provider fails three times, then answers against the output schema, then answers validly, `llm req <name> --format=full` exits 0 and prints a response that validates against response/v3 with `failedAttempts` 3 and `iterations` 2, and the one run record of the call has the printed `runId`, `attempts` 5 and `failedAttempts` 3."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: "An attempt that rejected counts in `failedAttempts` whether its call event ends with `failed` or `unknown`: with one rejection by an `LlmFailure` of a code other than `PROVIDER_REQUEST_FAILED`, one by an `Error` that is no `LlmFailure` and then a valid answer, the response has `failedAttempts` 2 and `iterations` 1, and the run record `attempts` 3 and `failedAttempts` 2."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: "A call with `maxCorrectionRounds` 10 whose eleventh answer is the first valid one prints `iterations` 10 and `failedAttempts` 0 in a response that validates against response/v3, and its run record has `attempts` 11 and `failedAttempts` 0."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-001-AC-004
+        kind: acceptanceCriterion
+        statement: "A call that sets no limit prints `failedAttempts` 0 and `iterations` 1, and a call that rejects after it used up a limit prints nothing on stdout, exits 1 and writes to stderr an object with `status` `configuration_error` and `errors` only."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001-AC-004
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The request reference must say what `failedAttempts` and `iterations` of the response that `llm req --format=full` prints mean.
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: "The \"Retry and correction\" section of docs/requests.md states that `failedAttempts` is the number of provider requests of the call that rejected, `iterations` the number that were answered (`attempts` minus `failedAttempts` of the run record), and that `iterations` is at most 10, so a call with 11 answers prints 10 while its run record counts all of them."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-002-AC-001
+        required: true
+    invariants:
+      - id: WI-0087-10000000_INV-001
+        statement: "No test starts the real claude CLI, calls a provider or the network, or reads or writes run records or configuration in the user's HOME: the run store, HOME and request directory are temporary, and the provider is the fake claude CLI or a scripted one."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001
+          - WI-0087-10000000_INPUT-REQ-002
+        required: true
+    objectives:
+      - id: WI-0087-10000000_OBJ-001
+        statement: "printed-counts-agree-with-run-record: the printed `failedAttempts` and `iterations` are those of the call, within the response/v3 maximum, and the rest of the output is unchanged."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-001
+          - WI-0087-10000000_INPUT-REQ-001-AC-001
+          - WI-0087-10000000_INPUT-REQ-001-AC-002
+          - WI-0087-10000000_INPUT-REQ-001-AC-003
+          - WI-0087-10000000_INPUT-REQ-001-AC-004
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+          - REQ-001-AC-004
+        invariantRefs:
+          - WI-0087-10000000_INV-001
+      - id: WI-0087-10000000_OBJ-002
+        statement: "members-documented: docs/requests.md says what the two members mean for `llm req`."
+        inputRefs:
+          - WI-0087-10000000_INPUT-REQ-002
+          - WI-0087-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0087-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the retry and correction limits, the call events or the run record, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0087-10000000_TC-COUNTS-MATCH-RECORD
+        title: llm req --format=full prints the failed attempts and iterations of a retried and corrected call
+        type: unit
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0087_REQ_001_AC_001."
+        procedure:
+          executionMode: executable
+          target: "`main` of src/cli.ts called with `req <name> --format=full`, with the fake claude CLI, a temporary request directory and a temporary jsonl run store (tests/request-response-counts.test.ts (new))"
+          steps:
+            - Run a request with an output schema whose limits allow three retries and one correction round, with a fake claude CLI that fails three times, then replies against the schema, then replies validly.
+            - Read the printed response and the run record of the store.
+        expectedOutcome: The printed counts are those of the run record.
+        passCriteria: The case passes only when the invocation exits 0 with empty stderr, the printed document validates against response/v3 with `failedAttempts` 3 and `iterations` 2, and the store holds exactly one record, with the printed `runId`, `attempts` 5 and `failedAttempts` 3. The constants 0 and 1, the number of attempts as `iterations` or the number of correction rounds as `failedAttempts` fail.
+        evidenceTier: cli-audit
+        fixtureRefs:
+          - FIX-REQUEST-BUNDLE
+          - FIX-FAKE-CLAUDE
+        limitations: []
+      - id: WI-0087-10000000_TC-BOTH-REJECTION-KINDS
+        title: an attempt that rejected counts, whether its outcome is failed or unknown
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0087_REQ_001_AC_002, the two ways an attempt ends without an answer."
+        procedure:
+          executionMode: executable
+          target: "`runRequestCommand` with format `full`, a scripted provider and an in-memory run store (tests/request-response-counts.test.ts (new))"
+          steps:
+            - Run a request with two retries whose provider rejects once with an `LlmFailure` of a code other than `PROVIDER_REQUEST_FAILED`, once with a plain `Error`, and then answers.
+        expectedOutcome: Both rejected attempts are printed as failed attempts.
+        passCriteria: The case passes only when the command returns 0 and prints `failedAttempts` 2 and `iterations` 1, and the one record has `attempts` 3 and `failedAttempts` 2. Counting only one of the two kinds of rejected attempt fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-REQUEST-BUNDLE
+          - FIX-SCRIPTED-PROVIDER
+        limitations: []
+      - id: WI-0087-10000000_TC-ITERATIONS-MAXIMUM
+        title: a call with eleven answers prints iterations 10 and stays a response/v3 document
+        type: unit
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0087_REQ_001_AC_003, one answer more than the response/v3 maximum."
+        procedure:
+          executionMode: executable
+          target: "`runRequestCommand` with format `full`, a scripted provider and an in-memory run store (tests/request-response-counts.test.ts (new))"
+          steps:
+            - Run a request with `maxCorrectionRounds` 10 whose first ten replies are against the output schema and whose eleventh is valid.
+        expectedOutcome: The response states the response/v3 maximum and the record states every attempt.
+        passCriteria: The case passes only when the call succeeds, the printed document validates against response/v3 with `iterations` 10 and `failedAttempts` 0, and the record has `attempts` 11 and `failedAttempts` 0. An `iterations` of 11 or 1 fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-REQUEST-BUNDLE
+          - FIX-SCRIPTED-PROVIDER
+        limitations: []
+      - id: WI-0087-10000000_TC-UNCHANGED-OUTPUT
+        title: a single call and a rejected call print what they printed before
+        type: unit
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0087_REQ_001_AC_004, a call that used up a limit and the behavior that must not change."
+        procedure:
+          executionMode: executable
+          target: "`runRequestCommand` with format `full`, a scripted provider and an in-memory run store (tests/request-response-counts.test.ts (new))"
+          steps:
+            - Run a request without limits whose provider answers.
+            - Run a request whose retries are used up, so the call rejects.
+        expectedOutcome: The single call prints 0 and 1; the rejected call prints the error object.
+        passCriteria: The case passes only when the first call succeeds with `failedAttempts` 0 and `iterations` 1, and the second exits 1 with empty stdout and a stderr object whose members are exactly `status` `configuration_error` and `errors`. A response envelope for the rejected call fails.
+        evidenceTier: unit
+        fixtureRefs:
+          - FIX-REQUEST-BUNDLE
+          - FIX-SCRIPTED-PROVIDER
+        limitations: []
+      - id: WI-0087-10000000_TC-DOCUMENTATION
+        title: docs/requests.md says what failedAttempts and iterations mean for llm req
+        type: inspection
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0087_REQ_002_AC_001."
+        procedure:
+          executionMode: inspection
+          target: docs/requests.md on the context branch after the final edit
+          steps:
+            - Read the "Retry and correction" section and check each point of the acceptance criterion against the section and against the code.
+        expectedOutcome: The section states every point, and every statement holds for the code.
+        passCriteria: "Recorded in the implementation result with the sentence for each point: `failedAttempts` is the rejected provider requests; `iterations` is the answered ones; `iterations` is at most 10; and a call with 11 answers prints 10 while its run record counts all of them. A missing point, or a statement the code does not honor, fails the case."
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0087-10000000_TC-SCOPE-AND-GATES
+        title: change no schema, option or run record and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0087_REQ_001_AC_004 and the non-goals, what must not change."
+        procedure:
+          executionMode: operational
+          target: The WI-0087 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run the configured gates after the final edit.
+        expectedOutcome: Only owned paths change and every gate exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths, paths under .docs/work-items/WI-0087/ and paths an approved scope request added; it names no path under schemas/ and none of src/cli/arguments.ts, src/run-record.ts and src/run-store.ts; no existing test file is changed, except one an approved scope request added; and every gate exits 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-REQUEST-BUNDLE
+        name: temporary-request-bundle
+        purpose: Request bundles with an output schema and their limits in a temporary request directory, with a temporary HOME and configuration, as tests/request-retry.test.ts sets them up, with the environment restored.
+        setup: Created by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0087#work-item.json#requirement/WI-0087_REQ_001
+      - id: FIX-FAKE-CLAUDE
+        name: fake-claude-cli
+        purpose: tests/fixtures/fake-claude.mjs replying one configured reply per invocation, as tests/request-retry.test.ts uses it.
+        setup: Configured by the test.
+        teardown: Removed by the test.
+        sourceRefs:
+          - WI-0087#work-item.json#requirement/WI-0087_REQ_001
+      - id: FIX-SCRIPTED-PROVIDER
+        name: scripted-provider
+        purpose: A provider from src/testing.ts that rejects or answers per request, as tests/request-retry.test.ts uses it.
+        setup: Created by the test.
+        teardown: None.
+        sourceRefs:
+          - WI-0087#work-item.json#requirement/WI-0087_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+          - REQ-001-AC-004
+        invariantRefs:
+          - WI-0087-10000000_INV-001
+        objectiveRefs:
+          - WI-0087-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0087-10000000_TC-COUNTS-MATCH-RECORD
+          - WI-0087-10000000_TC-BOTH-REJECTION-KINDS
+          - WI-0087-10000000_TC-ITERATIONS-MAXIMUM
+          - WI-0087-10000000_TC-UNCHANGED-OUTPUT
+          - WI-0087-10000000_TC-SCOPE-AND-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0087-10000000_INV-001
+        objectiveRefs:
+          - WI-0087-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0087-10000000_TC-DOCUMENTATION
+        rationale: The criterion is about what a document says, so it is checked by reading it.
+    minimumRequiredTestCaseRefs:
+      - WI-0087-10000000_TC-COUNTS-MATCH-RECORD
+      - WI-0087-10000000_TC-BOTH-REJECTION-KINDS
+      - WI-0087-10000000_TC-ITERATIONS-MAXIMUM
+      - WI-0087-10000000_TC-UNCHANGED-OUTPUT
+      - WI-0087-10000000_TC-DOCUMENTATION
+      - WI-0087-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - What the documents say is checked by inspection, not by a test.
+      - All evidence is local and provider-free.
