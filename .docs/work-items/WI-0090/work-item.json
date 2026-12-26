@@ -1,0 +1,139 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0090",
+  "status": "planned",
+  "title": "docs: name runAgent where the run-record reference names only llm agent",
+  "type": "documentation",
+  "priority": "low",
+  "authoredBy": "sdlc-reviewer WI-0071, revised by sdlc-claude-entry",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make the run-record reference, the library list and the run-record/v4 and v5 schema descriptions say that `runAgent` produces the same agent run records as `llm agent`, by text changes only.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0090-run-agent-record-docs",
+      "created": false,
+      "rationale": "Isolates the documentation, the schema descriptions and their test from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\nReplaces draft `llm-WI-0071-reviewer-agent-record-docs`.\n\n## Observed need\n\nWI-0071 exports `runAgent`, which appends the same run records as `llm agent` (review finding\nWI-0071-30000000_FIND-006). The reference still describes those records as records of `llm agent` only. The line numbers\nare those of master at f9e589a (v0.7.0).\n\nOne sentence is inaccurate:\n\n- `docs/run-records.md` lines 44-48: llm fills \"`parentRunId` only for the evaluator runs of `llm eval` (...) and for the\n  records of an `llm agent` run (...), and no other record carries either.\" The round records of a `runAgent` run also\n  carry `parentRunId` (asserted in `tests/run-agent.test.ts`).\n\nOther places name only `llm agent` and are incomplete, not false:\n\n- `docs/run-records.md` line 23 (run-record/v4), line 26 (run-record/v5), line 36 (`aggregatesChildRuns`) and line 292\n  (`--parent`).\n- `docs/budgets.md` line 54 (the record with `aggregatesChildRuns`).\n- `docs/quality-signals.md` lines 147, 164 and 322 (the same record in the summary and in the cache-reuse report).\n- `docs/requests-and-responses.md` line 153 (`tool_rounds_exhausted`).\n- `docs/library.md`, the list after \"The public exports also include\" (line 34), which does not name `runAgent`.\n- The `description` of `schemas/run-record/v4/run-record.schema.json` and `schemas/run-record/v5/run-record.schema.json`:\n  \"one round or run of `llm agent`\".\n\n## Required behavior\n\n- No statement of the documentation says or implies that only `llm agent` produces agent run records: the sentence about\n  `parentRunId` names `runAgent` runs too.\n- Where the places listed above describe an agent run's records, they apply to `llm agent` and `runAgent`.\n- The list of `docs/library.md` names `runAgent`.\n\n## Scope limits\n\n- Documentation and schema description text only: no behavior, record shape, schema constraint, `$id`, schema version or\n  export changes.\n- Statements that hold for the command only stay as they are, for example that `llm agent` records no `operationId`.\n\n## Guidelines\n\nSCOPE-4 (measuring runs: run records) and SCOPE-10 (the library API).\n",
+    "sha256": "8c3e895b7e409a695a68be10e203888bfd2de761deba5b31577fbe66e86c28cb"
+  },
+  "dependsOn": [
+    "WI-0071"
+  ],
+  "scope": [
+    {
+      "name": "documentation",
+      "description": "The listed statements about agent run records in docs/run-records.md, docs/budgets.md, docs/quality-signals.md and docs/requests-and-responses.md, and the export list of docs/library.md.",
+      "reason": "Request, \"Observed need\" and \"Required behavior\"."
+    },
+    {
+      "name": "schema-descriptions",
+      "description": "The `description` values of the run-record/v4 and run-record/v5 schemas that name `llm agent`.",
+      "reason": "Request: \"The `description` of `schemas/run-record/v4/run-record.schema.json` and `schemas/run-record/v5/run-record.schema.json`\" and \"Documentation and schema description text only\"."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/agent-run-record-documentation.test.ts with the marked tests of the test strategy.",
+      "reason": "The changed statements are checked against the files."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-behavior-or-contract-change",
+      "description": "Change no behavior, record shape, schema constraint, `$id`, schema version or export.",
+      "reason": "Request scope limit: \"Documentation and schema description text only: no behavior, record shape, schema constraint, `$id`, schema version or export changes.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "samples/",
+        "requests/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "command-only-statements",
+      "description": "Do not widen a statement that holds for the `llm agent` command only, such as that it records no `operationId`.",
+      "reason": "Request scope limit: \"Statements that hold for the command only stay as they are\".",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0090_REQ_001",
+        "name": "agent-run-records-of-both",
+        "description": "The documentation and the run-record schema descriptions must not say or imply that only `llm agent` produces agent run records: the sentence about `parentRunId` names `runAgent` runs too, and each place the request lists that describes an agent run's records applies to `llm agent` and `runAgent`.",
+        "reason": "Request: \"No statement of the documentation says or implies that only `llm agent` produces agent run records: the sentence about `parentRunId` names `runAgent` runs too.\" and \"Where the places listed above describe an agent run's records, they apply to `llm agent` and `runAgent`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0090_REQ_001_AC_001",
+            "description": "In docs/run-records.md, the sentence that says for which runs llm fills `evaluationId` and `parentRunId` names `runAgent` runs, beside `llm agent` runs and the evaluator runs of `llm eval`, among those whose records carry `parentRunId`, and it still says that no other record carries either member."
+          },
+          {
+            "id": "WI-0090_REQ_001_AC_002",
+            "description": "Each other listed place applies to the agent runs of both, by naming `llm agent` and `runAgent` or by speaking of an agent run without naming the command: in docs/run-records.md the run-record/v4 and run-record/v5 parts of the list of record versions, the `aggregatesChildRuns` text of the \"Operation\" row and the `--parent` row; in docs/budgets.md the sentence about a record with `aggregatesChildRuns`; in docs/quality-signals.md the token values of the summary, the paragraph about the records an agent run leaves and `measuredRuns` of the cache-reuse report; in docs/requests-and-responses.md `tool_rounds_exhausted`; and every `description` of the run-record/v4 and run-record/v5 schemas that names `llm agent`. No other statement of README.md, SKILL.md, a file under docs/ or those descriptions says or implies that only `llm agent` produces agent run records."
+          }
+        ]
+      },
+      {
+        "id": "WI-0090_REQ_002",
+        "name": "library-list-names-run-agent",
+        "description": "The list of public exports of docs/library.md must name `runAgent`.",
+        "reason": "Request: \"The list of `docs/library.md` names `runAgent`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0090_REQ_002_AC_001",
+            "description": "The list after \"The public exports also include\" in docs/library.md has an item that names `runAgent`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0090_REQ_003",
+        "name": "text-only",
+        "description": "Only documentation and schema description text may change, and statements that hold for the command only stay as they are.",
+        "reason": "Request scope limits: \"Documentation and schema description text only: no behavior, record shape, schema constraint, `$id`, schema version or export changes.\" and \"Statements that hold for the command only stay as they are, for example that `llm agent` records no `operationId`.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0090_REQ_003_AC_001",
+            "description": "docs/run-records.md still states that `llm agent` records no `operationId`, and no other statement that holds for the command only is widened to `runAgent`."
+          },
+          {
+            "id": "WI-0090_REQ_003_AC_002",
+            "description": "On the context branch the diff against master changes no file under src/ or bin/, and in the two run-record schemas only `description` values differ, so no record shape, constraint, `$id`, schema version or export changes; the configured gates exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0090/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Documentation, schema description text and a test only. No command, option, output, export or schema constraint changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
