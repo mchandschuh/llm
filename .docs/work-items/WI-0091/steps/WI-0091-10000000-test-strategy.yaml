@@ -1,0 +1,449 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0091
+taskUid: WI-0091-10000000
+orderKey: '10000000'
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for refusing asynchronous caller schemas
+objective: Define the provider-free cases that prove every kind of caller schema refuses a schema that compiles
+  as asynchronous, and that other schemas validate as before.
+references:
+  required:
+  - .docs/work-items/WI-0091/work-item.json
+  - .docs/work-items/WI-0091/work-item-request.md
+  - src/schema.ts
+  - tests/run-agent.test.ts
+  - tests/evaluation-sets.test.ts
+  - tests/agent-variants.test.ts
+  informational:
+  - .docs/work-items/WI-0072/work-item.json
+  - src/complete.ts
+  - src/normalize.ts
+  - src/request-directory.ts
+  - src/agent-definition.ts
+  - src/eval.ts
+  - src/testing.ts
+  - tests/fixtures/fake-claude.mjs
+  - .docs/repository-guidelines.md
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+  - .docs/work-items/WI-0091/steps/WI-0091-10000000-test-strategy.yaml
+  commitSubject: 'WI-0091: docs(planning): plan refusing asynchronous caller schemas'
+  commitBody:
+    requiredSections:
+    - Why
+    - What
+    - How
+    - Decisions
+    - Validation
+    - Evidence
+    - Refs
+    - Next
+  validationProcedures:
+  - id: work-item-validation
+    executable: sdlc
+    arguments:
+    - work-item
+    - validate
+    - --work-item
+    - WI-0091
+    - --json
+    expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Six marked tests in the new file tests/async-schema.test.ts and one operational case. The tests use
+      scripted providers or the fake claude CLI, temporary bundles and agent definitions and temporary or in-memory
+      run stores; none reaches a provider, the network or the user's HOME.
+    inputs:
+    - id: WI-0091-10000000_INPUT-REQ-001
+      kind: requirement
+      ref: WI-0091#work-item.json#requirement/WI-0091_REQ_001
+      purpose: 'Requirement: asynchronous-schema-is-unusable.'
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-001-AC-001
+      kind: acceptanceCriterion
+      ref: WI-0091#work-item.json#acceptance-criterion/WI-0091_REQ_001_AC_001
+      purpose: Trace WI-0091_REQ_001_AC_001.
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-001-AC-002
+      kind: acceptanceCriterion
+      ref: WI-0091#work-item.json#acceptance-criterion/WI-0091_REQ_001_AC_002
+      purpose: Trace WI-0091_REQ_001_AC_002.
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-001-AC-003
+      kind: acceptanceCriterion
+      ref: WI-0091#work-item.json#acceptance-criterion/WI-0091_REQ_001_AC_003
+      purpose: Trace WI-0091_REQ_001_AC_003.
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-002
+      kind: requirement
+      ref: WI-0091#work-item.json#requirement/WI-0091_REQ_002
+      purpose: 'Requirement: synchronous-schemas-unchanged.'
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-002-AC-001
+      kind: acceptanceCriterion
+      ref: WI-0091#work-item.json#acceptance-criterion/WI-0091_REQ_002_AC_001
+      purpose: Trace WI-0091_REQ_002_AC_001.
+      required: true
+    - id: WI-0091-10000000_INPUT-REQ-002-AC-002
+      kind: acceptanceCriterion
+      ref: WI-0091#work-item.json#acceptance-criterion/WI-0091_REQ_002_AC_002
+      purpose: Trace WI-0091_REQ_002_AC_002.
+      required: true
+    requirements:
+    - id: REQ-001
+      kind: requirement
+      statement: A caller schema that llm cannot validate synchronously, one that compiles to an asynchronous validator
+        because of a truthy `$async`, must never be treated as satisfied. Every kind of caller schema that `parseSchema`
+        compiles must refuse it as an unusable schema, with the code an unusable schema of that kind has today,
+        before any provider call and before any tool runs.
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001
+      required: true
+    - id: REQ-001-AC-001
+      kind: acceptanceCriterion
+      statement: 'For an `outputSchema` and for a `taskSchema` of `complete` with `"$async": true`, and with a truthy
+        `$async` that is not a boolean, such as `1`, on the ordinary and on the tool-capable path, the call returns
+        status `configuration_error` with the one error `CONFIGURATION_INVALID` of phase `configuration`, and the
+        provider receives no request.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001-AC-001
+      required: true
+    - id: REQ-001-AC-002
+      kind: acceptanceCriterion
+      statement: 'For a tool of a `complete` with `autoInvoke` whose `inputSchema` has `"$async": true`, the call
+        returns status `provider_error` with the one error `TOOL_SCHEMA_INVALID` of phase `request`, as for a tool
+        schema that cannot be compiled, the provider receives no request and the tool invoker is not called.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001-AC-002
+      required: true
+    - id: REQ-001-AC-003
+      kind: acceptanceCriterion
+      statement: 'A schema with `"$async": true` is refused as an unusable one of its kind is, and the provider
+        receives no request: in the `taskSchema.json`, `parameters.schema.json` or `outputSchema.json` of a request
+        bundle, or in the `outputSchemaFile` of a variant, `completeRequest` rejects with `CONFIGURATION_INVALID`;
+        in `agent.outputSchema.json` or in the `outputSchema` of an inline agent definition, `runAgent` rejects
+        with `CONFIGURATION_INVALID`; and in the schema grader of an evaluation case, `llm eval` exits 1 with `CONFIGURATION_INVALID`
+        before any run, naming the case file.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001-AC-003
+      required: true
+    - id: REQ-002
+      kind: requirement
+      statement: 'Schemas that llm can validate synchronously, those without `$async` and those with `"$async":
+        false`, must be compiled and validated as before, and no schema dialect is added.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-002
+      required: true
+    - id: REQ-002-AC-001
+      kind: acceptanceCriterion
+      statement: 'With an output schema without `$async`, and with the same schema with `"$async": false`, `complete`
+        returns status `success` for an answer that satisfies it and status `output_invalid` with `OUTPUT_SCHEMA_VALIDATION_FAILED`
+        for one that does not.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-002-AC-001
+      required: true
+    - id: REQ-002-AC-002
+      kind: acceptanceCriterion
+      statement: On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final
+        edit; the diff against master changes only the implementation task's ownedPaths and .docs/work-items/WI-0091/;
+        no existing test file and no file under schemas/ changes.
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-002-AC-002
+      required: true
+    invariants:
+    - id: WI-0091-10000000_INV-001
+      statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes run records
+        or configuration in the user's HOME or the repository's own `.docs` data.
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001
+      - WI-0091-10000000_INPUT-REQ-002
+      required: true
+    objectives:
+    - id: WI-0091-10000000_OBJ-001
+      statement: 'asynchronous-schema-is-unusable: A caller schema that llm cannot validate synchronously, one that
+        compiles to an asynchronous validator because of a truthy `$async`, must never be treated as satisfied.
+        Every kind of caller schema that `parseSchema` compiles must refuse it as an unusable schema, with the code
+        an unusable schema of that kind has today, before any provider call and before any tool runs.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-001
+      - WI-0091-10000000_INPUT-REQ-001-AC-001
+      - WI-0091-10000000_INPUT-REQ-001-AC-002
+      - WI-0091-10000000_INPUT-REQ-001-AC-003
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-001
+      - REQ-001-AC-002
+      - REQ-001-AC-003
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+    - id: WI-0091-10000000_OBJ-002
+      statement: 'synchronous-schemas-unchanged: Schemas that llm can validate synchronously, those without `$async`
+        and those with `"$async": false`, must be compiled and validated as before, and no schema dialect is added.'
+      inputRefs:
+      - WI-0091-10000000_INPUT-REQ-002
+      - WI-0091-10000000_INPUT-REQ-002-AC-001
+      - WI-0091-10000000_INPUT-REQ-002-AC-002
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-001
+      - REQ-002-AC-002
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+    nonGoals:
+    - Do not plan cases for the providers, the run records or the schemas llm ships, which this work item does not
+      change.
+  result:
+    status: defined
+    testCases:
+    - id: WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+      title: complete refuses an asynchronous output or task schema before the provider
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers WI-0091_REQ_001_AC_001.'
+      procedure:
+        executionMode: executable
+        target: complete with a scripted provider (tests/async-schema.test.ts, new)
+        steps:
+        - Call `complete` for each combination of `outputSchema` or `taskSchema`, `$async` `true` or `1`, and the
+          ordinary or the tool-capable path (with `toolOptions`). The scripted answer or the task is one the schema
+          would refuse if it were validated synchronously.
+      expectedOutcome: Each of the eight calls is refused as a configuration error and nothing reaches the provider.
+      passCriteria: In each of the eight combinations the response has status `configuration_error` and exactly
+        one error with code `CONFIGURATION_INVALID` and phase `configuration`, and the provider holds no request.
+        Keeping the old acceptance, refusing only `$async` that is `true`, refusing only one of the two schemas
+        or one of the two paths, or refusing after the provider answered fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-SCRIPTED
+      limitations: []
+    - id: WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+      title: A tool with an asynchronous input schema never runs
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers WI-0091_REQ_001_AC_002.'
+      procedure:
+        executionMode: executable
+        target: complete with autoInvoke, a scripted provider and a counting tool invoker (tests/async-schema.test.ts,
+          new)
+        steps:
+        - 'Declare a tool whose `inputSchema` has `"$async": true` and requires a property, script the provider
+          to call it with arguments without that property, and call `complete` with `autoInvoke`.'
+      expectedOutcome: The request is refused and the tool is not invoked.
+      passCriteria: The response has status `provider_error` and exactly one error with code `TOOL_SCHEMA_INVALID`
+        and phase `request`, the provider holds no request and the invoker was called 0 times. Invoking the tool,
+        or refusing only when the model has already called it, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-SCRIPTED
+      limitations: []
+    - id: WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+      title: Every schema file of a request bundle refuses an asynchronous schema
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers the request bundle part of WI-0091_REQ_001_AC_003.'
+      procedure:
+        executionMode: executable
+        target: completeRequest over temporary request bundles (tests/async-schema.test.ts, new)
+        steps:
+        - 'For each of `taskSchema.json`, `parameters.schema.json`, `outputSchema.json` and a variant''s `outputSchemaFile`,
+          make that one schema of an otherwise runnable bundle `"$async": true` and call `completeRequest` with
+          a scripted provider.'
+      expectedOutcome: Each call rejects, naming the schema as one that is not usable.
+      passCriteria: Each call rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` whose message says that
+        the asset of that schema must contain a valid JSON Schema object, and the provider holds no request. A call
+        that resolves, or a rejection for another reason, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-BUNDLES
+      - FIX-SCRIPTED
+      limitations: []
+    - id: WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+      title: An agent definition refuses an asynchronous output schema
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers the agent part of WI-0091_REQ_001_AC_003.'
+      procedure:
+        executionMode: executable
+        target: runAgent with a named and an inline definition (tests/async-schema.test.ts, new)
+        steps:
+        - 'Call `runAgent` for a named agent whose `agent.outputSchema.json` has `"$async": true`, and with an inline
+          definition whose `outputSchema` has it.'
+      expectedOutcome: Both calls reject before the run starts.
+      passCriteria: Each call rejects with an `LlmFailure` of code `CONFIGURATION_INVALID` whose message says that
+        the output schema is not a usable JSON Schema, and the provider holds no request. A run that ends with `final_answer`,
+        or covering only one of the two definitions, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-AGENTS
+      - FIX-SCRIPTED
+      limitations: []
+    - id: WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+      title: llm eval refuses a schema grader with an asynchronous schema
+      type: integration
+      requirementLevel: required
+      purpose: 'Negative case: covers the evaluation part of WI-0091_REQ_001_AC_003.'
+      procedure:
+        executionMode: executable
+        target: llm eval through the CLI entry with a fake claude CLI and a temporary run store (tests/async-schema.test.ts,
+          new)
+        steps:
+        - 'Run `llm eval` for a request whose one evaluation case has a schema grader whose schema has `"$async":
+          true`.'
+      expectedOutcome: The command ends as for a grader schema that cannot be compiled.
+      passCriteria: The command exits 1 with nothing on stdout and, on stderr, the configuration error `CONFIGURATION_INVALID`
+        whose message names the case file and says that its schema cannot be compiled; the fake CLI was not invoked
+        and the run store holds no record. Grading the case as failed with exit 0 fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-BUNDLES
+      - FIX-FAKE-CLAUDE
+      limitations: []
+    - id: WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+      title: Schemas without $async, and with $async false, validate as before
+      type: integration
+      requirementLevel: required
+      purpose: 'Positive and boundary case: covers WI-0091_REQ_002_AC_001.'
+      procedure:
+        executionMode: executable
+        target: complete with a scripted provider (tests/async-schema.test.ts, new)
+        steps:
+        - 'With an object schema without `$async` and with the same schema with `"$async": false`, call `complete`
+          with `maxIterations` 1 once with a conforming and once with a nonconforming answer.'
+      expectedOutcome: The conforming answer succeeds and the other is rejected by the schema.
+      passCriteria: For both schemas the conforming answer gives status `success` and the other status `output_invalid`
+        with `OUTPUT_SCHEMA_VALIDATION_FAILED`, each after one provider request. Refusing every schema that names
+        `$async`, or accepting the nonconforming answer, fails.
+      evidenceTier: integration
+      fixtureRefs:
+      - FIX-SCRIPTED
+      limitations: []
+    - id: WI-0091-10000000_TC-GATES
+      title: The gates pass and nothing else changes
+      type: operational
+      requirementLevel: required
+      purpose: 'Positive case: covers WI-0091_REQ_002_AC_002.'
+      procedure:
+        executionMode: operational
+        target: The WI-0091 context branch
+        steps:
+        - Run `git diff --name-status master...HEAD`.
+        - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+      expectedOutcome: Only owned paths change and every command exits 0.
+      passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0091/,
+        no existing test file and no path under schemas/; and the three gates exit 0, recorded in verification.tests
+        entries of the implementation result.
+      evidenceTier: cli-audit
+      fixtureRefs: []
+      limitations: []
+    fixtures:
+    - id: FIX-SCRIPTED
+      name: scripted-provider-and-memory-store
+      purpose: A provider that records every request it receives and a run store outside the user's HOME.
+      setup: '`createScriptedProvider` and an in-memory run store, as tests/run-agent.test.ts uses them.'
+      teardown: None; nothing is written.
+      sourceRefs:
+      - WI-0091#work-item.json#requirement/WI-0091_REQ_001
+    - id: FIX-BUNDLES
+      name: temporary-request-bundles
+      purpose: Request bundles, a variants file and an evaluation case that hold the schema under test.
+      setup: Bundles in a temporary requests directory with HOME and the configuration inside the temporary directory,
+        as tests/evaluation-sets.test.ts does.
+      teardown: The environment restored and the directory removed.
+      sourceRefs:
+      - WI-0091#work-item.json#requirement/WI-0091_REQ_001
+    - id: FIX-AGENTS
+      name: temporary-agent-definitions
+      purpose: A named agent with an output schema file and a workspace.
+      setup: A temporary agent directory selected through the temporary configuration, as tests/agent-variants.test.ts
+        does.
+      teardown: The environment restored and the directory removed.
+      sourceRefs:
+      - WI-0091#work-item.json#requirement/WI-0091_REQ_001
+    - id: FIX-FAKE-CLAUDE
+      name: fake-claude-and-temporary-run-store
+      purpose: The proof that llm eval starts no run.
+      setup: tests/fixtures/fake-claude.mjs with an invocation log and a temporary jsonl run store, as tests/evaluation-sets.test.ts
+        does.
+      teardown: The environment restored and the directory removed.
+      sourceRefs:
+      - WI-0091#work-item.json#requirement/WI-0091_REQ_001
+    coverage:
+    - id: COV-001
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-001
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+      objectiveRefs:
+      - WI-0091-10000000_OBJ-001
+      testCaseRefs:
+      - WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-002
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-002
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+      objectiveRefs:
+      - WI-0091-10000000_OBJ-001
+      testCaseRefs:
+      - WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-003
+      requirementRefs:
+      - REQ-001
+      - REQ-001-AC-003
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+      objectiveRefs:
+      - WI-0091-10000000_OBJ-001
+      testCaseRefs:
+      - WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+      - WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+      - WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-004
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-001
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+      objectiveRefs:
+      - WI-0091-10000000_OBJ-002
+      testCaseRefs:
+      - WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    - id: COV-005
+      requirementRefs:
+      - REQ-002
+      - REQ-002-AC-002
+      invariantRefs:
+      - WI-0091-10000000_INV-001
+      objectiveRefs:
+      - WI-0091-10000000_OBJ-002
+      testCaseRefs:
+      - WI-0091-10000000_TC-GATES
+      rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+    - WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+    - WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+    - WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+    - WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+    - WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+    - WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+    - WI-0091-10000000_TC-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+    - This strategy defines evidence but does not claim execution or pass status.
+    - All executable cases are provider-free; they do not establish behavior against a real provider or in an installed
+      release.
