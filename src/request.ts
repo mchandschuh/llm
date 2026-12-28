@@ -16,7 +16,7 @@ import { parseSchema, assertMatchesSchema, contentSatisfiesSchema } from './sche
 import { boundedMessage, LlmFailure, reportOfError } from './errors.js';
 import { contentUnderPolicy, resolveDataPolicy, type DataPolicy } from './data-policy.js';
 import { appendRunRecord } from './run-store.js';
-import { buildRunRecord, inputDigest, RUN_RECORD_V2_SCHEMA, RUN_RECORD_V3_SCHEMA, stopReasonOf, withOperationId, type RunRecord, type VariantSelectionKind } from './run-record.js';
+import { buildRunRecord, inputDigest, INVALID_TAGS_MESSAGE, isTags, RUN_RECORD_V2_SCHEMA, RUN_RECORD_V3_SCHEMA, stopReasonOf, withOperationId, type RunRecord, type VariantSelectionKind } from './run-record.js';
 import { CallReporter, isOperationId, type EndedCall } from './call-events.js';
 import { deterministicSignal, PARAMETERS_VALID_METRIC, SCHEMA_VALID_METRIC, type Signal } from './signal.js';
 import type {
@@ -494,7 +494,8 @@ async function recordRejected(error: unknown, options: CompleteRequestOptions, r
       toolCalls: 0,
       trace: run.trace,
       schemaValid,
-      tags: options.tags,
+      // A call rejected for its tags, or for its operationId beside them, is recorded without tags no record can hold.
+      tags: isTags(options.tags) ? options.tags : undefined,
       ...recordIdentity(options, state),
     }), state), state, undefined), options.operationId);
     ended = record;
@@ -511,6 +512,7 @@ function cancelledFailure(): LlmFailure {
 
 async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<ProviderCompletionResult> {
   if (options.operationId !== undefined && !isOperationId(options.operationId)) throw new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.');
+  if (options.tags !== undefined && !isTags(options.tags)) throw new LlmFailure('REQUEST_INVALID', 'request', INVALID_TAGS_MESSAGE);
   const resolved = await loadRequest(options, {
     located: (requestDirectory) => { state.requestDirectory = requestDirectory; },
     parameterStage: (stage) => { state.parameters = stage; },

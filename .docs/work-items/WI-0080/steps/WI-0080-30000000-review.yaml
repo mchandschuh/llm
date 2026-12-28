@@ -54,7 +54,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -106,4 +106,136 @@ task:
         ref: .docs/work-items/WI-0080/steps/WI-0080-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result: {
+    "status": "complete",
+    "decision": "accepted",
+    "summary": "Round 1 review of branch tip a6e5dc9 on merge base 4232a03. Accepted: the three requirements and five acceptance criteria of WI-0080 are met and no high finding was found. The four configured gates pass through STATE gate-run; npm test ran 647 tests, 647 passed, 0 failed, 0 skipped, the three marked tests of this work item among them. sdlc work-item trace exits 0 with no gap, paths-check and evidence-check report no finding, and sdlc work-item validate passes. plan-currency reports the WI-0076 landing in src/request.ts, which the branch already contains. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Two lesser findings are recorded and neither is pursued.",
+    "actor": {
+      "id": "sdlc-reviewer",
+      "role": "code-reviewer",
+      "authorityRef": "repository-local-review-policy"
+    },
+    "criteriaEvaluations": [
+      {
+        "criterionRef": "#criterion/CRIT-001",
+        "status": "satisfied",
+        "summary": "WI-0080_REQ_001_AC_001, WI-0080_REQ_001_AC_002 and WI-0080_REQ_001_AC_003 hold: complete refuses in optionsRefusal before either completion path, and completeRequest refuses in delegate before the bundle is loaded or a provider is made. Both record sites (recordRun, recordRejected) leave out tags the rule refuses. TC-COMPLETE-REFUSAL and TC-REQUEST-REFUSAL pass and fail for the matching mutations. A probe shows that chat turns that reach complete, an interrupting one included, are refused without a provider request and recorded without tags, and that call-started and call-ended are still delivered.",
+        "evidenceRefs": [
+          "WI-0080-20000000#result/implementation"
+        ],
+        "findingRefs": [
+          "#finding/WI-0080-30000000_FIND-001"
+        ]
+      },
+      {
+        "criterionRef": "#criterion/CRIT-002",
+        "status": "satisfied",
+        "summary": "WI-0080_REQ_002_AC_001 holds: isTags and INVALID_TAGS_MESSAGE are in src/run-record.ts, used by run-agent.ts, complete.ts and request.ts, and runAgent keeps its check, its message and its place before any read. The root entry does not export either name. TC-SAME-RULE passes and fails when the rule refuses an empty value or a null prototype, or when runAgent uses a looser check.",
+        "evidenceRefs": [
+          "WI-0080-20000000#result/implementation"
+        ],
+        "findingRefs": []
+      },
+      {
+        "criterionRef": "#criterion/CRIT-003",
+        "status": "satisfied",
+        "summary": "WI-0080_REQ_003_AC_001 and WI-0080_REQ_003_AC_002 hold: TC-SAME-RULE and the full suite pass; git diff --name-status master...HEAD lists the two lifecycle records, six changed owned files and the added tests/call-tags.test.ts, so no existing test, schema, run store or src/cli/arguments.ts changes. The amendment of WI-0033_REQ_007 is declared and describes the change. WI-0076 added resolveRequestVariantDigests to src/request.ts, which takes no tags and calls no provider; its tests pass on this branch. TC-GATES was reproduced by this review.",
+        "evidenceRefs": [
+          "WI-0080-20000000#result/implementation"
+        ],
+        "findingRefs": [
+          "#finding/WI-0080-30000000_FIND-002"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "id": "WI-0080-30000000_FIND-001",
+        "severity": "advisory",
+        "status": "waived",
+        "message": "Lesser, predates this work item. A chat turn that rejects before it reaches complete still passes the session tags to its own record (recordRejectedTurn in src/chat.ts), so with tags no record can hold that turn appends no record. A probe confirms it; the implementation result records it as a limitation.",
+        "requestedChange": "Not pursued: such a turn makes no provider request and spends nothing, so no budget is undercounted; the call rejects with its own error; it needs both invalid tags and a session that cannot be prepared; and no requirement of the request covers it.",
+        "criterionRefs": [
+          "#criterion/CRIT-001"
+        ],
+        "affectedRefs": [
+          "WI-0080-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0080-20000000#result/implementation"
+        ]
+      },
+      {
+        "id": "WI-0080-30000000_FIND-002",
+        "severity": "informational",
+        "status": "waived",
+        "message": "Lesser, sdlc tooling. sdlc work-item proof-check runs vitest only and reports all three cases not-run for this repository, which uses node:test. The fail-without-change proof was therefore checked by hand.",
+        "requestedChange": "No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already describes this.",
+        "criterionRefs": [
+          "#criterion/CRIT-003"
+        ],
+        "affectedRefs": [
+          "WI-0080-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0080-20000000#result/implementation"
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EVID-001",
+        "kind": "diff",
+        "ref": "WI-0080-20000000#result/implementation",
+        "claim": "git diff master...HEAD at a6e5dc9 was read for source, documents, tests and records, together with the call paths of src/complete.ts, src/request.ts, src/chat.ts and src/run-record.ts and every use of tags under src/.",
+        "tier": "inspection",
+        "source": "repository"
+      },
+      {
+        "id": "EVID-002",
+        "kind": "test",
+        "ref": "WI-0080-20000000#result/implementation",
+        "claim": "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at a6e5dc9 on Node 24.21.0; a further full run with the junit reporter through STATE gate-run reports 647 test cases with no failure and no skip (.claude/.scratch/WI-0080/reviewer-gate-1.log to reviewer-gate-4.log, reviewer-junit.xml).",
+        "tier": "integration",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-003",
+        "kind": "test",
+        "ref": "WI-0080-20000000#result/implementation",
+        "claim": "On a copy below the scratch directory the three tests pass unchanged, all three fail with the five source files of master, and each of nine further source mutations fails at least one of them (.claude/.scratch/WI-0080/reviewer-mutate.py, reviewer-mutation.log).",
+        "tier": "unit",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-004",
+        "kind": "command",
+        "ref": "WI-0080-20000000#result/implementation",
+        "claim": "A probe of chat sessions and of complete with tags null, a string and an empty name, run on the branch and on the sources of master. On master each of the three complete calls reaches the provider; null is recorded with tags {}, a string as one tag per character, and the empty name leaves no record (.claude/.scratch/WI-0080/reviewer-probe.mts, reviewer-probe.log).",
+        "tier": "cli-audit",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-005",
+        "kind": "validation",
+        "ref": "WI-0080-20000000#result/implementation",
+        "claim": "sdlc work-item validate passes, sdlc work-item trace exits 0 with 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding.",
+        "tier": "static",
+        "source": "agent"
+      }
+    ],
+    "limitations": [
+      "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.",
+      "All evidence is local and provider-free, with scripted providers and in-memory run stores; no real provider or store adapter was run.",
+      "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this repository's tests.",
+      "The branch is behind master, which received landings during the review that change no file under src/; git merge-tree reports no conflict with master b5ea351, and the gates were not run on a rebased tip.",
+      "tags null, which complete accepted and recorded as {} before, is now refused, as WI-0080_REQ_001_AC_001 asks."
+    ],
+    "nonClaims": [
+      "This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or production readiness."
+    ],
+    "executionReceipt": {
+      "executionId": "WI-0080-30000000_EXEC-REVIEW-001",
+      "status": "succeeded"
+    }
+  }

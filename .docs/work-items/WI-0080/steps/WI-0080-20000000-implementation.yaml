@@ -78,7 +78,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -177,4 +177,92 @@ task:
       - Say at `tags` in src/types.ts, and in one sentence of the "Tags" section of docs/run-records.md, that any other value refuses the call before the provider.
       - "Ordering. WI-0076 also changes src/request.ts, and it or another work item may have landed first: rebase onto master and keep its changes. If the code this task changes has moved, request the paths where it then lives with `STATE scope-request`."
       - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and record verification.tests entries for WI-0080-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "complete and completeRequest refuse tags that no run record can hold before the provider is called, by the rule of runAgent, and record the refused call without them. Plan currency: WI-0076 landed on master (7da2edd) during the implementation and touched src/request.ts; the branch was rebased onto master 4232a03 without a conflict, keeping its changes. It adds resolveRequestVariantDigests, which takes no tags, and leaves the two places this task changes as they were."
+      changes:
+      - id: "WI-0080-20000000_CHANGE-001"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0080-20000000_OBJ-001"
+        - "WI-0080-20000000_OBJ-002"
+        summary: "The tags rule of runAgent (isTags) and its message moved from src/run-agent.ts to src/run-record.ts, which the package root does not re-export for these two names; runAgent uses them from there and behaves as before."
+        paths:
+        - "src/run-record.ts"
+        - "src/run-agent.ts"
+      - id: "WI-0080-20000000_CHANGE-002"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0080-20000000_OBJ-001"
+        - "WI-0080-20000000_OBJ-002"
+        summary: "complete refuses invalid tags beside the operationId check, with status input_invalid and one REQUEST_INVALID error that names tags (the operationId error when both are invalid); completeRequest rejects with that code at the same place. The record of a refused or rejected call leaves out tags no record can hold."
+        paths:
+        - "src/complete.ts"
+        - "src/request.ts"
+      - id: "WI-0080-20000000_CHANGE-003"
+        type: "documentation"
+        objectiveRefs:
+        - "WI-0080-20000000_OBJ-001"
+        summary: "The comments on the two tags options in src/types.ts and the \"Tags\" section of docs/run-records.md say that any other value refuses the call before the provider."
+        paths:
+        - "src/types.ts"
+        - "docs/run-records.md"
+      - id: "WI-0080-20000000_CHANGE-004"
+        type: "test-code"
+        objectiveRefs:
+        - "WI-0080-20000000_OBJ-001"
+        - "WI-0080-20000000_OBJ-002"
+        - "WI-0080-20000000_OBJ-003"
+        summary: "Three marked tests in the new file tests/call-tags.test.ts. TC-SAME-RULE also asserts that each accepted call appends at least one record (finding SR-1 of strategy review round 1), and the two refusal tests that a call refused for its operationId alone keeps its valid tags."
+        paths:
+        - "tests/call-tags.test.ts"
+      testImplementations:
+      - testCaseRef: "WI-0080-10000000#test-case/WI-0080-10000000_TC-COMPLETE-REFUSAL"
+        path: "tests/call-tags.test.ts"
+        selector: "WI-0080-10000000_TC-COMPLETE-REFUSAL complete refuses invalid tags before the provider and records the refusal without them"
+        traceMarker: "WI-0080-10000000_TC-COMPLETE-REFUSAL"
+      - testCaseRef: "WI-0080-10000000#test-case/WI-0080-10000000_TC-REQUEST-REFUSAL"
+        path: "tests/call-tags.test.ts"
+        selector: "WI-0080-10000000_TC-REQUEST-REFUSAL completeRequest rejects invalid tags before the provider and records the rejection without them"
+        traceMarker: "WI-0080-10000000_TC-REQUEST-REFUSAL"
+      - testCaseRef: "WI-0080-10000000#test-case/WI-0080-10000000_TC-SAME-RULE"
+        path: "tests/call-tags.test.ts"
+        selector: "WI-0080-10000000_TC-SAME-RULE complete, completeRequest and runAgent agree on which tags are valid, and valid tags are recorded as given"
+        traceMarker: "WI-0080-10000000_TC-SAME-RULE"
+    verification:
+      status: "passed"
+      objectiveRefs:
+      - "WI-0080-20000000_OBJ-001"
+      - "WI-0080-20000000_OBJ-002"
+      - "WI-0080-20000000_OBJ-003"
+      tests:
+      - id: "WI-0080-20000000_EXEC-RED"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-COMPLETE-REFUSAL"
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-REQUEST-REFUSAL"
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-SAME-RULE"
+        command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/call-tags.test.ts (through STATE gate-run, after the test file was written and before any source edit)"
+        status: "passed"
+        result: "Fail-without-change proof, output in .claude/.scratch/WI-0080/implementer-fail-before.log: 3 tests, 0 passed, 3 failed; none passes without the change. TC-COMPLETE-REFUSAL: status 'success' where 'input_invalid' is expected (an empty tag name). TC-REQUEST-REFUSAL: the call did not reject. TC-SAME-RULE: complete reports SOURCE_RESOLUTION_FAILED where REQUEST_INVALID is expected. sdlc work-item proof-check --work-item WI-0080 exits 0 and reports all three not-run, because it runs tests with vitest only (implementer-proof-check.log)."
+      - id: "WI-0080-20000000_EXEC-GREEN"
+        type: "integration"
+        testCaseRefs:
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-COMPLETE-REFUSAL"
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-REQUEST-REFUSAL"
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-SAME-RULE"
+        command: "npm test (through STATE gate-run)"
+        status: "passed"
+        result: "The three cases pass in the full suite on the final sources (.claude/.scratch/WI-0080/implementer-rebased-gate-4.log)."
+      - id: "WI-0080-20000000_EXEC-GATES"
+        type: "operational"
+        testCaseRefs:
+        - "WI-0080-10000000#test-case/WI-0080-10000000_TC-GATES"
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff --name-status master...HEAD"
+        status: "passed"
+        result: "On the branch rebased onto master 4232a03, after the last source, test and document edit, all four gate commands exit 0; npm test ran 647 tests, 647 passed, 0 failed, 0 skipped. The name list holds docs/run-records.md, src/complete.ts, src/request.ts, src/run-agent.ts, src/run-record.ts, src/types.ts, the added tests/call-tags.test.ts and the test-strategy and implementation records under .docs/work-items/WI-0080/. No existing test file, no path under schemas/, no run store and not src/cli/arguments.ts is in it."
+    limitations:
+    - "A chat session builds its own record for a turn that rejects before it reaches complete (recordRejectedTurn in src/chat.ts) and still passes its tags to it, so with tags no record can hold such a turn appends no record. Read from the source, not run. The plan leaves the records src/chat.ts builds itself outside the request."
+    - "sdlc work-item proof-check cannot run node:test files, so the fail-without-change proof is the run made before the source edits (EXEC-RED)."
+    - "All cases use scripted providers and in-memory run stores; no real provider or store adapter was run."
