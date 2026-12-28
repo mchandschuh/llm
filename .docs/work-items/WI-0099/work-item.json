@@ -1,0 +1,179 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0099",
+  "status": "planned",
+  "title": "llm runs cache-reuse: report the sum of cacheWriteTokens, so that a claude group gives a share of the prompt",
+  "type": "feature",
+  "priority": "low",
+  "authoredBy": "sdlc-implementer WI-0084",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "high",
+    "implementation": "moderate",
+    "testing": "routine"
+  },
+  "objective": "Let a reader of `llm runs cache-reuse` work out the share of the prompt a `claude` group read from the cache: give each group the sum of `cacheWriteTokens` over its measured runs, null when a measured run lacks the count, in a new schema version cache-reuse/v2, and say in the reference how the share follows from the counts.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0099-cache-write-sum",
+      "created": false,
+      "rationale": "Isolates the report, its new schema version, its documentation and its tests from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm while implementing WI-0084 (branch `WI-0084-provider-input-token-meaning`).\n\n`llm runs cache-reuse` reports, per request and variant, `inputTokens`, `cacheReadTokens` and their quotient. For the\n`claude` provider `inputTokens` leaves out the cache reads and the cache writes (Anthropic's API documentation,\nhttps://platform.claude.com/docs/en/build-with-claude/prompt-caching, read 2026-12-26; that the Claude Code CLI's result\ncounts the same way is inferred). The share of the prompt read from the cache is therefore\n`cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`. A `claude` run record holds `cacheWriteTokens`\nwhen the CLI reports it (`src/claude-provider.ts`), but the report does not (`src/cache-reuse.ts`), so a reader has to\nadd it up from the run records, applying the same rule for which runs are measured. WI-0075 made a change of the prompt\nlayout depend on this measurement showing a material saving.\n\n## Required behavior\n\n- Each group of the report also gives the cache write tokens of its measured runs.\n- A measured run without `cacheWriteTokens` is not counted as 0: the request's plan says how a group with such a run is\n  shown (for example as an unknown sum).\n- The documentation of the report says how the share of the prompt follows from the counts.\n\n## Scope limits\n\n- No change to the run record, to what a run records, to the prompt layout or to the variant digest.\n- cache-reuse/v1 is a closed schema, so a new member needs the version change or compatibility decision the repository's\n  schema rules ask for.\n- The `openrouter` adapter records no cache write count (`src/provider.ts`), and its `inputTokens` already gives the\n  share, so this asks for no adapter change.\n- llm keeps the counts unconverted and estimates no saving.\n\n## Guidelines\n\nSCOPE-4 (measuring runs: run records with usage and cost) and SCOPE-3 (monitoring runs).\n",
+    "sha256": "4b956d87c613f423a4571741909395cc97a4431eee46c5b08701805fa0414dea"
+  },
+  "dependsOn": [
+    "WI-0075",
+    "WI-0084"
+  ],
+  "scope": [
+    {
+      "name": "report",
+      "description": "The computation in src/cache-reuse.ts, the table in src/cli/runs-cache-reuse-command.ts and the new schema version cache-reuse/v2.",
+      "reason": "Request: \"Each group of the report also gives the cache write tokens of its measured runs.\""
+    },
+    {
+      "name": "documentation-and-help",
+      "description": "The section \"Reporting cache reuse\" of docs/quality-signals.md and the cache-reuse passage of `llm runs -h` (src/cli/help.ts).",
+      "reason": "Request: \"The documentation of the report says how the share of the prompt follows from the counts.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/cache-reuse-write-tokens.test.ts with the marked tests of the test strategy, re-pin tests/runs-cache-reuse.test.ts and remove from tests/cache-reuse-provider-reading.test.ts the one assertion of the sentence this work item removes.",
+      "reason": "The new behavior is proven by its own tests, and the two existing files pin what changes."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "records-adapters-and-layout-unchanged",
+      "description": "Change no run record, nothing a run records, no provider adapter, no prompt layout and no variant digest.",
+      "reason": "Request scope limits: \"No change to the run record, to what a run records, to the prompt layout or to the variant digest.\" and \"this asks for no adapter change\".",
+      "forbiddenFileWrites": [
+        "src/provider.ts",
+        "src/claude-provider.ts",
+        "src/openrouter-projection.ts",
+        "src/prompt.ts",
+        "src/variant.ts",
+        "src/run-record.ts",
+        "src/run-store.ts",
+        "schemas/run-record/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "released-v1-unchanged",
+      "description": "Do not change the released schema cache-reuse/v1, not even a description.",
+      "reason": "A document that names cache-reuse/v1 keeps the schema it was made for, as run-summary/v1 stayed when run-summary/v2 was added.",
+      "forbiddenFileWrites": [
+        "schemas/cache-reuse/v1/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-share-or-saving-in-the-report",
+      "description": "Add no share, saving or further count to the report, and convert no count between providers.",
+      "reason": "Request scope limit: \"llm keeps the counts unconverted and estimates no saving.\" The request asks for the share in the documentation only.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0099_REQ_001",
+        "name": "cache-write-sum",
+        "description": "Each group of the `llm runs cache-reuse` report must also hold `cacheWriteTokens`: `usage.cacheWriteTokens` added over the measured runs of the group, or null (unknown) when at least one measured run reports no `usage.cacheWriteTokens`. Which runs are measured does not change, and a group without a measured run has 0, as its other sums have. `--format=json` prints the document of the new closed schema schemas/cache-reuse/v2/cache-reuse.schema.json (`$id` `https://schemas.handschuh.dev/llm/cache-reuse/v2`), which is cache-reuse/v1 with that required group member; schemas/cache-reuse/v1/cache-reuse.schema.json stays unchanged for history and is no longer printed. `--format=table` has the new last column `CACHE_WRITE_TOKENS`.",
+        "reason": "Request: \"Each group of the report also gives the cache write tokens of its measured runs.\", \"A measured run without `cacheWriteTokens` is not counted as 0: the request's plan says how a group with such a run is shown (for example as an unknown sum).\" and \"cache-reuse/v1 is a closed schema, so a new member needs the version change or compatibility decision the repository's schema rules ask for.\" cache-reuse/v1 is released (tag 0.7.0), and a changed shape of a released schema is a new version here, as run-summary/v2 is (WI-0037).",
+        "amends": [
+          {
+            "ref": "WI-0075_REQ_001",
+            "kind": "amends",
+            "reason": "WI-0075_REQ_001 fixes the members of a group, the columns of the table and the schema cache-reuse/v1 of the printed document. A group now also holds `cacheWriteTokens`, the table has the further last column `CACHE_WRITE_TOKENS`, and the printed document names cache-reuse/v2. How runs are selected, measured, grouped and ordered, the other members and columns, the errors, the exit statuses and that the command only reads are unchanged."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0099_REQ_001_AC_001",
+            "description": "In a group whose measured runs all report `usage.cacheWriteTokens`, `cacheWriteTokens` is the sum over exactly the measured runs: a run that is not measured, an `aggregatesChildRuns` record included, adds nothing to it and does not make it unknown. It is 0 when every measured run reports 0 and when the group has no measured run. The table shows the number under `CACHE_WRITE_TOKENS`."
+          },
+          {
+            "id": "WI-0099_REQ_001_AC_002",
+            "description": "In a group with at least one measured run that reports no `usage.cacheWriteTokens`, `cacheWriteTokens` is null in the document and `-` in the table, whichever runs of the group report one, while `runs`, `measuredRuns`, `inputTokens`, `cacheReadTokens` and `cacheReadPerInputToken` still cover that run. Another group of the same report keeps its sum."
+          },
+          {
+            "id": "WI-0099_REQ_001_AC_003",
+            "description": "schemas/cache-reuse/v2/cache-reuse.schema.json compiles with Ajv 2020, has the `$id` and the `schema` constant `https://schemas.handschuh.dev/llm/cache-reuse/v2`, accepts every document `--format=json` prints and its own `examples`, and rejects its `x-negativeExamples`, a group without `cacheWriteTokens`, a `cacheWriteTokens` that is neither null nor an integer of at least 0, another member at the root or in a group, and a document that names cache-reuse/v1."
+          }
+        ]
+      },
+      {
+        "id": "WI-0099_REQ_002",
+        "name": "share-documented",
+        "description": "The section \"Reporting cache reuse\" of docs/quality-signals.md and the `llm runs -h` text must describe the new count, and the section must say for each built-in provider how the share of the prompt read from the cache follows from the counts of the report.",
+        "reason": "Request: \"The documentation of the report says how the share of the prompt follows from the counts.\" and the scope limit \"The `openrouter` adapter records no cache write count (`src/provider.ts`), and its `inputTokens` already gives the share\".",
+        "amends": [
+          {
+            "ref": "WI-0075_REQ_004_AC_002",
+            "kind": "amends",
+            "reason": "The section names schemas/cache-reuse/v2/cache-reuse.schema.json as the schema of the printed document, and the test of this criterion is re-pinned to it. It still names schemas/cache-reuse/v1/cache-reuse.schema.json, as the version that stays for history, and everything else the criterion lists."
+          },
+          {
+            "ref": "WI-0084_REQ_001_AC_001",
+            "kind": "amends",
+            "reason": "The `claude` item had to say that \"the report does not hold `cacheWriteTokens`\". The report now holds it, so the item says instead that the counts of the group give the share. Everything else the criterion lists stays."
+          },
+          {
+            "ref": "WI-0084_REQ_001_AC_004",
+            "kind": "amends",
+            "reason": "WI-0084 proposed the `cacheWriteTokens` sum and left the report without a new member or column. This work item makes that addition: the report gains the member and the column."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0099_REQ_002_AC_001",
+            "description": "The section has a list item that begins with `cacheWriteTokens` and says that it is the sum over the measured runs and `null` when a measured run reports no cache write count. Its `claude` item gives the share of the prompt read from the cache as `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)` over the counts of the group, says that it is unknown when `cacheWriteTokens` is `null`, and no longer says that the report does not hold `cacheWriteTokens` or that the sum is taken from the run records. Its `openrouter` item says that `cacheWriteTokens` is `null` for a group of measured `openrouter` runs and that the quotient gives the share without it. The section names the column `CACHE_WRITE_TOKENS`, schemas/cache-reuse/v2/cache-reuse.schema.json as the schema of the printed document and schemas/cache-reuse/v1/cache-reuse.schema.json as the version that stays for history."
+          },
+          {
+            "id": "WI-0099_REQ_002_AC_002",
+            "description": "`llm runs -h` exits 0 with nothing on stderr, says in one sentence that a group holds the sum of the cache write tokens and that it is unknown when a measured run reports none, names schemas/cache-reuse/v2/cache-reuse.schema.json and no longer names cache-reuse/v1."
+          }
+        ]
+      },
+      {
+        "id": "WI-0099_REQ_003",
+        "name": "otherwise-unchanged",
+        "description": "Existing behavior is otherwise unchanged: the run record, what a run records, the provider adapters, the prompt layout and the variant digest stay as they are, and llm converts no count between providers and estimates no share or saving.",
+        "reason": "Request scope limits: \"No change to the run record, to what a run records, to the prompt layout or to the variant digest.\", \"this asks for no adapter change\" and \"llm keeps the counts unconverted and estimates no saving.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0099_REQ_003_AC_001",
+            "description": "On the context branch the diff against master changes only the implementation task's ownedPaths and paths under .docs/work-items/WI-0099/, a group gains no member but `cacheWriteTokens`, schemas/cache-reuse/v1/cache-reuse.schema.json is not changed, and the configured gates exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0099/steps/",
+  "versionSuggestion": {
+    "impact": "minor",
+    "rationale": "Adds a member and a column to the report of `llm runs cache-reuse` and the schema cache-reuse/v2. The printed document names cache-reuse/v2 instead of the released cache-reuse/v1, so a reader that checks the `schema` value must accept the new one; no library export changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
