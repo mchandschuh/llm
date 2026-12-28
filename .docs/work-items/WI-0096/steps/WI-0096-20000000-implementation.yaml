@@ -74,7 +74,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -136,4 +136,92 @@ task:
       - "Tests first. Add tests/run-record-attempts-description.test.ts with the one executable case, with its `// SDLC-TEST-CASE: <id>` marker and the case id in its title, reading the schema files as TC-SCHEMA-DESCRIPTIONS of tests/call-outcome.test.ts reads call-event/v1."
       - In each of the five schema files, replace the value of the `attempts` description only, with one sentence that says that it counts the requests handed to the provider, one in flight when the call is cancelled included. Leave the formatting of the rest of each file as it is.
       - Record fail-before evidence for WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS against the schemas of master. Run the gates after the final edit and record verification.tests entries for WI-0096-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0096-10000000_TC-DESCRIPTION-REVIEW.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: The attempts description of run-record/v1 to v5 now reads "Number of requests handed to the provider, including one in flight when the call is cancelled."
+        One marked test in a new file pins the wording. No source, schema member, constraint, $id or version changes.
+      changes:
+        - id: WI-0096-20000000_CHANGE-001
+          type: documentation
+          objectiveRefs:
+            - WI-0096-20000000_OBJ-001
+          summary: In each of the five schema files the value of properties.attempts.description is replaced, one line per file, with the same sentence.
+          paths:
+            - schemas/run-record/v1/run-record.schema.json
+            - schemas/run-record/v2/run-record.schema.json
+            - schemas/run-record/v3/run-record.schema.json
+            - schemas/run-record/v4/run-record.schema.json
+            - schemas/run-record/v5/run-record.schema.json
+        - id: WI-0096-20000000_CHANGE-002
+          type: test-code
+          objectiveRefs:
+            - WI-0096-20000000_OBJ-001
+          summary: One marked test in the new file tests/run-record-attempts-description.test.ts reads the five schema files and checks the description of attempts.
+            No existing test file changes and no test case is added to the strategy.
+          paths:
+            - tests/run-record-attempts-description.test.ts
+      testImplementations:
+        - testCaseRef: WI-0096-10000000#test-case/WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS
+          path: tests/run-record-attempts-description.test.ts
+          selector: WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS the attempts description of every run-record schema counts the requests handed to the provider
+          traceMarker: WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0096-20000000_OBJ-001
+        - WI-0096-20000000_OBJ-002
+      tests:
+        - id: WI-0096-20000000_EXEC-RED
+          type: cli-audit
+          testCaseRefs:
+            - WI-0096-10000000#test-case/WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test
+            tests/run-record-attempts-description.test.ts, with the five schema files as on master
+          status: passed
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0096/implementer-fail-before.txt. 1 test, 1 failed, at the first version checked, with the
+            message run-record/v1: Number of provider calls made: failed attempts plus returned calls. sdlc work-item proof-check reported the case not-run (the dependencies are not installed: neither the repository nor its
+            main checkout has node_modules with vitest), because this repository runs node:test and has no vitest, so this manual run is the proof
+            (.claude/.scratch/WI-0096/implementer-proof-check.txt)."
+        - id: WI-0096-20000000_EXEC-GREEN
+          type: integration
+          testCaseRefs:
+            - WI-0096-10000000#test-case/WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test
+            tests/run-record-attempts-description.test.ts, through STATE gate-run, after the change
+          status: passed
+          result: 1 test, 1 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0096/implementer-pass-after.txt). The same test is among the 674 of the npm test gate.
+        - id: WI-0096-20000000_EXEC-DESCRIPTION-REVIEW
+          type: inspection
+          testCaseRefs:
+            - WI-0096-10000000#test-case/WI-0096-10000000_TC-DESCRIPTION-REVIEW
+          command: Read the five attempts descriptions after the edit against every writer of a run record in src/, and run the scratch script
+            .claude/.scratch/WI-0096/implementer-writers.ts (scripted provider that aborts the signal while its call is in flight, in-memory run store,
+            temporary HOME and LLM_CONFIG) with npx tsx --import ./tests/support/claude-guard.ts
+          status: passed
+          result: "Each of run-record/v1, v2, v3, v4 and v5 reads: Number of requests handed to the provider, including one in flight when the call is cancelled.
+            Writers. complete stores RunContext.handedRequests (src/complete.ts), incremented immediately before provider.complete is called. completeRequest stores
+            state.handedRequests (src/request.ts), incremented the same way, on the successful and the rejected path. A chat turn, an interrupting one included, is recorded by complete; a turn refused because another turn is active, or rejected before it reaches complete, stores 0, and nothing was handed over (src/chat.ts). recordInvocationFailure stores 0
+            for an invocation that reaches no provider (src/run-store.ts). An agent run stores the sum of its round records (src/agent.ts). With the call in flight
+            at the cancellation, each recorded attempts 1 after the provider received 1 request: complete, completeRequest, a chat turn, the agent round and the
+            agent run (.claude/.scratch/WI-0096/implementer-writers.txt). No writer contradicts the sentence."
+        - id: WI-0096-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0096-10000000#test-case/WI-0096-10000000_TC-SCOPE-AND-GATES
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff -U0 master...HEAD -- schemas;
+            git diff --name-status master...HEAD"
+          status: passed
+          result: "After the final schema and test edit all four gate commands exit 0; npm test ran 674 tests, 674 passed, 0 failed, 0 skipped
+            (.claude/.scratch/WI-0096/implementer-gate-1.txt to implementer-gate-4.txt). Under schemas/ the diff removes and adds exactly one line, the description
+            of attempts, in each of the five run-record schema files. The name list holds those five files, the added test, this record and the test strategy, and
+            no path under src/."
+    limitations:
+      - The test checks phrases of the sentence, not its meaning; the meaning rests on the inspection.
+      - The cancellation cases used a scripted provider. They do not show whether a real adapter that rejects had already reached its service; the sentence
+        counts what is handed to the provider, not what reaches a service.
+      - "Outside this work item, seen in the same reproduction: a completeRequest cancelled in flight by a provider that rejects with a plain AbortError records
+        status provider_error and failedAttempts 1, while complete records status cancelled and failedAttempts 0. It does not concern attempts and nothing was
+        changed for it. What a real adapter rejects with was not checked."
+      - "Plan currency (run in the worktree before the first change) reported no landing on master since the plan that touches it. WI-0090, which the steps name,
+        had not landed; its branch changes other description lines of run-record v4 and v5, and the new sentence does not name llm agent."
