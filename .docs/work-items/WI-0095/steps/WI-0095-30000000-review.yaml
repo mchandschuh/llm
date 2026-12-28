@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -103,4 +103,128 @@ task:
         ref: .docs/work-items/WI-0095/steps/WI-0095-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip 9268f6d on merge base 93fbb1e. Accepted: WI-0095_REQ_001, WI-0095_REQ_002 and WI-0095_REQ_003 with their acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE gate-run; npm test ran 700 tests, 700 passed, 0 failed, 0 skipped, both marked tests among them. sdlc work-item trace reports 5 rows, 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding. plan-currency reports no landing that touches the plan. master advanced to 9ba9b45 (WI-0096, WI-0097 and the WI-0098 start commit), which changes no file this work item changes, and git merge-tree reports no conflict. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Five lesser findings are recorded and none is drafted as a new request."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0095_REQ_001_AC_001 holds. The descriptions of groups[].tokens and of $defs.tokenTotal.properties.sum and mean each name a record marked aggregatesChildRuns and say it is left out; mean says it is left out of both the sum and the divisor. Read against the llm runs summary section of docs/quality-signals.md (the marked record is left out of the token sums and means) and against summarizeGroup in src/run-summary.ts, which takes all four token totals from the records whose aggregatesChildRuns is not true. The words \"the record of an agent run, whose counts are the sums of its rounds\" agree with agentRecord in src/agent.ts, which sums the usage of the round records. Putting any one of the three strings back to the text of master fails WI-0095-10000000_TC-TOKEN-DESCRIPTIONS."
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0095-30000000_FIND-001"
+          - "#finding/WI-0095-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0095_REQ_002_AC_001 holds. The descriptions of groups[].cost.sums and groups[].cost.unknownRuns each name the record and say it is left out, which is what the documented rule says (left out of the cost sums and cost.unknownRuns) and what summarizeGroup does: both are computed from the same filtered records. No other description of run-summary/v2 is made wrong by such a record: the record counts in runs, failures, latencyMs and metrics, and their descriptions say nothing that excludes it. Putting either string back to the text of master fails WI-0095-10000000_TC-COST-DESCRIPTIONS."
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0095-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0095_REQ_003_AC_001 holds. A structural comparison of the schema file on master and on the branch finds the same members in the same order and exactly five changed values, each a description; $id, const, constraints and version are unchanged and run-summary/v1 is not touched. The diff changes no file under src/, docs/ or README.md; the changed paths are the schema, the new test file and two task records. The configured gates exit 0 on the branch tip. The requirement in force for the document's shape and identifier (WI-0074_REQ_002, which amends WI-0059_REQ_001) is respected."
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0095-30000000_FIND-003"
+          - "#finding/WI-0095-30000000_FIND-004"
+          - "#finding/WI-0095-30000000_FIND-005"
+    findings:
+      - id: "WI-0095-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. WI-0095-10000000_TC-AGREEMENT, the intent summary of this review task and the message of commit e2b0fd0 say \"four\" descriptions; there are five (the strategy review recorded this as SR-1)."
+        requestedChange: "Not pursued: the implementation inspected all five by name (WI-0095-20000000_EXEC-AGREEMENT) and this review read all five, so no evidence is missing; rewording the records of a finished work item adds nothing."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0095-10000000#result/testCases"
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+      - id: "WI-0095-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. The two executable tests check that a description holds aggregatesChildRuns and the phrase \"left out\", so a sentence such as \"is not left out\" would pass them."
+        requestedChange: "Not pursued: the test cases ask for exactly this check and give the meaning of the sentences to the inspection case WI-0095-10000000_TC-AGREEMENT, which was made and repeated here; a test that pinned whole sentences would only restate the schema text."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "tests/runs-summary-schema-descriptions.test.ts"
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+      - id: "WI-0095-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, record accuracy. The first limitation of the implementation result places the vitest check of dist/core/work-item-proof-check.js \"around line 380\". In the installed sdlc 0.20.0-ad9cb0b33f42 the check is at line 314, the not-run reason at line 342 and the vitest command at line 348. What the limitation says about the behavior is correct."
+        requestedChange: "Not pursued: a wrong line number in a citation changes no conclusion, and it is corrected here."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0095-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+      - id: "WI-0095-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The request, and its copy in request.text of work-item.json, says that this repository has no guidelines file. It has one: .docs/repository-guidelines.md is on master since 05c22d9 (2026-12-23 22:00 -0500), and the request was committed on 2026-12-28 (dc00a43). The statement was probably true when the draft was written after the WI-0059 review of 2026-12-23 17:24 (an inference; the draft was not read). The change falls under SCOPE-3 and touches no bound."
+        requestedChange: "Not pursued: the request text is preserved with its digest, and the statement changes no requirement. A request draft written before a repository gets guidelines can be filed with a stale statement about them."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - ".docs/work-items/WI-0095/work-item-request.md"
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+      - id: "WI-0095-30000000_FIND-005"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports both cases not-run for this repository, which uses node:test. The implementation records that reason and a manual fail-without-change run whose output was read; that run stops at the first failing assertion of each test, and this review put each of the five strings back alone, each of which fails its test."
+        requestedChange: "No new draft: requires-approval/ of the sdlc repository already holds drafts that describe this, among them WI-0085-sdlc-reviewer-proof-check-node-test."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0095-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0095-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0095-20000000#result/implementation"
+        claim: "git diff master...HEAD at 9268f6d was read for the schema, the test file and the task records, with the whole schema, summarizeGroup in src/run-summary.ts, agentRecord in src/agent.ts and the llm runs summary section of docs/quality-signals.md. The recorded fail-before output (.claude/.scratch/WI-0095/implementer-fail-before.txt) shows 2 tests, 2 failed."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0095-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 9268f6d; npm test reports 700 tests, 700 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0095/reviewer-gate-1.txt to reviewer-gate-3.txt and reviewer-gate-4-npm-test.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0095-20000000#result/implementation"
+        claim: "On a copy of the test and the schema, the unmutated control passes 2 of 2, and putting each of the five descriptions back alone to the text of master fails one of the two tests (.claude/.scratch/WI-0095/reviewer-mutate.mjs and reviewer-mutate.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "validation"
+        ref: "WI-0095-20000000#result/implementation"
+        claim: "The structural comparison of the schema lists only the five description values (.claude/.scratch/WI-0095/reviewer-diffjson.mjs); sdlc work-item validate reports the work item valid, work-item trace reports 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "The executable cases check names and a phrase; that the sentences are right rests on reading them."
+      - "All runs were on Linux with Node 24.21.0; other platforms and Node versions were not exercised."
+      - "The gates ran on the branch tip, which is behind master (9ba9b45). The merged tree was not built or tested; only the absence of a merge conflict was checked."
+      - "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run the tests of this repository."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a release, a remote, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0095-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
