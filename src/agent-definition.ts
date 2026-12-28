@@ -2,7 +2,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { readAgentVariants, type AgentVariantsFile } from './agent-variants.js';
+import { AGENT_VARIANTS_FILE, readAgentVariants, type AgentVariantsFile } from './agent-variants.js';
 import { boundedMessage, LlmFailure } from './errors.js';
 import { loadConfiguration, directoryConfigurationFailure, validatedDirectories, type DirectoryConfigurationSubject, type RequestsDirectoryResolutionOptions } from './requests-config.js';
 import { parseSchema } from './schema.js';
@@ -296,6 +296,20 @@ async function readOutputSchema(directory: string): Promise<InlineJsonSchema | u
   }
 }
 
+/**
+ * Throws an LlmFailure CONFIGURATION_INVALID that names the variants file and the variant unless every declared variant,
+ * applied to the front matter of the definition, satisfies agent-definition/v1, which agent-variants/v1 cannot state for
+ * the members a variant leaves out. `systemPromptFile` is no member of a definition, so it is left out and not read.
+ */
+function assertValidVariants(frontMatter: AgentDefinitionFrontMatter, file: AgentVariantsFile, path: string): void {
+  for (const [name, variant] of Object.entries(file.variants)) {
+    const { systemPromptFile, ...members } = variant;
+    if (validator({ ...frontMatter, ...members })) continue;
+    // The file and the variant come first: a long message is cut.
+    throw new LlmFailure('CONFIGURATION_INVALID', 'configuration', boundedMessage(`The agent variants file ${path} is invalid: variant '${name}' applied to the definition does not satisfy ${AGENT_DEFINITION_SCHEMA}: ${schemaProblems('the definition')}.`));
+  }
+}
+
 /** The front matter of a definition file's text and its system prompt; throws an LlmFailure CONFIGURATION_INVALID that names `path` when the definition is invalid. */
 export function parseAgentDefinition(source: string, path: string): { readonly frontMatter: AgentDefinitionFrontMatter; readonly systemPrompt: string } {
   const invalid = (problem: string): LlmFailure => new LlmFailure('CONFIGURATION_INVALID', 'configuration', `The agent definition ${path} is invalid: ${problem}`);
@@ -376,6 +390,7 @@ export async function loadAgentDefinition(directories: readonly string[], name: 
   const agentDirectory = join(directory, name);
   const outputSchema = await readOutputSchema(agentDirectory);
   const variants = await readAgentVariants(agentDirectory);
+  if (variants !== undefined) assertValidVariants(frontMatter, variants, join(agentDirectory, AGENT_VARIANTS_FILE));
   return { ...frontMatter, name, directory, path, systemPrompt, ...(outputSchema === undefined ? {} : { outputSchema }), ...(variants === undefined ? {} : { variants }) };
 }
 
