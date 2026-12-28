@@ -141,7 +141,8 @@ limit instead of a budget, its period and its spend. A `remainingBudget` that
 is not an object, a `tokens` or `costUsd` that is not a finite number, or a
 `deadline` that is not a valid `Date`, refuses the call as invalid input:
 `complete` returns status `input_invalid` with one `REQUEST_INVALID` error, and
-`completeRequest` rejects with that code.
+`completeRequest` rejects with that code. A caller limit that is invalid or used
+up refuses the call before the budget configuration is read.
 
 The limit is checked once, before the first provider request, so the attempts of
 one call see the same values. llm does not stop a call in flight at the

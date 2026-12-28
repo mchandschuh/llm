@@ -5,7 +5,7 @@ import { constructRequestParameters } from './request-parameters.js';
 import { materializeParameterFiles } from './request-parameter-files.js';
 import { runParameterValidators } from './request-parameter-validation.js';
 import { substituteRequestVariables } from './request-variables.js';
-import { checkBudgets } from './budgets.js';
+import { checkBudgets, copyCallerLimit } from './budgets.js';
 import { endWithoutRecord, failureStatus, RunContext } from './complete.js';
 import { normalizeRequest } from './normalize.js';
 import { composeCorrectionPrompt, composeRequestPrompt } from './prompt.js';
@@ -394,9 +394,11 @@ export async function completeEvaluatorRequest(options: CompleteRequestOptions, 
 async function completeRequestOf(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string } = {}): Promise<CompleteRequestResult> {
   const run = new RunContext();
   const reporter = new CallReporter(options.observer, run.runId, options.operationId);
+  // Taken before the first await: a later change of the caller's object has no effect on the call.
+  const callerLimit = copyCallerLimit(options.remainingBudget);
   await reporter.started();
   try {
-    return await recordedRequest(options, identity, run, reporter);
+    return await recordedRequest(options, callerLimit, identity, run, reporter);
   } catch (error) {
     await endWithoutRecord(reporter, run, error);
     throw error;
@@ -404,7 +406,7 @@ async function completeRequestOf(options: CompleteRequestOptions, identity: { re
 }
 
 /** The call of `completeRequestOf`: its delegation, its run record and `call-ended`. */
-async function recordedRequest(options: CompleteRequestOptions, identity: { readonly evaluationId?: string; readonly parentRunId?: string }, run: RunContext, reporter: CallReporter): Promise<CompleteRequestResult> {
+async function recordedRequest(options: CompleteRequestOptions, callerLimit: CompleteRequestOptions['remainingBudget'], identity: { readonly evaluationId?: string; readonly parentRunId?: string }, run: RunContext, reporter: CallReporter): Promise<CompleteRequestResult> {
   const state: RequestCallState = {
     requestDirectory: null,
     handedRequests: 0,
@@ -417,7 +419,7 @@ async function recordedRequest(options: CompleteRequestOptions, identity: { read
   };
   let result: ProviderCompletionResult;
   try {
-    result = await delegate(options, run, state, reporter);
+    result = await delegate(options, callerLimit, run, state, reporter);
   } catch (error) {
     await recordRejected(error, options, run, state, reporter);
     throw error;
@@ -510,7 +512,7 @@ function cancelledFailure(): LlmFailure {
   return new LlmFailure('CANCELLED', 'cancellation', 'The completion was cancelled.');
 }
 
-async function delegate(options: CompleteRequestOptions, run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<ProviderCompletionResult> {
+async function delegate(options: CompleteRequestOptions, callerLimit: CompleteRequestOptions['remainingBudget'], run: RunContext, state: RequestCallState, reporter: CallReporter): Promise<ProviderCompletionResult> {
   if (options.operationId !== undefined && !isOperationId(options.operationId)) throw new LlmFailure('REQUEST_INVALID', 'request', 'operationId must be a non-empty string.');
   if (options.tags !== undefined && !isTags(options.tags)) throw new LlmFailure('REQUEST_INVALID', 'request', INVALID_TAGS_MESSAGE);
   const resolved = await loadRequest(options, {
@@ -538,7 +540,7 @@ async function delegate(options: CompleteRequestOptions, run: RunContext, state:
     run.trace.inputDigest = inputDigest(parameters, normalized.files);
     state.variantDigest = variantDigest(variantInputs(loaded.assets, normalized, limits));
     // A refused call rejects here, before the provider is validated or called, and is recorded as a rejection.
-    const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore, callerLimit: options.remainingBudget, signal: options.signal });
+    const allowance = await checkBudgets({ requestName: options.requestName, runStore: options.runStore, callerLimit, signal: options.signal });
     const provider = providerFor(options, normalized.provider);
     if (provider.validate) {
       const validation = await provider.validate({ provider: normalized.provider, credentials: normalized.credentials });
