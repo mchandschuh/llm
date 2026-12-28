@@ -1,0 +1,123 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0100",
+  "status": "planned",
+  "title": "docs: the packaged request schema notes link source and test files the package does not hold",
+  "type": "documentation",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0086",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "In the package file that `npm run package` builds, the copy of `schemas/request/v1/request.schema.md` holds no relative link to a file the package does not hold: the three links to `src/` and `tests/` files become code text that names the same paths, and no other byte of the file changes.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0100-package-request-schema-links",
+      "created": false,
+      "rationale": "Isolates the one-file link change and its packaged-file test from master until the gates and review pass."
+    }
+  },
+  "dependsOn": [],
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm while reviewing work item WI-0086 (branch `WI-0086-package-reference`, reviewed at 8e1dc5c).\nThe package file built there holds `schemas/request/v1/request.schema.md`, and three of its relative links resolve to\nnothing inside the package:\n\n- line 24: `[src/openrouter-projection.ts](../../../src/openrouter-projection.ts)`\n- line 29: `[tests/provider-projection.test.ts](../../../tests/provider-projection.test.ts)`\n- line 31: `[src/types.ts](../../../src/types.ts)`\n\nThe package holds no `src/` and no `tests/`. `docs/library.md` line 295 links to this file, and WI-0086 ships `docs/`\nwith the package, so a reader of an installed package is led to it. The three links were already broken before WI-0086:\n`package.json` listed `schemas/` then too. WI-0086 did not fix them because its WI-0086_REQ_002 covers only the links\nof README.md and of the files under `docs/`, and its non-goal `no-behavior-change` forbids writes under `schemas/`.\n\nThe other relative links of the Markdown files in the built package resolved (checked with the `node_modules` of the\npackage left out).\n\n## Required behavior\n\nNo relative link of `schemas/request/v1/request.schema.md` as packaged leads to a file the package does not hold.\n\n## Scope limits\n\nChange the links of that Markdown file, or what the package holds for them. No change to a JSON schema, to source or to\nbehavior. This applies once WI-0086 is on master.\n\n## Guidelines\n\nSCOPE-10 (using llm from other programs: a supported way to consume the package).\n",
+    "sha256": "4c4309f106d18add26959327de5ee6436c106c1917aed6ab40830b1913d0715e"
+  },
+  "scope": [
+    {
+      "name": "request-schema-links",
+      "description": "The three relative links of `schemas/request/v1/request.schema.md` (lines 24, 29 and 31, to `src/openrouter-projection.ts`, `tests/provider-projection.test.ts` and `src/types.ts`) become code text that names the same paths, without a link target.",
+      "reason": "Request, Required behavior: \"No relative link of `schemas/request/v1/request.schema.md` as packaged leads to a file the package does not hold.\" Scope limits: \"Change the links of that Markdown file, or what the package holds for them.\""
+    },
+    {
+      "name": "package-link-test",
+      "description": "A new test file, tests/package-request-schema-links.test.ts, builds the package file with `npm run package` into a temporary directory outside the checkout and checks the relative links of its copy of the Markdown file, with a control text that must report a missing target.",
+      "reason": "Needed to prove WI-0100_REQ_001 on the built package file. The link test of WI-0086 (tests/package-reference.test.ts) covers README.md and docs/ only."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-schema-or-source-change",
+      "description": "Change no JSON schema, no source, binary or command, and no behavior of llm.",
+      "reason": "Request scope limit: \"No change to a JSON schema, to source or to behavior.\"",
+      "forbiddenFileWrites": [
+        "schemas/request/v1/request.schema.json",
+        "src/",
+        "bin/",
+        "requests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-other-documentation-change",
+      "description": "Change no other document: README.md, RELEASE.md, SKILL.md, anything under docs/ or samples/, and no other Markdown file of schemas/.",
+      "reason": "Request scope limit: only the links of the one Markdown file change; WI-0086 owns the links of README.md and docs/.",
+      "forbiddenFileWrites": [
+        "README.md",
+        "RELEASE.md",
+        "SKILL.md",
+        "docs/",
+        "samples/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-packaging-change",
+      "description": "Change nothing that decides what the package holds: package.json, package-lock.json, and the build script.",
+      "reason": "Request: the links are changed, or what the package holds for them; the route chosen changes the links only.",
+      "forbiddenFileWrites": [
+        "package.json",
+        "package-lock.json",
+        "scripts/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-publishing-or-existing-test-change",
+      "description": "Do not publish, tag or release, do not change the release workflow, and change no existing test file.",
+      "reason": "Request scope limit: packaging and links only; no release. The existing package and release tests keep their markers and titles.",
+      "forbiddenFileWrites": [
+        ".github/",
+        "tests/package-reference.test.ts",
+        "tests/release.test.ts"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0100_REQ_001",
+        "name": "packaged-request-schema-links",
+        "description": "In the package file that `npm run package` builds, the copy of `schemas/request/v1/request.schema.md` holds no relative link to a file the package does not hold. The three links to `src/` and `tests/` files are written as code text that names the same paths.",
+        "reason": "Request, Required behavior: \"No relative link of `schemas/request/v1/request.schema.md` as packaged leads to a file the package does not hold.\" Scope limits: \"Change the links of that Markdown file, or what the package holds for them.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0100_REQ_001_AC_001",
+            "description": "In the built package file, no relative link of `package/schemas/request/v1/request.schema.md` names a target that the package file does not hold. A link with a scheme, or that is only a fragment, is not relative and is not checked."
+          },
+          {
+            "id": "WI-0100_REQ_001_AC_002",
+            "description": "In `schemas/request/v1/request.schema.md`, only the three link markups change: the text of each link stays as code text naming the same path, and every other line and byte of the file is unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0100/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Changes the link markup of one Markdown file in the installed package; no command, option, schema, export or behavior changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
