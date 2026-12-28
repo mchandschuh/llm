@@ -21,14 +21,14 @@ initial task context.
 | retry, round, and call limits | local orchestration | These are not HTTP message fields. |
 
 The discoverable pure implementation is
-[`src/openrouter-projection.ts`](../../../src/openrouter-projection.ts), exposed
+`src/openrouter-projection.ts`, exposed
 as `OpenRouterHttpProjection`. Transport, authorization, response parsing, and
 finish-reason mapping remain in `OpenRouterProvider`.
 
 The exact request-3 fixture and mocked HTTP assertions are in
-[`tests/provider-projection.test.ts`](../../../tests/provider-projection.test.ts).
+`tests/provider-projection.test.ts`.
 The canonical provider-neutral message types are declared in
-[`src/types.ts`](../../../src/types.ts).
+`src/types.ts`.
 
 Credentials are intentionally absent from the projected body. The provider
 adds the in-memory authorization header only at the HTTP boundary.
