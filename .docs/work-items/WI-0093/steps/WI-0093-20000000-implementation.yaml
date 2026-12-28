@@ -58,7 +58,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -105,9 +105,9 @@ task:
       - "Run sdlc work-item validate for WI-0093 with --json and record its exit status."
       - "If a work item that changes scripts/install_agent_skill.mjs or its refusal check lands first, rebase onto the primary branch and keep its behavior in the test; if the <skills>/llm check moves, request the new code location with STATE scope-request and the changed wording of the criterion or the case with STATE amend-request. Do not flag the work item for either."
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: "New tests/install-agent-skill-skill-directory.test.ts with the one executable marked case of the WI-0093 strategy. It runs a copy of the installer in a temporary Git checkout whose <skills>/llm is a symbolic link to an empty directory, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The helpers are copied from tests/install-agent-skill.test.ts, not imported. The installer, the package, the existing installer test file and the skill links are unchanged. The fail-without-change run is recorded in the final result of this task."
+      summary: "New tests/install-agent-skill-skill-directory.test.ts with the one executable marked case of the WI-0093 strategy. It runs a copy of the installer in a temporary Git checkout whose <skills>/llm is a symbolic link to an empty directory, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The helpers are copied from tests/install-agent-skill.test.ts, not imported. The strategy record is set to awaiting-review. The installer, the package, the existing installer test file and the skill links are unchanged. The fail-without-change proof is a scratch copy of the installer with the <skills>/llm branch of assertNoForeignPath removed, run against the new case: the case fails. Plan currency (sdlc work-item plan-currency, run from the worktree before the first change, exit 0, no finding: no landing on master since the plan landed at 65d3a82 touches the plan of WI-0093): nothing needed applying. The strategy review round 1 (round-1.json, verdict accept) had two advisory findings: SR-2 is adopted in the test only: the test uses an empty target directory, and the plan text is unchanged; SR-1 is not adopted, because no operational case was added to the strategy; the fail-without-change proof is recorded here as the implementation step asks, and no test case was added or changed."
       changes:
         - id: WI-0093-20000000_CHANGE-001
           type: test-code
@@ -117,14 +117,54 @@ task:
             - WI-0093-20000000_OBJ-002
           paths:
             - tests/install-agent-skill-skill-directory.test.ts
+        - id: WI-0093-20000000_CHANGE-002
+          type: documentation
+          summary: "Strategy record WI-0093-10000000: task.status set to awaiting-review as the lifecycle of the test strategy after this implementation, the only change to that record; result.status stays defined and no test case is added or changed."
+          objectiveRefs:
+            - WI-0093-20000000_OBJ-002
+          paths:
+            - .docs/work-items/WI-0093/steps/WI-0093-10000000-test-strategy.yaml
       testImplementations:
         - testCaseRef: WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
           path: tests/install-agent-skill-skill-directory.test.ts
           selector: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK the installer refuses a symbolic link to a directory at the skills llm path before npm link
           traceMarker: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
     verification:
-      status: not-run
-      objectiveRefs: []
-      tests: []
+      status: passed
+      objectiveRefs:
+        - WI-0093-20000000_OBJ-001
+        - WI-0093-20000000_OBJ-002
+      tests:
+        - id: WI-0093-20000000_EXEC-RED
+          type: integration
+          testCaseRefs:
+            - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+          command: "cd /home/michael/src/github/llm-WI-0093-skill-directory-link-refusal/.claude/.scratch/WI-0093/mutant && /home/michael/src/github/llm-WI-0093-skill-directory-link-refusal/node_modules/.bin/tsx --test /home/michael/src/github/llm-WI-0093-skill-directory-link-refusal/tests/install-agent-skill-skill-directory.test.ts"
+          status: passed
+          result: "Run against a scratch copy of scripts/install_agent_skill.mjs (.claude/.scratch/WI-0093/mutant/scripts/install_agent_skill.mjs, in the worktree), in which the if-line that adds <skills>/llm to the foreign paths and its else are replaced by the unconditional links push, so the <skills>/llm branch of assertNoForeignPath is removed; the committed installer is unchanged. The mutant replaces the two lines that begin with the if-statement on directory and its else with the unconditional links push (a script made it and required exactly one match). Result: 1 test, 0 passed, 1 failed (.claude/.scratch/WI-0093/implementer-new-test-mutant.txt). The failure is the naming assertion: stderr was 'Refusing to use existing non-directory path: <skills>/llm', which the installer prints from ensureDirectory, a step that runs after installPackage and so after npm link. The naming assertion is the first to fail. A probe (.claude/.scratch/WI-0093/implementer-probe-no-naming.test.ts, the same test with only the naming assertion removed, run with the mutant directory as cwd, output in .claude/.scratch/WI-0093/implementer-probe-no-naming-mutant.txt) fails on npm link must not run, so npm link did run in the mutant and the prefix was reached; the case fails on the removed branch. With the committed installer the same case passes: 1 test, 1 passed (.claude/.scratch/WI-0093/implementer-new-test-original.txt)."
+        - id: WI-0093-20000000_EXEC-CASE
+          type: integration
+          testCaseRefs:
+            - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+          command: "cd /home/michael/src/github/llm-WI-0093-skill-directory-link-refusal && npx tsx --test tests/install-agent-skill-skill-directory.test.ts"
+          status: passed
+          result: "On the committed installer, the case passes: 1 test, 1 passed, 0 failed (.claude/.scratch/WI-0093/implementer-new-test-original.txt). The same case also passes inside the full suite (EXEC-GATES-SUITE)."
+        - id: WI-0093-20000000_EXEC-GATES-SUITE
+          type: operational
+          testCaseRefs:
+            - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, after the final code edit)"
+          status: passed
+          result: "npm ci (through STATE gate-run) exit 0, installed 14 packages (.claude/.scratch/WI-0093/implementer-gate-install.txt and implementer-gate-1-final.txt). npm run typecheck exit 0 (implementer-gate-2-final.txt). npm run build exit 0 (implementer-gate-3-final.txt). npm test exit 0: 674 tests, 674 passed, 0 failed, 0 cancelled, 0 skipped, with WI-0093-10000000_TC-SKILL-DIRECTORY-LINK named as passed (implementer-gate-4-final.txt). STATE validate --work-item WI-0093 exit 0, sdlc work-item validate --work-item WI-0093 --json exit 0 (.claude/.scratch/WI-0093/implementer-wi-validate.json)."
+        - id: WI-0093-20000000_EXEC-DIFF-CHECK
+          type: static
+          testCaseRefs:
+            - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+          command: "git diff --check master...HEAD"
+          status: passed
+          result: "Exit 0 over the whole branch diff of the test file and both records, run after the final code edit and not through gate-run, since it is a Git check and not a gate (no output)."
     limitations:
-      - "The gates and the fail-without-change run have not been recorded yet; this partial result is committed so that sdlc work-item proof-check can read the test implementation entry."
+      - "sdlc work-item proof-check reports the recorded case not-run (.claude/.scratch/WI-0093/implementer-proof-check-1.txt): its reason is that neither the repository nor its main checkout has node_modules with vitest, while this repository runs its tests with tsx and node:test. The scratch mutant run (EXEC-RED) is the discriminating evidence instead, as the WI-0078 record does."
+      - "The tests use the npm on PATH (npm 11.19.0 under Node v24.21.0); they do not establish behavior of other npm versions or of Windows."
+      - "The case uses an empty target directory, as strategy review SR-2 asks, and does not test a target that holds a foreign SKILL.md. The committed installer refuses such a symbolic link by naming <skills>/llm itself, which the code shows: a symbolic link is not a directory, so it is pushed as foreign before the links are checked. The nested-path refusal that SR-2 describes was observed on the branch-removed copy only, where the target's SKILL.md is refused before npm link; the empty target is what makes npm link reachable there."
+      - "The branch-removed run is a scratch artifact of this task, not a test case: no operational case was added to the strategy for it (strategy review SR-1 was advisory)."
