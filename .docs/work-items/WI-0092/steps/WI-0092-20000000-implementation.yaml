@@ -73,7 +73,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -232,8 +232,57 @@ task:
         selector: WI-0092-10000000_TC-TOOLS-RUN-USAGE llm agent --tools run without an allowlist stays a usage error
         traceMarker: WI-0092-10000000_TC-TOOLS-RUN-USAGE
     verification:
-      status: not-run
-      objectiveRefs: []
-      tests: []
+      status: passed
+      objectiveRefs:
+      - WI-0092-20000000_OBJ-001
+      - WI-0092-20000000_OBJ-002
+      tests:
+      - id: WI-0092-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-LIBRARY-REFUSES
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-COMMAND-REFUSES
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-HELP-UNAVAILABLE
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-VALID-VARIANTS-RUN
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-TOOLS-RUN-USAGE
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-variant-rules.test.ts, through STATE gate-run, at 7b59d9f with only the new test file added
+        status: passed
+        result: 'Fail-without-change proof, output in .claude/.scratch/WI-0092/implementer-fail-before.log: exit 1, 5 tests,
+          2 passed, 3 failed. TC-LIBRARY-REFUSES (missing rejection), TC-COMMAND-REFUSES (the run without --variant succeeds)
+          and TC-HELP-UNAVAILABLE (the agent is listed as available) fail. TC-VALID-VARIANTS-RUN and TC-TOOLS-RUN-USAGE pass
+          without the change by design, because they pin behavior that stays.'
+      - id: WI-0092-20000000_EXEC-GREEN
+        type: integration
+        testCaseRefs:
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-LIBRARY-REFUSES
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-COMMAND-REFUSES
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-HELP-UNAVAILABLE
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-VALID-VARIANTS-RUN
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-TOOLS-RUN-USAGE
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-variant-rules.test.ts tests/agent-variants.test.ts tests/named-agents.test.ts
+          tests/run-agent.test.ts, through STATE gate-run, after the change
+        status: passed
+        result: 45 tests, 45 passed (.claude/.scratch/WI-0092/implementer-new-tests.log).
+      - id: WI-0092-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run);
+          git diff --name-status master...HEAD'
+        status: passed
+        result: 'At 53a0ae9, which holds the final source, tests and documentation: every gate exit 0, npm test 655 tests,
+          655 passed, 0 failed, 0 skipped. The name list holds docs/agent.md, src/agent-definition.ts, tests/agent-variant-rules.test.ts
+          and this record, all owned by the task; no existing test file and no file under schemas/.'
+      - id: WI-0092-20000000_EXEC-DOCUMENTATION
+        type: inspection
+        testCaseRefs:
+        - WI-0092-10000000#test-case/WI-0092-10000000_TC-DOCUMENTATION
+        command: Read the "Variants" section of docs/agent.md at 53a0ae9
+        status: passed
+        result: The section says that every declared variant, applied to the definition, must satisfy agent-definition/v1,
+          that otherwise the agent is invalid whichever variant would be chosen, and that the options of the call do not supply
+          a missing allowCommands.
     limitations:
-    - The proof and the gates are recorded in the next commit.
+    - 'sdlc work-item proof-check reports all five cases not-run, because it looks for vitest and this repository runs node:test
+      through tsx; the proof is EXEC-RED, run by hand. A request draft for the gap already exists (WI-0081-implementer-proof-check-node-test-runner).'
+    - All executable cases are provider-free; they establish nothing about a real provider or an installed release.
