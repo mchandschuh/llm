@@ -1,0 +1,109 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0093",
+  "status": "planned",
+  "title": "install_agent_skill.mjs tests: no case for a symlinked <skills>/llm directory",
+  "type": "test",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0056",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Add one test, in a new test file of the skill installer, that proves the installer refuses, before npm link, a `<skills>/llm` that is a symbolic link to a directory: the run exits non-zero, its refusal names `<skills>/llm`, no npm link runs and the npm prefix is unchanged; the test also fails when the `<skills>/llm` branch of the refusal check is removed. The installer, the two skill links and the installer's argument do not change.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0093-skill-directory-link-refusal",
+      "created": false,
+      "rationale": "The name identifies the work item and the refusal of a symbolic link at the skills llm path that its test proves."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0056 (installer refusal before `npm link`), review round 1, on branch\n`WI-0056-install-link-refusal` at `92cde20`, with npm 11.19.0.\n\n`assertNoForeignPath` in `scripts/install_agent_skill.mjs` refuses when `<skills>/llm` exists and is not a\ndirectory. No test in `tests/install-agent-skill.test.ts` depends on that branch:\n\n- With the branch removed, all 7 tests of the file still pass.\n- The only planned input is a regular file at `<skills>/llm`. Without the branch that run still exits 1 before\n  npm, with a raw `ENOTDIR: not a directory, lstat '<skills>/llm/SKILL.md'`. The test's check that stderr\n  contains the foreign path matches the nested path.\n- With the branch removed and `<skills>/llm` a symbolic link to an empty directory, `npm link` ran and created\n  the package link and the `llm` command before `ensureDirectory` refused. With the branch present the same input\n  is refused before npm and the prefix stays empty.\n\nThe code is correct today. A later edit that drops the branch would pass the tests and change the prefix in a\nrefused run.\n\n## Required behavior\n\n- A test runs the installer with `<skills>/llm` as a symbolic link to a directory and requires a refusal that\n  names `<skills>/llm`, runs no `npm link` and leaves the prefix unchanged. The test fails when the\n  `<skills>/llm` branch of the check is removed.\n\n## Scope limits\n\n- Test only. No change to the installer's behavior, the two skill links or the installer's argument.\n- No provider calls; tests never touch the user's HOME, skills directories or npm prefix.\n\nThe repository llm has no guidelines file, so no scope clause applies.\n",
+    "sha256": "a38231b272fb05a9ab0e91bf0afa4335eb4c9abbe5a5a763e1ca0e6c2021db2e"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "symlinked-skill-directory-test",
+      "description": "A new test file of the skill installer runs the installer with `<skills>/llm` as a symbolic link to a directory and proves the refusal, that npm link does not run and that the npm prefix is unchanged.",
+      "reason": "Request: \"A test runs the installer with `<skills>/llm` as a symbolic link to a directory and requires a refusal that names `<skills>/llm`, runs no `npm link` and leaves the prefix unchanged.\""
+    },
+    {
+      "name": "removed-branch-sensitivity",
+      "description": "The test case fails on a scratch copy of the installer in which the `<skills>/llm` branch of the refusal check is removed.",
+      "reason": "Request: \"The test fails when the `<skills>/llm` branch of the check is removed.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-installer-change",
+      "description": "No change to the installer's behavior, its two skill links or its argument; the `<skills>/llm` branch of scripts/install_agent_skill.mjs stays as it is.",
+      "reason": "Request scope limits: \"No change to the installer's behavior, the two skill links or the installer's argument.\"",
+      "forbiddenFileWrites": [
+        "scripts/install_agent_skill.mjs"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "existing-installer-test-unchanged",
+      "description": "The existing installer test tests/install-agent-skill.test.ts is not changed: no behavior it pins changes, so the new case goes into a file of its own.",
+      "reason": "The precedent of WI-0078 is a new test file beside the existing one, which pins the WI-0056 behavior.",
+      "forbiddenFileWrites": [
+        "tests/install-agent-skill.test.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-provider-or-user-state",
+      "description": "No provider call; the tests never touch the user's HOME, skills directories or npm prefix.",
+      "reason": "Request scope limits: \"No provider calls; tests never touch the user's HOME, skills directories or npm prefix.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0093_REQ_001",
+        "name": "symlinked-skill-directory-refused",
+        "description": "A test of the skill installer runs it with `<skills>/llm` as a symbolic link to a directory, and requires a refusal that names `<skills>/llm`, no npm link, and an unchanged npm prefix.",
+        "reason": "Request: \"A test runs the installer with `<skills>/llm` as a symbolic link to a directory and requires a refusal that names `<skills>/llm`, runs no `npm link` and leaves the prefix unchanged.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0093_REQ_001_AC_001",
+            "description": "A test runs the installer with `<skills>/llm` a symbolic link to a directory, and passes only when the run exits non-zero, its stderr lists `<skills>/llm` itself as a refused path and not only a path below it, no npm link command runs, and the npm prefix listing (entry types, link targets and file contents) is the same before and after the run."
+          }
+        ]
+      },
+      {
+        "id": "WI-0093_REQ_002",
+        "name": "removed-branch-fails-test",
+        "description": "The test fails when the `<skills>/llm` branch of the installer's refusal check is removed.",
+        "reason": "Request: \"The test fails when the `<skills>/llm` branch of the check is removed.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0093_REQ_002_AC_001",
+            "description": "On a scratch copy of the installer in which the `<skills>/llm` branch of the foreign-path check is removed, the test case of WI-0093_REQ_001 fails, and the installer in the checkout is unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0093/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Adds one test file and no installer, package, library, CLI or schema change.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
