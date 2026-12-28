@@ -57,7 +57,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -109,4 +109,126 @@ task:
         ref: .docs/work-items/WI-0090/steps/WI-0090-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip 91f7e3a on merge base d7d188b. Accepted: WI-0090_REQ_001, WI-0090_REQ_002 and WI-0090_REQ_003 with their acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE gate-run; npm test ran 654 tests, 654 passed, 0 failed, 0 skipped, the four marked tests among them. sdlc work-item trace reports 13 rows, 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding. plan-currency reports three landings: WI-0076 (docs/library.md) and WI-0077 (docs/quality-signals.md) are ancestors of the branch; WI-0080 (docs/run-records.md, a paragraph on tags) landed on master during the review, limits no statement to the command and merges cleanly. WI-0082 and WI-0091 landed during the review too and change no file the plan names; with master at 046f20a the branch still merges cleanly and its four cases pass on the merged tree. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Four lesser findings are recorded: two are drafted as one request for the user to approve, and two are not pursued."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0090_REQ_001_AC_001 and WI-0090_REQ_001_AC_002 hold. Each changed statement was read against src/agent.ts, src/run-agent.ts and src/cli/agent-command.ts: the command and runAgent both write their records through runAgentSession; only the round records get parentRunId, and no code other than that and the evaluator runs of llm eval sets it; the record of the run is run-record/v5 with aggregatesChildRuns; a round is run-record/v4, or v5 with an operationId; max_rounds gives tool_rounds_exhausted for both callers. A search of README.md, SKILL.md, docs/ and the run-record/v4 and v5 descriptions for llm agent finds no statement that says or implies that only the command produces agent run records. TC-AGENT-RUN-PLACES and TC-PARENT-RUN-ID fail on the documents of the merge base and on copies with any one listed statement put back or removed."
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0090-30000000_FIND-001"
+          - "#finding/WI-0090-30000000_FIND-002"
+          - "#finding/WI-0090-30000000_FIND-004"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0090_REQ_002_AC_001 holds. The list after \"The public exports also include\" in docs/library.md has an item for runAgent; src/index.ts exports runAgent, RunAgentOptions and RunAgentResult, and the linked heading \"Running an agent from a library\" is in docs/agent.md. TC-LIBRARY-LIST fails on the document of the merge base and on a copy whose item names something else."
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+        findingRefs: []
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0090_REQ_003_AC_001 and WI-0090_REQ_003_AC_002 hold. docs/run-records.md still says that llm agent records no operationId, which src/cli/agent-command.ts confirms by passing none; TC-COMMAND-ONLY fails on a copy with the statement removed and on one that widens it to runAgent. git diff --name-status master...HEAD lists five documents, the two run-record schemas, the new test file and two task records, all owned or lifecycle files and none under src/ or bin/. With every description string removed, both schemas are equal on the merge base and the branch. All four gates exit 0 on the branch tip."
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0090-30000000_FIND-003"
+    findings:
+      - id: "WI-0090-30000000_FIND-001"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. docs/run-records.md, \"Data policies\", names llm agent among the calls that never store content and not runAgent, whose records hold none either. The statement does not say which calls produce agent run records, and its paragraph already limits content to request runs, so it violates no criterion."
+        requestedChange: "Part of the drafted request WI-0090-reviewer-run-agent-session-docs in requires-approval/ of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0090-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+      - id: "WI-0090-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. docs/library.md (load of a chat-session store), the description of schemas/chat-session/v2 and the description of schemas/agent-run/v1 name only llm agent for agent sessions and agent-run documents, which runAgent produces too. These are not agent run records and are outside the criteria of this work item."
+        requestedChange: "Drafted as the request WI-0090-reviewer-run-agent-session-docs in requires-approval/ of the main checkout."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0090-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+      - id: "WI-0090-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports all four cases not-run for this repository, which uses node:test. The fail-without-change proof was therefore reproduced on copies."
+        requestedChange: "No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already describes this."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0090-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+      - id: "WI-0090-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The help of llm runs (src/cli/help.ts) gives \"the rounds of an llm agent run\" as an example for --parent."
+        requestedChange: "Not pursued: it is introduced by \"for example\" and limits nothing, and src/ is forbidden to this work item."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0090-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0090-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "git diff master...HEAD at 91f7e3a was read for the five documents, the two schemas, the test file and the task records, with the two commit messages of the branch."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 91f7e3a; npm test reports 654 tests, 654 pass, 0 fail, 0 skipped (.claude/.scratch/WI-0090/reviewer-gate-*.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "With the documents and schemas of the merge base d7d188b and the test of the branch, three of the four cases fail and TC-COMMAND-ONLY passes; on the merge of master 1a680e0 and the branch all four pass (.claude/.scratch/WI-0090/reviewer-mutate.sh)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "test"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "Eighteen single mutations of copies of the branch files, each of which one of the four cases detects (.claude/.scratch/WI-0090/reviewer-mutate.py and reviewer-mutate.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-005"
+        kind: "validation"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "sdlc work-item trace reports 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding."
+        tier: "static"
+        source: "agent"
+      - id: "EVID-006"
+        kind: "test"
+        ref: "WI-0090-20000000#result/implementation"
+        claim: "On an export of the merge of master 1a680e0 and the branch, typecheck and build pass and 661 of 662 tests pass. The one failure, WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, compares requests/ with a Git baseline and gets an empty list because the export lies in an ignored directory; that test passes in the worktree (.claude/.scratch/WI-0090/reviewer-merged-suite.txt)."
+        tier: "integration"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux; other platforms and Node 22, the lowest version package.json allows, were not exercised."
+      - "The gates ran on the branch tip, which is behind master. The combination with master 1a680e0 was run only on an export outside Git, where one Git-based test cannot pass; master advanced to 046f20a afterwards, where only the four cases of this work item were run on the merged tree."
+      - "The executable tests check which names the passages use; whether the sentences are right is the inspection of this review."
+      - "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run the tests of this repository."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a release, a remote, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0090-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
