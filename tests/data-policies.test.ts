@@ -761,7 +761,7 @@ const PREVIOUS_USAGE_LINES = [
   'llm req <request-name> -h|--help  # list the request parameters and how to set them',
   'llm req -h|--help  # list the available requests',
   'llm variant promote <request-name> <variant>  # make a variant the default and reset a split policy to fixed',
-  'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]',
+  'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--parent <run-id>] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]',
   'llm runs show <run-id>',
   'llm <prompt>  # continue the LLM_CHAT_ID session [--format=full|raw]',
   'llm --debug <request.json>',
@@ -770,7 +770,7 @@ const PREVIOUS_USAGE_LINES = [
 
 /** The lines `llm runs -h` printed before this work item. */
 const PREVIOUS_RUNS_HELP_LINES = [
-  'Usage: llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]',
+  'Usage: llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--parent <run-id>] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]',
   'llm runs show <run-id>',
   'List the runs of the configured run store, newest first, or print one run record. Both commands only read the store:',
   'they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.',
