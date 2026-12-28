@@ -51,7 +51,7 @@ run (status `budget_exceeded`) is not counted. The run is refused when the runs
 reach `maxRuns`, the tokens reach `maxTokens` or the cost reaches `maxCostUsd`
 (spend at or over the limit, so `maxRuns` 0 refuses every run).
 Runs of unknown cost count toward run and token limits only.
-A record with `aggregatesChildRuns` (the record of an `llm agent` run) counts as
+A record with `aggregatesChildRuns` (the record of an agent run) counts as
 a run and adds no tokens and no cost: its child runs add them, once.
 A cost is added only when the provider reported it in USD; llm estimates no
 cost from tokens. The store is

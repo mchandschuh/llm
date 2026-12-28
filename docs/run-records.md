@@ -20,10 +20,10 @@ A record conforms to
 which adds `variant.selection`; or, for a request run whose data policy stores
 content, to
 [`schemas/run-record/v3/run-record.schema.json`](../schemas/run-record/v3/run-record.schema.json),
-which adds `content`, see "Data policies"; or, for a round of `llm agent`, to
+which adds `content`, see "Data policies"; or, for a round of an agent run, to
 [`schemas/run-record/v4/run-record.schema.json`](../schemas/run-record/v4/run-record.schema.json),
 which adds `toolCallDetails`, see [Child runs of an agent run](agent.md#child-runs-of-an-agent-run); or, for a call with
-an `operationId` and for the record of an `llm agent` run, to
+an `operationId` and for the record of an agent run, to
 [`schemas/run-record/v5/run-record.schema.json`](../schemas/run-record/v5/run-record.schema.json),
 which holds every member of the versions before it and adds `operationId` and
 `aggregatesChildRuns`) and holds:
@@ -33,7 +33,7 @@ which holds every member of the versions before it and adds `operationId` and
 | Identity | `runId` (the `runId` of the response/v3 envelope), `tags`, and the optional `requestName`, `requestDirectory`, `variant` (`digest`, and `name` and `selection` for a bundle or a named agent with a variants file), `parentRunId` and `evaluationId` |
 | Inputs | `inputDigest`, the SHA-256 of the canonical serialization of `{ parameters, files }` (names and content digests of the files, never paths); `null` when the call failed before its inputs were resolved |
 | Execution | `provider`, `model`, `attempts` (provider calls made), `failedAttempts`, `correctionRetries`, `toolRounds`, `toolCalls`, `stopReason` (the decision of the last provider response), `startedAt`, `durationMs` |
-| Operation | only in run-record/v5: `operationId`, the caller's option (see [Following a call](following-a-call.md)), and `aggregatesChildRuns`, `true` on the record of an `llm agent` run, whose usage and cost are the sums of its child runs |
+| Operation | only in run-record/v5: `operationId`, the caller's option (see [Following a call](following-a-call.md)), and `aggregatesChildRuns`, `true` on the record of an agent run, whose usage and cost are the sums of its child runs |
 | Usage and cost | `usage` and `cost` as in response/v3, with the `reported` or `unknown` cost source |
 | Outcome | `status` (the response/v3 status), `schemaValid` (`null` unless an output was checked against the output schema) and `errorCodes` |
 
@@ -44,8 +44,8 @@ fills (`parentRunId`, `evaluationId`) are in the schema now so that filling
 them does not change it; llm fills `evaluationId` only for the case runs of
 `llm eval` and `parentRunId` only for the evaluator runs of `llm eval` (see
 [Evaluation sets](evaluation.md) and [The evaluator grader](evaluation.md#the-evaluator-grader)) and for the
-records of an `llm agent` run (see [Child runs of an agent run](agent.md#child-runs-of-an-agent-run)), and no other record carries
-either.
+round records of an `llm agent` or `runAgent` run (see
+[Child runs of an agent run](agent.md#child-runs-of-an-agent-run)), and no other record carries either.
 A `completeRequest` call
 that sets an [attempt limit](requests.md#retry-and-correction) still appends one
 record, which counts every attempt: used-up retries give it the status
@@ -291,7 +291,7 @@ option:
 | `--operation <id>` | `operationId` equals the ID: the runs of one operation (see "Runs of one operation" below); a run without `operationId` is never selected |
 | `--tag key=value` | `tags` hold that pair; repeat the option to require several pairs (split at the first `=`, the key is not empty and not repeated) |
 | `--metric <name>[<op><value>]` | have a signal of that metric (see below) |
-| `--parent <run-id>` | `parentRunId` equals the run ID: the child runs of that run, such as the rounds of an `llm agent` run (see [Child runs of an agent run](agent.md#child-runs-of-an-agent-run)); a run without `parentRunId` is never selected |
+| `--parent <run-id>` | `parentRunId` equals the run ID: the child runs of that run, such as the rounds of an agent run (see [Child runs of an agent run](agent.md#child-runs-of-an-agent-run)); a run without `parentRunId` is never selected |
 | `--since <time>`, `--until <time>` | `startedAt` is at or after, or at or before, the time (both ends are inclusive) |
 | `--limit <n>` | only the `n` newest of the matching runs are listed; a positive integer |
 

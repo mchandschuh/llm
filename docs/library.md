@@ -33,6 +33,9 @@ and the exports of the testing subpath under [Testing exports](#testing-exports)
 
 The public exports also include:
 
+- `runAgent(options)`, which runs one agent run in the caller's process, as `llm agent` does, and appends the same
+  run records (see [Running an agent from a library](agent.md#running-an-agent-from-a-library)), with the
+  `RunAgentOptions` and `RunAgentResult` types;
 - `completeRequest({ requestName, parameters, assignments, files, settings, provider })`
   for running a named request bundle with one provider delegation, or with
   several when the request sets an [attempt limit](requests.md#retry-and-correction); it returns

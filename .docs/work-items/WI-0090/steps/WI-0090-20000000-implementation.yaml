@@ -79,7 +79,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -173,4 +173,89 @@ task:
       - Change the text. The places are those WI-0090_REQ_001_AC_001 and WI-0090_REQ_001_AC_002 list, including the `toolCallDetails` description of both schemas. A round record of an agent run given an `operationId` is run-record/v5, which the list of versions already covers by "a call with an `operationId`". Only the round records carry `parentRunId` (the record of the run itself has none), so word that sentence accordingly. docs/agent.md already says that a `runAgent` run appends the same records, and stays.
       - In docs/library.md add `runAgent` as an item of the list after "The public exports also include"; name no internal symbol there (tests/library-api.test.ts checks that).
       - Record fail-before evidence for the PARENT-RUN-ID, AGENT-RUN-PLACES and LIBRARY-LIST cases against the files of master; COMMAND-ONLY passes on both. Run the gates after the final edit and record verification.tests entries for the SCOPE-AND-GATES case and the inspection for the DOCUMENTATION case.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "The run-record reference, the library export list and the run-record/v4 and v5 schema descriptions say that runAgent produces the same agent run records as llm agent. Text changes and four marked tests; no source, behavior, record shape, schema constraint, $id, version or export changes."
+      changes:
+        - id: "WI-0090-20000000_CHANGE-001"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0090-20000000_OBJ-001"
+          summary: "The listed statements about agent run records apply to llm agent and runAgent: in docs/run-records.md the run-record/v4 and v5 parts of the list of record versions, the aggregatesChildRuns text of the Operation row, the --parent row and the sentence about parentRunId, which now names the round records of an llm agent or runAgent run; the records with aggregatesChildRuns in docs/budgets.md and docs/quality-signals.md (summary token values, the paragraph about the records an agent run leaves, which names both, and measuredRuns of cache-reuse); tool_rounds_exhausted in docs/requests-and-responses.md."
+          paths:
+            - "docs/run-records.md"
+            - "docs/budgets.md"
+            - "docs/quality-signals.md"
+            - "docs/requests-and-responses.md"
+        - id: "WI-0090-20000000_CHANGE-002"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0090-20000000_OBJ-002"
+          summary: "The list after \"The public exports also include\" in docs/library.md has an item for runAgent with its RunAgentOptions and RunAgentResult types."
+          paths:
+            - "docs/library.md"
+        - id: "WI-0090-20000000_CHANGE-003"
+          type: "schema"
+          objectiveRefs:
+            - "WI-0090-20000000_OBJ-001"
+            - "WI-0090-20000000_OBJ-003"
+          summary: "Description text only in run-record/v4 and v5: the top-level description names the round or run of an agent (llm agent or runAgent), and the toolCallDetails sentences speak of a round of an agent run. No other value of either schema changes."
+          paths:
+            - "schemas/run-record/v4/run-record.schema.json"
+            - "schemas/run-record/v5/run-record.schema.json"
+        - id: "WI-0090-20000000_CHANGE-004"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0090-20000000_OBJ-001"
+            - "WI-0090-20000000_OBJ-002"
+            - "WI-0090-20000000_OBJ-003"
+          summary: "Four marked tests in a new file, one for each executable case of the strategy. No existing test changes."
+          paths:
+            - "tests/agent-run-record-documentation.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0090-10000000#test-case/WI-0090-10000000_TC-PARENT-RUN-ID"
+          path: "tests/agent-run-record-documentation.test.ts"
+          selector: "WI-0090-10000000_TC-PARENT-RUN-ID the sentence about parentRunId names runAgent runs"
+          traceMarker: "WI-0090-10000000_TC-PARENT-RUN-ID"
+        - testCaseRef: "WI-0090-10000000#test-case/WI-0090-10000000_TC-AGENT-RUN-PLACES"
+          path: "tests/agent-run-record-documentation.test.ts"
+          selector: "WI-0090-10000000_TC-AGENT-RUN-PLACES every listed statement about agent run records applies to llm agent and runAgent"
+          traceMarker: "WI-0090-10000000_TC-AGENT-RUN-PLACES"
+        - testCaseRef: "WI-0090-10000000#test-case/WI-0090-10000000_TC-LIBRARY-LIST"
+          path: "tests/agent-run-record-documentation.test.ts"
+          selector: "WI-0090-10000000_TC-LIBRARY-LIST the export list of docs/library.md names runAgent"
+          traceMarker: "WI-0090-10000000_TC-LIBRARY-LIST"
+        - testCaseRef: "WI-0090-10000000#test-case/WI-0090-10000000_TC-COMMAND-ONLY"
+          path: "tests/agent-run-record-documentation.test.ts"
+          selector: "WI-0090-10000000_TC-COMMAND-ONLY the statement that llm agent records no operationId stays"
+          traceMarker: "WI-0090-10000000_TC-COMMAND-ONLY"
+    verification:
+      status: "partial"
+      objectiveRefs:
+        - "WI-0090-20000000_OBJ-001"
+        - "WI-0090-20000000_OBJ-002"
+        - "WI-0090-20000000_OBJ-003"
+      tests:
+        - id: "WI-0090-20000000_EXEC-RED"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-PARENT-RUN-ID"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-AGENT-RUN-PLACES"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-LIBRARY-LIST"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-COMMAND-ONLY"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-run-record-documentation.test.ts, through STATE gate-run, before the text change (documents and schemas as on master)"
+          status: "passed"
+          result: "Fail-without-change proof, output in .claude/.scratch/WI-0090/implementer-fail-before.txt: 4 tests, 1 passed, 3 failed. PARENT-RUN-ID fails because the sentence does not name runAgent; AGENT-RUN-PLACES fails and lists all nine document passages, the two top-level schema descriptions and every schema sentence that names llm agent alone; LIBRARY-LIST fails because no item of the list names runAgent. COMMAND-ONLY passes before and after, as the strategy expects: it guards a statement that must not change."
+        - id: "WI-0090-20000000_EXEC-NEW-TESTS"
+          type: "unit"
+          testCaseRefs:
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-PARENT-RUN-ID"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-AGENT-RUN-PLACES"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-LIBRARY-LIST"
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-COMMAND-ONLY"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-run-record-documentation.test.ts, through STATE gate-run, after the text change"
+          status: "passed"
+          result: "4 tests, 4 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0090/implementer-pass-after.txt."
+    limitations:
+      - "The gates, the scope case and the documentation inspection are not yet recorded."

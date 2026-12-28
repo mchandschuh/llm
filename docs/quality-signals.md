@@ -144,7 +144,7 @@ For each group the summary holds:
   `cacheReadTokens` and `cacheWriteTokens` added over the runs that report the member
   (`0` when none does), and that sum divided by the number of those runs (`null` when
   none does; a run that does not report a member is not counted as `0`; the record of an
-  `llm agent` run is left out of these values and of the two below, see after this list);
+  agent run is left out of these values and of the two below, see after this list);
 - `cost.sums`: the cost the provider reported, summed per currency over the runs whose
   cost source is `reported` (the currencies are never added together), and
   `cost.unknownRuns`: the number of runs whose cost source is `unknown`, whose cost is
@@ -161,7 +161,7 @@ For each group the summary holds:
   with the store's `readSignals` for every run the summary covers (after `--limit`); a
   store without `readSignals` has no signals, so every group has `metrics: {}`.
 
-An `llm agent` run leaves one record for each of its rounds and one record of its own,
+An agent run (`llm agent` or `runAgent`) leaves one record for each of its rounds and one record of its own,
 marked `aggregatesChildRuns`, whose usage and cost are the sums of its rounds (see
 [Child runs of an agent run](agent.md#child-runs-of-an-agent-run)). A summary counts the tokens and the cost of an agent run
 once, from its round records: the marked record is left out of the token sums and means,
@@ -339,7 +339,7 @@ without it. The groups are ordered by request and then by variant, each in ascen
 - `request` and `variant`: the pair;
 - `runs`: the number of runs of the group;
 - `measuredRuns`: the runs whose record reports both `usage.inputTokens` and `usage.cacheReadTokens` and is not
-  marked `aggregatesChildRuns` (the record of an `llm agent` run, whose counts are the sums of its rounds). A run
+  marked `aggregatesChildRuns` (the record of an agent run, whose counts are the sums of its rounds). A run
   whose record reports no cache read count is not measured, which is not the same as a run that read 0 tokens
   from the cache;
 - `inputTokens` and `cacheReadTokens`: the two members added over the measured runs;

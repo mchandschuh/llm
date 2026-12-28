@@ -150,7 +150,7 @@ Possible statuses are:
   for the caller to run.
 - `unvalidated`: the tool calls of a reply would exceed the round or call limit,
   so none of them ran.
-- `tool_rounds_exhausted`: an `llm agent` run reached its round limit (see
+- `tool_rounds_exhausted`: an agent run reached its round limit (see
   [Agent](agent.md)).
 - `tool_invocation_error`: part of the response contract.
 
