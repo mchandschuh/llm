@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -103,4 +103,121 @@ task:
         ref: .docs/work-items/WI-0094/steps/WI-0094-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip add1c9e (merge base ead4369). Accepted: the three requirements and all six acceptance criteria of WI-0094 are met and no high finding was found. The four configured gates pass through STATE gate-run; a further full-suite run with the JUnit reporter has 701 tests with no failure or skip. sdlc work-item trace reports 16 rows, 0 gaps and 0 unresolved references. This build registers no work-item merge-check command. The repository guidelines declare no escalation area, so there is no escalation."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0094_REQ_001_AC_001 (TC-SUMMARY-MANY-SIGNALS): the marked test passes and asserts count, mean, min, max and runShare over both runs; keeping only the first 100000 signals of a run, or only the signals of the last run, makes it fail. WI-0094_REQ_001_AC_002 (TC-SUMMARY-MANY-GROUPS): the test compares all 200001 lines; widths taken from the first or the last 1000 rows, or without the header, make it fail. WI-0094_REQ_001_AC_003 (inspection, TC-NO-SPREAD): src/cli/runs-summary-command.ts pushes one signal for each call, each Math.max call receives two numbers, there is no apply, and the remaining spreads are into array literals. A search of src/run-filter.ts, src/run-summary.ts and src/run-store.ts, which the command calls, found no spread of a store-sized array into a call. The built CLI on a jsonl store exits 0 for 200000 signals of one run, 200000 distinct metrics and 200000 groups; on the master build each of the three exits 1 with Maximum call stack size exceeded."
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0094-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0094_REQ_002_AC_001 (TC-LIST-MANY-RUNS): the marked test compares all 200001 lines, newest first, from a store that yields them oldest first; widths taken from the first or the last 1000 rows, or without the header, make it fail, and the built CLI on a jsonl store of 200000 runs exits 0 where the master build exits 1. WI-0094_REQ_002_AC_002 (inspection, TC-NO-SPREAD): src/cli/runs-command.ts computes each width with reduce and two-number Math.max calls; there is no apply, and its spreads are into object and array literals, not into call arguments."
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0094-30000000_FIND-001"
+          - "#finding/WI-0094-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "WI-0094_REQ_003_AC_001 (operational, TC-SCOPE-AND-GATES): the node_modules check or npm ci, npm run typecheck, npm run build and npm test exit 0; git diff master...HEAD changes src/cli/runs-command.ts, src/cli/runs-summary-command.ts, the added tests/runs-large-stores.test.ts and the strategy and implementation task records. No existing test, schema, record or signal source changes, no forbiddenFileWrites path is touched, and paths-check has no finding. 32 invocations of llm runs and llm runs summary on a varied store and on an empty store give the same exit status, stdout and stderr as the master build."
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0094-30000000_FIND-004"
+    findings:
+      - id: "WI-0094-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser, outside the work item. The table of llm runs cache-reuse (src/cli/runs-cache-reuse-command.ts line 95) still spreads one row for each group into Math.max. Reproduced, which the implementation record had not done: with 200000 runs of distinct request names the table exits 1 with Maximum call stack size exceeded, and --format json exits 0."
+        requestedChange: "Waived for this work item, whose non-goal other-commands-unchanged excludes the command; queued as the request draft WI-0094-reviewer-cache-reuse-table-spread in requires-approval."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0094-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+      - id: "WI-0094-30000000_FIND-002"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser, predates the work item. The time of llm runs summary on a jsonl store grows about quadratically with runs and signals: 1.7 s, 4.8 s and 17.8 s for 1000, 2000 and 4000 runs with one signal each. From the source, readSignals reads every signal file once for each selected run."
+        requestedChange: "Waived for this work item, which is about the stack overflow; queued as the request draft WI-0094-reviewer-summary-signal-read-cost in requires-approval."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0094-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+      - id: "WI-0094-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The table of llm eval (src/cli/eval-command.ts line 34) also spreads its rows into Math.max."
+        requestedChange: "Not pursued: it has one row for each variant of an evaluation, not for each stored run or group, so it does not grow with the store."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0094-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+      - id: "WI-0094-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The request says this repository has no guidelines file; master had one when the request was committed (05c22d9 of 2026-12-23; request commit 1c0764d of 2026-12-28)."
+        requestedChange: "Not pursued: the request text is the preserved record, and the work falls under SCOPE-3 (Monitoring runs), so the outcome does not change."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0094-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0094-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0094-20000000#result/implementation"
+        tier: "inspection"
+        source: "repository"
+        claim: "git diff master...HEAD changes the two command modules, the added test file, the status line of the strategy record and the implementation record."
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0094-20000000#result/implementation"
+        tier: "integration"
+        source: "agent"
+        claim: "The four configured gates exit 0 through STATE gate-run at add1c9e; npm test reports 701 tests, 701 passed, 0 failed, 0 skipped, and the JUnit run lists the three marked tests as passed (.claude/.scratch/WI-0094/reviewer-gate-1.log to reviewer-gate-4.log and reviewer-junit.xml)."
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0094-20000000#result/implementation"
+        tier: "unit"
+        source: "agent"
+        claim: "On a copy outside the worktree, the three marked tests fail with the master command modules and pass with the branch ones, and each of five mutants of the collection and width code fails at least one of them (reviewer-mutants.sh and reviewer-mutants.log)."
+      - id: "EVID-004"
+        kind: "command"
+        ref: "WI-0094-20000000#result/implementation"
+        tier: "integration"
+        source: "agent"
+        claim: "Built CLI of the branch and of master on temporary jsonl stores and HOME: 32 invocations are byte-identical, the summary and table invocations that overflow on master on large stores exit 0 on the branch, the cache-reuse table still fails, and the summary times of FIND-002 (reviewer-smoke.log, reviewer-smoke-metrics.log for the 200000 metrics, reviewer-cache-reuse.log and reviewer-read-cost.log)."
+      - id: "EVID-005"
+        kind: "validation"
+        ref: "WI-0094-20000000#result/implementation"
+        tier: "static"
+        source: "agent"
+        claim: "sdlc work-item validate and STATE validate pass, trace has 16 rows and 0 gaps, paths-check and evidence-check have no finding, and plan-currency reports no landing that touches the plan."
+    limitations:
+      - "All runs were on Linux (WSL2) with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised."
+      - "All evidence is local and provider-free."
+      - "The tests prove one size; that no other size depends on the argument limit rests on the inspection."
+      - "sdlc work-item proof-check reports the three cases not-run because it looks for vitest; the run with the master command modules replaces that proof."
+      - "master (8821d89) has moved past the merge base with the merges of WI-0095, WI-0096, WI-0097 and WI-0098, which change no file under src/; git merge-tree of master and add1c9e reports no conflict. The merged tree was not built or tested by this review."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a hosted remote, deployment or production readiness."
+    executionReceipt:
+      executionId: "WI-0094-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
