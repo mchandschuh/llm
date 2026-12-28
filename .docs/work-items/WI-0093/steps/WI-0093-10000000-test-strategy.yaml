@@ -1,0 +1,158 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0093
+taskUid: WI-0093-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: "Define the symlinked skill directory test strategy"
+objective: "Define evidence that the skill installer refuses, before npm link, a <skills>/llm that is a symbolic link to a directory, naming <skills>/llm, running no npm link and leaving the npm prefix unchanged, and that the test fails when the <skills>/llm branch of the refusal check is removed."
+references:
+  required:
+    - .docs/work-items/WI-0093/work-item.json
+    - .docs/work-items/WI-0093/work-item-request.md
+    - scripts/install_agent_skill.mjs
+    - tests/install-agent-skill.test.ts
+    - package.json
+  informational:
+    - .docs/work-items/WI-0056/work-item.json
+    - .docs/work-items/WI-0078/work-item.json
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0093/steps/WI-0093-10000000-test-strategy.yaml
+  commitSubject: "WI-0093: docs(planning): plan the symlinked skill directory test"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0093
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: "One executable test in the new file tests/install-agent-skill-skill-directory.test.ts runs a copy of the installer in a temporary Git checkout with <skills>/llm a symbolic link to a directory, and requires the refusal, the named path, no npm link and an unchanged prefix. A recorded fail-without-change run shows the test fails without the <skills>/llm branch of the check."
+    inputs:
+      - id: WI-0093-10000000_INPUT-AC-001-001
+        kind: acceptanceCriterion
+        ref: WI-0093#work-item.json#acceptance-criterion/WI-0093_REQ_001_AC_001
+        purpose: Prove WI-0093_REQ_001_AC_001.
+        required: true
+      - id: WI-0093-10000000_INPUT-AC-002-001
+        kind: acceptanceCriterion
+        ref: WI-0093#work-item.json#acceptance-criterion/WI-0093_REQ_002_AC_001
+        purpose: Prove WI-0093_REQ_002_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "With <skills>/llm a symbolic link to a directory, the installer exits non-zero, its stderr lists <skills>/llm itself as a refused path, npm link does not run, and the npm prefix listing is unchanged."
+        inputRefs:
+          - WI-0093-10000000_INPUT-AC-001-001
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: "On a copy of the installer without the <skills>/llm branch of the foreign-path check, the test case fails."
+        inputRefs:
+          - WI-0093-10000000_INPUT-AC-002-001
+        required: true
+    invariants:
+      - id: WI-0093-10000000_INV-001
+        statement: "The installer runs of the tests use a temporary HOME, npm prefix, npm cache, configuration and checkouts, never install into this repository's checkout, and call no provider."
+        inputRefs:
+          - WI-0093-10000000_INPUT-AC-001-001
+        required: true
+    objectives:
+      - id: WI-0093-10000000_OBJ-001
+        statement: "Prove that the installer refuses a symbolic link to a directory at <skills>/llm before npm link, with the prefix unchanged (WI-0093_REQ_001)."
+        inputRefs:
+          - WI-0093-10000000_INPUT-AC-001-001
+        requirementRefs:
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0093-10000000_INV-001
+      - id: WI-0093-10000000_OBJ-002
+        statement: "Prove that the test case is sensitive to the <skills>/llm branch of the refusal check (WI-0093_REQ_002)."
+        inputRefs:
+          - WI-0093-10000000_INPUT-AC-002-001
+        requirementRefs:
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0093-10000000_INV-001
+    nonGoals:
+      - Do not change the installer, the package, the existing installer test file or the skill links.
+      - Do not run the installer in this repository's checkout or against the user's HOME, skills directories or npm prefix.
+      - Do not call a provider.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+        title: "Refuse a symbolic link to a directory at the skills llm path before npm link"
+        type: integration
+        requirementLevel: required
+        purpose: "Negative case: prove that a <skills>/llm that is a symbolic link to a directory is refused before npm link, names <skills>/llm, and leaves the npm prefix unchanged. The case fails when the <skills>/llm branch of the refusal check is removed."
+        procedure:
+          executionMode: executable
+          target: "a copy of scripts/install_agent_skill.mjs run in a temporary checkout (tests/install-agent-skill-skill-directory.test.ts, new)"
+          steps:
+            - "Run the installer with a skills directory whose llm entry is a symbolic link to a directory, and an npm prefix that holds nothing."
+        expectedOutcome: "The run exits non-zero with a refusal that lists <skills>/llm, npm link does not run, and the npm prefix is as before."
+        passCriteria: "Non-zero exit status; stderr lists <skills>/llm as a refused path of its own, not only the path of a file below it; the npm command log has no link command; the listing of the npm prefix (entry types, link targets and file contents) is identical before and after the run. On a copy without the <skills>/llm branch the check passes this path, the run reaches npm link, and the case fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-SKILL-DIRECTORY-CHECKOUT
+        limitations: []
+    fixtures:
+      - id: FIX-SKILL-DIRECTORY-CHECKOUT
+        name: isolated-installer-checkout
+        purpose: "Run the installer without installing into this repository's checkout and without touching anything of the user's."
+        setup: "A temporary Git checkout with a copy of scripts/install_agent_skill.mjs, a package named llm with its bin entry, a build script that creates dist/, a SKILL.md and a schemas directory, and below one temporary directory a HOME, npm prefix, npm cache, npm user and global configuration and skills directory that the child environment names instead of the inherited ones, and an npm wrapper that logs its arguments, as tests/install-agent-skill.test.ts sets them up."
+        teardown: "Remove the temporary directory."
+        sourceRefs:
+          - WI-0093#work-item.json#requirement/WI-0093_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0093-10000000_INV-001
+        objectiveRefs:
+          - WI-0093-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+        rationale: "An installer that does not refuse the symbolic link runs npm link and changes the prefix, which the case fails; a refusal that names only a path below <skills>/llm fails the naming check."
+      - id: COV-002
+        requirementRefs:
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0093-10000000_INV-001
+        objectiveRefs:
+          - WI-0093-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+        rationale: "The same case is the one the removed-branch copy must fail; the implementation task records that run."
+    minimumRequiredTestCaseRefs:
+      - WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The tests use the npm on PATH; they do not establish behavior of other npm versions or of Windows.

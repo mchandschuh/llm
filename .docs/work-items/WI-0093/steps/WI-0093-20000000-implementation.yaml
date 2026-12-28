@@ -1,0 +1,107 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0093
+taskUid: WI-0093-20000000
+orderKey: "20000000"
+parentTaskUid: WI-0093-10000000
+taskType: implementation
+processingStatus: unprocessed
+title: "Test the installer refusal of a symbolic link at the skills llm path"
+objective: "Add tests/install-agent-skill-skill-directory.test.ts with the marked case of the WI-0093 strategy, which runs a copy of the installer in a temporary Git checkout with <skills>/llm a symbolic link to a directory, so that the refusal before npm link is proven and the test is shown to fail without the <skills>/llm branch; the installer and the existing installer test file stay unchanged."
+references:
+  required:
+    - .docs/work-items/WI-0093/work-item.json
+    - .docs/work-items/WI-0093/work-item-request.md
+    - .docs/work-items/WI-0093/steps/WI-0093-10000000-test-strategy.yaml
+    - scripts/install_agent_skill.mjs
+    - tests/install-agent-skill.test.ts
+    - package.json
+  informational:
+    - .docs/work-items/WI-0078/steps/WI-0078-20000000-implementation.yaml
+dependsOn:
+  - WI-0093-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0093/steps/WI-0093-20000000-implementation.yaml
+    - tests/install-agent-skill-skill-directory.test.ts
+  commitSubject: "WI-0093: test(installer): refuse a symlinked skill directory before npm link"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0093
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: "Add one new test file with the marked case of the WI-0093 strategy; the installer, the package, the existing installer test file and the skill links stay unchanged."
+    changeTypes:
+      - test-code
+    changeIntent: maintenance
+    inputs:
+      - id: WI-0093-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0093#work-item.json#requirement/WI-0093_REQ_001
+        purpose: Implement WI-0093_REQ_001 with the refusal case.
+        required: true
+      - id: WI-0093-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0093#work-item.json#requirement/WI-0093_REQ_002
+        purpose: Implement WI-0093_REQ_002 with the fail-without-change run.
+        required: true
+    objectives:
+      - id: WI-0093-20000000_OBJ-001
+        statement: "Prove in npm test that the installer refuses a symbolic link to a directory at <skills>/llm before npm link, naming <skills>/llm, with the npm prefix unchanged."
+        inputRefs:
+          - WI-0093-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+      - id: WI-0093-20000000_OBJ-002
+        statement: "Show that the same case fails on a copy of the installer without the <skills>/llm branch of the refusal check, and that the installer in the checkout is unchanged."
+        inputRefs:
+          - WI-0093-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+    ownedPaths:
+      - tests/install-agent-skill-skill-directory.test.ts
+      - .docs/work-items/WI-0093/steps/WI-0093-20000000-implementation.yaml
+    nonGoals:
+      - Do not change scripts/install_agent_skill.mjs, package.json, package-lock.json, SKILL.md, README.md or the skill links.
+      - Do not change tests/install-agent-skill.test.ts; the existing installer test file stays as it is.
+      - Call no provider, and never run the installer or its tests against the user's HOME, skills directories or npm prefix.
+    steps:
+      - "Create tests/install-agent-skill-skill-directory.test.ts (new) with one test for WI-0093-10000000_TC-SKILL-DIRECTORY-LINK, carrying exactly one '// SDLC-TEST-CASE: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK' marker and the case id in its title. Copy the helpers it needs from tests/install-agent-skill.test.ts (the sandbox, the wrapped npm, the checkout, the listing and the refusal assertion) into the new file; do not import from that file. Its refusal assertion requires <skills>/llm itself as a refused path, not only a path below it."
+      - "Run the new test against a scratch copy of scripts/install_agent_skill.mjs in which the <skills>/llm branch of assertNoForeignPath is removed, in a scratch directory of this task, and record that the case fails and why (npm link ran, or the prefix changed). The installer in the checkout is not changed."
+      - "Run npm run typecheck and npm test after the final edit, and record their exit statuses and test counts with git diff master...HEAD --stat."
+      - "Run sdlc work-item validate for WI-0093 with --json and record its exit status."
+      - "If a work item that changes scripts/install_agent_skill.mjs or its refusal check lands first, rebase onto the primary branch and keep its behavior in the test; if the <skills>/llm check moves, request the new code location with STATE scope-request and the changed wording of the criterion or the case with STATE amend-request. Do not flag the work item for either."
+  result: null
