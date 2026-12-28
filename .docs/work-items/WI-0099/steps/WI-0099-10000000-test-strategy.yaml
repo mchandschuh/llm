@@ -1,0 +1,356 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0099
+taskUid: WI-0099-10000000
+orderKey: '10000000'
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the cache write sum of llm runs cache-reuse
+objective: Define the provider-free cases that prove the sum, its unknown value, the new schema version, the documentation and that nothing else changes.
+references:
+  required:
+    - .docs/work-items/WI-0099/work-item.json
+    - .docs/work-items/WI-0099/work-item-request.md
+    - src/cache-reuse.ts
+    - src/cli/runs-cache-reuse-command.ts
+    - src/cli/help.ts
+    - schemas/cache-reuse/v1/cache-reuse.schema.json
+    - docs/quality-signals.md
+    - tests/runs-cache-reuse.test.ts
+  informational:
+    - src/claude-provider.ts
+    - src/provider.ts
+    - schemas/run-record/v1/run-record.schema.json
+    - schemas/run-summary/v2/run-summary.schema.json
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0099/steps/WI-0099-10000000-test-strategy.yaml
+  commitSubject: 'WI-0099: docs(planning): plan the cache write sum of the cache-reuse report'
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0099
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: 5 marked tests in the new file tests/cache-reuse-write-tokens.test.ts, which run the command over temporary run stores and read the schema, the reference section and the help, and one recorded scope and gates case. No test reaches a provider or the network or reads the run store or configuration of the user.
+    inputs:
+      - id: WI-0099-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0099#work-item.json#requirement/WI-0099_REQ_001
+        purpose: 'Requirement: cache-write-sum.'
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_001_AC_001
+        purpose: Trace WI-0099_REQ_001_AC_001.
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_001_AC_002
+        purpose: Trace WI-0099_REQ_001_AC_002.
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_001_AC_003
+        purpose: Trace WI-0099_REQ_001_AC_003.
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0099#work-item.json#requirement/WI-0099_REQ_002
+        purpose: 'Requirement: share-documented.'
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_002_AC_001
+        purpose: Trace WI-0099_REQ_002_AC_001.
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_002_AC_002
+        purpose: Trace WI-0099_REQ_002_AC_002.
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0099#work-item.json#requirement/WI-0099_REQ_003
+        purpose: 'Requirement: otherwise-unchanged.'
+        required: true
+      - id: WI-0099-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0099#work-item.json#acceptance-criterion/WI-0099_REQ_003_AC_001
+        purpose: Trace WI-0099_REQ_003_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: 'Each group of the `llm runs cache-reuse` report must also hold `cacheWriteTokens`: `usage.cacheWriteTokens` added over the measured runs of the group, or null (unknown) when at least one measured run reports no `usage.cacheWriteTokens`. Which runs are measured does not change, and a group without a measured run has 0, as its other sums have. `--format=json` prints the document of the new closed schema schemas/cache-reuse/v2/cache-reuse.schema.json (`$id` `https://schemas.handschuh.dev/llm/cache-reuse/v2`), which is cache-reuse/v1 with that required group member; schemas/cache-reuse/v1/cache-reuse.schema.json stays unchanged for history and is no longer printed. `--format=table` has the new last column `CACHE_WRITE_TOKENS`.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: 'In a group whose measured runs all report `usage.cacheWriteTokens`, `cacheWriteTokens` is the sum over exactly the measured runs: a run that is not measured, an `aggregatesChildRuns` record included, adds nothing to it and does not make it unknown. It is 0 when every measured run reports 0 and when the group has no measured run. The table shows the number under `CACHE_WRITE_TOKENS`.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: In a group with at least one measured run that reports no `usage.cacheWriteTokens`, `cacheWriteTokens` is null in the document and `-` in the table, whichever runs of the group report one, while `runs`, `measuredRuns`, `inputTokens`, `cacheReadTokens` and `cacheReadPerInputToken` still cover that run. Another group of the same report keeps its sum.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: schemas/cache-reuse/v2/cache-reuse.schema.json compiles with Ajv 2020, has the `$id` and the `schema` constant `https://schemas.handschuh.dev/llm/cache-reuse/v2`, accepts every document `--format=json` prints and its own `examples`, and rejects its `x-negativeExamples`, a group without `cacheWriteTokens`, a `cacheWriteTokens` that is neither null nor an integer of at least 0, another member at the root or in a group, and a document that names cache-reuse/v1.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The section "Reporting cache reuse" of docs/quality-signals.md and the `llm runs -h` text must describe the new count, and the section must say for each built-in provider how the share of the prompt read from the cache follows from the counts of the report.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: The section has a list item that begins with `cacheWriteTokens` and says that it is the sum over the measured runs and `null` when a measured run reports no cache write count. Its `claude` item gives the share of the prompt read from the cache as `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)` over the counts of the group, says that it is unknown when `cacheWriteTokens` is `null`, and no longer says that the report does not hold `cacheWriteTokens` or that the sum is taken from the run records. Its `openrouter` item says that `cacheWriteTokens` is `null` for a group of measured `openrouter` runs and that the quotient gives the share without it. The section names the column `CACHE_WRITE_TOKENS`, schemas/cache-reuse/v2/cache-reuse.schema.json as the schema of the printed document and schemas/cache-reuse/v1/cache-reuse.schema.json as the version that stays for history.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: '`llm runs -h` exits 0 with nothing on stderr, says in one sentence that a group holds the sum of the cache write tokens and that it is unknown when a measured run reports none, names schemas/cache-reuse/v2/cache-reuse.schema.json and no longer names cache-reuse/v1.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: 'Existing behavior is otherwise unchanged: the run record, what a run records, the provider adapters, the prompt layout and the variant digest stay as they are, and llm converts no count between providers and estimates no share or saving.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: On the context branch the diff against master changes only the implementation task's ownedPaths and paths under .docs/work-items/WI-0099/, a group gains no member but `cacheWriteTokens`, schemas/cache-reuse/v1/cache-reuse.schema.json is not changed, and the configured gates exit 0 after the final edit.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-003-AC-001
+        required: true
+    invariants:
+      - id: WI-0099-10000000_INV-001
+        statement: No test starts the real claude CLI, calls a provider or the network, or reads or writes a run store or configuration of the user's HOME.
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001
+          - WI-0099-10000000_INPUT-REQ-002
+          - WI-0099-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0099-10000000_OBJ-001
+        statement: 'cache-write-sum: Each group of the `llm runs cache-reuse` report must also hold `cacheWriteTokens`: `usage.cacheWriteTokens` added over the measured runs of the group, or null (unknown) when at least one measured run reports no `usage.cacheWriteTokens`. Which runs are measured does not change, and a group without a measured run has 0, as its other sums have. `--format=json` prints the document of the new closed schema schemas/cache-reuse/v2/cache-reuse.schema.json (`$id` `https://schemas.handschuh.dev/llm/cache-reuse/v2`), which is cache-reuse/v1 with that required group member; schemas/cache-reuse/v1/cache-reuse.schema.json stays unchanged for history and is no longer printed. `--format=table` has the new last column `CACHE_WRITE_TOKENS`.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-001
+          - WI-0099-10000000_INPUT-REQ-001-AC-001
+          - WI-0099-10000000_INPUT-REQ-001-AC-002
+          - WI-0099-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+      - id: WI-0099-10000000_OBJ-002
+        statement: 'share-documented: The section "Reporting cache reuse" of docs/quality-signals.md and the `llm runs -h` text must describe the new count, and the section must say for each built-in provider how the share of the prompt read from the cache follows from the counts of the report.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-002
+          - WI-0099-10000000_INPUT-REQ-002-AC-001
+          - WI-0099-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+      - id: WI-0099-10000000_OBJ-003
+        statement: 'otherwise-unchanged: Existing behavior is otherwise unchanged: the run record, what a run records, the provider adapters, the prompt layout and the variant digest stay as they are, and llm converts no count between providers and estimates no share or saving.'
+        inputRefs:
+          - WI-0099-10000000_INPUT-REQ-003
+          - WI-0099-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for how runs are selected, grouped, ordered or exported, for the errors or for the exit statuses, which do not change and which tests/runs-cache-reuse.test.ts proves.
+      - Do not plan cases for the re-pinned values of tests/runs-cache-reuse.test.ts or for the assertion removed from tests/cache-reuse-provider-reading.test.ts.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0099-10000000_TC-SUM
+        title: each group gives the cache write tokens of its measured runs
+        type: integration
+        requirementLevel: required
+        purpose: 'Positive and boundary case: covers WI-0099_REQ_001_AC_001.'
+        procedure:
+          executionMode: executable
+          target: '`llm runs cache-reuse` over a temporary run store (tests/cache-reuse-write-tokens.test.ts (new))'
+          steps:
+            - 'Seed a group whose measured runs report cache writes 100, 0 and 250 and that also holds three runs that are not measured: one with cache writes and no cache read count, one with neither, and one marked `aggregatesChildRuns` with all counts. Seed a group whose measured runs all report cache writes 0, and a group whose only run is not measured and reports cache writes.'
+            - Print the report with `--format=json` and with `--format=table`.
+        expectedOutcome: The sums are 350, 0 and 0, and nothing else in the groups is affected.
+        passCriteria: The case passes only when both commands exit 0 with nothing on stderr; every group equals, member for member, the expected one, with `cacheWriteTokens` 350, 0 and 0 as numbers and the other members as the rules in force give them; the header row is `REQUEST`, `VARIANT`, `RUNS`, `MEASURED_RUNS`, `INPUT_TOKENS`, `CACHE_READ_TOKENS`, `CACHE_READ_PER_INPUT_TOKEN`, `CACHE_WRITE_TOKENS`; and the last cells of the rows are 350, 0 and 0.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0099-10000000_TC-UNKNOWN
+        title: a measured run without a cache write count makes the sum unknown
+        type: integration
+        requirementLevel: required
+        purpose: 'Negative case: covers WI-0099_REQ_001_AC_002.'
+        procedure:
+          executionMode: executable
+          target: '`llm runs cache-reuse` over a temporary run store (tests/cache-reuse-write-tokens.test.ts (new))'
+          steps:
+            - Seed a group of three measured runs of which the one in the middle by start time reports no cache writes and the others 100 and 250; a group whose measured runs report none, as `openrouter` runs do; and a group whose measured runs all report cache writes.
+            - Print the report with `--format=json` and with `--format=table`.
+        expectedOutcome: The first two groups have an unknown sum, the third its number, and the other counts cover every measured run.
+        passCriteria: The case passes only when both commands exit 0 with nothing on stderr; `cacheWriteTokens` is present and null in the first two groups and the exact sum in the third; `runs`, `measuredRuns`, `inputTokens`, `cacheReadTokens` and `cacheReadPerInputToken` of each group cover all its measured runs, the one without the count included; and the last cells of the table rows are `-`, `-` and that sum. A sum of the runs that report the count (350), 0, or the 250 or 100 of a sum that starts again fails the case.
+        evidenceTier: integration
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0099-10000000_TC-SCHEMA
+        title: cache-reuse/v2 is closed and requires the cache write sum
+        type: unit
+        requirementLevel: required
+        purpose: 'Negative case: covers WI-0099_REQ_001_AC_003.'
+        procedure:
+          executionMode: executable
+          target: schemas/cache-reuse/v2/cache-reuse.schema.json (tests/cache-reuse-write-tokens.test.ts (new))
+          steps:
+            - Compile the schema with Ajv 2020 and validate the documents that `--format=json` prints for the stores of the SUM and UNKNOWN cases and for a store without runs, its examples and its negative examples.
+            - Validate a valid document changed in one place at a time.
+        expectedOutcome: The schema accepts what the command prints and rejects every other shape.
+        passCriteria: 'The case passes only when `$id` and the `schema` constant are `https://schemas.handschuh.dev/llm/cache-reuse/v2`; the three printed documents name it and validate; `examples` and `x-negativeExamples` are not empty, every example validates and every negative example is rejected; and a valid document is rejected after each of these single changes: `cacheWriteTokens` left out of a group, set to -1, 1.5 or "1", another member in a group, another member at the root, and `schema` set to the cache-reuse/v1 identifier.'
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0099-10000000_TC-REFERENCE
+        title: the reference says how the share of the prompt follows from the counts
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive and negative case: covers WI-0099_REQ_002_AC_001.'
+        procedure:
+          executionMode: executable
+          target: The section of docs/quality-signals.md whose heading names `llm runs cache-reuse` (tests/cache-reuse-write-tokens.test.ts (new))
+          steps:
+            - Take the section and its list items that begin with `cacheWriteTokens`, `claude` and `openrouter`, whitespace collapsed.
+        expectedOutcome: The member, its unknown value and the share per provider are described, and the sentence about the missing count is gone.
+        passCriteria: The case passes only when the section has one item that begins with `cacheWriteTokens` and it holds "measured runs" and "`null`"; one sentence of the `claude` item holds "cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)" and "the group", and one holds "unknown", "`cacheWriteTokens`" and "`null`"; the `claude` item holds none of "the report does not hold", "from the run records" and "would give the share"; the `openrouter` item holds "`cacheWriteTokens`", "`null`" and "share of the input tokens"; and the section holds `CACHE_WRITE_TOKENS`, schemas/cache-reuse/v2/cache-reuse.schema.json and schemas/cache-reuse/v1/cache-reuse.schema.json.
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0099-10000000_TC-HELP
+        title: llm runs -h describes the cache write sum and names cache-reuse/v2
+        type: unit
+        requirementLevel: required
+        purpose: 'Positive and negative case: covers WI-0099_REQ_002_AC_002.'
+        procedure:
+          executionMode: executable
+          target: The output of `llm runs -h` (tests/cache-reuse-write-tokens.test.ts (new))
+          steps:
+            - Run `llm runs -h` and collapse whitespace.
+        expectedOutcome: The help describes the new count and names only the schema that is printed.
+        passCriteria: The case passes only when the command exits 0 with nothing on stderr, one sentence of the output holds both "cache write tokens" and "unknown", the output holds schemas/cache-reuse/v2/cache-reuse.schema.json, and it does not hold "cache-reuse/v1".
+        evidenceTier: unit
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0099-10000000_TC-SCOPE-AND-GATES
+        title: change only the report, its description and its tests, and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: 'Negative case: covers WI-0099_REQ_003_AC_001, what must not change.'
+        procedure:
+          executionMode: operational
+          target: The WI-0099 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD` and read the diff of src/cache-reuse.ts and of the two existing test files.
+            - Run the configured gates after the final edit.
+        expectedOutcome: Only owned paths change, the report gains one member, and every gate exits 0.
+        passCriteria: The name list holds only the implementation task's ownedPaths and paths under .docs/work-items/WI-0099/; schemas/cache-reuse/v1/cache-reuse.schema.json is not in it; a group gains no member but `cacheWriteTokens`; tests/runs-cache-reuse.test.ts changes only in the schema identifier and path, the column list, the expected values and the helpers that compute them, with no marker, title or other assertion changed, and tests/cache-reuse-provider-reading.test.ts changes only by the removed assertion; and every gate exits 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures: []
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+        objectiveRefs:
+          - WI-0099-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0099-10000000_TC-SUM
+          - WI-0099-10000000_TC-UNKNOWN
+          - WI-0099-10000000_TC-SCHEMA
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+        objectiveRefs:
+          - WI-0099-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0099-10000000_TC-REFERENCE
+          - WI-0099-10000000_TC-HELP
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0099-10000000_INV-001
+        objectiveRefs:
+          - WI-0099-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0099-10000000_TC-SCOPE-AND-GATES
+        rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
+    minimumRequiredTestCaseRefs:
+      - WI-0099-10000000_TC-SUM
+      - WI-0099-10000000_TC-UNKNOWN
+      - WI-0099-10000000_TC-SCHEMA
+      - WI-0099-10000000_TC-REFERENCE
+      - WI-0099-10000000_TC-HELP
+      - WI-0099-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - The counts are seeded run records; no case observes what a real provider reports.
