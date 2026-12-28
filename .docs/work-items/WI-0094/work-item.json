@@ -1,0 +1,154 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0094",
+  "status": "planned",
+  "title": "llm runs summary and llm runs fail with a stack overflow on very large run stores",
+  "type": "bugfix",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0058",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "moderate",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "`llm runs summary` and the table of `llm runs` spread arrays that grow with the run store into the arguments of a function call, so they fail with `Maximum call stack size exceeded` on valid data. They must handle any number of signals of one run and any number of listed runs, with the output for the existing fixtures unchanged.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0094-runs-large-store-spread",
+      "created": false,
+      "rationale": "Isolates the fix and its test file from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0058 (branch `WI-0058-summary-min-max-overflow`, reviewed at e0a9e60).\nWI-0058 removes the argument spread from the `min` and `max` of `summarizeRuns`. Two other argument spreads in the CLI\nfail in the same way on valid data. WI-0058 did not change them: a non-goal of that work item forbids writes under `src/cli/`.\n\nReproduced with the built CLI of the branch on a temporary jsonl run store and HOME, Node 24.21.0:\n\n- `src/cli/runs-summary-command.ts` line 72, `signals.push(...await store.readSignals(run.runId))`: with one run that has\n  200000 signals, `llm runs summary --by provider` exits 1 with `SOURCE_RESOLUTION_FAILED`,\n  \"Maximum call stack size exceeded\". With the same 200000 signals spread over 4 runs it exits 0.\n- `src/cli/runs-command.ts` line 88, `Math.max(...rows.map(...))` in the table of the run list: with 200000 runs,\n  `llm runs` exits 1 with \"Maximum call stack size exceeded\" and prints no table. `llm runs --format jsonl` on the same\n  store exits 0.\n\n## Required behavior\n\n`llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs:\nneither spreads an array whose length grows with the store into the arguments of a function call. Output for the existing\nfixtures stays equal.\n\n## Scope limits\n\nNo change to run records, signals, run-summary/v2 or the table layout.\n\nThis repository has no guidelines file (`sdlc guidelines show`: `.docs/repository-guidelines.md` does not exist),\nso no scope clause is named.\n",
+    "sha256": "9671ab58313dc66058aeea9cbfd5d738090f6cf3fb071d2ac0769112bd818192"
+  },
+  "dependsOn": [
+    "WI-0058"
+  ],
+  "scope": [
+    {
+      "name": "summary-without-spread",
+      "description": "In src/cli/runs-summary-command.ts, collect the signals of the summarized runs and compute the column widths of the table without spreading the signals of a run or the table rows into function arguments.",
+      "reason": "Request: \"`llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs: neither spreads an array whose length grows with the store into the arguments of a function call.\""
+    },
+    {
+      "name": "list-table-without-spread",
+      "description": "In src/cli/runs-command.ts, compute the column widths of the table of `llm runs` without spreading the table rows into function arguments.",
+      "reason": "Request: \"`llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs: neither spreads an array whose length grows with the store into the arguments of a function call.\""
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/runs-large-stores.test.ts with the marked tests of the test strategy.",
+      "reason": "Request: \"handle any number of signals of one run and any number of listed runs\" and \"Output for the existing fixtures stays equal.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "records-and-formats-unchanged",
+      "description": "Make no change to run records, signals, run-summary/v2 or the table layout.",
+      "reason": "Request, Scope limits: \"No change to run records, signals, run-summary/v2 or the table layout.\"",
+      "forbiddenFileWrites": [
+        "schemas/",
+        "src/run-record.ts",
+        "src/signal.ts",
+        "src/run-summary.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "other-commands-unchanged",
+      "description": "Change no other command. The tables of `llm runs cache-reuse` and `llm eval`, which also spread their rows into Math.max, are not part of this work item.",
+      "reason": "Request: \"`llm runs summary` and the table of `llm runs` handle any number ...\"; it names no other command.",
+      "forbiddenFileWrites": [
+        "src/cli/runs-cache-reuse-command.ts",
+        "src/cli/runs-export-command.ts",
+        "src/cli/eval-command.ts"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "provider-free-tests",
+      "description": "The tests never start the real claude CLI, reach a provider or the network, or use the user's HOME or run store; do not change the test guards in tests/support/.",
+      "reason": "Repository rule: `npm test` never calls a real provider.",
+      "forbiddenFileWrites": [
+        "tests/support/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0094_REQ_001",
+        "name": "summary-handles-any-store-size",
+        "description": "`llm runs summary` must handle any number of signals of one run and any number of listed runs: it must not spread an array whose length grows with the store into the arguments of a function call, neither where it collects the signals of the runs nor where it computes the column widths of its table, whose rows are the groups.",
+        "reason": "Request: \"`llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs: neither spreads an array whose length grows with the store into the arguments of a function call.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0094_REQ_001_AC_001",
+            "description": "For two runs of one group, one with 200000 signals of a metric and one with a few signals of the same metric, `llm runs summary` exits 0 with nothing on stderr, and the `count`, `mean`, `min`, `max` and `runShare` of the metric cover every signal of both runs."
+          },
+          {
+            "id": "WI-0094_REQ_001_AC_002",
+            "description": "For 200000 listed runs that form 200000 groups, the table of `llm runs summary` exits 0 with nothing on stderr and prints the header and one row for each group in the order of the groups, every column but the last padded with spaces to the widest cell of that column among the header and all rows, columns separated by two spaces and every line ended by a newline."
+          },
+          {
+            "id": "WI-0094_REQ_001_AC_003",
+            "description": "`src/cli/runs-summary-command.ts` spreads no array whose length grows with the store, whole or in chunks, into the arguments of a function call, and passes none through `apply`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0094_REQ_002",
+        "name": "list-table-handles-any-number-of-runs",
+        "description": "The table of `llm runs` must handle any number of listed runs: it must not spread an array whose length grows with the store into the arguments of a function call.",
+        "reason": "Request: \"`llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs: neither spreads an array whose length grows with the store into the arguments of a function call.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0094_REQ_002_AC_001",
+            "description": "For 200000 listed runs, `llm runs` in its table format exits 0 with nothing on stderr and prints the header and one row for each listed run, newest first, every column but the last padded with spaces to the widest cell of that column among the header and all rows, columns separated by two spaces and every line ended by a newline."
+          },
+          {
+            "id": "WI-0094_REQ_002_AC_002",
+            "description": "`src/cli/runs-command.ts` spreads no array whose length grows with the store, whole or in chunks, into the arguments of a function call, and passes none through `apply`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0094_REQ_003",
+        "name": "existing-output-unchanged",
+        "description": "Output for the existing fixtures must stay equal, and run records, signals, run-summary/v2 and the table layout must not change.",
+        "reason": "Request: \"Output for the existing fixtures stays equal.\" and, under Scope limits, \"No change to run records, signals, run-summary/v2 or the table layout.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0094_REQ_003_AC_001",
+            "description": "On the context branch, `npm run typecheck`, `npm run build` and `npm test` exit 0 after the final edit, and the diff against master changes only src/cli/runs-command.ts, src/cli/runs-summary-command.ts, the new file tests/runs-large-stores.test.ts and .docs/work-items/WI-0094/, so no existing test file and no schema, record or signal source changes."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0094/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Fixes crashes of `llm runs summary` and `llm runs` on very large run stores. No command, option, export or schema changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
