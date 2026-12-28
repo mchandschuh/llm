@@ -1,0 +1,347 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0094
+taskUid: WI-0094-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for very large run stores
+objective: Define the provider-free cases that prove `llm runs summary` and the table of `llm runs` handle any number of signals of one run and any number of listed runs, with the existing output unchanged.
+references:
+  required:
+    - .docs/work-items/WI-0094/work-item.json
+    - .docs/work-items/WI-0094/work-item-request.md
+    - src/cli/runs-command.ts
+    - src/cli/runs-summary-command.ts
+    - tests/runs-summary-large-metrics.test.ts
+    - tests/runs-command.test.ts
+    - tests/runs-summary.test.ts
+  informational:
+    - .docs/work-items/WI-0058/work-item.json
+    - src/run-summary.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0094/steps/WI-0094-10000000-test-strategy.yaml
+  commitSubject: "WI-0094: docs(planning): plan the fix for very large run stores"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0094
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Three marked tests in the new file tests/runs-large-stores.test.ts and two recorded cases (inspection of the two command modules, and the gates with the scope check). No test reaches a provider or reads the repository's own .docs data or the user's HOME or run store.
+    inputs:
+      - id: WI-0094-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0094#work-item.json#requirement/WI-0094_REQ_001
+        purpose: "Requirement: summary-handles-any-store-size."
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_001_AC_001
+        purpose: Trace WI-0094_REQ_001_AC_001.
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_001_AC_002
+        purpose: Trace WI-0094_REQ_001_AC_002.
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-001-AC-003
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_001_AC_003
+        purpose: Trace WI-0094_REQ_001_AC_003.
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0094#work-item.json#requirement/WI-0094_REQ_002
+        purpose: "Requirement: list-table-handles-any-number-of-runs."
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_002_AC_001
+        purpose: Trace WI-0094_REQ_002_AC_001.
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-002-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_002_AC_002
+        purpose: Trace WI-0094_REQ_002_AC_002.
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0094#work-item.json#requirement/WI-0094_REQ_003
+        purpose: "Requirement: existing-output-unchanged."
+        required: true
+      - id: WI-0094-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0094#work-item.json#acceptance-criterion/WI-0094_REQ_003_AC_001
+        purpose: Trace WI-0094_REQ_003_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: "`llm runs summary` handles any number of signals of one run and any number of listed runs, without spreading an array that grows with the store into the arguments of a function call."
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: With 200000 signals of a metric on one run and a few on a second run of the same group, the summary exits 0 and the metric covers every signal of both runs.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: With 200000 groups, the summary table exits 0 and prints the header and every group row in the unchanged layout.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-001-AC-003
+        kind: acceptanceCriterion
+        statement: "`src/cli/runs-summary-command.ts` spreads no array that grows with the store, whole or in chunks, into call arguments and passes none through `apply`."
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001-AC-003
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The table of `llm runs` handles any number of listed runs, without spreading an array that grows with the store into the arguments of a function call.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: With 200000 listed runs, the table exits 0 and prints the header and every run row, newest first, in the unchanged layout.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-002-AC-002
+        kind: acceptanceCriterion
+        statement: "`src/cli/runs-command.ts` spreads no array that grows with the store, whole or in chunks, into call arguments and passes none through `apply`."
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-002-AC-002
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: Output for the existing fixtures stays equal, and run records, signals, run-summary/v2 and the table layout do not change.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: The gates exit 0 with no existing test file changed, and the diff against master changes only the owned paths.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-003-AC-001
+        required: true
+    invariants:
+      - id: WI-0094-10000000_INV-001
+        statement: No case starts the real claude CLI, calls a provider or the network, reads or writes a run store or configuration in the user's HOME, or reads the repository's own `.docs` data.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001
+          - WI-0094-10000000_INPUT-REQ-002
+          - WI-0094-10000000_INPUT-REQ-003
+        required: true
+    objectives:
+      - id: WI-0094-10000000_OBJ-001
+        statement: The summary handles very many signals of one run and very many groups.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-001
+          - WI-0094-10000000_INPUT-REQ-001-AC-001
+          - WI-0094-10000000_INPUT-REQ-001-AC-002
+          - WI-0094-10000000_INPUT-REQ-001-AC-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+      - id: WI-0094-10000000_OBJ-002
+        statement: The run list table handles very many listed runs.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-002
+          - WI-0094-10000000_INPUT-REQ-002-AC-001
+          - WI-0094-10000000_INPUT-REQ-002-AC-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+      - id: WI-0094-10000000_OBJ-003
+        statement: The existing output, records and formats stay as they are.
+        inputRefs:
+          - WI-0094-10000000_INPUT-REQ-003
+          - WI-0094-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+    nonGoals:
+      - Do not plan cases for the filters, the jsonl and json formats, `llm runs show`, `prune`, `export` or `cache-reuse`, or the values of the summary other than one metric, which this work item does not change.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+        title: llm runs summary summarizes a run with 200000 signals
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0094_REQ_001_AC_001, at a size at which the command fails today."
+        procedure:
+          executionMode: executable
+          target: "`runRunsSummaryCommand` of src/cli/runs-summary-command.ts with an in-memory run store passed as `store` (tests/runs-large-stores.test.ts (new))"
+          steps:
+            - "Run the summary by provider in the json format over two runs of one provider: one with 200000 signals of one metric, and a second with a few signals of the same metric. Put the largest value on the second run and the smallest inside the large run, neither first nor last."
+        expectedOutcome: The command exits 0 and the metric of the one group covers all signals of both runs.
+        passCriteria: The exit status is 0, nothing is written to stderr, and the metric has the `count`, `mean`, `min`, `max` and `runShare` computed from all signals of both runs. A collection that still spreads the signals of a run fails, and so does one that keeps the signals of one run only or a part of the large run's.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-STORE
+        limitations: []
+      - id: WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+        title: llm runs summary prints the table of 200000 groups
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0094_REQ_001_AC_002, at a size at which the command fails today."
+        procedure:
+          executionMode: executable
+          target: "`runRunsSummaryCommand` of src/cli/runs-summary-command.ts with an in-memory run store passed as `store` (tests/runs-large-stores.test.ts (new))"
+          steps:
+            - Run the summary by request in the table format over 200000 runs, each with its own request name and none with a signal. One name, of a group that is neither first nor last in key order, is longer than every other cell of the KEY column.
+            - Compare stdout with the expected table so that a failure does not print the whole table, for example by the first differing line.
+        expectedOutcome: The command exits 0 and prints the header and 200000 aligned rows.
+        passCriteria: The exit status is 0, nothing is written to stderr, and stdout equals the expected table of 200001 lines, in which every column but the last is padded with spaces to the widest cell of that column among the header and all rows, columns are separated by two spaces and every line ends with a newline. Widths taken from only part of the rows fail.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-STORE
+        limitations: []
+      - id: WI-0094-10000000_TC-LIST-MANY-RUNS
+        title: llm runs prints the table of 200000 runs
+        type: integration
+        requirementLevel: required
+        purpose: "Boundary case: covers WI-0094_REQ_002_AC_001, at a size at which the command fails today."
+        procedure:
+          executionMode: executable
+          target: "`runRunsListCommand` of src/cli/runs-command.ts with an in-memory run store passed as `store` (tests/runs-large-stores.test.ts (new))"
+          steps:
+            - Run the list in the table format over 200000 runs. One run that is neither the newest nor the oldest has, in a column other than the last, a value longer than every other cell of that column.
+            - Compare stdout with the expected table so that a failure does not print the whole table, for example by the first differing line.
+        expectedOutcome: The command exits 0 and prints the header and 200000 aligned rows.
+        passCriteria: The exit status is 0, nothing is written to stderr, and stdout equals the expected table of 200001 lines, newest first, in which every column but the last is padded with spaces to the widest cell of that column among the header and all rows, columns are separated by two spaces and every line ends with a newline. Widths taken from only part of the rows fail.
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-STORE
+        limitations: []
+      - id: WI-0094-10000000_TC-NO-SPREAD
+        title: the two command modules spread no store-sized array into a call
+        type: inspection
+        requirementLevel: required
+        purpose: "Negative case: covers WI-0094_REQ_001_AC_003 and WI-0094_REQ_002_AC_002, which a test of one size cannot prove for every size."
+        procedure:
+          executionMode: inspection
+          target: src/cli/runs-command.ts and src/cli/runs-summary-command.ts on the context branch after the final edit
+          steps:
+            - Read how the column widths of both tables are computed and how the signals of the summarized runs are collected, and look for every other spread into call arguments and every `apply` in the two files.
+        expectedOutcome: No array that grows with the store is passed as function arguments.
+        passCriteria: Recorded in the implementation result with the expressions that compute the widths and collect the signals. A spread into call arguments of the rows, the signals or chunks of them, or `apply` over them, fails the case. A spread into an array or object literal is not an argument spread.
+        evidenceTier: inspection
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0094-10000000_TC-SCOPE-AND-GATES
+        title: change only owned paths, change no existing test and pass the gates
+        type: operational
+        requirementLevel: required
+        purpose: "Positive case: covers WI-0094_REQ_003_AC_001. The unchanged tests of tests/runs-command.test.ts and tests/runs-summary.test.ts prove that the existing output stays equal in what they assert; they split table lines at whitespace, so the padding is proven by WI-0094-10000000_TC-SUMMARY-MANY-GROUPS and WI-0094-10000000_TC-LIST-MANY-RUNS."
+        procedure:
+          executionMode: operational
+          target: The WI-0094 context branch
+          steps:
+            - Run `git diff --name-status master...HEAD`.
+            - Run `npm run typecheck`, `npm run build` and `npm test` after the final edit.
+        expectedOutcome: Only owned paths change, no existing test file changes and every command exits 0.
+        passCriteria: The name list holds only src/cli/runs-command.ts, src/cli/runs-summary-command.ts, the added tests/runs-large-stores.test.ts and paths under .docs/work-items/WI-0094/; and the three commands exit 0 after the final edit, recorded in verification.tests entries of the implementation result.
+        evidenceTier: cli-audit
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-STORE
+        name: in-memory-run-store
+        purpose: A run store built in the test that yields the run records and signals of the case, passed to the command functions as `store`, with stdout and stderr captured through their `write` and `writeError` options.
+        setup: Created by the test.
+        teardown: None.
+        sourceRefs:
+          - WI-0094#work-item.json#requirement/WI-0094_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+          - REQ-001-AC-003
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+        objectiveRefs:
+          - WI-0094-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+          - WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+          - WI-0094-10000000_TC-NO-SPREAD
+        rationale: The two tests prove the output at sizes that fail today; the inspection proves that no size depends on the argument limit.
+      - id: COV-002
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+          - REQ-002-AC-002
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+        objectiveRefs:
+          - WI-0094-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0094-10000000_TC-LIST-MANY-RUNS
+          - WI-0094-10000000_TC-NO-SPREAD
+        rationale: The test proves the table at a size that fails today; the inspection proves that no size depends on the argument limit.
+      - id: COV-003
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0094-10000000_INV-001
+        objectiveRefs:
+          - WI-0094-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0094-10000000_TC-SCOPE-AND-GATES
+          - WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+          - WI-0094-10000000_TC-LIST-MANY-RUNS
+        rationale: The unchanged existing tests and the path list prove that nothing else changed, and the exact expected tables prove that the layout stays.
+    minimumRequiredTestCaseRefs:
+      - WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+      - WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+      - WI-0094-10000000_TC-LIST-MANY-RUNS
+      - WI-0094-10000000_TC-NO-SPREAD
+      - WI-0094-10000000_TC-SCOPE-AND-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - The strategy defines procedures and expected outcomes; it does not claim that any test has executed or passed.
+      - The size at which a spread throws depends on the engine and its stack size; 200000 runs, signals of one run and groups each threw on Node 24.21.0 when the plan was made.
