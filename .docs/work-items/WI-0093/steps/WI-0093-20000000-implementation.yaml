@@ -58,7 +58,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -104,4 +104,27 @@ task:
       - "Run npm run typecheck and npm test after the final edit, and record their exit statuses and test counts with git diff master...HEAD --stat."
       - "Run sdlc work-item validate for WI-0093 with --json and record its exit status."
       - "If a work item that changes scripts/install_agent_skill.mjs or its refusal check lands first, rebase onto the primary branch and keep its behavior in the test; if the <skills>/llm check moves, request the new code location with STATE scope-request and the changed wording of the criterion or the case with STATE amend-request. Do not flag the work item for either."
-  result: null
+  result:
+    status: partially-implemented
+    implementation:
+      summary: "New tests/install-agent-skill-skill-directory.test.ts with the one executable marked case of the WI-0093 strategy. It runs a copy of the installer in a temporary Git checkout whose <skills>/llm is a symbolic link to an empty directory, with HOME, the npm prefix, cache and configuration below one temporary directory and an npm wrapper that logs the npm commands. The helpers are copied from tests/install-agent-skill.test.ts, not imported. The installer, the package, the existing installer test file and the skill links are unchanged. The fail-without-change run is recorded in the final result of this task."
+      changes:
+        - id: WI-0093-20000000_CHANGE-001
+          type: test-code
+          summary: "New tests/install-agent-skill-skill-directory.test.ts with the case WI-0093-10000000_TC-SKILL-DIRECTORY-LINK. The run must exit non-zero, its stderr must hold a line that is <skills>/llm alone, no npm link command may run and the npm prefix listing must be the same before and after the run."
+          objectiveRefs:
+            - WI-0093-20000000_OBJ-001
+            - WI-0093-20000000_OBJ-002
+          paths:
+            - tests/install-agent-skill-skill-directory.test.ts
+      testImplementations:
+        - testCaseRef: WI-0093-10000000#test-case/WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+          path: tests/install-agent-skill-skill-directory.test.ts
+          selector: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK the installer refuses a symbolic link to a directory at the skills llm path before npm link
+          traceMarker: WI-0093-10000000_TC-SKILL-DIRECTORY-LINK
+    verification:
+      status: not-run
+      objectiveRefs: []
+      tests: []
+    limitations:
+      - "The gates and the fail-without-change run have not been recorded yet; this partial result is committed so that sdlc work-item proof-check can read the test implementation entry."
