@@ -1,0 +1,133 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0095",
+  "status": "planned",
+  "title": "run-summary/v2 descriptions do not say that an agent run record is left out of tokens and cost",
+  "type": "documentation",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0059",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make the description strings of the run-summary/v2 schema name the exception for a record marked `aggregatesChildRuns`: the token totals and the cost of a group leave that record out, as the `llm runs summary` section of docs/quality-signals.md says. Change the descriptions only.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0095-summary-agent-run-descriptions",
+      "created": false,
+      "rationale": "Isolates the schema description change and its test from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0059 (branch `WI-0059-summary-agent-spend-once`, reviewed at 9cd395a).\nWI-0059 makes `summarizeRuns` leave a record marked `aggregatesChildRuns` out of the token sums and means, the\ncost sums and `cost.unknownRuns`. Its non-goal `summary-shape-unchanged` forbids writes under\n`schemas/run-summary/`, so the published descriptions of `schemas/run-summary/v2/run-summary.schema.json` were not\nchanged and are now wrong for a group that holds such a record:\n\n- `cost.unknownRuns`: \"The number of runs whose cost source is `unknown`; their cost is in no sum.\"\n- the token total `sum`: \"The member added over the runs that report it; 0 when none does.\"\n- the token total `mean`: \"`sum` divided by the number of runs that report the member; null when none does.\"\n\n`package.json` ships `schemas/`. The strategy review recorded the same point as SR-2, and the WI-0059\nimplementation result lists it as a limitation.\n\n## Required behavior\n\nThe description strings of the run-summary/v2 schema name the exception for a record marked `aggregatesChildRuns`,\nin agreement with README.md \"Summarizing runs: `llm runs summary`\".\n\n## Scope limits\n\nChange description strings only: no member, constraint, `$id` or schema version changes, and no change to what\n`summarizeRuns` computes.\n\nThis repository has no guidelines file (`sdlc guidelines show`: `.docs/repository-guidelines.md` does not exist),\nso no scope clause is named.\n",
+    "sha256": "31a007a4c059be33f8546727f8c60bee71752d1be0e8f3008d86032cf38b8593"
+  },
+  "dependsOn": [
+    "WI-0059"
+  ],
+  "scope": [
+    {
+      "name": "schema-descriptions",
+      "description": "Name the exception for a record marked `aggregatesChildRuns` in the description strings of the token totals and of the cost of a group in schemas/run-summary/v2/run-summary.schema.json.",
+      "reason": "Request: \"The description strings of the run-summary/v2 schema name the exception for a record marked `aggregatesChildRuns`\". The request cites README.md for the wording; the section it names, \"Summarizing runs: `llm runs summary`\", is in docs/quality-signals.md, which the wording follows."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/runs-summary-schema-descriptions.test.ts with the marked tests of the test strategy.",
+      "reason": "The description strings are proven by reading the schema file in a test, as tests/runs-summary.test.ts reads it."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "behavior-unchanged",
+      "description": "Do not change what `llm runs summary` or `summarizeRuns` computes, or any source file.",
+      "reason": "Request scope limits: \"no change to what `summarizeRuns` computes\".",
+      "forbiddenFileWrites": [
+        "src/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "schema-shape-unchanged",
+      "description": "Do not change any member, constraint, `$id`, `const` or version of run-summary/v2, and do not change run-summary/v1.",
+      "reason": "Request scope limits: \"no member, constraint, `$id` or schema version changes\"; run-summary/v1 stays for history.",
+      "forbiddenFileWrites": [
+        "schemas/run-summary/v1/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "docs-unchanged",
+      "description": "Do not change the documents: the wording follows docs/quality-signals.md, which stays as it is.",
+      "reason": "Request scope limits: \"Change description strings only\".",
+      "forbiddenFileWrites": [
+        "docs/",
+        "README.md"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0095_REQ_001",
+        "name": "token-totals-descriptions",
+        "description": "The descriptions of the token totals of run-summary/v2 name the exception: a record marked `aggregatesChildRuns` is left out of the token sums and means.",
+        "reason": "Request: \"The description strings of the run-summary/v2 schema name the exception for a record marked `aggregatesChildRuns`\" (the token totals `sum` and `mean`, and the `tokens` object that describes them, say the runs that report the member).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0095_REQ_001_AC_001",
+            "description": "In schemas/run-summary/v2/run-summary.schema.json, the `description` of `groups[].tokens`, of `$defs.tokenTotal.properties.sum` and of `$defs.tokenTotal.properties.mean` each name a record marked `aggregatesChildRuns` and say that such a record is left out of the value, in words that agree with the rule of the `llm runs summary` section of docs/quality-signals.md."
+          }
+        ]
+      },
+      {
+        "id": "WI-0095_REQ_002",
+        "name": "cost-descriptions",
+        "description": "The descriptions of the cost of a group of run-summary/v2 name the same exception: a record marked `aggregatesChildRuns` is left out of the cost sums and of the count of unknown-cost runs.",
+        "reason": "Request: \"The description strings of the run-summary/v2 schema name the exception for a record marked `aggregatesChildRuns`\" (the cost `sums` and `unknownRuns` say \"the runs whose cost source is\" and \"in no sum\", which such a record also is not).",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0095_REQ_002_AC_001",
+            "description": "In schemas/run-summary/v2/run-summary.schema.json, the `description` of `groups[].cost.sums` and of `groups[].cost.unknownRuns` each name a record marked `aggregatesChildRuns` and say that such a record is left out of the value, in words that agree with the rule of the `llm runs summary` section of docs/quality-signals.md."
+          }
+        ]
+      },
+      {
+        "id": "WI-0095_REQ_003",
+        "name": "descriptions-only",
+        "description": "Only description strings change: run-summary/v2 keeps its members, constraints, `$id`, `const` and version, and nothing else changes.",
+        "reason": "Request scope limits: \"Change description strings only: no member, constraint, `$id` or schema version changes, and no change to what `summarizeRuns` computes.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0095_REQ_003_AC_001",
+            "description": "The diff of the context branch against master changes, in schemas/run-summary/v2/run-summary.schema.json, only `description` values; it changes no file under src/, docs/ or README.md; and the configured gates (`npm run typecheck`, `npm run build`, `npm test`) exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0095/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Schema description text only. No member, constraint, identifier, version, command or behavior changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
