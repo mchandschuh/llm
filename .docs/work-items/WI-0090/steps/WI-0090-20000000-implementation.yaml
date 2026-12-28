@@ -79,7 +79,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: active
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -231,7 +231,7 @@ task:
           selector: "WI-0090-10000000_TC-COMMAND-ONLY the statement that llm agent records no operationId stays"
           traceMarker: "WI-0090-10000000_TC-COMMAND-ONLY"
     verification:
-      status: "partial"
+      status: "passed"
       objectiveRefs:
         - "WI-0090-20000000_OBJ-001"
         - "WI-0090-20000000_OBJ-002"
@@ -257,5 +257,21 @@ task:
           command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/agent-run-record-documentation.test.ts, through STATE gate-run, after the text change"
           status: "passed"
           result: "4 tests, 4 passed, 0 failed, 0 skipped, output in .claude/.scratch/WI-0090/implementer-pass-after.txt."
+        - id: "WI-0090-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-SCOPE-AND-GATES"
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run, in that order); git diff --name-status master...HEAD; git diff master...HEAD -- schemas/"
+          status: "passed"
+          result: "All four gates exit 0 after the final document, schema and test edit (commit 548f00f), output in .claude/.scratch/WI-0090/implementer-gate-1.txt to implementer-gate-4.txt; npm test: 654 tests, 654 passed, 0 failed, 0 skipped. git diff --name-status master...HEAD lists the five documents, the two run-record schemas, tests/agent-run-record-documentation.test.ts (added) and records under .docs/work-items/WI-0090/ only; no path under src/ or bin/. The schema diffs are two changed lines in each file, all description values; parsing both versions on master and on the branch and dropping every description string gives equal documents."
+        - id: "WI-0090-20000000_EXEC-DOCUMENTATION"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0090-10000000#test-case/WI-0090-10000000_TC-DOCUMENTATION"
+          target: "README.md, SKILL.md, the files under docs/ and the two run-record schemas on the context branch after the final edit"
+          status: "passed"
+          result: "Each changed statement read against the code. src/cli/agent-command.ts and src/run-agent.ts both call runAgentSession in src/agent.ts, which writes all records of an agent run. (1) run-records.md, record versions: a round is run-record/v4 (v5 with an operationId, covered by \"a call with an operationId\") and the record of the run is v5 (agentRecord). (2) Operation row: agentRecord sets aggregatesChildRuns and sums the rounds (sumUsage, sumCost). (3) parentRunId sentence: only the round records get parentRunId; agentRecord sets none. (4) --parent row: child runs are the rounds. (5) budgets.md: the marked record is the record of an agent run of either caller. (6) quality-signals.md summary token values, the paragraph on the records an agent run leaves and measuredRuns: the same records and the same marker. (7) requests-and-responses.md: stopReason max_rounds gives status tool_rounds_exhausted in agentStatus for both. (8) library.md: runAgent, RunAgentOptions and RunAgentResult are exported by src/index.ts. (9) Schema descriptions: toolCallDetails is set on the round records in runAgentSession. Search of README.md, SKILL.md and docs/ for \"llm agent\": what remains speaks of the command itself (usage lines, help, output, chat sessions, no caller limit, no operationId), names both, or is in docs/agent.md, which describes the command and states that a runAgent run appends the same child records and run record. docs/run-records.md, \"Data policies\", lists `llm agent` among the calls that never store content without naming runAgent; it says nothing about which calls produce agent run records, and its first sentence already limits content to request runs, so it stays. No command-only statement is widened."
     limitations:
-      - "The gates, the scope case and the documentation inspection are not yet recorded."
+      - "sdlc work-item proof-check cannot run the tests of this repository (Node.js test runner, not vitest): it reports all four as not-run (.claude/.scratch/WI-0090/implementer-proof-check.txt), so the fail-without-change proof is the run of the new tests before the text change (EXEC-RED). A request draft for this already exists (WI-0081-implementer-proof-check-node-test-runner), so no second one was written."
+      - "The executable tests check which names the passages use; whether the sentences are right is the inspection (EXEC-DOCUMENTATION)."
+      - "All evidence is local and provider-free. master gained WI-0086 (package.json and tests) during the work; it touches no file of this change and the branch merges cleanly (git merge-tree), so it was not rebased and the gates ran without it."
