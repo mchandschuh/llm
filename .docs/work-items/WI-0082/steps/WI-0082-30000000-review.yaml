@@ -50,7 +50,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -105,4 +105,159 @@ task:
       ref: .docs/work-items/WI-0082/steps/WI-0082-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 49d7e87 on merge base c80e0d0. Accepted: WI-0082_REQ_001, WI-0082_REQ_002 and
+      WI-0082_REQ_003 with their acceptance criteria are met and no high finding was found. The four configured gates
+      exit 0 through STATE gate-run; npm test ran 640 tests, 640 passed, 0 failed, 0 skipped, and a second run with TAP
+      output shows the three marked tests passing. sdlc work-item trace reports 10 rows, 0 gaps and 0 unresolved
+      references, paths-check and evidence-check report no finding, and sdlc work-item validate passes. plan-currency
+      reports no landing that touches the plan. work-item merge-check is not registered in this sdlc 0.20.0 build. The
+      repository guidelines declare no escalation area, so nothing was escalated. Three lesser findings are recorded and
+      none is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0082_REQ_001_AC_001 and WI-0082_REQ_001_AC_002 hold. runChatCommand catches the store resolution step itself,
+        before any session is loaded, writes configurationErrorLine and returns 1 whatever the step throws. llm -c and
+        llm <prompt> are the only two CLI commands that call runChatCommand. With the built CLI and a temporary home, an
+        unknown type, a relative LLM_CHAT_SESSION_ROOT and an unreadable working-directory configuration file each
+        print configuration_error / CONFIGURATION_INVALID / configuration and exit 1. The amendment of WI-0073_REQ_001
+        is declared in amends.
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0082-30000000_FIND-001'
+      - '#finding/WI-0082-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0082_REQ_002_AC_001 holds: the new branch records configuration_error with CONFIGURATION_INVALID once through
+        failBeforeTurn and returns, so the final catch block records nothing more. Copies of the source that drop the
+        record or write it twice fail TC-UNKNOWN-STORE-TYPE and TC-OTHER-RESOLUTION-FAILURES. With the unreadable
+        working-directory configuration file of the built CLI check no record was appended; the criterion applies to a
+        run store that can be resolved.
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        WI-0082_REQ_003_AC_001 holds: the final catch block prints, records and exits as on master for the failures it
+        still receives, and TC-OTHER-ERRORS-UNCHANGED fails on a copy that classifies by the error code, that treats
+        every failure before the turn as a configuration error, or that drops the exit-status guard.
+        WI-0082_REQ_003_AC_002 holds: the gates exit 0, git diff --name-status master...HEAD lists only
+        src/cli/chat-command.ts, the new test file and the two task records, and no existing test file changes, which
+        reproduces TC-GATES.
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0082-30000000_FIND-003'
+    findings:
+    - id: WI-0082-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser, predates the work item. llm -c and llm <prompt> print the message of a store resolution failure as it is,
+        while llm agent passes it through boundedMessage, which redacts some credential forms and cuts it at 500
+        characters.
+      requestedChange: >-
+        Not pursued: the message text is the same as before this change, it comes from llm itself or from store code the
+        user installed, and WI-0082 changes only the classification.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0082-20000000#result/implementation
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    - id: WI-0082-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, implementation record. Its second limitation says that messages of adapter modules are already bounded in
+        src/store-adapters.ts. That holds for the failures store-adapters.ts raises itself; an LlmFailure that an adapter
+        function throws is rethrown unchanged, so its message is not bounded.
+      requestedChange: >-
+        Not pursued: this finding corrects the statement; no behavior or acceptance criterion depends on it.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0082-20000000#result/implementation
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    - id: WI-0082-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports the three cases not-run for
+        this repository, which uses node:test. The fail-without-change proof was therefore checked with mutants.
+      requestedChange: >-
+        No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home is for
+        this.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0082-20000000#result/implementation
+      evidenceRefs:
+      - WI-0082-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0082-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at 49d7e87 was read for the source, the test file and both task records, together with
+        src/chat-session-store.ts, src/chat-session-config.ts, src/store-adapters.ts, recordInvocationFailure and
+        src/cli.ts.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0082-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 49d7e87 on Node
+        24.21.0; npm test reports 640 tests, 640 pass, 0 fail, 0 skipped (.claude/.scratch/WI-0082/reviewer-gate-1.log to
+        reviewer-gate-4.log; TAP output in reviewer-suite.tap).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0082-20000000#result/implementation
+      claim: >-
+        On a copy of the branch tip in the session scratch directory, outside the worktree, the marked tests fail for
+        each of seven mutants of src/cli/chat-command.ts: the source of master (the two resolution cases fail, the
+        unchanged-errors case passes), classification by error code, every failure before the turn as a configuration
+        error, no record, two records, exit status 2 for the resolution failure and no exit-status guard
+        (.claude/.scratch/WI-0082/reviewer-mutations.log).
+      tier: unit
+      source: agent
+    - id: EVID-004
+      kind: validation
+      ref: WI-0082-20000000#result/implementation
+      claim: >-
+        sdlc work-item validate passes, sdlc work-item trace reports 0 gaps and 0 unresolved references, and paths-check
+        and evidence-check report no finding.
+      tier: static
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - >-
+      The gates ran on the branch tip, not on a tree combined with master. Other work items landed on master during and
+      before this review; at b5ea351 master differs from the merge base outside .docs/ in src/index.ts, src/request.ts,
+      requests/decisions.md, README.md, two files under docs/ and eight test files, none of which this branch changes.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0082-30000000_EXEC-REVIEW-001
+      status: succeeded

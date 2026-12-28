@@ -64,7 +64,15 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
   let turnStarted = false;
   try {
     const sessionConfig = options.sessionStoreConfig ?? (options.rootDirectory ? { type: 'tempFile', rootDirectory: options.rootDirectory } : undefined);
-    const sessionStore = options.sessionStore ?? await (sessionConfig === undefined ? resolveChatSessionStore() : createChatSessionStoreFor(sessionConfig));
+    let sessionStore: ChatSessionStore;
+    try {
+      sessionStore = options.sessionStore ?? await (sessionConfig === undefined ? resolveChatSessionStore() : createChatSessionStoreFor(sessionConfig));
+    } catch (error) {
+      // Whatever it throws, a store that cannot be resolved is a configuration failure, not a failure of the request.
+      await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
+      writeError(configurationErrorLine(error instanceof Error ? error.message : 'The chat session store could not be opened.'));
+      return 1;
+    }
     if (options.continuation && !process.env.LLM_CHAT_ID) {
       await failBeforeTurn('configuration_error', 'CONFIGURATION_INVALID');
       writeError(JSON.stringify({ status: 'configuration_error', errors: [{ code: 'CONFIGURATION_INVALID', phase: 'configuration', message: 'No active chat session. Start one with llm -c <prompt> or llm -c --chat-id <id> <prompt>.' }] }));
@@ -108,9 +116,9 @@ export async function runChatCommand(options: ChatCommandOptions): Promise<numbe
   } catch (error) {
     if (!turnStarted) await failBeforeTurn('input_invalid', 'REQUEST_INVALID');
     writeError(JSON.stringify({ status: 'input_invalid', errors: [{ code: 'REQUEST_INVALID', phase: 'request', message: error instanceof Error ? error.message : 'The chat session could not be processed.' }] }));
-    // Only an invalid chat identifier is a usage error; an adapter that cannot be loaded may word "identifier" too.
-    const storeUnresolved = error instanceof LlmFailure && error.code === 'CONFIGURATION_INVALID';
-    return !storeUnresolved && error instanceof Error && error.message.includes('identifier') ? 2 : 1;
+    // Only an invalid chat identifier is a usage error; a configuration failure of a resolved store may word "identifier" too.
+    const storeMisconfigured = error instanceof LlmFailure && error.code === 'CONFIGURATION_INVALID';
+    return !storeMisconfigured && error instanceof Error && error.message.includes('identifier') ? 2 : 1;
   }
 }
 

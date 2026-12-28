@@ -68,7 +68,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -162,4 +162,102 @@ task:
       pins behavior that master already has. Run the gates after the final edit and record verification.tests entries for
       WI-0082-10000000_TC-GATES. No documentation changes: docs/run-records.md already says each caller reports an adapter
       failure as it reports a store that cannot be resolved.'
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: '`llm -c <prompt>` and `llm <prompt>` print and record a chat-session store that cannot be resolved as `configuration_error`
+        / `CONFIGURATION_INVALID` (phase `configuration`) with exit status 1. Every other error of the two commands is handled as
+        before. Plan currency, before the first change and again after the gates: the plan landed at c79f973 and no landing since
+        then touches it. The strategy needed no correction and no test case was added.'
+      changes:
+      - id: WI-0082-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0082-20000000_OBJ-001
+        summary: 'runChatCommand handles a failure of the store resolution step where it happens: it records it with failBeforeTurn,
+          writes configurationErrorLine with the failure''s message and returns 1. The final catch block prints, records and exits
+          as before for the failures it still receives (chat identifier, load, turn, save); its exit-status guard against a configuration
+          failure that words "identifier" stays, renamed to storeMisconfigured with its comment corrected.'
+        paths:
+        - src/cli/chat-command.ts
+      - id: WI-0082-20000000_CHANGE-002
+        type: test-code
+        objectiveRefs:
+        - WI-0082-20000000_OBJ-001
+        - WI-0082-20000000_OBJ-002
+        summary: New tests/chat-store-resolution.test.ts with one marked test for each of the three executable cases of the strategy.
+          The thrown messages of the failing factory and of the failing load word "identifier", so that the tests also hold the exit
+          status 1 of both.
+        paths:
+        - tests/chat-store-resolution.test.ts
+      testImplementations:
+      - testCaseRef: WI-0082-10000000#test-case/WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+        path: tests/chat-store-resolution.test.ts
+        selector: WI-0082-10000000_TC-UNKNOWN-STORE-TYPE a chat-session store type that nothing resolves is a configuration error, printed and recorded
+        traceMarker: WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+      - testCaseRef: WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+        path: tests/chat-store-resolution.test.ts
+        selector: WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES a missing adapter module and a failing store factory are configuration errors, printed and recorded
+        traceMarker: WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+      - testCaseRef: WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+        path: tests/chat-store-resolution.test.ts
+        selector: WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED an invalid chat identifier and a failing load of a resolved store are reported as before
+        traceMarker: WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0082-20000000_OBJ-001
+      - WI-0082-20000000_OBJ-002
+      tests:
+      - id: WI-0082-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/chat-store-resolution.test.ts (with src/ as at c80e0d0, before the production change), through STATE gate-run
+        status: passed
+        result: 'Fail-without-change proof (output .claude/.scratch/WI-0082/implementer-fail-before.log): 3 tests, 1 passed,
+          2 failed. TC-UNKNOWN-STORE-TYPE and TC-OTHER-RESOLUTION-FAILURES fail because the status is input_invalid and not configuration_error.
+          TC-OTHER-ERRORS-UNCHANGED passes either way: it pins behavior that master already has.'
+      - id: WI-0082-20000000_EXEC-FOCUSED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-RESOLUTION-FAILURES
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-OTHER-ERRORS-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/chat-store-resolution.test.ts, through STATE gate-run
+        status: passed
+        result: 'All 3 tests passed after the change (tests 3, pass 3, fail 0; output .claude/.scratch/WI-0082/implementer-pass-after.log).'
+      - id: WI-0082-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run); git diff
+          --name-status master...HEAD'
+        status: passed
+        result: 'After the final edit of source and tests: exit codes 0, 0, 0 and 0; npm test ran 640 tests, 640 passed, 0 failed,
+          0 skipped (.claude/.scratch/WI-0082/implementer-gate-1.log to implementer-gate-4.log). The diff against master lists
+          src/cli/chat-command.ts (modified), tests/chat-store-resolution.test.ts (added) and
+          .docs/work-items/WI-0082/steps/WI-0082-20000000-implementation.yaml (modified), and, with the record commit, the test
+          strategy record beside it. No existing test file changes.'
+      - id: WI-0082-20000000_EXEC-BUILT-CLI
+        type: cli-audit
+        testCaseRefs:
+        - WI-0082-10000000#test-case/WI-0082-10000000_TC-UNKNOWN-STORE-TYPE
+        command: node bin/cli.js -c hello and node bin/cli.js hello, with LLM_CHAT_SESSION_STORE=nope, LLM_CHAT_ID=chat-1, a temporary
+          HOME and jsonl run store and the fake claude CLI
+        status: passed
+        result: 'The reproduction of the request. Each exits 1 and prints status configuration_error with CONFIGURATION_INVALID,
+          phase configuration, "Unknown chat session store implementation: nope."; the run store holds two records, each configuration_error
+          with errorCodes CONFIGURATION_INVALID.'
+    limitations:
+    - 'sdlc work-item proof-check cannot run here: it reports all three cases not-run, "neither the repository nor its main checkout
+      has node_modules with vitest", while this repository runs node:test through tsx (output .claude/.scratch/WI-0082/implementer-proof-check.txt).
+      The fail-without-change proof is EXEC-RED, run by hand. A draft for this is already queued (WI-0081-implementer-proof-check-node-test-runner).'
+    - 'The printed message is the failure''s own, as before this change. llm agent passes the same message through boundedMessage,
+      which redacts some credential forms and cuts it at 500 characters; llm -c and llm <prompt> do not, so a secret that a
+      registered store factory puts in its error reaches stderr as it did before. Messages of adapter modules are already bounded
+      in src/store-adapters.ts.'
+    - A store that resolves and then fails in load or save, with any code, is still reported as input_invalid / REQUEST_INVALID;
+      WI-0082_REQ_003 keeps it so.
