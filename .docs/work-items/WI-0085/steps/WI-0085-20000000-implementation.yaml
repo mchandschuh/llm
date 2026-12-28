@@ -88,7 +88,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -282,4 +282,176 @@ task:
         master and keep both additions.
       - Record fail-before evidence for the executable cases against master. Run the gates after the final edit and
         record verification.tests entries for WI-0085-10000000_TC-GATES.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "ChatSessionStore has the optional method saveIfUnchanged; the file, tempFile and in-memory stores implement it, the root exports ChatSessionConflictError, the conformance suite has the rules S6 and S7, and the documentation describes it. Exclusion between processes of the file-backed stores (CRIT-003): every save writes its temporary file completely and only then lists the temporary files of its chat ID, so of two writers at least one sees the other. A conditional writer yields to every other writer, a save without a condition only to conditional ones; a writer that yields removes its file and starts again after a random wait of at most 100 ms. The check of a conditional save runs after the listing, and the rename of the temporary file is the commit. A file whose process has ended is removed at once; one whose process ID is in use is removed after it was watched for 5 s. A paused writer whose file was removed cannot rename it and starts again, the check included; temporary names are random and never reused. Files are matched by the whole session file name followed by an anchored suffix, so the chat IDs c and c.json.5 stay apart. The work was resumed by a second instance: it kept the uncommitted code of the first, added the case TC-HELD-SAVE and corrected one sentence of docs/library.md on leftovers. Plan currency at the resume: no landing on master since c189f85 touches the plan; every requirement and criterion is in force."
+      changes:
+        - id: "WI-0085-20000000_CHANGE-001"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-001"
+            - "WI-0085-20000000_OBJ-002"
+          summary: "The optional method saveIfUnchanged of the interface, the class ChatSessionConflictError with the reasons changed and exists, its root export, and the comparison of the stored document with the loaded one as JSON documents."
+          paths:
+            - "src/chat-session-store.ts"
+            - "src/index.ts"
+        - id: "WI-0085-20000000_CHANGE-002"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-001"
+            - "WI-0085-20000000_OBJ-002"
+            - "WI-0085-20000000_OBJ-003"
+          summary: "The file-backed stores replace a session file in one step among all writers, with temporary files in the root directory only. A save without a condition takes part and no longer calls chmod after the rename: the temporary file has mode 0600 before it."
+          paths:
+            - "src/chat-session-store.ts"
+        - id: "WI-0085-20000000_CHANGE-003"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-001"
+            - "WI-0085-20000000_OBJ-002"
+          summary: "The in-memory store implements saveIfUnchanged with nothing awaited between the check and the replacement."
+          paths:
+            - "src/memory-stores.ts"
+        - id: "WI-0085-20000000_CHANGE-004"
+          type: "production-code"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-004"
+          summary: "chatSessionStoreConformance has the cases of S6 and S7; a store without the method passes them."
+          paths:
+            - "src/store-conformance.ts"
+        - id: "WI-0085-20000000_CHANGE-005"
+          type: "documentation"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-005"
+          summary: "README.md lists the error as experimental; docs/library.md describes the conditional save; docs/testing.md describes S6 and S7; docs/cli.md names the method."
+          paths:
+            - "README.md"
+            - "docs/library.md"
+            - "docs/testing.md"
+            - "docs/cli.md"
+        - id: "WI-0085-20000000_CHANGE-006"
+          type: "test-code"
+          objectiveRefs:
+            - "WI-0085-20000000_OBJ-001"
+            - "WI-0085-20000000_OBJ-002"
+            - "WI-0085-20000000_OBJ-003"
+            - "WI-0085-20000000_OBJ-004"
+            - "WI-0085-20000000_OBJ-005"
+          summary: "Ten marked tests in a new file with a writer-process fixture, and the added name in the two pinned lists of root exports."
+          paths:
+            - "tests/session-save-conflict.test.ts"
+            - "tests/fixtures/chat-session-writer.ts"
+            - "tests/library-api.test.ts"
+            - "tests/root-export-values.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONDITIONAL-SAVE"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-CONDITIONAL-SAVE a conditional save from an outdated session is refused and the stored session stays"
+          traceMarker: "WI-0085-10000000_TC-CONDITIONAL-SAVE"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-SAME-UPDATED-AT"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-SAME-UPDATED-AT a replaced session is noticed when its updatedAt is the same"
+          traceMarker: "WI-0085-10000000_TC-SAME-UPDATED-AT"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-CREATE-ONLY"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-CREATE-ONLY a session is created only under an unused chat ID"
+          traceMarker: "WI-0085-10000000_TC-CREATE-ONLY"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-WRITERS-IN-PROCESSES"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-WRITERS-IN-PROCESSES conditional writers in four processes lose no turn"
+          traceMarker: "WI-0085-10000000_TC-WRITERS-IN-PROCESSES"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-WRITER"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-HELD-WRITER a conditional writer held at any file operation replaces no session it did not see"
+          traceMarker: "WI-0085-10000000_TC-HELD-WRITER"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-SAVE"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-HELD-SAVE a conditional save replaces nothing that a save under way stored after its check"
+          traceMarker: "WI-0085-10000000_TC-HELD-SAVE"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-KILLED-WRITER"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-KILLED-WRITER a writer killed during a save blocks no later save"
+          traceMarker: "WI-0085-10000000_TC-KILLED-WRITER"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-PASSES"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-CONFORMANCE-PASSES the built-in stores and a store without the method pass the suite"
+          traceMarker: "WI-0085-10000000_TC-CONFORMANCE-PASSES"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-REJECTS"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-CONFORMANCE-REJECTS the suite fails a store that breaks S6 or S7"
+          traceMarker: "WI-0085-10000000_TC-CONFORMANCE-REJECTS"
+        - testCaseRef: "WI-0085-10000000#test-case/WI-0085-10000000_TC-DOCUMENTATION"
+          path: "tests/session-save-conflict.test.ts"
+          selector: "WI-0085-10000000_TC-DOCUMENTATION the conditional save is documented and the error is listed as experimental"
+          traceMarker: "WI-0085-10000000_TC-DOCUMENTATION"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0085-20000000_OBJ-001"
+        - "WI-0085-20000000_OBJ-002"
+        - "WI-0085-20000000_OBJ-003"
+        - "WI-0085-20000000_OBJ-004"
+        - "WI-0085-20000000_OBJ-005"
+      tests:
+        - id: "WI-0085-20000000_EXEC-RED"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONDITIONAL-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-SAME-UPDATED-AT"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CREATE-ONLY"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-WRITERS-IN-PROCESSES"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-WRITER"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-KILLED-WRITER"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-PASSES"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-REJECTS"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-DOCUMENTATION"
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/session-save-conflict.test.ts, in .claude/.scratch/WI-0085/implementer-base, a copy of the merge base 22ed86f with only the new test file and fixture added"
+          status: "passed"
+          result: "Fail-without-change proof: 10 tests, 10 failed, none passed either way. Output in .claude/.scratch/WI-0085/implementer-fail-before.log."
+        - id: "WI-0085-20000000_EXEC-MUTANTS"
+          type: "cli-audit"
+          testCaseRefs:
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONDITIONAL-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-SAME-UPDATED-AT"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-WRITERS-IN-PROCESSES"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-WRITER"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-PASSES"
+          command: "python3 -I .claude/.scratch/WI-0085/implementer-mutants.py: the new tests against copies of the worktree with one defect each in src/chat-session-store.ts"
+          status: "passed"
+          result: "Every defect fails a test. No exclusion: WRITERS-IN-PROCESSES, HELD-WRITER, HELD-SAVE, CONFORMANCE-PASSES. A conditional save that ignores saves without a condition: HELD-SAVE alone; it survived the nine planned cases, which is why the case was added. A save without a condition that takes no part: HELD-WRITER. A commit without a new check after a restart: HELD-WRITER. The check before the listing: HELD-SAVE, WRITERS-IN-PROCESSES. A comparison of updatedAt alone: CONDITIONAL-SAVE, SAME-UPDATED-AT, CONFORMANCE-PASSES."
+        - id: "WI-0085-20000000_EXEC-GREEN"
+          type: "integration"
+          testCaseRefs:
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONDITIONAL-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-SAME-UPDATED-AT"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CREATE-ONLY"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-WRITERS-IN-PROCESSES"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-WRITER"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-HELD-SAVE"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-KILLED-WRITER"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-PASSES"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-CONFORMANCE-REJECTS"
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-DOCUMENTATION"
+          command: "npm test, through STATE gate-run, on the worktree after the final edit of source, tests and documents"
+          status: "passed"
+          result: "660 tests, 660 passed, the ten marked tests of tests/session-save-conflict.test.ts among them. Output in .claude/.scratch/WI-0085/implementer-gate-test.log."
+        - id: "WI-0085-20000000_EXEC-GATES"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0085-10000000#test-case/WI-0085-10000000_TC-GATES"
+          command: "through STATE gate-run after the final edit of source, tests and documents: [ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test"
+          status: "passed"
+          result: "Each command exited 0. npm test: 660 tests, 660 passed, 0 failed, 0 skipped (Node v24.21.0). Logs in .claude/.scratch/WI-0085/implementer-gate-*.log. After the commit, git diff --name-status master...HEAD lists twelve owned paths and the two task records of .docs/work-items/WI-0085/, none under schemas/ or src/cli/ and neither src/run-agent.ts, src/chat.ts, package.json nor package-lock.json; git diff master...HEAD of tests/library-api.test.ts and tests/root-export-values.test.ts adds only the line of ChatSessionConflictError to each pinned list. sdlc work-item paths-check reports no finding."
+    limitations:
+      - "A save without a condition, those of llm -c, llm agent -c and runAgent included, stores what it did before but can now be delayed: it waits for a conditional writer of the same chat ID, up to about 5 s for each one that is paused or whose leftover file has a process ID that is in use again. This comes from reading the code; no test measures the delay of a leftover."
+      - "sdlc work-item proof-check reports all ten cases not-run, because it needs vitest and this repository runs node:test (.claude/.scratch/WI-0085/implementer-proof-check.txt). The fail-without-change proof is EXEC-RED, made by hand."
+      - "A kill inside one file operation is not produced, so a store that creates the session file with a single write passes TC-KILLED-WRITER (strategy review finding SR-5). The review checks with CRIT-003 that no session file appears before it is complete: the file-backed stores only rename a completely written temporary file."
+      - "No test has a leftover whose process ID belongs to another live process. By reading: a conditional save removes it after watching it for 5 s. A save without a condition leaves a leftover of another such save where it is, so it stays until a conditional save of that chat ID."
+      - "Writers in different PID namespaces that share a root directory take each other's process for ended and remove each other's temporary files. A writer whose file was removed cannot commit, so the condition holds by construction; this was not tested, and progress under contention was not established."
+      - "Every save of a file-backed store, one without a condition included, now lists its root directory, so its cost grows with the number of files there. It was not measured."
+      - "Concurrent conditional saves of one chat ID wait and retry: in one run 200 at once in one process took 2.2 s, and 50 took 0.4 s (.claude/.scratch/WI-0085/implementer-contention.mjs)."
+      - "Nothing is established for a network file system, between hosts, on Node 22, or against a writer of an earlier release, which takes no part in the exclusion."
+      - "The paragraph of SKILL.md on the store contracts does not mention saveIfUnchanged. What it says stays true, SKILL.md is not in ownedPaths, and no criterion names it."

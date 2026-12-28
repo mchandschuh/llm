@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: defined
+  status: awaiting-review
   taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
@@ -517,6 +517,24 @@ task:
           - "The process ID of the killed child is dead when the test loads and saves, so the case does not show that
             a leftover whose process ID now belongs to another live process blocks no later save. The review checks
             that, with CRIT-003 of WI-0085-30000000."
+      - id: WI-0085-10000000_TC-HELD-SAVE
+        title: A conditional save replaces nothing that a save under way stored after its check
+        type: integration
+        requirementLevel: required
+        purpose: "Added during implementation: negative case for WI-0085_REQ_003, beside WI-0085_REQ_003_AC_002. The other cases hold the conditional writer alone, so a store whose conditional save ignores a save that is already under way passes them all."
+        procedure:
+          executionMode: executable
+          target: The tempFile store shared by two child processes (tests/session-save-conflict.test.ts, new;
+            tests/fixtures/chat-session-writer.ts, new)
+          steps:
+            - "Count the file operations of a conditional save that meets no other writer."
+            - "For each of them, over a new root with a stored session: hold one child in `save` at the operation that replaces the session file, then hold a second child, which calls `saveIfUnchanged` with the stored session, at that operation. Let the first child end, then let the second continue."
+        expectedOutcome: The conditional save is refused, wherever it was held.
+        passCriteria: "In every round the `save` resolves, the `saveIfUnchanged` rejects with `ChatSessionConflictError` and the `reason` `changed`, and the session file is the only file left. A store whose conditional save ignores a save under way, or that checks before it looks for other writers, fails."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-WRITER-PROCESSES
+        limitations: []
       - id: WI-0085-10000000_TC-CONFORMANCE-PASSES
         title: The built-in stores and a store without the method pass the suite
         type: integration
@@ -651,6 +669,7 @@ task:
         testCaseRefs:
           - WI-0085-10000000_TC-WRITERS-IN-PROCESSES
           - WI-0085-10000000_TC-HELD-WRITER
+          - WI-0085-10000000_TC-HELD-SAVE
           - WI-0085-10000000_TC-KILLED-WRITER
         rationale: Every acceptance criterion is proven by at least one case that fails when the criterion is violated.
       - id: COV-004
@@ -685,6 +704,7 @@ task:
       - WI-0085-10000000_TC-CREATE-ONLY
       - WI-0085-10000000_TC-WRITERS-IN-PROCESSES
       - WI-0085-10000000_TC-HELD-WRITER
+      - WI-0085-10000000_TC-HELD-SAVE
       - WI-0085-10000000_TC-KILLED-WRITER
       - WI-0085-10000000_TC-CONFORMANCE-PASSES
       - WI-0085-10000000_TC-CONFORMANCE-REJECTS

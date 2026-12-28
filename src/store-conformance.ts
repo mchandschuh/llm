@@ -196,6 +196,27 @@ async function loaded(store: ChatSessionStore, chatId: string): Promise<Persiste
   return session;
 }
 
+/**
+ * Make two conditional saves under `chatId` from `from`, in turn or at the same time, and assert that one resolves, that
+ * the other rejects with the conflict `reason`, and that the stored session is the one whose call resolved.
+ */
+async function assertOneSaves(store: ChatSessionStore, chatId: string, from: PersistedSession | undefined, reason: 'changed' | 'exists', together: boolean): Promise<void> {
+  const sessions = [chatSession(chatId, 'The first writer.'), chatSession(chatId, 'The second writer.')] as const;
+  const save = async (session: ChatSessionToPersist): Promise<void> => store.saveIfUnchanged!(session, from);
+  const outcomes = together
+    ? await Promise.allSettled(sessions.map(save))
+    : [...await Promise.allSettled([save(sessions[0])]), ...await Promise.allSettled([save(sessions[1])])];
+  const label = `two calls ${together ? 'at the same time' : 'one after the other'}`;
+  const resolved = sessions.filter((_session, index) => outcomes[index]!.status === 'fulfilled');
+  assert.equal(resolved.length, 1, `of ${label} exactly one resolves`);
+  const { reason: error } = outcomes.find((outcome) => outcome.status === 'rejected') as PromiseRejectedResult;
+  assert.ok(error instanceof Error, 'the rejection is an Error');
+  assert.equal(error.name, 'ChatSessionConflictError', `the rejection is a ChatSessionConflictError, not ${error.name}: ${error.message}`);
+  assert.equal((error as Error & { chatId?: unknown }).chatId, chatId, 'the error holds the chat ID');
+  assert.equal((error as Error & { reason?: unknown }).reason, reason, 'the error holds the reason');
+  assert.deepEqual((await loaded(store, chatId)).history, resolved[0]!.history, `after ${label} the session of the one that resolved is stored`);
+}
+
 const CHAT_SESSION_STORE_RULES: ReadonlyArray<readonly [string, (store: ChatSessionStore) => Promise<void>]> = [
   ['S1 save then load gives a chat session and an agent session, and load of an unknown chat ID resolves undefined', async (store) => {
     const chat = chatSession('conformance-chat');
@@ -259,9 +280,26 @@ const CHAT_SESSION_STORE_RULES: ReadonlyArray<readonly [string, (store: ChatSess
       assert.doesNotMatch(JSON.stringify(found), /conformance-secret/u, 'the loaded session holds no secret of the credentials');
     }
   }],
+  ['S6 of two saveIfUnchanged calls from the same loaded session one resolves and the other rejects as changed', async (store) => {
+    if (typeof store.saveIfUnchanged !== 'function') return;
+    for (const together of [false, true]) {
+      const chatId = together ? 'conformance-together' : 'conformance-in-turn';
+      await store.save(chatSession(chatId));
+      await assertOneSaves(store, chatId, await loaded(store, chatId), 'changed', together);
+    }
+  }],
+  ['S7 of two saveIfUnchanged calls with undefined under an unused chat ID one resolves and the other rejects as existing', async (store) => {
+    if (typeof store.saveIfUnchanged !== 'function') return;
+    for (const together of [false, true]) {
+      await assertOneSaves(store, together ? 'conformance-together' : 'conformance-in-turn', undefined, 'exists', together);
+    }
+  }],
 ];
 
-/** The cases every chat-session store passes, for any test runner. `createStore` gives a new empty store for each case. */
+/**
+ * The cases every chat-session store passes, for any test runner. `createStore` gives a new empty store for each case. A
+ * case of the optional `saveIfUnchanged` passes for a store without it.
+ */
 export function chatSessionStoreConformance(createStore: () => ChatSessionStore | Promise<ChatSessionStore>): readonly ConformanceCase[] {
   return casesOf(createStore, CHAT_SESSION_STORE_RULES);
 }

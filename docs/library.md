@@ -241,6 +241,54 @@ included.
 workspace, tools and allowlist); tell them apart by `schema`. `save` writes the
 kind of the session it is given, and `query` lists both.
 
+### Conditional save
+
+`save` always replaces what is stored, so of two callers that load one session
+and each save a turn, one turn is lost. `saveIfUnchanged(session, loaded)`
+takes the same `session` as `save`, and as `loaded` what `load` resolved for its
+chat ID. It stores the session only while the stored one is still that document:
+every member is compared, not only `updatedAt`. With `undefined`, which `load`
+resolves for an unused chat ID, it creates the session only while the chat ID is
+unused. Otherwise it rejects with a `ChatSessionConflictError`, which holds the
+`chatId` and the `reason` (`changed` or `exists`), and leaves the stored session
+as it is. Pass `loaded` unchanged, and build the new history beside it:
+
+```js
+import { ChatSessionConflictError, ChatSessionStoreFactory } from '@mchandschuh/llm';
+
+const store = ChatSessionStoreFactory.createChatSessionStore({ type: 'file' });
+
+async function addTurn(chatId, request, turn) {
+  for (;;) {
+    const loaded = await store.load(chatId);
+    const history = [...(loaded?.history ?? []), ...turn];
+    try {
+      await store.saveIfUnchanged({ chatId, request, history }, loaded);
+      return;
+    } catch (error) {
+      if (!(error instanceof ChatSessionConflictError)) throw error;
+      // Another writer saved first: load again and build on its history.
+    }
+  }
+}
+```
+
+For an agent session, pass its `agent` member too. The `file`, `tempFile` and
+in-memory stores have the method. The two file-backed stores keep the condition
+against every other save of that chat ID, `save` included, between processes of
+one host that share the root directory and all use a release with this method;
+nothing is established for a network file system or between hosts. While it
+saves, such a store keeps a temporary file in its root directory. A save that
+meets a writer in its way waits and tries again, usually briefly: `save` waits
+for a conditional save, not for another `save`. A temporary file in the way that
+stays for about five seconds, because its writer is paused or the process ID of
+an ended one is in use again, is removed; a writer that is still running then
+starts over. A later save of the same chat ID removes what a writer whose
+process has ended left behind.
+
+The method is optional. A store without `saveIfUnchanged` does not support a
+conditional save. `llm -c` and `llm agent -c` save without a condition.
+
 ## Session-scoped chat
 
 The package also exposes `chatFactory.createSession(...)` for one independent,

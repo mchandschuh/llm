@@ -20,7 +20,7 @@ export type { AgentEvent, AgentEventBase, AgentObserver } from './agent-events.j
 export { chatFactory } from './chat.js';
 export { createWorkspaceTools } from './workspace-tools.js';
 export type { WorkspaceToolsOptions, WorkspaceTools } from './workspace-tools.js';
-export { ChatSessionStoreFactory, DEFAULT_CHAT_SESSION_ROOT, DEFAULT_CHAT_SESSION_STORE_TYPE, resolveChatSessionStore } from './chat-session-store.js';
+export { ChatSessionConflictError, ChatSessionStoreFactory, DEFAULT_CHAT_SESSION_ROOT, DEFAULT_CHAT_SESSION_STORE_TYPE, resolveChatSessionStore } from './chat-session-store.js';
 export { resolveChatSessionStoreConfig } from './chat-session-config.js';
 export { RUN_RECORD_SCHEMA, RUN_RECORD_V3_SCHEMA, RUN_RECORD_V5_SCHEMA } from './run-record.js';
 export type { RunRecord, RunRecordV3, RunRecordContent, ToolCallDetail, VariantSelectionKind } from './run-record.js';
