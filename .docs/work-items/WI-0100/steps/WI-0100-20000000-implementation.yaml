@@ -66,7 +66,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -111,4 +111,66 @@ task:
       - "In schemas/request/v1/request.schema.md replace each of the three links on lines 24, 29 and 31 with its code text: `[`src/openrouter-projection.ts`](../../../src/openrouter-projection.ts)` becomes `` `src/openrouter-projection.ts` ``, and likewise for `tests/provider-projection.test.ts` and `src/types.ts`. Change nothing else in the file."
       - "Run the gates after the final edit: `npm run typecheck`, `npm run build`, `npm test` and `git diff --check`. Record each result, `git diff master...HEAD --stat` and `git diff master...HEAD -- schemas/request/v1/request.schema.md` in the implementation result."
       - Do not edit any other file.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: 'tests/package-request-schema-links.test.ts (new) proves WI-0100-10000000_TC-PACKAGED-LINKS on the package file that `npm run package -- --out <temporary directory>` builds. schemas/request/v1/request.schema.md changes only the three link markups on lines 24, 29 and 31: each `[`path`](../../../path)` becomes the code span `` `path` `` that names the same path. No other line or byte of the file, no other file of the checkout and no JSON schema, source, package file, script or other document changed. The record changes are this implementation result and the status of the implementation task, and the test strategy changes its task status only.'
+      changes:
+      - id: WI-0100-20000000_CHANGE-001
+        type: test-code
+        summary: 'tests/package-request-schema-links.test.ts (new): one marked test, committed with the Markdown change in the task commit. Helpers copied from tests/package-reference.test.ts, which exports none; that file is not changed.'
+        objectiveRefs:
+        - WI-0100-20000000_OBJ-001
+        paths:
+        - tests/package-request-schema-links.test.ts
+      - id: WI-0100-20000000_CHANGE-002
+        type: documentation
+        summary: 'schemas/request/v1/request.schema.md: lines 24, 29 and 31 replace the links to src/openrouter-projection.ts, tests/provider-projection.test.ts and src/types.ts by code spans naming the same paths. Six lines changed (three removed, three added); the file has no trailing newline before and after, as before.'
+        objectiveRefs:
+        - WI-0100-20000000_OBJ-002
+        paths:
+        - schemas/request/v1/request.schema.md
+      testImplementations:
+      - testCaseRef: WI-0100-10000000#test-case/WI-0100-10000000_TC-PACKAGED-LINKS
+        path: tests/package-request-schema-links.test.ts
+        selector: WI-0100-10000000_TC-PACKAGED-LINKS the packaged request schema holds no relative link to a file the package does not hold
+        traceMarker: WI-0100-10000000_TC-PACKAGED-LINKS
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0100-20000000_OBJ-001
+      - WI-0100-20000000_OBJ-002
+      tests:
+      - id: WI-0100-20000000_EXEC-GREEN-1
+        type: integration
+        testCaseRefs:
+        - WI-0100-10000000#test-case/WI-0100-10000000_TC-PACKAGED-LINKS
+        command: npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/package-request-schema-links.test.ts
+        status: passed
+        result: 'With the changes of the task commit: 1 test, 1 passed, 0 failed. Output: .claude/.scratch/WI-0100/implementer-green-run-1.log.'
+      - id: WI-0100-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0100-10000000#test-case/WI-0100-10000000_TC-QUALITY-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check'
+        status: passed
+        result: 'Final run, after the last edit of code and tests, each command through STATE gate-run: [ -L node_modules ] || npm ci exit 0 (.claude/.scratch/WI-0100/implementer-gate-install-2.log); npm run typecheck exit 0 (implementer-gate-typecheck-2.log); npm run build exit 0 (implementer-gate-build-2.log); npm test exit 0 with 674 tests, 674 passed, 0 failed, 0 skipped, 0 cancelled, the new case included (implementer-gate-test-2.log); git diff master...HEAD --check exit 0 (implementer-gate-diffcheck-2.log, on the committed range). Earlier runs of the same commands on the same code: implementer-install-1.log, implementer-gate-typecheck-1.log, implementer-gate-build-1.log, implementer-gate-diffcheck-1.log and implementer-gate-test-1.log (674 passed). The install gate ran before the red run because the worktree had no node_modules; it is not a test.'
+      - id: WI-0100-20000000_EXEC-DIFF-MARKDOWN
+        type: operational
+        testCaseRefs:
+        - WI-0100-10000000#test-case/WI-0100-10000000_TC-REQUEST-SCHEMA-DIFF
+        command: git diff master...HEAD -- schemas/request/v1/request.schema.md
+        status: passed
+        result: 'The diff changes only the three link lines, each replaced by its code span naming the same path (lines 24, 29 and 31 of master): the link text and target are removed, the code span and the rest of each line stay. No other line changes, no sentence is reworded and no link is replaced by a URL. The diff, condensed: line 24 `[`src/openrouter-projection.ts`](../../../src/openrouter-projection.ts), exposed` becomes `` `src/openrouter-projection.ts`, exposed ``; line 29 `[`tests/provider-projection.test.ts`](../../../tests/provider-projection.test.ts).` becomes `` `tests/provider-projection.test.ts`. ``; line 31 `[`src/types.ts`](../../../src/types.ts).` becomes `` `src/types.ts`. ``. The other hunk lines are context.'
+      - id: WI-0100-20000000_EXEC-DIFF-SCOPE
+        type: inspection
+        testCaseRefs:
+        - WI-0100-10000000#test-case/WI-0100-10000000_TC-QUALITY-GATES
+        command: git diff master...HEAD --stat; sdlc work-item paths-check --work-item WI-0100
+        status: passed
+        result: 'git diff master...HEAD --stat lists four paths: the two step records (the test strategy with 2 lines changed, the implementation record), schemas/request/v1/request.schema.md (3 lines removed and 3 added) and tests/package-request-schema-links.test.ts (155 lines added, new file). sdlc work-item paths-check: no finding; every changed path is owned, a lifecycle file, or granted.'
+    limitations:
+    - 'Fail-without-change proof, recorded here and not as an execution entry, so that the trace reads only the passing runs: npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/package-request-schema-links.test.ts, run before the Markdown change with the new test file and this record written and the Markdown file at its merge-base content (before the strategy status and the Markdown change were written), gave 1 test, 0 passed, 1 failed. TC-PACKAGED-LINKS failed on the three unresolved links of the packaged file (package/schemas/request/v1/request.schema.md -> ../../../src/openrouter-projection.ts, ../../../tests/provider-projection.test.ts and ../../../src/types.ts). Output: .claude/.scratch/WI-0100/implementer-red-run-1.log. sdlc work-item proof-check reports the case not-run, with the reason that neither the repository nor its main checkout has node_modules with vitest: it probes for vitest, and this repository runs its tests with tsx --test, as WI-0086 recorded for its own proof. Its report: .claude/.scratch/WI-0100/implementer-proof-check-1.json. No other test is added, so no test passes without the change.'
+    - 'Plan currency: sdlc work-item plan-currency, run before the first change, printed the plan landing at 1ef30e9 and the line "No landing on master since the baseline touches the plan of WI-0100", with no finding; its output is .claude/.scratch/WI-0100/implementer-plan-currency.json. Nothing to apply.'
+    - 'The new test builds the package file with npm run package, as tests/package-reference.test.ts does, so it depends on the sibling checkouts ../nodejs-common and ../json-schema-authoring being present, as the build does. It proves the links of the built file, not that a viewer opens them.'
+    - 'The test helpers are copies of those of tests/package-reference.test.ts (WI-0086), which exports none; a shared helper module would change a file of WI-0086 that this work item does not own.'
