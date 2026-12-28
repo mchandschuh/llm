@@ -68,7 +68,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: implemented
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -132,4 +132,98 @@ task:
       - In runRunsSummaryCommand append the signals that readSignals returns one at a time, inside the existing `try`. Rebuilding the collected array with `concat` for each run would copy it once per run.
       - Leave the spreads into array and object literals as they are; they are not function arguments.
       - Record fail-before evidence for the three executable cases against master (`sdlc work-item proof-check --work-item WI-0094 --json`, or the test run before the production change). Run the gates after the final edit and record verification.tests entries for WI-0094-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0094-10000000_TC-NO-SPREAD.
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: The table of `llm runs` and the table of `llm runs summary` compute each column width with `reduce`, two numbers at a time, and `llm runs summary` appends the signals of a run one at a time, so no array that grows with the store is passed as function arguments. Three marked tests are in the new tests/runs-large-stores.test.ts. `sdlc work-item plan-currency` reported no landing on master that touches the plan, before the first change and after the last one, so nothing was adjusted for it.
+      changes:
+        - id: WI-0094-20000000_CHANGE-001
+          type: production-code
+          objectiveRefs:
+            - WI-0094-20000000_OBJ-001
+          summary: "src/cli/runs-summary-command.ts: `table` computes each width with `rows.reduce((widest, entry) => Math.max(widest, entry[index]!.length), 0)`, and runRunsSummaryCommand appends the signals that readSignals returns one at a time, inside the existing `try`."
+          paths:
+            - src/cli/runs-summary-command.ts
+        - id: WI-0094-20000000_CHANGE-002
+          type: production-code
+          objectiveRefs:
+            - WI-0094-20000000_OBJ-002
+          summary: "src/cli/runs-command.ts: `table` computes each width with `rows.reduce((widest, row) => Math.max(widest, row[index]!.length), 0)`."
+          paths:
+            - src/cli/runs-command.ts
+        - id: WI-0094-20000000_CHANGE-003
+          type: test-code
+          objectiveRefs:
+            - WI-0094-20000000_OBJ-001
+            - WI-0094-20000000_OBJ-002
+            - WI-0094-20000000_OBJ-003
+          summary: "Added tests/runs-large-stores.test.ts with one marked test for each of the three executable cases, each with an in-memory run store passed as `store`. Set the strategy task status to awaiting-review; no test case was added."
+          paths:
+            - tests/runs-large-stores.test.ts
+            - .docs/work-items/WI-0094/steps/WI-0094-10000000-test-strategy.yaml
+      testImplementations:
+        - testCaseRef: WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+          path: tests/runs-large-stores.test.ts
+          selector: WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS llm runs summary summarizes a run with 200000 signals
+          traceMarker: WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+        - testCaseRef: WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+          path: tests/runs-large-stores.test.ts
+          selector: WI-0094-10000000_TC-SUMMARY-MANY-GROUPS llm runs summary prints the table of 200000 groups
+          traceMarker: WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+        - testCaseRef: WI-0094-10000000#test-case/WI-0094-10000000_TC-LIST-MANY-RUNS
+          path: tests/runs-large-stores.test.ts
+          selector: WI-0094-10000000_TC-LIST-MANY-RUNS llm runs prints the table of 200000 runs
+          traceMarker: WI-0094-10000000_TC-LIST-MANY-RUNS
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0094-20000000_OBJ-001
+        - WI-0094-20000000_OBJ-002
+        - WI-0094-20000000_OBJ-003
+      tests:
+        - id: WI-0094-20000000_EXEC-RED
+          type: cli-audit
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-large-stores.test.ts (before the production change)
+          status: passed
+          testCaseRefs:
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-LIST-MANY-RUNS
+          result: "Fail-without-change proof, with src/ unchanged from the start commit ead4369 (output .claude/.scratch/WI-0094/implementer-fail-before.log): tests 3, pass 0, fail 3, exit 1. SUMMARY-MANY-SIGNALS: stderr held SOURCE_RESOLUTION_FAILED \"Maximum call stack size exceeded\". SUMMARY-MANY-GROUPS: RangeError thrown in `table` at src/cli/runs-summary-command.ts:54. LIST-MANY-RUNS: RangeError thrown in `table` at src/cli/runs-command.ts:89. No new test passes without the change."
+        - id: WI-0094-20000000_EXEC-FOCUSED
+          type: cli-audit
+          command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-large-stores.test.ts tests/runs-command.test.ts tests/runs-summary.test.ts
+          status: passed
+          testCaseRefs:
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-LIST-MANY-RUNS
+          result: "After the change: tests 25, pass 25, fail 0, the three new tests included."
+        - id: WI-0094-20000000_EXEC-NO-SPREAD
+          type: inspection
+          command: Read how the column widths of both tables are computed and how the signals of the summarized runs are collected in src/cli/runs-command.ts and src/cli/runs-summary-command.ts after the final edit, and searched both files for every `...` and `.apply(`.
+          status: passed
+          testCaseRefs:
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-NO-SPREAD
+          result: "Widths: `rows.reduce((widest, row) => Math.max(widest, row[index]!.length), 0)` in runs-command.ts and the same with `entry` in runs-summary-command.ts; each Math.max call receives two numbers. Signals: `for (const signal of await store.readSignals(run.runId)) signals.push(signal);`, one argument for each call. No `apply` in either file. The remaining `...` are object spreads of optional members (failureOf, filterOf) and array literal spreads (the header and rows of both tables, and the record, children and signals that `llm runs show` writes); none is an argument spread."
+        - id: WI-0094-20000000_EXEC-CLI-SMOKE
+          type: cli-audit
+          command: node .claude/.scratch/WI-0094/implementer-smoke.mjs <worktree> <temporary work directory> (the built CLI on temporary jsonl stores, with a temporary HOME)
+          status: passed
+          testCaseRefs:
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-SIGNALS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SUMMARY-MANY-GROUPS
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-LIST-MANY-RUNS
+          result: "Supplementary reproduction of the request (output .claude/.scratch/WI-0094/implementer-smoke.log), each exit 0 with empty stderr: `llm runs summary --by provider` over one run with 200000 signals printed count=200000; `llm runs` and `llm runs summary --by request` over 200000 runs each printed 200001 lines. It checks exit status, stderr, line counts and that one count, not the table layout, which the tests check."
+        - id: WI-0094-20000000_EXEC-GATES
+          type: cli-audit
+          command: git diff --name-status master...HEAD; [ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each gate through the orchestrator gate-run)
+          status: passed
+          testCaseRefs:
+            - WI-0094-10000000#test-case/WI-0094-10000000_TC-SCOPE-AND-GATES
+          result: "Each gate exited 0 after the final edit of source and test: `[ -L node_modules ] || npm ci`, `npm run typecheck`, `npm run build` and `npm test` (tests 701, pass 701, fail 0, skipped 0). The name list of the branch is src/cli/runs-command.ts and src/cli/runs-summary-command.ts (modified), tests/runs-large-stores.test.ts (added), and the strategy and implementation task records under .docs/work-items/WI-0094/steps/; no existing test file changes. `sdlc work-item paths-check` has no finding."
+    limitations:
+      - "`sdlc work-item proof-check --work-item WI-0094 --json` could not run the tests: exit 0 with all three cases `not-run`, reason \"the dependencies are not installed: neither the repository nor its main checkout has node_modules with vitest\" (output .claude/.scratch/WI-0094/implementer-proof-check.json). This repository runs node:test and has no vitest, so the fail-without-change proof is WI-0094-20000000_EXEC-RED. An sdlc request draft for this limit already awaits approval (WI-0085-sdlc-reviewer-proof-check-node-test)."
+      - The tests prove the output at 200000 on Node 24.21.0; that no other size depends on the argument limit rests on the inspection.
+      - "Outside this work item and not changed (non-goal other-commands-unchanged): the tables of `llm runs cache-reuse` (src/cli/runs-cache-reuse-command.ts line 95) and `llm eval` (src/cli/eval-command.ts line 34) still spread their rows into Math.max. Their failure at large sizes was not reproduced here."
+      - "Outside this work item and not changed: the fix removes the stack overflow, not the cost of very large stores. From reading the source, not measured: readSignals of the jsonl store reads every signal file on each call, and summarizeRuns reads every signal for every group."

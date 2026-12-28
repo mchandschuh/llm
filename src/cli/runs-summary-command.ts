@@ -51,7 +51,8 @@ function row(group: RunSummaryGroup): string[] {
 
 function table(summary: RunSummary): string {
   const rows = [[...TABLE_COLUMNS] as string[], ...summary.groups.map(row)];
-  const widths = TABLE_COLUMNS.map((_column, index) => Math.max(...rows.map((entry) => entry[index]!.length)));
+  // Two widths at a time: a summary can have more groups than a call can take as arguments.
+  const widths = TABLE_COLUMNS.map((_column, index) => rows.reduce((widest, entry) => Math.max(widest, entry[index]!.length), 0));
   return rows.map((entry) => entry.map((value, index) => (index === entry.length - 1 ? value : value.padEnd(widths[index]!))).join('  ')).join('\n') + '\n';
 }
 
@@ -69,7 +70,10 @@ export async function runRunsSummaryCommand(options: RunsSummaryCommandOptions):
     const store = await resolveStore(options);
     selection = await selectRuns(store, filterOf(options.summary, options.now ?? new Date()));
     if (typeof store.readSignals === 'function') {
-      for (const run of selection.runs) signals.push(...await store.readSignals(run.runId));
+      for (const run of selection.runs) {
+        // One at a time: a run can have more signals than a call can take as arguments.
+        for (const signal of await store.readSignals(run.runId)) signals.push(signal);
+      }
     }
   } catch (error) {
     return printFailure(failureOf(error, { code: 'SOURCE_RESOLUTION_FAILED', phase: 'source-resolution' }), writeError);

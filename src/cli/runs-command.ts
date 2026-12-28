@@ -86,7 +86,8 @@ function table(runs: readonly RunRecord[]): string {
     [...TABLE_COLUMNS] as string[],
     ...runs.map((run) => [cell(run.runId), cell(run.startedAt), cell(run.status), cell(run.requestName), cell(run.provider), cell(run.model), cell(run.durationMs)]),
   ];
-  const widths = TABLE_COLUMNS.map((_column, index) => Math.max(...rows.map((row) => row[index]!.length)));
+  // Two widths at a time: the store can list more runs than a call can take as arguments.
+  const widths = TABLE_COLUMNS.map((_column, index) => rows.reduce((widest, row) => Math.max(widest, row[index]!.length), 0));
   return rows.map((row) => row.map((value, index) => (index === row.length - 1 ? value : value.padEnd(widths[index]!))).join('  ')).join('\n') + '\n';
 }
 
