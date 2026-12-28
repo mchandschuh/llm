@@ -143,9 +143,9 @@ task:
       - "Run the configured gates after the final edit (npm run typecheck, npm run build, npm test) and record each as a verification.tests entry. Record WI-0095-10000000_TC-AGREEMENT as an inspection with the sentence of each description that names the record, and WI-0095-10000000_TC-SCOPE-AND-GATES with the name list and the schema diff."
       - "Ordering. No other non-complete work item owns the schema or the new test file. If master has changed the schema first, rebase onto master and keep its text."
   result:
-    status: partially-implemented
+    status: implemented
     implementation:
-      summary: "Commit 1 of this task: the two marked tests of the strategy, in the new file tests/runs-summary-schema-descriptions.test.ts, written before the description change. Both fail against the schema as it is on master; the fail-without-change proof is recorded with the implementation result. The description values of run-summary/v2 change in the next commit of this task."
+      summary: "Each description that names the token totals and the cost of a group in run-summary/v2 now names a record marked aggregatesChildRuns as left out: groups[].tokens, $defs.tokenTotal.properties.sum and mean, groups[].cost.sums and groups[].cost.unknownRuns. The two marked tests of the strategy, in the new file tests/runs-summary-schema-descriptions.test.ts, were written first and fail against the schema as it was on master (2 failed, 0 passed); after the description change both pass. No member, constraint, $id, const, version, source file, document or README changed."
       changes:
       - id: WI-0095-20000000_CHANGE-001
         type: test-code
@@ -155,6 +155,15 @@ task:
         summary: "Two marked tests, one for each executable case of the strategy, in a new file. No existing test changes."
         paths:
           - tests/runs-summary-schema-descriptions.test.ts
+      - id: WI-0095-20000000_CHANGE-002
+        type: schema
+        objectiveRefs:
+          - WI-0095-20000000_OBJ-001
+          - WI-0095-20000000_OBJ-002
+          - WI-0095-20000000_OBJ-003
+        summary: "The description values of groups[].tokens, of $defs.tokenTotal.properties.sum and mean, and of groups[].cost.sums and groups[].cost.unknownRuns in run-summary/v2 name a record marked aggregatesChildRuns as left out. Only these five description values change."
+        paths:
+          - schemas/run-summary/v2/run-summary.schema.json
       testImplementations:
         - testCaseRef: WI-0095-10000000#test-case/WI-0095-10000000_TC-TOKEN-DESCRIPTIONS
           path: tests/runs-summary-schema-descriptions.test.ts
@@ -165,11 +174,45 @@ task:
           selector: "WI-0095-10000000_TC-COST-DESCRIPTIONS the cost descriptions of run-summary/v2 name a record marked aggregatesChildRuns as left out"
           traceMarker: WI-0095-10000000_TC-COST-DESCRIPTIONS
     verification:
-      status: not-run
+      status: passed
       objectiveRefs:
         - WI-0095-20000000_OBJ-001
         - WI-0095-20000000_OBJ-002
         - WI-0095-20000000_OBJ-003
-      tests: []
+      tests:
+        - id: WI-0095-20000000_EXEC-RED
+          type: unit
+          testCaseRefs:
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-TOKEN-DESCRIPTIONS
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-COST-DESCRIPTIONS
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-schema-descriptions.test.ts, through STATE gate-run, on the commit that adds the tests (6a8b554) and before the schema change, so the schema is the one on master"
+          status: passed
+          result: "Fail-without-change run, output in .claude/.scratch/WI-0095/implementer-fail-before.txt: 2 tests, 0 passed, 2 failed. Both fail as expected: groups[].tokens names no record marked aggregatesChildRuns (the first assertion), and groups[].cost.sums names none either; the other three token and cost strings are not reached by the first failing assertion of their test, so the run proves the two cases fail, not each string. sdlc work-item proof-check reports not-run for both cases (see limitations), so this run is the proof."
+        - id: WI-0095-20000000_EXEC-NEW-TESTS
+          type: unit
+          testCaseRefs:
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-TOKEN-DESCRIPTIONS
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-COST-DESCRIPTIONS
+          command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-summary-schema-descriptions.test.ts, through STATE gate-run, after the schema change"
+          status: passed
+          result: "After the schema change, output in .claude/.scratch/WI-0095/implementer-pass-after.txt: 2 tests, 2 passed, 0 failed, 0 skipped."
+        - id: WI-0095-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-SCOPE-AND-GATES
+          command: "npm run typecheck; npm run build; npm test (each through STATE gate-run, in that sequence, after the final edit); git diff --check master...HEAD; git diff --name-status master...HEAD; the first gate of STATE gates, [ -L node_modules ] || npm ci, ran through STATE gate-run before the schema change and exited 0 (dependencies installed in the worktree)"
+          status: passed
+          result: "npm run typecheck exit 0 (.claude/.scratch/WI-0095/implementer-final-typecheck.txt); npm run build exit 0 (implementer-final-build.txt); npm test exit 0, 700 tests, 700 pass, 0 fail, 0 skipped (implementer-final-test.txt). git diff --check master...HEAD exit 0. git diff --name-status master...HEAD: M .docs/work-items/WI-0095/steps/WI-0095-10000000-test-strategy.yaml, M .docs/work-items/WI-0095/steps/WI-0095-20000000-implementation.yaml, A tests/runs-summary-schema-descriptions.test.ts, M schemas/run-summary/v2/run-summary.schema.json. Only the schema file's changed lines are description values: git diff -U0 master...HEAD shows five removed and five added lines, each the description line of one of the five values, with no other key changed. No path under src/, docs/ or README.md changed."
+        - id: WI-0095-20000000_EXEC-AGREEMENT
+          type: inspection
+          testCaseRefs:
+            - WI-0095-10000000#test-case/WI-0095-10000000_TC-AGREEMENT
+          target: "The four description groups of run-summary/v2 on the context branch after the final edit, against the llm runs summary section of docs/quality-signals.md and against summarizeGroup in src/run-summary.ts"
+          status: passed
+          result: "Each sentence that names the record, read against the rule: groups[].tokens: A record marked aggregatesChildRuns (the record of an agent run, whose counts are the sums of its rounds) is left out of these totals. ($defs.tokenTotal.properties.sum): The member added over the runs that report it, a record marked aggregatesChildRuns being left out; 0 when none does. ($defs.tokenTotal.properties.mean): sum divided by the number of runs that report the member, a record marked aggregatesChildRuns being left out of both; null when none does. (groups[].cost.sums): The cost the provider reported, summed per currency over the runs whose cost source is reported, a record marked aggregatesChildRuns being left out; empty when none is reported. (groups[].cost.unknownRuns): The number of runs whose cost source is unknown, a record marked aggregatesChildRuns being left out of this count; their cost is in no sum. The docs section says the marked record is left out of the token sums and means, the cost sums and cost.unknownRuns, and summarizeGroup filters spending on aggregatesChildRuns !== true for tokens, cost sums and unknownRuns (src/run-summary.ts lines 125 to 144). Each sentence states the exclusion; none says the record is counted in a sum, a mean or the unknown-cost count."
     limitations:
-      - "Commit 1 of this task only; the result is completed in the next commit, after the description change and the gates."
+      - "sdlc work-item proof-check reports not-run for both executable cases: it runs a recorded test only when node_modules/vitest/vitest.mjs exists in the worktree (dist/core/work-item-proof-check.js, around line 314), and this repository runs its tests with node:test through tsx (npm test), so the check cannot run them. The fail-without-change proof is the gate-run recorded in WI-0095-20000000_EXEC-RED instead. A request to the sdlc repository is queued as a draft in the main checkout, see the report."
+      - "Whether the wording is right is judged by reading (WI-0095-20000000_EXEC-AGREEMENT), not by a test; the executable cases check that the names and the phrase are present."
+      - "The test strategy record's task status is set to awaiting-review in the first commit of this task, which is a lifecycle file under steps/ and not in ownedPaths."
+      - "Commit 1 of this task (6a8b554) carries the tests, the two testImplementations entries and the strategy status; the second commit carries the schema change and this result."
+      - "All evidence is local and provider-free."
