@@ -1,0 +1,128 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0097",
+  "status": "planned",
+  "title": "BUG: npm run test:pattern runs the whole suite instead of the tests that match the pattern",
+  "type": "bugfix",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0078",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "Make `npm run test:pattern -- '<pattern>'` run only the tests whose names match the pattern, with the `--import` guards of the `test` script in force, and make docs/development.md document no form that runs the whole suite while it claims to filter.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0097-filtered-test-run",
+      "created": false,
+      "rationale": "Keeps the script and documentation change off master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in the review of WI-0078 on branch `WI-0078-skill-installer-package-path` (tip `b2f81c9`), Node 24.21.0. The branch changes neither `package.json` nor `docs/development.md`.\n\n`package.json` defines `test:pattern` as `tsx --import ... --test tests/*.test.ts --test-name-pattern`. npm appends the caller's pattern at the end, so `--test-name-pattern` stands after the test files, where the Node test runner does not read it.\n\nRun in the WI-0078 worktree: `npm run test:pattern -- 'WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE'` exited 0 and reported `tests 639`, `pass 639`, although one test matches the pattern (`.claude/.scratch/WI-0078/reviewer-test-pattern.txt` in that worktree, for as long as the worktree exists).\n\n`docs/development.md` documents two forms for running only matching tests: `npm run test:pattern -- 'provider validation fails'` and, as its \"equivalent native\" form, `npm test -- --test-name-pattern='provider validation fails'`. The second also puts the option after `tests/*.test.ts`. It was checked on one file: `tsx --test tests/install-agent-skill-package-name.test.ts --test-name-pattern=WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE` ran both tests of the file.\n\n## Required behavior\n\n- The command that `docs/development.md` documents for running only the tests whose names match a pattern runs those tests and no other test.\n- `docs/development.md` documents no form that runs the whole suite while it claims to filter.\n- The `--import` guards of the `test` script stay in force for a filtered run.\n\n## Scope limits\n\n- `npm test` and the gate commands keep running the whole suite.\n- No change to any test or to the CLI.\n\n## Guidelines\n\nNo scope clause (SCOPE-1 to SCOPE-11) covers the repository's own developer scripts. The request should still be accepted because it is a defect in a documented command of this repository: a developer who follows `docs/development.md` believes a filtered run happened when the whole suite ran.\n",
+    "sha256": "b947221149a2b1ae00d2ef7cc5908494498ff1dfcbbb9aec0de8734111b9329b"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "filtered-test-run",
+      "description": "Make the test:pattern script of package.json pass the caller's pattern to the Node test runner's name filter, with a small runner script under scripts/ if the one line cannot do it.",
+      "reason": "Request: \"The command that `docs/development.md` documents for running only the tests whose names match a pattern runs those tests and no other test.\""
+    },
+    {
+      "name": "filtered-run-documentation",
+      "description": "Correct the commands docs/development.md gives for a filtered run.",
+      "reason": "Request: \"`docs/development.md` documents no form that runs the whole suite while it claims to filter.\""
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "no-test-change",
+      "description": "Change no file under tests/ and add none. The behavior is proven by recorded command runs on a temporary copy.",
+      "reason": "Request scope limit: \"No change to any test or to the CLI.\"",
+      "forbiddenFileWrites": [
+        "tests/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-cli-change",
+      "description": "Do not change the llm CLI or the library.",
+      "reason": "Request scope limit: \"No change to any test or to the CLI.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "no-gate-change",
+      "description": "Do not change the configured gate commands, or what `npm test` runs.",
+      "reason": "Request scope limit: \"`npm test` and the gate commands keep running the whole suite.\"",
+      "forbiddenFileWrites": [
+        ".sdlc/"
+      ],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0097_REQ_001",
+        "name": "filtered-run-runs-only-matching-tests",
+        "description": "The command that docs/development.md documents for running only the tests whose names match a pattern, `npm run test:pattern -- '<pattern>'`, runs those tests and no other test.",
+        "reason": "Request: \"The command that `docs/development.md` documents for running only the tests whose names match a pattern runs those tests and no other test.\" and \"`docs/development.md` documents no form that runs the whole suite while it claims to filter.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0097_REQ_001_AC_001",
+            "description": "`npm run test:pattern -- '<pattern>'` runs every test of tests/*.test.ts whose name matches the regular expression, in every file, and no other test. A quoted pattern with spaces is one pattern. The command exits 0 when those tests pass and non-zero when one of them fails."
+          },
+          {
+            "id": "WI-0097_REQ_001_AC_002",
+            "description": "docs/development.md documents `npm run test:pattern -- '<pattern>'` for running only the matching tests, and documents no form that runs the whole suite while it claims to filter."
+          }
+        ]
+      },
+      {
+        "id": "WI-0097_REQ_002",
+        "name": "filtered-run-keeps-import-guards",
+        "description": "The `--import` guards of the `test` script stay in force for a filtered run.",
+        "reason": "Request: \"The `--import` guards of the `test` script stay in force for a filtered run.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0097_REQ_002_AC_001",
+            "description": "In a filtered run, every module the `test` script loads with `--import` (tests/support/claude-guard.ts, run-store-guard.ts and budget-guard.ts) is in force in the test processes: whatever the caller's environment holds, LLM_CLAUDE_EXECUTABLE names tests/fixtures/fake-claude.mjs, the run store is a temporary jsonl store, HOME is a new temporary directory and LLM_CONFIG is unset."
+          }
+        ]
+      },
+      {
+        "id": "WI-0097_REQ_003",
+        "name": "whole-suite-commands-unchanged",
+        "description": "`npm test` and the gate commands keep running the whole suite.",
+        "reason": "Request scope limit: \"`npm test` and the gate commands keep running the whole suite.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0097_REQ_003_AC_001",
+            "description": "`npm test` runs every test of tests/*.test.ts, and the configured gate commands are unchanged."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0097/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Only a developer script and its documentation change; no export, option, schema or command of the package changes.",
+    "disclaimer": "This is an inferred release impact, not a release version; raise it if the final change alters anything a consumer of the package can observe."
+  }
+}

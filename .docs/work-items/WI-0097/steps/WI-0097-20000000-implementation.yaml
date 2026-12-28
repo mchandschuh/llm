@@ -1,0 +1,134 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0097
+taskUid: WI-0097-20000000
+orderKey: "20000000"
+parentTaskUid: WI-0097-10000000
+taskType: implementation
+processingStatus: unprocessed
+title: Make the filtered test run filter
+objective: Make `npm run test:pattern` run only the matching tests under the import guards, and correct docs/development.md.
+references:
+  required:
+    - .docs/work-items/WI-0097/work-item.json
+    - .docs/work-items/WI-0097/work-item-request.md
+    - .docs/work-items/WI-0097/steps/WI-0097-10000000-test-strategy.yaml
+    - package.json
+    - docs/development.md
+  informational:
+    - tests/support/claude-guard.ts
+    - tests/support/run-store-guard.ts
+    - tests/support/budget-guard.ts
+    - tests/claude-provider.test.ts
+    - tests/typecheck-gate.test.ts
+dependsOn:
+  - WI-0097-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0097/steps/WI-0097-20000000-implementation.yaml
+    - package.json
+    - docs/development.md
+    - scripts/test_pattern.mjs
+  commitSubject: "WI-0097: fix(scripts): run only the matching tests in a filtered run"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0097
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: A test:pattern script that hands the caller's pattern to the name filter of the Node test runner, and corrected commands in docs/development.md. No test file changes.
+    changeTypes:
+      - configuration
+      - documentation
+    changeIntent: bugfix
+    inputs:
+      - id: WI-0097-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_001
+        purpose: Implement WI-0097_REQ_001.
+        required: true
+      - id: WI-0097-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_002
+        purpose: Implement WI-0097_REQ_002.
+        required: true
+      - id: WI-0097-20000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_003
+        purpose: Implement WI-0097_REQ_003.
+        required: true
+    objectives:
+      - id: WI-0097-20000000_OBJ-001
+        statement: Make the filtered run run only the matching tests and report their failures, with the guards in force.
+        inputRefs:
+          - WI-0097-20000000_INPUT-REQ-001
+          - WI-0097-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0097-10000000#test-case/WI-0097-10000000_TC-FILTERED-RUN
+          - WI-0097-10000000#test-case/WI-0097-10000000_TC-FILTERED-FAILURE
+          - WI-0097-10000000#test-case/WI-0097-10000000_TC-GUARDS
+      - id: WI-0097-20000000_OBJ-002
+        statement: Make docs/development.md give only forms that filter.
+        inputRefs:
+          - WI-0097-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0097-10000000#test-case/WI-0097-10000000_TC-DOCUMENTED-FORMS
+      - id: WI-0097-20000000_OBJ-003
+        statement: Keep the whole-suite commands, the tests and the CLI as they are, and pass the gates.
+        inputRefs:
+          - WI-0097-20000000_INPUT-REQ-003
+        testCaseRefs:
+          - WI-0097-10000000#test-case/WI-0097-10000000_TC-GATES-AND-SCOPE
+    ownedPaths:
+      - package.json
+      - docs/development.md
+      - scripts/test_pattern.mjs
+    nonGoals:
+      - Do not add or change any file under tests/, src/, bin/ or .sdlc/.
+      - Do not change any script of package.json but test:pattern.
+    steps:
+      - "Before the change, run the filtered command on the probe copy of the strategy and record that it runs tests that do not match."
+      - "Change the test:pattern script of package.json so that the pattern npm appends reaches the name filter. npm appends it after the last word of the script, where the current script has it after the test files and the runner does not read it. A runner script, scripts/test_pattern.mjs (new), is written only if the one line cannot meet the criteria."
+      - "Keep the text `--import ./tests/support/claude-guard.ts` in the test:pattern script of package.json: the test marked WI-0026-10000000_TC-DOCUMENTATION-AND-ISOLATION in tests/claude-provider.test.ts asserts it, and no test may change."
+      - "In docs/development.md keep `npm run test:pattern -- '<pattern>'` and remove the `npm test -- --test-name-pattern=` form, or replace it with one that filters."
+      - "Add no test file and no SDLC-TEST-CASE marker: every case of the strategy is operational. Keep the probe copy under .claude/.scratch/WI-0097/, run the cases there after the final edit, and record each run in the implementation result."
+      - "Run the gates after the final edit and record them, with the diff inspection of WI-0097-10000000_TC-GATES-AND-SCOPE, in the implementation result."
+  result: null
