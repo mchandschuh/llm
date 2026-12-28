@@ -1,0 +1,107 @@
+schema: "https://schemas.handschuh.dev/sdlc/task-envelope/v1"
+workItemId: "WI-0098"
+taskUid: "WI-0098-30000000"
+orderKey: "30000000"
+parentTaskUid: "WI-0098-20000000"
+taskType: "review"
+processingStatus: "unprocessed"
+title: "Review the completeRequest and budgets sentences of docs/budgets.md"
+objective: "Independently review the WI-0098 implementation before merge, against its requirements, non-goals and test strategy."
+references:
+  required:
+    - ".docs/work-items/WI-0098/work-item.json"
+    - ".docs/work-items/WI-0098/steps/WI-0098-10000000-test-strategy.yaml"
+    - ".docs/work-items/WI-0098/steps/WI-0098-20000000-implementation.yaml"
+    - "docs/budgets.md"
+    - "tests/budget-refusal-order.test.ts"
+  informational:
+    - "src/request.ts"
+    - "src/budgets.ts"
+    - "package.json"
+dependsOn:
+  - "WI-0098-20000000"
+governance:
+  schema: "https://schemas.handschuh.dev/sdlc/task-governance/v1"
+  ownedPaths:
+    - ".docs/work-items/WI-0098/steps/WI-0098-30000000-review.yaml"
+  commitSubject: "WI-0098: review(budgets): inspect the two sentences of the caller-limit section"
+  commitBody:
+    requiredSections:
+      - "Why"
+      - "What"
+      - "How"
+      - "Decisions"
+      - "Validation"
+      - "Evidence"
+      - "Refs"
+      - "Next"
+  validationProcedures:
+    - id: "complete-tests"
+      executable: "npm"
+      arguments:
+        - "test"
+      expectedExitCode: 0
+    - id: "work-item-validation"
+      executable: "sdlc"
+      arguments:
+        - "work-item"
+        - "validate"
+        - "--work-item"
+        - "WI-0098"
+        - "--json"
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: "planned"
+  taskSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1"
+  intentSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent"
+  resultSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result"
+  intent:
+    summary: "Review the two sentences in the caller-limit section, the three marked cases, the scope and the amendment of WI-0079_REQ_002."
+    reviewKind: "code"
+    target:
+      taskType: "implementation"
+      taskRef: "WI-0098-20000000"
+      result:
+        ref: "WI-0098-20000000#result/implementation"
+        sha256: null
+    gateId: "implementation-result"
+    policyRef:
+      ref: "repository-local-review-policy"
+      sha256: null
+    criteria:
+      - id: "CRIT-001"
+        statement: "WI-0098_REQ_001 holds: docs/budgets.md states that the caller limit is checked before the budgets value, the sentence is verbatim in the section, and the order holds for a budgets member that is not an object."
+        purpose: "Verify the first sentence and its behavior."
+        required: true
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+      - id: "CRIT-002"
+        statement: "WI-0098_REQ_002 holds: the section says that completeRequest reports an unreadable or non-object config.json before the caller limit, the sentence is verbatim, and complete keeps its order; the amendment of WI-0079_REQ_002 is declared and the WI-0079 sentence is unchanged."
+        purpose: "Verify the second sentence, its behavior and the amendment."
+        required: true
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+      - id: "CRIT-003"
+        statement: "Scope holds: no file under src/ or schemas/ and no existing test changes; the diff stays in ownedPaths; the gates pass."
+        purpose: "Verify scope and the gates."
+        required: true
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+    evidenceRequirements:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0098-20000000#result/implementation"
+        purpose: "Inspect the section, the cases and the recorded gate runs."
+        required: true
+        minimumTier: "inspection"
+    nonGoals:
+      - id: "NON-001"
+        statement: "This review does not approve deployment, remote publication, or production readiness."
+    context:
+      - id: "CTX-001"
+        kind: "other"
+        ref: ".docs/work-items/WI-0098/steps/WI-0098-10000000-test-strategy.yaml"
+        purpose: "Check each test case against its implementation and evidence."
+        required: true
+  result: null
