@@ -51,7 +51,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -97,4 +97,148 @@ task:
         ref: .docs/work-items/WI-0093/steps/WI-0093-10000000-test-strategy.yaml
         purpose: Check the test case against its implementation and evidence, and set the strategy record to complete when the trace gate passes.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 80c21b6 on merge base 913e03d. Accepted: the two requirements and two acceptance
+      criteria of WI-0093 are met and no high finding was found. The four configured gates pass through STATE gate-run,
+      and npm test ran 674 tests, 674 passed, 0 failed, 0 skipped, the marked case of this work item among them.
+      sdlc work-item trace exits 0 with 0 gaps and 0 unresolved references, paths-check and evidence-check report no
+      finding, and sdlc work-item validate passes. plan-currency reports no landing that touches the plan, WI-0083
+      included, which landed on master (900f2b8) during the review; git merge-tree of master and the tip is clean.
+      work-item merge-check is not registered in this sdlc 0.20.0 build (Unknown arguments, exit 2). The repository
+      guidelines declare no escalation area, so nothing was escalated. Three lesser findings are recorded and no new
+      request draft was written.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0093_REQ_001_AC_001 holds. The case links <skills>/llm to an empty directory and asserts a non-zero exit, a
+        stderr line that is exactly two spaces and <skills>/llm, no link command in the npm command log and an identical
+        npm prefix listing with entry types, link targets and file contents. It passes on the committed installer. Each
+        of the last three assertions fails on its own against a changed copy of the installer.
+      evidenceRefs:
+      - WI-0093-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0093_REQ_002_AC_001 holds. This review rebuilt the copy without the <skills>/llm branch of
+        assertNoForeignPath and the case fails on it; the recorded run of the implementer fails the same way.
+        git diff master...HEAD lists the new test file and the strategy and implementation records only; the installer,
+        tests/install-agent-skill.test.ts, package.json, SKILL.md, README.md and the skill links are unchanged.
+      evidenceRefs:
+      - WI-0093-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0093-30000000_FIND-001'
+      - '#finding/WI-0093-30000000_FIND-002'
+      - '#finding/WI-0093-30000000_FIND-003'
+    findings:
+    - id: WI-0093-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. WI-0093_REQ_002_AC_001 is traced to an executable case whose automated test runs only the installer of
+        the current directory. The run against the copy without the branch is a recorded manual run, so the trace shows
+        the criterion covered whether or not that run happened. The strategy review reported this as SR-1.
+      requestedChange: >-
+        Not pursued: the run is recorded in the implementation result and this review reproduced it, so the criterion is
+        proven at the reviewed tip. An operational case would add no protection to the installer.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0093-20000000#result/implementation
+      evidenceRefs:
+      - WI-0093-20000000#result/implementation
+    - id: WI-0093-30000000_FIND-002
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. The new test file copies the sandbox, npm wrapper, checkout and listing helpers, which makes three test
+        files under tests/ that each hold their own copy of the environment isolation (install-agent-skill,
+        -package-name and -skill-directory). A later change to that isolation must be made in all three.
+      requestedChange: >-
+        Not pursued: the plan asks for copies, the work item forbids changing tests/install-agent-skill.test.ts, and
+        each copy isolates itself correctly today. A shared helper would be a refactor of test code alone.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0093-20000000#result/implementation
+      evidenceRefs:
+      - WI-0093-20000000#result/implementation
+    - id: WI-0093-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check reports the case not-run because it looks for vitest, while
+        this repository runs its tests with node:test through tsx. The fail-without-change proof was therefore made and
+        checked by hand.
+      requestedChange: >-
+        No new draft: the draft WI-0085-sdlc-reviewer-proof-check-node-test in requires-approval of the sdlc source
+        repository already describes this.
+      criterionRefs:
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0093-20000000#result/implementation
+      evidenceRefs:
+      - WI-0093-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0093-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at 80c21b6 was read for the test file and the records, together with
+        scripts/install_agent_skill.mjs and tests/install-agent-skill.test.ts. git diff --check master...HEAD exits 0.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0093-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at 80c21b6 on
+        Node 24.21.0 and npm 11.19.0; a further full run with the junit reporter through STATE gate-run reports 674
+        test cases, 0 failed, 0 skipped (.claude/.scratch/WI-0093/reviewer-gate-1.txt to reviewer-gate-4.txt,
+        reviewer-gate-junit.txt, reviewer-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0093-20000000#result/implementation
+      claim: >-
+        The new test ran against changed copies of the installer below the scratch directory
+        (.claude/.scratch/WI-0093/reviewer-mutants). It passes on the committed text. It fails on the naming assertion
+        without the <skills>/llm branch and with stat in place of lstat for <skills>/llm, and it fails on npm link must
+        not run when the check is moved after npm link (reviewer-mutant-*.txt). A copy of the test without the exit,
+        naming and npm link assertions fails on the unchanged-prefix assertion against the branch-removed installer
+        (reviewer-probe-prefix-only.txt).
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: validation
+      ref: WI-0093-20000000#result/implementation
+      claim: >-
+        sdlc work-item validate and STATE validate pass, sdlc work-item trace exits 0 with 0 gaps and one marker for the
+        case, and paths-check and evidence-check report no finding.
+      tier: cli-audit
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - The tests use the npm on PATH; other npm versions and Windows were not exercised.
+    - >-
+      The gates ran on the branch tip, which is behind master by the WI-0083, WI-0096 and WI-0097 commits, not on the
+      rebased or merged result.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, publication, packaging or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0093-30000000_EXEC-REVIEW-001
+      status: succeeded
