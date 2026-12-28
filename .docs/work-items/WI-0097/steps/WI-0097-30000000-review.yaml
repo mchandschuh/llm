@@ -50,7 +50,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -102,4 +102,192 @@ task:
         ref: .docs/work-items/WI-0097/steps/WI-0097-10000000-test-strategy.yaml
         purpose: Check each operational case against its recorded evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip 30487c8 on merge base 1d32958. Accepted: WI-0097_REQ_001, WI-0097_REQ_002 and
+      WI-0097_REQ_003 with their four acceptance criteria are met and no high finding was found. The four configured
+      gates exit 0 through STATE gate-run; npm test ran 673 tests, 673 passed, 0 failed, 0 skipped, and a second full run
+      with JUnit results gave 673 test cases with no failure and no skip. The five operational cases were reproduced by
+      this review. sdlc work-item trace reports 6 rows, 0 gaps and 0 unresolved references, evidence-check and paths-check
+      report no finding, proof-check has no executable case to run, and sdlc work-item validate passes. plan-currency
+      reports no landing that touches the plan and amendments reports every requirement and criterion in force. work-item
+      merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so
+      nothing was escalated. Four lesser findings are recorded and none is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0097_REQ_001_AC_001 holds: on a fresh probe copy `npm run test:pattern -- 'probe (alpha|beta)'` ran exactly the
+        four matching bodies of two files, no body outside tests/*.test.ts and no other, and a failing matching test gave
+        exit 1 with its name. A pattern with quotes, a dollar, backticks, `&`, `|` and `;` reached the filter as one
+        regular expression. With package.json of master every body ran, so the cases fail without the change. On the
+        repository's own suite both filtered commands ran the one matching test. WI-0097_REQ_001_AC_002 holds:
+        docs/development.md gives one filtered command, `npm run test:pattern -- 'provider validation fails'`, which ran
+        only the matching tests, and no other form in a code block or in prose.
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0097-30000000_FIND-001'
+      - '#finding/WI-0097-30000000_FIND-002'
+      - '#finding/WI-0097-30000000_FIND-003'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0097_REQ_002_AC_001 holds: under a caller environment with its own HOME, LLM_CLAUDE_EXECUTABLE, LLM_RUN_STORE,
+        LLM_RUN_STORE_ROOT and LLM_CONFIG, the test process of a filtered run had the fake claude CLI, a jsonl store under
+        a new temporary directory, a new temporary HOME and no LLM_CONFIG. Removing any one of the three --import options
+        from the script let the caller's value through, so the check would catch a lost guard. The three options are the
+        ones the test script has.
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        WI-0097_REQ_003_AC_001 holds: test:pattern is the only line of package.json that changed, nothing under tests/,
+        src/, bin/ or .sdlc/ changed, npm test on the probe copy ran every probe test and on the repository ran 673 of
+        673. Every changed path is owned by the implementation task or is a lifecycle record. npm run typecheck, npm run
+        build, npm test, git diff --check and sdlc work-item validate exit 0. The guard text that the WI-0026 test in
+        tests/claude-provider.test.ts asserts is still in test:pattern.
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0097-30000000_FIND-004'
+    findings:
+    - id: WI-0097-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. The counts that a filtered run prints include one passing entry for each file without a matching test: 81
+        of 81 for one matching test, and a pattern that matches nothing exits 0 with passing entries only.
+        docs/development.md does not say this. The implementation result records it as a limitation.
+      requestedChange: >-
+        Not pursued: this is the reporting of the Node test runner, no unmatched test body runs, the output lists each
+        matched test by its name, and no requirement of this work item concerns the counts.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0097-20000000#result/implementation
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+    - id: WI-0097-30000000_FIND-002
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. Only the first argument after `--` is used. A second pattern or a runner option is dropped without a
+        message: `npm run test:pattern -- 'probe alpha' 'probe beta'` ran only the tests matching `probe alpha` and exited
+        0, and an unquoted `provider validation` ran the tests matching `provider`.
+      requestedChange: >-
+        Not pursued: the documented form takes one quoted pattern, docs/development.md says to quote patterns with spaces,
+        the output names the tests that ran, and reporting extra arguments would need a longer script for a developer
+        convenience.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0097-20000000#result/implementation
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+    - id: WI-0097-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. The script needs a POSIX sh. On Windows, where npm runs scripts with cmd.exe, it is expected to fail
+        unless sh is on PATH; this was not run.
+      requestedChange: >-
+        Not pursued: docs/development.md claims no Windows support for development, scripts/install_llm.mjs says it
+        installs on Linux and macOS only, and the failure would be an error, not an unfiltered run.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0097-20000000#result/implementation
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+    - id: WI-0097-30000000_FIND-004
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. The body of commit 30487c8 says "On a probe copy the five operational cases pass". Four of the five cases
+        run on a probe copy; WI-0097-10000000_TC-GATES-AND-SCOPE runs on the repository, as the strategy summary and the
+        implementation result say.
+      requestedChange: >-
+        Not pursued: the records of the work item are correct and a reviewer does not rewrite a commit.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0097-20000000#result/implementation
+      evidenceRefs:
+      - WI-0097-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0097-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at 30487c8 was read, together with the three guard modules, the test that pins
+        test:pattern, work-item.json, the request, the task records, the score and the strategy review.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0097-20000000#result/implementation
+      claim: >-
+        [ -L node_modules ] || npm ci, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at
+        30487c8 on Node 24.21.0; npm test reports 673 tests, 673 pass, 0 fail, 0 skipped
+        (.claude/.scratch/WI-0097/reviewer-gate-1.log to reviewer-gate-4.log). A second run of the same test files under
+        the same guards with the JUnit reporter has 673 test cases, no failure and no skip
+        (.claude/.scratch/WI-0097/reviewer-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: command
+      ref: WI-0097-20000000#result/implementation
+      claim: >-
+        A probe copy built by this review ran the operational cases before and after the change, with each --import
+        removed in turn and with tests/*.test.ts removed from the script, which then also ran the probe under tests/live/
+        (.claude/.scratch/WI-0097/reviewer-probe.sh and reviewer-probe-summary.txt).
+      tier: cli-audit
+      source: agent
+    - id: EVID-004
+      kind: command
+      ref: WI-0097-20000000#result/implementation
+      claim: >-
+        In the worktree, `npm run test:pattern -- 'WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE'` and `npm run test:pattern
+        -- 'provider validation fails'` each exit 0 through STATE gate-run with one matching test and 80 file entries
+        (.claude/.scratch/WI-0097/reviewer-real-1.log and reviewer-real-2.log).
+      tier: cli-audit
+      source: agent
+    - id: EVID-005
+      kind: validation
+      ref: WI-0097-20000000#result/implementation
+      claim: >-
+        sdlc work-item validate passes, trace reports 0 gaps and 0 unresolved references, evidence-check and paths-check
+        report no finding and git diff --check exits 0.
+      tier: static
+      source: agent
+    limitations:
+    - >-
+      All runs were on Linux with Node 24.21.0. Node 22, which the engines field of package.json allows, and Windows were
+      not exercised.
+    - >-
+      The name filter of the Node test runner does not run a t.test subtest whose parent does not match: on the probe copy
+      `child needle` ran nothing. No file of tests/*.test.ts was found to use t.test or describe, by a text search, so no
+      test of this repository is affected today.
+    - >-
+      The gates ran on the branch tip, not on a tree combined with master (7e1b5d8). master changed neither package.json
+      nor docs/development.md since the merge base, and git merge-tree reports no conflict.
+    - >-
+      No automated test guards the filtered run, because the request excludes a change to any test.
+    - >-
+      No real provider was called. work-item merge-check is not registered in the bound sdlc 0.20.0 build.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0097-30000000_EXEC-REVIEW-001
+      status: succeeded
