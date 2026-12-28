@@ -1,0 +1,117 @@
+schema: "https://schemas.handschuh.dev/sdlc/task-envelope/v1"
+workItemId: "WI-0098"
+taskUid: "WI-0098-20000000"
+orderKey: "20000000"
+parentTaskUid: null
+taskType: "implementation"
+processingStatus: "unprocessed"
+title: "State in docs/budgets.md which refusal comes first for completeRequest and for a broken budgets value"
+objective: "Add two sentences to the caller-limit section of docs/budgets.md and the three marked cases of the strategy, in a new test file, that prove them."
+references:
+  required:
+    - ".docs/work-items/WI-0098/work-item.json"
+    - ".docs/work-items/WI-0098/steps/WI-0098-10000000-test-strategy.yaml"
+    - "docs/budgets.md"
+    - "src/budgets.ts"
+    - "src/request.ts"
+    - "src/complete.ts"
+    - "src/run-store-config.ts"
+    - "tests/budget-caller-limit.test.ts"
+  informational:
+    - "tests/budgets.test.ts"
+    - "tests/budget-provider-calls.test.ts"
+    - ".docs/work-items/WI-0079/work-item.json"
+dependsOn:
+  - "WI-0098-10000000"
+governance:
+  schema: "https://schemas.handschuh.dev/sdlc/task-governance/v1"
+  ownedPaths:
+    - ".docs/work-items/WI-0098/steps/WI-0098-20000000-implementation.yaml"
+    - "docs/budgets.md"
+    - "tests/budget-refusal-order.test.ts"
+  commitSubject: "WI-0098: docs(budgets): state the completeRequest config order"
+  commitBody:
+    requiredSections:
+      - "Why"
+      - "What"
+      - "How"
+      - "Decisions"
+      - "Validation"
+      - "Evidence"
+      - "Refs"
+      - "Next"
+  validationProcedures:
+    - id: "typecheck"
+      executable: "npm"
+      arguments:
+        - "run"
+        - "typecheck"
+      expectedExitCode: 0
+    - id: "build"
+      executable: "npm"
+      arguments:
+        - "run"
+        - "build"
+      expectedExitCode: 0
+    - id: "complete-tests"
+      executable: "npm"
+      arguments:
+        - "test"
+      expectedExitCode: 0
+    - id: "work-item-validation"
+      executable: "sdlc"
+      arguments:
+        - "work-item"
+        - "validate"
+        - "--work-item"
+        - "WI-0098"
+        - "--json"
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: "planned"
+  taskSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1"
+  intentSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent"
+  resultSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result"
+  intent:
+    summary: "Two sentences in one paragraph of the caller-limit section of docs/budgets.md, and three marked cases in the new file tests/budget-refusal-order.test.ts."
+    changeTypes:
+      - "test-code"
+      - "documentation"
+    changeIntent: "bugfix"
+    inputs:
+      - id: "WI-0098-20000000_INPUT-REQ-001"
+        kind: "requirement"
+        ref: "WI-0098#work-item.json#requirement/WI-0098_REQ_001"
+        purpose: "Requirement: caller-limit-before-budgets-value."
+        required: true
+      - id: "WI-0098-20000000_INPUT-REQ-002"
+        kind: "requirement"
+        ref: "WI-0098#work-item.json#requirement/WI-0098_REQ_002"
+        purpose: "Requirement: completerequest-config-before-caller-limit."
+        required: true
+    objectives:
+      - id: "WI-0098-20000000_OBJ-001"
+        statement: "The section states both orders, and the cases show that the orders hold."
+        inputRefs:
+          - "WI-0098-20000000_INPUT-REQ-001"
+          - "WI-0098-20000000_INPUT-REQ-002"
+        testCaseRefs:
+          - "WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER"
+          - "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER"
+          - "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"
+    ownedPaths:
+      - ".docs/work-items/WI-0098/steps/WI-0098-20000000-implementation.yaml"
+      - "docs/budgets.md"
+      - "tests/budget-refusal-order.test.ts"
+    nonGoals:
+      - "Do not change the order of the checks, a status, an error code, or any file under src/ or schemas/."
+      - "Do not remove or reword a sentence of docs/budgets.md that a test pins; tests/budget-caller-limit.test.ts, tests/budgets.test.ts and tests/budget-provider-calls.test.ts check the section by its terms and keep passing."
+      - "Do not change any other document, and do not push, tag, publish, or modify remote repositories or provider state."
+    steps:
+      - "Tests first. Add tests/budget-refusal-order.test.ts with the three cases of the strategy, each with one `// SDLC-TEST-CASE: <id>` marker on the line above its test and the case id in its title. Follow tests/budget-caller-limit.test.ts for the scripted provider, the in-memory run store, the temporary LLM_CONFIG directory and the request bundle; its helpers are local to it, so this file defines its own."
+      - "Documentation. In docs/budgets.md, section \"A caller's limit for one call\", add one paragraph after the paragraph that contains `A caller limit that is used up refuses the call before the provider.` The paragraph holds these two sentences, exactly: `A caller limit is checked before the `budgets` value of `config.json`: a `budgets` value that breaks the rules does not change how a call whose caller limit is used up or invalid ends.` and `For `completeRequest`, a `config.json` that cannot be read, or that does not contain an object, is reported before the caller limit is checked: the call rejects with `CONFIGURATION_INVALID` whatever the caller limit is.` Keep every sentence the section has."
+      - "Where the section already holds the sentence `A caller limit that is invalid or used up refuses the call before the budget configuration is read.` (WI-0079), keep it and place the new paragraph after it; the new paragraph names completeRequest so that the two do not contradict each other. Change no other line of docs/budgets.md."
+      - "Run `npm run typecheck`, `npm run build` and `npm test` after the final edit. The two behavior cases also pass on master, because the order already holds; the document case fails on master and passes once the two sentences are in place. Record the outcome of each command in the implementation result."
+      - "Ordering. WI-0079 and WI-0090 also own docs/budgets.md. If one of them has landed first, rebase the context branch onto the primary branch (`git rebase master`, never a merge), keep its text, and apply the steps above to the passages as they then stand. If the section has moved to a path outside ownedPaths, request that path with `STATE scope-request`; if the wording of a criterion or test case names the old place, request the new wording with `STATE amend-request`."
+  result: null

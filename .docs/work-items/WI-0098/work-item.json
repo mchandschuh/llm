@@ -1,0 +1,116 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0098",
+  "status": "planned",
+  "title": "docs: say that completeRequest reports an unreadable config.json before it checks the caller limit",
+  "type": "documentation",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0079",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "docs/budgets.md, in the section \"A caller's limit for one call\", states that a caller limit is checked before the `budgets` value of `config.json`, and that `completeRequest` reports a `config.json` that cannot be read, or that does not contain an object, before it checks the caller limit. Both statements hold on master; no check changes its order, its status or its error code.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0098-budget-refusal-order",
+      "created": false,
+      "rationale": "Isolates the documentation and its marked cases from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound while reviewing WI-0079 (branch `WI-0079-caller-limit-snapshot`, commit 620f56b, not yet merged when\nthis was written).\n\n`docs/budgets.md`, in \"A caller's limit for one call\", gains the sentence \"A caller limit that is invalid or used\nup refuses the call before the budget configuration is read.\" The same document says that a `config.json` that\ncannot be read makes the call fail with `configuration_error`, and that `completeRequest` rejects with that code.\n\nFor a `budgets` value that breaks the rules, the caller limit wins in `complete` and `completeRequest`. For a\n`config.json` that is not valid JSON, is a directory, has mode 000 or does not contain an object, it wins in\n`complete` only. `completeRequest` (given `requestsDirectory`) rejects with `CONFIGURATION_INVALID` (\"The run store\nconfiguration file could not be read\" or \"... must contain an object\") whether the limit is used up, invalid or\nabsent. `completeRequest` reads `config.json` for the data policy before the budget check (`src/request.ts`,\n`resolveDataPolicy` in the `defaultsLoaded` callback).\n\nObserved with a scripted provider by the WI-0079 review. The WI-0079 implementation record lists the invalid-JSON\ncase as a limitation. The request of WI-0079 said that with a used-up caller limit a call with an unreadable\n`config.json` ends as `budget_exceeded`; that holds for `complete`, not for `completeRequest`.\n\n## Required behavior\n\n`docs/budgets.md` says that the caller limit comes before the check of the `budgets` value, and that\n`completeRequest` reports a `config.json` that cannot be read, or that does not contain an object, before it\nchecks the caller limit.\n\n## Scope limits\n\n- Documentation only: no change to the order of the checks, to a status or to an error code.\n- Keep the sentences that `tests/budget-caller-limit.test.ts` and `tests/budget-caller-limit-snapshot.test.ts` pin.\n\n## Guidelines\n\nSCOPE-7 (limiting spend).\n",
+    "sha256": "e8e27eef4c69aa91f72b3f03ee2a93567cd7b369a7203c4ece4f6612365a465a"
+  },
+  "dependsOn": [],
+  "scope": [
+    {
+      "name": "budget-reference-sentences",
+      "description": "Add two sentences to the section \"A caller's limit for one call\" of docs/budgets.md: the caller limit is checked before the `budgets` value, and `completeRequest` reports an unreadable or non-object `config.json` before the caller limit is checked.",
+      "reason": "Request, Required behavior: \"docs/budgets.md says that the caller limit comes before the check of the budgets value, and that completeRequest reports a config.json that cannot be read, or that does not contain an object, before it checks the caller limit.\""
+    },
+    {
+      "name": "marked-behavior-cases",
+      "description": "Add tests/budget-refusal-order.test.ts with three marked cases that prove the two sentences against the code.",
+      "reason": "Each sentence states what the code does; the cases prove the statements the documentation makes, as the acceptance criteria require."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "order-status-and-codes-unchanged",
+      "description": "Do not change the order of the checks, a status, an error code or any source file.",
+      "reason": "Request scope limit: \"Documentation only: no change to the order of the checks, to a status or to an error code.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "schemas/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "pinned-sentences-kept",
+      "description": "Do not remove or reword a sentence of docs/budgets.md that a test pins.",
+      "reason": "Request scope limit: \"Keep the sentences that tests/budget-caller-limit.test.ts and tests/budget-caller-limit-snapshot.test.ts pin.\"",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0098_REQ_001",
+        "name": "caller-limit-before-budgets-value",
+        "description": "docs/budgets.md, in the section \"A caller's limit for one call\", must state that the caller limit is checked before the `budgets` value of `config.json`.",
+        "reason": "Request, Required behavior: \"docs/budgets.md says that the caller limit comes before the check of the budgets value.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0098_REQ_001_AC_001",
+            "description": "The section \"A caller's limit for one call\" of docs/budgets.md contains the sentence: A caller limit is checked before the `budgets` value of `config.json`: a `budgets` value that breaks the rules does not change how a call whose caller limit is used up or invalid ends."
+          },
+          {
+            "id": "WI-0098_REQ_001_AC_002",
+            "description": "What the sentence states holds: with a `config.json` whose `budgets` member is not an object, a call whose caller limit is used up ends as `budget_exceeded` with `BUDGET_EXCEEDED` in `complete`, and `completeRequest` given its `requestsDirectory` rejects with `BUDGET_EXCEEDED`; a call whose caller limit is invalid (`tokens` NaN) ends as `input_invalid` with `REQUEST_INVALID` in `complete`, and `completeRequest` rejects with `REQUEST_INVALID`."
+          }
+        ]
+      },
+      {
+        "id": "WI-0098_REQ_002",
+        "name": "completerequest-config-before-caller-limit",
+        "description": "docs/budgets.md, in the same section, must state that for `completeRequest` a `config.json` that cannot be read, or that does not contain an object, is reported before the caller limit is checked.",
+        "reason": "Request, Required behavior: \"completeRequest reports a config.json that cannot be read, or that does not contain an object, before it checks the caller limit.\"",
+        "amends": [
+          {
+            "ref": "WI-0079_REQ_002",
+            "kind": "amends",
+            "reason": "WI-0079_REQ_002 says that a caller limit that is invalid or used up refuses the call before the budget configuration is read. For completeRequest, the request reads config.json for its data policy before the caller limit is checked, so an unreadable or non-object config.json ends such a call first. This requirement adds that exception; the sentence of WI-0079_REQ_002 stays as written."
+          }
+        ],
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0098_REQ_002_AC_001",
+            "description": "The section \"A caller's limit for one call\" of docs/budgets.md contains the sentence: For `completeRequest`, a `config.json` that cannot be read, or that does not contain an object, is reported before the caller limit is checked: the call rejects with `CONFIGURATION_INVALID` whatever the caller limit is."
+          },
+          {
+            "id": "WI-0098_REQ_002_AC_002",
+            "description": "What the sentence states holds, and the other calls keep their order: with a `config.json` that is not valid JSON, or that holds a JSON array, `completeRequest` given its `requestsDirectory` rejects with `CONFIGURATION_INVALID` for a used-up caller limit, for an invalid one and without one, and `complete` with the same file and a used-up caller limit still ends as `budget_exceeded` with `BUDGET_EXCEEDED`."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0098/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Documents the order in which the checks already run; no export, option, schema, status or error code changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}
