@@ -1,0 +1,106 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0100
+taskUid: WI-0100-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0100-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the links of the packaged request schema
+objective: Independently review the WI-0100 implementation before merge, against its requirement, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0100/work-item.json
+    - .docs/work-items/WI-0100/steps/WI-0100-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0100/steps/WI-0100-20000000-implementation.yaml
+    - schemas/request/v1/request.schema.md
+    - tests/package-reference.test.ts
+  informational:
+    - scripts/build_package.mjs
+    - package.json
+dependsOn:
+  - WI-0100-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0100/steps/WI-0100-30000000-review.yaml
+  commitSubject: "WI-0100: review(package): inspect the links of the packaged request schema"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0100
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the three link changes of the request schema Markdown file, the new packaged-file test, the non-goals and the recorded gate run.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0100-20000000
+      result:
+        ref: WI-0100-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0100_REQ_001_AC_001 holds: the package file that `npm run package` builds holds no relative link of its copy of schemas/request/v1/request.schema.md that names a file the package does not hold, and the new test proves it on the built file, with its control."
+        purpose: Verify the packaged file has no unresolved relative link.
+        required: true
+        evidenceRefs:
+          - WI-0100-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0100_REQ_001_AC_002 holds: the Markdown file changes only its three link markups, each replaced by code text naming the same path, and no other line changes."
+        purpose: Verify the change is the three links and nothing else.
+        required: true
+        evidenceRefs:
+          - WI-0100-20000000#result/implementation
+      - id: CRIT-003
+        statement: "The gates pass, and the change stays inside the owned paths and outside every non-goal's forbidden writes."
+        purpose: Verify the gates and the scope.
+        required: true
+        evidenceRefs:
+          - WI-0100-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0100-20000000#result/implementation
+        purpose: Inspect the diff of the Markdown file, the new test file and the recorded gate run.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not claim that a release on GitHub has run or that GitHub accepts the package.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0100/steps/WI-0100-10000000-test-strategy.yaml
+        purpose: Check each test case against its implementation and its evidence.
+        required: true
+  result: null

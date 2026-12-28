@@ -1,0 +1,227 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0100
+taskUid: WI-0100-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the test strategy for the links of the packaged request schema
+objective: Define evidence that the built package file holds no relative link of its copy of schemas/request/v1/request.schema.md that names a file the package does not hold, and that the three link targets are now code text that names the same paths.
+references:
+  required:
+    - .docs/work-items/WI-0100/work-item.json
+    - .docs/work-items/WI-0100/work-item-request.md
+    - schemas/request/v1/request.schema.md
+    - tests/package-reference.test.ts
+    - scripts/build_package.mjs
+    - package.json
+  informational:
+    - tests/wi-0009-coverage.test.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0100/steps/WI-0100-10000000-test-strategy.yaml
+  commitSubject: "WI-0100: docs(planning): plan the links of the packaged request schema"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0100
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: One new test file, tests/package-request-schema-links.test.ts, builds the package file once and checks the links of its copy of the request schema Markdown file, with a control text. One operational case reads the diff of the Markdown file, and one runs the gates. No case reaches the network, a registry or GitHub.
+    inputs:
+      - id: WI-0100-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0100#work-item.json#requirement/WI-0100_REQ_001
+        purpose: Define evidence for WI-0100_REQ_001.
+        required: true
+      - id: WI-0100-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0100#work-item.json#acceptance-criterion/WI-0100_REQ_001_AC_001
+        purpose: Trace WI-0100_REQ_001_AC_001.
+        required: true
+      - id: WI-0100-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0100#work-item.json#acceptance-criterion/WI-0100_REQ_001_AC_002
+        purpose: Trace WI-0100_REQ_001_AC_002.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: In the package file that `npm run package` builds, the copy of schemas/request/v1/request.schema.md holds no relative link to a file the package does not hold; the three links to src/ and tests/ files are written as code text that names the same paths.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: In the built package file, no relative link of package/schemas/request/v1/request.schema.md names a target that the package file does not hold. A link with a scheme, or only a fragment, is not relative and is not checked.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: In schemas/request/v1/request.schema.md only the three link markups change; each link text stays as code text naming the same path, and every other line and byte of the file is unchanged.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001-AC-002
+        required: true
+    invariants:
+      - id: WI-0100-10000000_INV-001
+        statement: No test case reaches the network, a package registry, GitHub or a provider, or reads or writes the user's HOME, the npm cache or the dist/ directory of the checkout; each process a test starts gets a HOME and TMPDIR of the test's own and no npm_config_* variable.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001
+          - WI-0100-10000000_INPUT-REQ-001-AC-001
+        required: true
+    objectives:
+      - id: WI-0100-10000000_OBJ-001
+        statement: Verify WI-0100_REQ_001_AC_001 on the built package file.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001
+          - WI-0100-10000000_INPUT-REQ-001-AC-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0100-10000000_INV-001
+      - id: WI-0100-10000000_OBJ-002
+        statement: Verify WI-0100_REQ_001_AC_002 on the diff of the Markdown file.
+        inputRefs:
+          - WI-0100-10000000_INPUT-REQ-001-AC-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0100-10000000_INV-001
+    nonGoals:
+      - Do not test npm, Node, GitHub or the links of the Markdown file in a browser or an editor.
+      - Do not repeat the link checks of tests/package-reference.test.ts, which covers README.md and docs/.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0100-10000000_TC-PACKAGED-LINKS
+        title: The packaged request schema holds no relative link to a file the package does not hold
+        type: integration
+        requirementLevel: required
+        purpose: "Positive: covers WI-0100_REQ_001_AC_001. The same check, run on a text that links docs/no-such-file.md, reports that link, so an empty report is evidence."
+        procedure:
+          executionMode: executable
+          target: "the package file that `npm run package` builds, and its member package/schemas/request/v1/request.schema.md (tests/package-request-schema-links.test.ts, new)"
+          steps:
+            - Build the package file with the build command into a temporary directory outside the checkout.
+            - Read package/schemas/request/v1/request.schema.md from the package file.
+            - Check each relative link of that text against the members of the package file, with the resolution rule of WI-0086_REQ_002_AC_001.
+            - Run the same check on a text with one link to docs/no-such-file.md.
+          command: npm test
+        expectedOutcome: The packaged file is read, the check reports no unresolved link in it, and the control reports its link.
+        passCriteria: "The case passes only when the packaged file is read and no relative link in it names a target the package file does not hold, and the control reports its link to docs/no-such-file.md. It fails when the packaged file has a relative link to src/ or tests/ (the three links as the file stood before the change), when the packaged file is missing, or when the control reports nothing."
+        evidenceTier: integration
+        fixtureRefs:
+          - FIX-BUILT-PACKAGE
+        limitations:
+          - The check proves that each target is a file of the package; it does not prove that a reader's viewer opens it.
+      - id: WI-0100-10000000_TC-REQUEST-SCHEMA-DIFF
+        title: The request schema Markdown file changes only its three link markups
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0100_REQ_001_AC_002, the one criterion that existing behavior is otherwise unchanged."
+        procedure:
+          executionMode: operational
+          target: "the diff of schemas/request/v1/request.schema.md on the context branch against master"
+          steps:
+            - Run git diff master...HEAD -- schemas/request/v1/request.schema.md after the final edit, and record the diff in the implementation result.
+          command: git diff master...HEAD -- schemas/request/v1/request.schema.md
+        expectedOutcome: The diff holds only the lines that held the three links, each replaced by the same path as a code span.
+        passCriteria: "Each of the three lines of master that holds a Markdown link to src/openrouter-projection.ts, tests/provider-projection.test.ts or src/types.ts is changed, and the line that replaces it names the same path as a code span with no link target. The case fails when any other line changes, when a sentence is reworded, or when a link is replaced by a URL."
+        evidenceTier: static
+        fixtureRefs: []
+        limitations: []
+      - id: WI-0100-10000000_TC-QUALITY-GATES
+        title: Gates pass and the change stays in scope
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0100_REQ_001_AC_001 and WI-0100_REQ_001_AC_002 in the full suite, including the package and release tests that build the same package."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check after the final edit, and record the run in the implementation result.
+            - Run git diff master...HEAD --stat and record that only the owned paths changed.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0 and the diff holds only the owned paths.
+        passCriteria: Exit status 0 for the whole command, the diff statement recorded, and each executable case of this strategy marked exactly once.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-BUILT-PACKAGE
+        name: built-package
+        purpose: One package file built from the checkout, which the case of this strategy reads.
+        setup: Build into a temporary directory outside the checkout, with a temporary HOME and TMPDIR.
+        teardown: Remove the temporary directories.
+        sourceRefs:
+          - WI-0100#work-item.json#requirement/WI-0100_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0100-10000000_INV-001
+        objectiveRefs:
+          - WI-0100-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0100-10000000_TC-PACKAGED-LINKS
+        rationale: The packaged copy of the Markdown file holds no relative link to a missing file.
+      - id: COV-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0100-10000000_INV-001
+        objectiveRefs:
+          - WI-0100-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0100-10000000_TC-REQUEST-SCHEMA-DIFF
+        rationale: The change is the three link markups and nothing else.
+      - id: COV-003
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0100-10000000_INV-001
+        objectiveRefs:
+          - WI-0100-10000000_OBJ-001
+          - WI-0100-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0100-10000000_TC-QUALITY-GATES
+        rationale: Gates pass and the change stays in scope.
+    minimumRequiredTestCaseRefs:
+      - WI-0100-10000000_TC-PACKAGED-LINKS
+      - WI-0100-10000000_TC-REQUEST-SCHEMA-DIFF
+      - WI-0100-10000000_TC-QUALITY-GATES
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - The cases check the members and the links of the package file and the diff of one file; they do not install the package or open the document.

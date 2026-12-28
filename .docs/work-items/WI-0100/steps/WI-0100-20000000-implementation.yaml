@@ -1,0 +1,114 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0100
+taskUid: WI-0100-20000000
+orderKey: "20000000"
+parentTaskUid: WI-0100-10000000
+taskType: implementation
+processingStatus: unprocessed
+title: Name the source and test files of the packaged request schema without links
+objective: Prove the packaged-file link case and the diff case of the WI-0100 strategy, then replace the three links of the request schema Markdown file with code text that names the same paths.
+references:
+  required:
+    - .docs/work-items/WI-0100/work-item.json
+    - .docs/work-items/WI-0100/work-item-request.md
+    - .docs/work-items/WI-0100/steps/WI-0100-10000000-test-strategy.yaml
+    - schemas/request/v1/request.schema.md
+    - tests/package-reference.test.ts
+    - scripts/build_package.mjs
+  informational:
+    - package.json
+    - tests/wi-0009-coverage.test.ts
+dependsOn:
+  - WI-0100-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0100/steps/WI-0100-20000000-implementation.yaml
+    - schemas/request/v1/request.schema.md
+    - tests/package-request-schema-links.test.ts
+  commitSubject: "WI-0100: docs(package): name the request schema's sources without links"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0100
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: Add tests/package-request-schema-links.test.ts with the case of the strategy, prove it fails on the unchanged Markdown file, then replace the three links of schemas/request/v1/request.schema.md with the code text that names the same paths. No other file changes.
+    changeTypes:
+      - documentation
+      - test-code
+    changeIntent: bugfix
+    inputs:
+      - id: WI-0100-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0100#work-item.json#requirement/WI-0100_REQ_001
+        purpose: Implement WI-0100_REQ_001.
+        required: true
+    objectives:
+      - id: WI-0100-20000000_OBJ-001
+        statement: The built package file holds no relative link of its copy of schemas/request/v1/request.schema.md that names a file the package does not hold.
+        inputRefs:
+          - WI-0100-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0100-10000000#test-case/WI-0100-10000000_TC-PACKAGED-LINKS
+          - WI-0100-10000000#test-case/WI-0100-10000000_TC-QUALITY-GATES
+      - id: WI-0100-20000000_OBJ-002
+        statement: The three links of schemas/request/v1/request.schema.md are code text naming the same paths, and no other line of the file changes.
+        inputRefs:
+          - WI-0100-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0100-10000000#test-case/WI-0100-10000000_TC-REQUEST-SCHEMA-DIFF
+          - WI-0100-10000000#test-case/WI-0100-10000000_TC-QUALITY-GATES
+    ownedPaths:
+      - .docs/work-items/WI-0100/steps/WI-0100-20000000-implementation.yaml
+      - schemas/request/v1/request.schema.md
+      - tests/package-request-schema-links.test.ts
+    nonGoals:
+      - Do not change any JSON schema, source file, binary, sample, request, package.json, package-lock.json, script or workflow.
+      - Do not change README.md, RELEASE.md, SKILL.md, anything under docs/ or samples/, or the existing tests tests/package-reference.test.ts and tests/release.test.ts.
+      - Do not publish, tag, push or contact GitHub or a package registry.
+    steps:
+      - Before the first change, run `sdlc work-item plan-currency --work-item WI-0100` and read its findings as places to look.
+      - "Write tests/package-request-schema-links.test.ts first, with one test for the executable case WI-0100-10000000_TC-PACKAGED-LINKS, carrying exactly one `// SDLC-TEST-CASE: WI-0100-10000000_TC-PACKAGED-LINKS` marker line and the case id in its title. Build the package file with `npm run package -- --out <temporary directory>` from the checkout, with a temporary HOME and TMPDIR, no npm_config_* variable and no registry, as tests/package-reference.test.ts does; copy only the helpers this file needs, because that file exports none, and do not change it. Run the new file before any change to the Markdown file: the case must fail on the three unresolved links, and the failing run is recorded in the implementation result."
+      - "In schemas/request/v1/request.schema.md replace each of the three links on lines 24, 29 and 31 with its code text: `[`src/openrouter-projection.ts`](../../../src/openrouter-projection.ts)` becomes `` `src/openrouter-projection.ts` ``, and likewise for `tests/provider-projection.test.ts` and `src/types.ts`. Change nothing else in the file."
+      - "Run the gates after the final edit: `npm run typecheck`, `npm run build`, `npm test` and `git diff --check`. Record each result, `git diff master...HEAD --stat` and `git diff master...HEAD -- schemas/request/v1/request.schema.md` in the implementation result."
+      - Do not edit any other file.
+  result: null
