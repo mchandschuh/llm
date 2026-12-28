@@ -144,6 +144,13 @@ is not an object, a `tokens` or `costUsd` that is not a finite number, or a
 `completeRequest` rejects with that code. A caller limit that is invalid or used
 up refuses the call before the budget configuration is read.
 
+A caller limit is checked before the `budgets` value of `config.json`: a
+`budgets` value that breaks the rules does not change how a call whose caller
+limit is used up or invalid ends. For `completeRequest`, a `config.json` that
+cannot be read, or that does not contain an object, is reported before the
+caller limit is checked: the call rejects with `CONFIGURATION_INVALID` whatever
+the caller limit is.
+
 The limit is checked once, before the first provider request, so the attempts of
 one call see the same values. llm does not stop a call in flight at the
 deadline. A caller that has to end one passes `signal`, for example

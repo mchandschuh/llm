@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: "planned"
+  status: "complete"
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result"
@@ -104,4 +104,121 @@ task:
         ref: ".docs/work-items/WI-0098/steps/WI-0098-10000000-test-strategy.yaml"
         purpose: "Check each test case against its implementation and evidence."
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip a1a6a3e on merge base f45c340. Accepted: WI-0098_REQ_001 and WI-0098_REQ_002 with their four acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE gate-run; npm test and a second run of the same files with the JUnit reporter report 701 tests without a failure or a skip, the three marked cases among them. sdlc work-item trace reports 4 rows, 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding. plan-currency reports no landing that touches the plan; WI-0096 and WI-0097 landed after the branch was cut and git merge-tree reports no conflict with master at 9ba9b45. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Four lesser findings are recorded and no new request is drafted."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0098_REQ_001_AC_001 holds: the section \"A caller's limit for one call\" of docs/budgets.md contains the first sentence verbatim, and TC-DOC-ORDER fails on a copy with master's docs/budgets.md. WI-0098_REQ_001_AC_002 holds: checkBudgets in src/budgets.ts calls checkCallerLimit before resolveBudgets, and complete and completeRequest both reach the budgets value only there. TC-BUDGETS-VALUE-ORDER fails on a copy with those two statements swapped. A probe also held for a past deadline, for a limit that is not an object, for completeRequest without requestsDirectory, and for budgets values that conflict between configuration layers."
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0098-30000000_FIND-001"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0098_REQ_002_AC_001 holds: the second sentence is verbatim in the section. WI-0098_REQ_002_AC_002 holds: completeRequest resolves the data policy from every configuration layer (resolveDataPolicy, called by defaultsLoaded in delegate) before checkBudgets, and complete does not. TC-CONFIG-READ-ORDER fails on a copy with checkBudgets also called before loadRequest, and on the copy with the order inside checkBudgets swapped. A probe held, in each of the three layers, for invalid JSON, a JSON array, null, a string, a directory and a file of mode 000, with and without requestsDirectory. The amendment of WI-0079_REQ_002 is declared, sdlc work-item amendments shows it, and the WI-0079 sentence is unchanged."
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0098-30000000_FIND-002"
+          - "#finding/WI-0098-30000000_FIND-003"
+      - criterionRef: "#criterion/CRIT-003"
+        status: "satisfied"
+        summary: "The changed paths are docs/budgets.md, the added tests/budget-refusal-order.test.ts and two task records of WI-0098; each is owned or a lifecycle file, none is under src/ or schemas/, and no existing test changes. docs/budgets.md only gains lines, so every sentence a test pins stays. The configured gates exit 0 on the branch tip."
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0098-30000000_FIND-004"
+    findings:
+      - id: "WI-0098-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser. A limitation of the implementation result says that the WI-0079 test is unmerged and that on master no other case proves WI-0098_REQ_001_AC_002. Both are wrong: WI-0079 landed on master (2787fde, 2026-12-28 13:40) before this plan did (89c12ad, 14:15), tests/budget-caller-limit-snapshot.test.ts is present at the merge base f45c340, and its case WI-0079-10000000_TC-REFUSAL-ORDER, which proves WI-0079_REQ_002_AC_002, passed in this review's runs. The same order is therefore asserted by two cases."
+        requestedChange: "Not pursued: nothing depends on the sentence, this finding corrects it for the record, and the second case is redundant but harmless."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "WI-0098-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+      - id: "WI-0098-30000000_FIND-002"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. The WI-0079 sentence \"A caller limit that is invalid or used up refuses the call before the budget configuration is read.\" stays without a qualification directly above the new paragraph. For completeRequest with an unreadable config.json it holds only with the exception that the new paragraph states, without saying that it is an exception."
+        requestedChange: "Not pursued: the request requires the pinned sentence to stay, WI-0098_REQ_002 declares the amendment, and the new sentence names completeRequest."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "docs/budgets.md"
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+      - id: "WI-0098-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, predates this work item. A config.json that is a dangling symbolic link is treated as absent by complete and by completeRequest given requestsDirectory: a used-up limit ends as BUDGET_EXCEEDED and a call without a limit succeeds. completeRequest without requestsDirectory rejects it with CONFIGURATION_INVALID, because the request-directory loader of nodejs-common refuses a symbolic link."
+        requestedChange: "Not pursued: a link with no target is handled as a missing file, which llm treats as no configuration, and no requirement or documented sentence of this work item concerns links."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "src/run-store-config.ts"
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+      - id: "WI-0098-30000000_FIND-004"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports all three cases not-run for this repository, which uses node:test. The fail-without-change result was reproduced on a copy: with master's docs/budgets.md, TC-DOC-ORDER fails and the two behavior cases pass, as the implementation records."
+        requestedChange: "No new draft. requires-approval/ of the sdlc repository holds two drafts of this defect, WI-0085-sdlc-reviewer-proof-check-node-test and WI-0098-implementer-proof-check-runner; only one of them should be approved."
+        criterionRefs:
+          - "#criterion/CRIT-003"
+        affectedRefs:
+          - "WI-0098-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0098-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0098-20000000#result/implementation"
+        claim: "git diff master...HEAD at a1a6a3e was read for docs/budgets.md, the test file and the task records, with src/budgets.ts, src/request.ts, src/data-policy.ts, src/run-store-config.ts and the configuration resolver of nodejs-common."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0098-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at a1a6a3e, and a JUnit run of the same files reports 701 tests without a failure or skip (.claude/.scratch/WI-0098/reviewer-gate-1.log to reviewer-gate-4.log and reviewer-junit.xml)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0098-20000000#result/implementation"
+        claim: "Three mutations of an export of the branch tip, each detected by the case it targets, with an unmutated control that passes all three cases (.claude/.scratch/WI-0098/reviewer-mutation-*.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "test"
+        ref: "WI-0098-20000000#result/implementation"
+        claim: "A probe of both documented sentences across the three configuration layers, the kinds of config.json, the kinds of caller limit and calls with and without requestsDirectory (.claude/.scratch/WI-0098/reviewer-probe.log)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-005"
+        kind: "validation"
+        ref: "WI-0098-20000000#result/implementation"
+        claim: "sdlc work-item validate reports the work item valid, sdlc work-item trace reports 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "All runs were on Linux; other platforms and other Node versions were not exercised."
+      - "The cases and the probe are provider-free; they show what llm returns for these configurations, not what a real provider does."
+      - "The test isolates LLM_CONFIG and HOME but not the .config directory of the working directory, as tests/budget-caller-limit.test.ts does; the repository holds none."
+      - "The gates ran on the branch tip, which is behind master. Of the merge with master only the absence of a conflict was checked."
+      - "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run the tests of this repository."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a release, a remote, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0098-30000000_EXEC-REVIEW-001"
+      status: "succeeded"

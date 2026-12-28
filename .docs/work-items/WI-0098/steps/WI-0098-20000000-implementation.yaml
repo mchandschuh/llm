@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: "planned"
+  status: "complete"
   taskSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1"
   intentSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent"
   resultSchema: "https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result"
@@ -114,4 +114,71 @@ task:
       - "Where the section already holds the sentence `A caller limit that is invalid or used up refuses the call before the budget configuration is read.` (WI-0079), keep it and place the new paragraph after it; the new paragraph names completeRequest so that the two do not contradict each other. Change no other line of docs/budgets.md."
       - "Run `npm run typecheck`, `npm run build` and `npm test` after the final edit. The two behavior cases also pass on master, because the order already holds; the document case fails on master and passes once the two sentences are in place. Record the outcome of each command in the implementation result."
       - "Ordering. WI-0079 and WI-0090 also own docs/budgets.md. If one of them has landed first, rebase the context branch onto the primary branch (`git rebase master`, never a merge), keep its text, and apply the steps above to the passages as they then stand. If the section has moved to a path outside ownedPaths, request that path with `STATE scope-request`; if the wording of a criterion or test case names the old place, request the new wording with `STATE amend-request`."
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: Added the two sentences of the reference's caller-limit section in docs/budgets.md as one paragraph after the WI-0079 sentence, and the three marked provider-free cases in tests/budget-refusal-order.test.ts. No source file, schema or existing test changed.
+      changes:
+        - id: WI-0098-20000000_CHANGE-001
+          type: documentation
+          summary: Added one paragraph to the section "A caller's limit for one call" of docs/budgets.md, after the paragraph that holds "A caller limit that is invalid or used up refuses the call before the budget configuration is read.", with the two sentences of REQ-001-AC-001 and REQ-002-AC-001 verbatim. No other line changed.
+          objectiveRefs: [WI-0098-20000000_OBJ-001]
+          paths: [docs/budgets.md]
+        - id: WI-0098-20000000_CHANGE-002
+          type: test-code
+          summary: Added tests/budget-refusal-order.test.ts with TC-DOC-ORDER (the two sentences in the section, whitespace collapsed), TC-BUDGETS-VALUE-ORDER (a used-up or invalid caller limit decides complete and completeRequest under a budgets member that is not an object, and without a limit the broken member is reported) and TC-CONFIG-READ-ORDER (completeRequest reports an invalid-JSON or array config.json before the caller limit; complete still checks the caller limit first).
+          objectiveRefs: [WI-0098-20000000_OBJ-001]
+          paths: [tests/budget-refusal-order.test.ts]
+      testImplementations:
+        - testCaseRef: "WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER"
+          path: tests/budget-refusal-order.test.ts
+          selector: "WI-0098-10000000_TC-DOC-ORDER the budget reference states both orders in its caller-limit section"
+          traceMarker: "WI-0098-10000000_TC-DOC-ORDER"
+        - testCaseRef: "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER"
+          path: tests/budget-refusal-order.test.ts
+          selector: "WI-0098-10000000_TC-BUDGETS-VALUE-ORDER a used-up or invalid caller limit decides the call under a budgets member that is not an object"
+          traceMarker: "WI-0098-10000000_TC-BUDGETS-VALUE-ORDER"
+        - testCaseRef: "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"
+          path: tests/budget-refusal-order.test.ts
+          selector: "WI-0098-10000000_TC-CONFIG-READ-ORDER completeRequest reports an unreadable or non-object config.json before the caller limit, and complete does not"
+          traceMarker: "WI-0098-10000000_TC-CONFIG-READ-ORDER"
+    verification:
+      status: passed
+      objectiveRefs: [WI-0098-20000000_OBJ-001]
+      tests:
+        - id: WI-0098-20000000_EXEC-INSTALL
+          type: static
+          testCaseRefs: ["WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"]
+          command: "[ -L node_modules ] || npm ci"
+          status: passed
+          result: "Exit 0 after the final code edit: npm ci installed the locked dependencies into the worktree; the gate was run again before the final commit."
+        - id: WI-0098-20000000_EXEC-TYPECHECK
+          type: static
+          testCaseRefs: ["WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"]
+          command: npm run typecheck
+          status: passed
+          result: "Exit 0 after the final code edit (tsc --noEmit and tsc -p tsconfig.tests.json)."
+        - id: WI-0098-20000000_EXEC-BUILD
+          type: static
+          testCaseRefs: ["WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"]
+          command: npm run build
+          status: passed
+          result: "Exit 0 after the final code edit (tsc)."
+        - id: WI-0098-20000000_EXEC-TEST
+          type: unit
+          testCaseRefs: ["WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"]
+          command: npm test
+          status: passed
+          result: "Exit 0 after the final code edit: 701 tests, 701 pass, 0 fail, 0 cancelled, 0 skipped; the three cases of tests/budget-refusal-order.test.ts pass with the change in place."
+        - id: WI-0098-20000000_EXEC-PROOF
+          type: unit
+          testCaseRefs: ["WI-0098-10000000#test-case/WI-0098-10000000_TC-DOC-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-BUDGETS-VALUE-ORDER", "WI-0098-10000000#test-case/WI-0098-10000000_TC-CONFIG-READ-ORDER"]
+          command: "git checkout master -- docs/budgets.md; npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/budget-refusal-order.test.ts; git checkout HEAD -- docs/budgets.md (run in the worktree, then restored and checked clean)"
+          status: passed
+          result: "Fail-without-change proof, run by hand: with docs/budgets.md at its master content, TC-DOC-ORDER fails (AssertionError: the section does not state the first sentence), while TC-BUDGETS-VALUE-ORDER and TC-CONFIG-READ-ORDER pass (2 pass, 1 fail). The branch copy was restored and git status showed a clean tree. Log kept in the implementer's scratch directory of this worktree."
+    limitations:
+      - "sdlc work-item proof-check reports every case as not-run here: its selectors match the tests, but its dependency check requires node_modules with vitest, and this repository runs node:test through tsx. Its report is not the proof; the EXEC-PROOF entry is the manual run of the same comparison."
+      - "The two behavior cases pass on master as well, because the order they describe already holds; only TC-DOC-ORDER proves the change, and it is the one that fails without the change (EXEC-PROOF)."
+      - "The cases are provider-free: they show what complete and completeRequest return for these config.json files, not what a real provider does with the limit it receives."
+      - "Plan currency (sdlc work-item plan-currency, run before the first change): baseline 89c12ad, the plan landing; no landing on master since touches the plan, its tests or the owned paths. No action needed."
+      - "Strategy review round 1 (strategy-review/round-1.json, verdict accept) left three advisory findings, none pursued because the strategy and the review task are not owned by this task: SR-1, REQ-002 is in no coverage entry (COV-001 could list it); SR-2, TC-BUDGETS-VALUE-ORDER overlaps WI-0079_REQ_002_AC_002 and its unmerged test (kept: on master no other case proves REQ_001_AC_002); SR-3, the nonGoals say the three sibling tests check the section by its terms, but they check the whole of docs/budgets.md (all three pass with the change)."
