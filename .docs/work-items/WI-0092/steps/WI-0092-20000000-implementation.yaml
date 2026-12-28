@@ -73,7 +73,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: active
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -179,4 +179,61 @@ task:
     - 'Record fail-before evidence: the three refusal cases must fail against master; TC-VALID-VARIANTS-RUN and
       TC-TOOLS-RUN-USAGE pass there by design. Run the gates after the final edit and record verification.tests entries
       for WI-0092-10000000_TC-GATES and, for the inspection of docs/agent.md, WI-0092-10000000_TC-DOCUMENTATION.'
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: Loading a named agent checks every declared variant, applied to the front matter of the definition, against
+        agent-definition/v1, so runAgent, llm agent and the listing of llm agent -h refuse such an agent whichever variant
+        would be chosen.
+      changes:
+      - id: WI-0092-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0092-20000000_OBJ-001
+        summary: loadAgentDefinition checks each declared variant, without its systemPromptFile, against agent-definition/v1
+          and fails with CONFIGURATION_INVALID naming agent.variants.json and the variant.
+        paths:
+        - src/agent-definition.ts
+      - id: WI-0092-20000000_CHANGE-002
+        type: documentation
+        objectiveRefs:
+        - WI-0092-20000000_OBJ-001
+        summary: The Variants section of docs/agent.md states the rule and that the options of the call do not supply a
+          missing allowCommands.
+        paths:
+        - docs/agent.md
+      - id: WI-0092-20000000_CHANGE-003
+        type: test-code
+        objectiveRefs:
+        - WI-0092-20000000_OBJ-001
+        - WI-0092-20000000_OBJ-002
+        summary: Five marked tests, one for each executable case of the strategy, with helpers local to the file.
+        paths:
+        - tests/agent-variant-rules.test.ts
+      testImplementations:
+      - testCaseRef: WI-0092-10000000#test-case/WI-0092-10000000_TC-LIBRARY-REFUSES
+        path: tests/agent-variant-rules.test.ts
+        selector: WI-0092-10000000_TC-LIBRARY-REFUSES runAgent refuses an agent with a breaking variant, whichever variant would be chosen
+        traceMarker: WI-0092-10000000_TC-LIBRARY-REFUSES
+      - testCaseRef: WI-0092-10000000#test-case/WI-0092-10000000_TC-COMMAND-REFUSES
+        path: tests/agent-variant-rules.test.ts
+        selector: WI-0092-10000000_TC-COMMAND-REFUSES llm agent reports a breaking variant as a configuration error
+        traceMarker: WI-0092-10000000_TC-COMMAND-REFUSES
+      - testCaseRef: WI-0092-10000000#test-case/WI-0092-10000000_TC-HELP-UNAVAILABLE
+        path: tests/agent-variant-rules.test.ts
+        selector: WI-0092-10000000_TC-HELP-UNAVAILABLE llm agent -h does not offer an agent with a breaking variant
+        traceMarker: WI-0092-10000000_TC-HELP-UNAVAILABLE
+      - testCaseRef: WI-0092-10000000#test-case/WI-0092-10000000_TC-VALID-VARIANTS-RUN
+        path: tests/agent-variant-rules.test.ts
+        selector: WI-0092-10000000_TC-VALID-VARIANTS-RUN variants that are valid when applied to the definition run
+        traceMarker: WI-0092-10000000_TC-VALID-VARIANTS-RUN
+      - testCaseRef: WI-0092-10000000#test-case/WI-0092-10000000_TC-TOOLS-RUN-USAGE
+        path: tests/agent-variant-rules.test.ts
+        selector: WI-0092-10000000_TC-TOOLS-RUN-USAGE llm agent --tools run without an allowlist stays a usage error
+        traceMarker: WI-0092-10000000_TC-TOOLS-RUN-USAGE
+    verification:
+      status: not-run
+      objectiveRefs: []
+      tests: []
+    limitations:
+    - The proof and the gates are recorded in the next commit.

@@ -225,6 +225,14 @@ of a run are those of the definition, then of the chosen variant, then of the op
 file, a prompt file of the chosen variant that cannot be read, and a variant that is not declared, which includes any
 variant of an agent without the file and of an inline definition, fail the run before any provider call.
 
+Every declared variant, applied to the definition, must satisfy
+[`agent-definition/v1`](../schemas/agent-definition/v1/agent-definition.schema.json): a variant whose `tools` name `run`,
+for example, needs a non-empty `allowCommands`, its own or that of the definition. Otherwise the agent is invalid,
+whichever variant would be chosen: `runAgent` and `llm agent` fail with `CONFIGURATION_INVALID`, naming the variants
+file and the variant, before any provider call, and `llm agent -h` lists the agent as unavailable. The options of the
+call do not supply a missing `allowCommands`: `--allow-command` and the `allowCommands` of `runAgent` do not make such
+an agent valid.
+
 ### The variant digest
 
 Every record of every agent run, with a named agent, an inline definition or neither, carries `variant.digest`: the
