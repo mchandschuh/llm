@@ -160,6 +160,9 @@ export function parseSchema(source: string | InlineJsonSchema, path?: string): L
   try {
     const schema = parsed as Record<string, unknown>;
     const validator = createSchemaValidator().compile(schema);
+    // A truthy `$async` compiles to a validator that returns a promise, which every caller would read as "valid".
+    // Ajv marks such a validator with `$async`, which the type of a synchronous one does not declare.
+    if ((validator as { readonly $async?: unknown }).$async) throw new Error('asynchronous schema');
     const name = typeof schema.$id === 'string' ? schema.$id : path ?? 'inline-schema';
     return { schema, name, path, validator };
   } catch {

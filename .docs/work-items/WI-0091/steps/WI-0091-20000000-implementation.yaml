@@ -71,7 +71,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -160,4 +160,109 @@ task:
     - 'Record fail-before evidence: the five negative cases must fail against master, which shows that each of them
       fails when the refusal is removed; the case for synchronous schemas passes on both. Run the gates after the
       final edit and record verification.tests entries for WI-0091-10000000_TC-GATES.'
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: parseSchema refuses a caller schema that compiles to an asynchronous validator, as a schema that could
+        not be compiled, so every caller reports it through the path it has for an unusable schema.
+      changes:
+      - id: WI-0091-20000000_CHANGE-001
+        type: production-code
+        objectiveRefs:
+        - WI-0091-20000000_OBJ-001
+        summary: After compiling, parseSchema throws when Ajv marked the validator with `$async`. The throw is inside
+          the existing try, so the error is the existing CONFIGURATION_INVALID "could not be compiled". The compiled
+          validator decides, not the schema member, so a truthy value such as 1 is refused and false is accepted.
+        paths:
+        - src/schema.ts
+      - id: WI-0091-20000000_CHANGE-002
+        type: test-code
+        objectiveRefs:
+        - WI-0091-20000000_OBJ-001
+        - WI-0091-20000000_OBJ-002
+        summary: Six marked tests, one for each executable case of the strategy, with helpers local to the file.
+        paths:
+        - tests/async-schema.test.ts
+      testImplementations:
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK complete refuses an asynchronous output or task schema before the provider'
+        traceMarker: WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-ASYNC-TOOL-INPUT a tool with an asynchronous input schema never runs'
+        traceMarker: WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS every schema file of a request bundle refuses an asynchronous schema'
+        traceMarker: WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA an agent definition refuses an asynchronous output schema'
+        traceMarker: WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-ASYNC-EVAL-GRADER llm eval refuses a schema grader with an asynchronous schema'
+        traceMarker: WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+      - testCaseRef: WI-0091-10000000#test-case/WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+        path: tests/async-schema.test.ts
+        selector: 'WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED schemas without $async, and with $async false, validate as before'
+        traceMarker: WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+    verification:
+      status: passed
+      objectiveRefs:
+      - WI-0091-20000000_OBJ-001
+      - WI-0091-20000000_OBJ-002
+      tests:
+      - id: WI-0091-20000000_EXEC-RED
+        type: cli-audit
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+        command: sh .claude/.scratch/WI-0091/implementer-proof-by-selector.sh, through STATE gate-run, at 4d388e1. It puts
+          src/schema.ts of the merge base 80e3cc0 into the worktree, runs each case of tests/async-schema.test.ts alone
+          with --test-name-pattern "TC-<name> " and the three --import guards of npm test, and restores the committed file.
+        status: passed
+        result: 'Fail-without-change proof, output in .claude/.scratch/WI-0091/implementer-proof-by-selector.log. The five
+          negative cases fail: TC-ASYNC-OUTPUT-AND-TASK, TC-ASYNC-TOOL-INPUT and TC-ASYNC-AGENT-SCHEMA on the unhandled
+          rejection "validation failed" that is the defect itself, TC-ASYNC-BUNDLE-SCHEMAS because the call does not reject
+          and TC-ASYNC-EVAL-GRADER because llm eval exits 0. TC-SYNC-SCHEMAS-UNCHANGED passes either way, as it pins
+          unchanged behavior. sdlc work-item proof-check reported all six not-run, because it runs vitest only
+          (.claude/.scratch/WI-0091/implementer-proof-check.json).'
+      - id: WI-0091-20000000_EXEC-GREEN
+        type: integration
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-OUTPUT-AND-TASK
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-TOOL-INPUT
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-BUNDLE-SCHEMAS
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-AGENT-SCHEMA
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-ASYNC-EVAL-GRADER
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-SYNC-SCHEMAS-UNCHANGED
+        command: npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import
+          ./tests/support/budget-guard.ts --test tests/async-schema.test.ts, through STATE gate-run, after the change
+        status: passed
+        result: 6 tests, 6 passed (.claude/.scratch/WI-0091/implementer-new-tests.log); they also run inside the npm test
+          run of EXEC-GATES.
+      - id: WI-0091-20000000_EXEC-GATES
+        type: operational
+        testCaseRefs:
+        - WI-0091-10000000#test-case/WI-0091-10000000_TC-GATES
+        command: '[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test (each through STATE gate-run);
+          git diff --name-status master...HEAD'
+        status: passed
+        result: 'Run at 4d388e1 after the last source and test edit: the four gate commands exit 0; npm test ran 650 tests,
+          650 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0091/implementer-final-gate-1.log to implementer-final-gate-4.log).
+          The diff names src/schema.ts, tests/async-schema.test.ts (added) and two task records under .docs/work-items/WI-0091/:
+          every path is in the task''s ownedPaths or in that directory, no existing test file and no path under schemas/
+          changes.'
+    limitations:
+    - 'All executable cases are provider-free: they do not establish behavior against a real provider or in an installed
+      release.'
+    - 'Plan currency: sdlc work-item plan-currency, run before the first change and again before this record, reported no
+      landing on master that touches the plan, so nothing was adjusted.'
+    - README.md and docs/ do not say that a schema with `$async` is refused. No requirement asks for it and neither is
+      in ownedPaths.
