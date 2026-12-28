@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -101,4 +101,103 @@ task:
         ref: .docs/work-items/WI-0096/steps/WI-0096-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: "complete"
+    decision: "accepted"
+    summary: "Round 1 review of branch tip cbc9f9e on merge base f381c0d. Accepted: WI-0096_REQ_001 and WI-0096_REQ_002 with their acceptance criteria are met and no high finding was found. The four configured gates exit 0 through STATE gate-run; npm test ran 674 tests, 674 passed, 0 failed, 0 skipped, the marked test among them. sdlc work-item trace reports 3 rows, 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding. plan-currency reports WI-0090 (run-record v4 and v5, other description lines), which merges cleanly and whose four cases pass on the merged tree. WI-0085, WI-0092, WI-0093, WI-0099 and WI-0100 landed during the review and change no run-record schema and nothing plan-currency reports; with master at 6f14bd7 the branch still merges without a conflict. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Three lesser findings are recorded and none is drafted as a new request."
+    actor:
+      id: "sdlc-reviewer"
+      role: "code-reviewer"
+      authorityRef: "repository-local-review-policy"
+    criteriaEvaluations:
+      - criterionRef: "#criterion/CRIT-001"
+        status: "satisfied"
+        summary: "WI-0096_REQ_001_AC_001 holds. Each of run-record/v1 to v5 reads \"Number of requests handed to the provider, including one in flight when the call is cancelled.\" and no longer says failed attempts plus returned calls. The sentence was read against every writer of a run record: complete (both paths) stores RunContext.handedRequests, incremented immediately before provider.complete; completeRequest stores state.handedRequests, incremented the same way, on the successful and the rejected path; a chat turn that interrupts is recorded by complete, and a blocked or rejected turn stores 0 with nothing handed over; recordInvocationFailure stores 0; an agent run stores the sum of its round records. No writer contradicts it, and it agrees with WI-0064_REQ_002, which is in force. TC-ATTEMPTS-DESCRIPTIONS fails on a copy with v3 alone put back to the old sentence, with all five put back and with the old words kept beside the new sentence in v5."
+        evidenceRefs:
+          - "WI-0096-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0096-30000000_FIND-001"
+          - "#finding/WI-0096-30000000_FIND-002"
+      - criterionRef: "#criterion/CRIT-002"
+        status: "satisfied"
+        summary: "WI-0096_REQ_002_AC_001 holds. Under schemas/, git diff master...HEAD removes and adds exactly one line in each of the five run-record schema files, the description of attempts. The other changed paths are the added test and two task records; none is under src/ or bin/, every one is owned or a lifecycle file, and no forbiddenFileWrites entry is touched. The four configured gates exit 0 on the branch tip."
+        evidenceRefs:
+          - "WI-0096-20000000#result/implementation"
+        findingRefs:
+          - "#finding/WI-0096-30000000_FIND-003"
+    findings:
+      - id: "WI-0096-30000000_FIND-001"
+        severity: "advisory"
+        status: "waived"
+        message: "Lesser, predates this work item. A completeRequest cancelled while its provider call is in flight, by a provider that rejects with a plain AbortError, records status provider_error and failedAttempts 1, where complete records cancelled. The built-in claude provider rejects an abort that way (abortError in src/claude-provider.ts; read in the code, not run with that provider). It does not concern attempts."
+        requestedChange: "Not pursued: WI-0055-30000000_FIND-005 already decided this, the status is what it was before WI-0055, the events give the outcome as unknown, and docs/following-a-call.md says that the rejection of a call in flight is passed on unchanged."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "src/request.ts"
+        evidenceRefs:
+          - "WI-0096-20000000#result/implementation"
+      - id: "WI-0096-30000000_FIND-002"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser. docs/run-records.md still gives attempts as \"provider calls made\", which is shorter than the new schema wording."
+        requestedChange: "Not pursued: a request in flight at a cancellation is a call that was made, so the words are not false, and the non-goal other-documentation forbids writes under docs/."
+        criterionRefs:
+          - "#criterion/CRIT-001"
+        affectedRefs:
+          - "docs/run-records.md"
+        evidenceRefs:
+          - "WI-0096-20000000#result/implementation"
+      - id: "WI-0096-30000000_FIND-003"
+        severity: "informational"
+        status: "waived"
+        message: "Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports the case not-run for this repository, which uses node:test. The implementation records that reason and a manual fail-without-change run, and the review reproduced the failure on a copy."
+        requestedChange: "No new draft: requires-approval/ of the sdlc repository already holds drafts that describe this, among them WI-0081-implementer-proof-check-node-test-runner."
+        criterionRefs:
+          - "#criterion/CRIT-002"
+        affectedRefs:
+          - "WI-0096-20000000#result/implementation"
+        evidenceRefs:
+          - "WI-0096-20000000#result/implementation"
+    evidence:
+      - id: "EVID-001"
+        kind: "diff"
+        ref: "WI-0096-20000000#result/implementation"
+        claim: "git diff master...HEAD at cbc9f9e was read for the five schemas, the test file and the task records, with the writers of run records in src/complete.ts, src/request.ts, src/chat.ts, src/run-store.ts and src/agent.ts. The implementer's scratch script and its output (implementer-writers.ts and .txt) were read, not rerun."
+        tier: "inspection"
+        source: "repository"
+      - id: "EVID-002"
+        kind: "test"
+        ref: "WI-0096-20000000#result/implementation"
+        claim: "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at cbc9f9e; npm test and a second run of the same files with the JUnit reporter each report 674 tests without a failure or skip (.claude/.scratch/WI-0096/reviewer-gate-1.txt to reviewer-gate-5.txt and reviewer-junit.xml). WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED is in that suite."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-003"
+        kind: "test"
+        ref: "WI-0096-20000000#result/implementation"
+        claim: "Three mutations of a copy of the branch merged with master, each detected by TC-ATTEMPTS-DESCRIPTIONS, with an unmutated control that passes (.claude/.scratch/WI-0096/reviewer-mutate.sh and reviewer-mutations.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-004"
+        kind: "test"
+        ref: "WI-0096-20000000#result/implementation"
+        claim: "On an export of the merge of master d3eb441 and the branch (tree 7dded4d), typecheck and build pass and 690 of 692 tests pass, the cases of WI-0090 and WI-0096 among them. The two failures, WI-0028-10000000_TC-HELP-DOCUMENTATION and WI-0029-10000000_TC-DOCUMENTATION-AND-CONTRACT, read Git baselines that the scratch repository did not hold; with the object store of the repository linked, their two test files pass, 30 of 30 (.claude/.scratch/WI-0096/reviewer-merged-suite-4.txt and reviewer-merged-suite-5.txt)."
+        tier: "integration"
+        source: "agent"
+      - id: "EVID-005"
+        kind: "validation"
+        ref: "WI-0096-20000000#result/implementation"
+        claim: "sdlc work-item validate reports the work item valid, sdlc work-item trace reports 0 gaps and 0 unresolved references, and paths-check and evidence-check report no finding."
+        tier: "static"
+        source: "agent"
+    limitations:
+      - "TC-ATTEMPTS-DESCRIPTIONS checks phrases; whether the sentence is right rests on the inspection."
+      - "A complete cancelled in flight and recorded before WI-0064 holds attempts 0 (WI-0064-30000000_FIND-001); the description states what llm records now, not what those older records hold."
+      - "All runs were on Linux with Node 24; other platforms and Node 22, the lowest version package.json allows, were not exercised."
+      - "The gates ran on the branch tip, which is behind master. The merged tree was run with master at d3eb441 only; master advanced to 6f14bd7 afterwards, where only the absence of a merge conflict was checked."
+      - "work-item merge-check is not registered in the bound sdlc 0.20.0 build (the command exits 2 with Unknown arguments), and proof-check cannot run the tests of this repository."
+    nonClaims:
+      - "This decision does not merge the branch or claim anything about a release, a remote, a real provider or production readiness."
+    executionReceipt:
+      executionId: "WI-0096-30000000_EXEC-REVIEW-001"
+      status: "succeeded"
