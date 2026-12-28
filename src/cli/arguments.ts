@@ -22,7 +22,7 @@ export const VARIANT_PROMOTE_USAGE = 'llm variant promote <request-name> <varian
 export const EVAL_USAGE = 'llm eval <request> [--variant <v>]... [--case <id>]...';
 
 /** The usage line of `llm runs`, shared by the help and the usage errors. */
-export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--tag key=value]... [--metric <name>[<op><value>]] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
+export const RUNS_USAGE = 'llm runs [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--metric <name>[<op><value>]] [--parent <run-id>] [--since <time>] [--until <time>] [--limit <n>] [--format=table|jsonl]';
 /** The usage line of `llm runs summary`, in the usage errors of that command. */
 export const RUNS_SUMMARY_USAGE = 'llm runs summary --by request|variant|model|provider|operation|tag:<key> [--request <name>] [--variant <digest-or-name>] [--model <m>] [--provider <p>] [--status <s>] [--operation <id>] [--tag key=value]... [--since <time>] [--until <time>] [--limit <n>] [--format=table|json]';
 /** The usage line of `llm runs cache-reuse`, shared by the help and the usage errors. */
@@ -472,7 +472,8 @@ function parseEvalArguments(args: readonly string[]): ParsedCliArguments {
 }
 
 const RUNS_FILTER_OPTIONS = ['request', 'variant', 'model', 'provider', 'status', 'operation', 'tag', 'since', 'until', 'limit', 'format'] as const;
-const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric', 'parent'] as const;
+/** The options `llm runs` accepts; a test reads these names to check the usage line of `llm runs`. */
+export const RUNS_OPTIONS = [...RUNS_FILTER_OPTIONS, 'metric', 'parent'] as const;
 const RUNS_SUMMARY_OPTIONS = [...RUNS_FILTER_OPTIONS, 'by'] as const;
 /** The filter options of `llm runs` (not `--metric`, as for `llm runs summary`), and `--output` instead of `--format`. */
 const RUNS_EXPORT_OPTIONS = [...RUNS_FILTER_OPTIONS.filter((name) => name !== 'format'), 'output'] as const;

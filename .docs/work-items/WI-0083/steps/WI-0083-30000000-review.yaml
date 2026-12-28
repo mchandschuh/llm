@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -116,4 +116,190 @@ task:
         ref: .docs/work-items/WI-0083/steps/WI-0083-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result: {
+    "status": "complete",
+    "decision": "accepted",
+    "summary": "Round 1 review of branch tip f259388 on merge base e46de49. Accepted: the three requirements and five acceptance criteria of WI-0083 are met and no high finding was found. The four configured gates pass through STATE gate-run; a further full run with the tap reporter reports 654 tests, 654 passed, 0 failed, 0 skipped, the four marked tests of this work item among them. sdlc work-item trace exits 0 with 8 rows and no gap, paths-check and evidence-check report no finding, sdlc work-item validate reports valid and plan-currency reports no landing that touches the plan. work-item merge-check is not registered in this sdlc 0.20.0 build. The repository guidelines declare no escalation area, so nothing was escalated. Four lesser findings are recorded: one is queued as a draft, three are not pursued.",
+    "actor": {
+      "id": "sdlc-reviewer",
+      "role": "code-reviewer",
+      "authorityRef": "repository-local-review-policy"
+    },
+    "criteriaEvaluations": [
+      {
+        "criterionRef": "#criterion/CRIT-001",
+        "status": "satisfied",
+        "summary": "WI-0083_REQ_001_AC_001 and WI-0083_REQ_001_AC_002 hold: llm --help, llm runs -h and llm runs --help exit 0 and print the whole RUNS_SUMMARY_USAGE line, and llm runs -h has one paragraph outside its usage block that names --by and request, variant, model, provider, operation and tag:<key>. The paragraph agrees with the code: keyOf in src/run-summary.ts puts runs without the value in one group listed last, RUNS_SUMMARY_OPTIONS is the filter options and --by (no --metric, no --parent), and table is the default of --format. TC-HELP-SUMMARY fails when either help loses the line and TC-BY-GROUPINGS fails when the paragraph loses a grouping.",
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "findingRefs": []
+      },
+      {
+        "criterionRef": "#criterion/CRIT-002",
+        "status": "satisfied",
+        "summary": "WI-0083_REQ_002_AC_001 and WI-0083_REQ_002_AC_002 hold: parseRunsArguments checks llm runs against RUNS_OPTIONS (13 names), and RUNS_USAGE names each, in the first line of llm runs -h and in the usage error. The test reads RUNS_OPTIONS through a namespace import, holds no copy, and fails when a fourteenth option is added without its usage text and when the production files of the merge base are used.",
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "findingRefs": []
+      },
+      {
+        "criterionRef": "#criterion/CRIT-003",
+        "status": "satisfied",
+        "summary": "WI-0083_REQ_003_AC_001 holds: llm runs summary -h exits 2 with an empty stdout and the usage-error envelope, and llm runs cache-reuse --operation a exits 2 with the unchanged cache-reuse usage line. A comparison of 15 invocations with the merge-base and tip sources shows no difference but the llm runs usage line, the added summary usage line, the added paragraph and the copy directory in printed schema paths. The test compares the cache-reuse line as a prefix only, which FIND-001 records.",
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "findingRefs": [
+          "#finding/WI-0083-30000000_FIND-001"
+        ]
+      },
+      {
+        "criterionRef": "#criterion/CRIT-004",
+        "status": "satisfied",
+        "summary": "The diff of tests/data-policies.test.ts changes the two literal usage values only: the llm runs entry of PREVIOUS_USAGE_LINES and the first entry of PREVIOUS_RUNS_HELP_LINES. No assertion, marker, title or test changes. With the merge-base production files WI-0043-10000000_TC-HELP fails on the re-pinned lines, and it passes on the tip.",
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "findingRefs": [
+          "#finding/WI-0083-30000000_FIND-004"
+        ]
+      },
+      {
+        "criterionRef": "#criterion/CRIT-005",
+        "status": "satisfied",
+        "summary": "Each of the four executable cases has one testImplementations entry and one marker, directly above a test whose title holds the id (tests/runs-help.test.ts lines 63, 77, 89 and 112), at the recorded path and selector. The six changed paths are lifecycle files or owned by WI-0083-20000000, no forbiddenFileWrites entry is touched, and the record of WI-0083-10000000_TC-GATES is present and was reproduced by this review.",
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "findingRefs": [
+          "#finding/WI-0083-30000000_FIND-002",
+          "#finding/WI-0083-30000000_FIND-003"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "id": "WI-0083-30000000_FIND-001",
+        "severity": "advisory",
+        "status": "waived",
+        "message": "Lesser. WI-0083-10000000_TC-SUMMARY-REFUSED compares the cache-reuse usage error with startsWith on the usage line without what follows it, so a usage line that gains [--operation <id>] after [--format=table|json] passes tests/runs-help.test.ts, tests/runs-cache-reuse.test.ts and tests/data-policies.test.ts (25 of 25), and no other file under tests/ names that line. Its last assertion tests the literal of the test itself and cannot fail. The test does fail when the option is inserted earlier in the line, and it asserts what WI-0083_REQ_003_AC_001 and the case's pass criteria ask; the line is unchanged on this branch.",
+        "requestedChange": "Not pursued: ending the expected text with the colon that follows the usage line would close it; the gap needs a later change that appends an option to a command that refuses it, which the diff of that change would show.",
+        "criterionRefs": [
+          "#criterion/CRIT-003"
+        ],
+        "affectedRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ]
+      },
+      {
+        "id": "WI-0083-30000000_FIND-002",
+        "severity": "advisory",
+        "status": "waived",
+        "message": "Lesser, documentation. The llm runs usage block of docs/run-records.md (lines 272 to 274 on master at 540c597; the draft gives the wider range 270 to 276) lists no [--parent <run-id>], which the printed usage line now names; the option table below the block does describe the option. WI-0083 excludes documentation changes.",
+        "requestedChange": "Queued for approval as the draft WI-0083-reviewer-run-records-usage-parent.",
+        "criterionRefs": [
+          "#criterion/CRIT-005"
+        ],
+        "affectedRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ]
+      },
+      {
+        "id": "WI-0083-30000000_FIND-003",
+        "severity": "informational",
+        "status": "waived",
+        "message": "Lesser, sdlc tooling. sdlc work-item proof-check needs vitest and reports all four cases not-run for this repository, which uses node:test. The fail-without-change proof was therefore checked by hand, by the implementer and again by this review.",
+        "requestedChange": "No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already describes this.",
+        "criterionRefs": [
+          "#criterion/CRIT-005"
+        ],
+        "affectedRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ]
+      },
+      {
+        "id": "WI-0083-30000000_FIND-004",
+        "severity": "informational",
+        "status": "waived",
+        "message": "Lesser, style. The comments above PREVIOUS_USAGE_LINES and PREVIOUS_RUNS_HELP_LINES in tests/data-policies.test.ts say these are the lines printed before the work item of that test (WI-0043); after the re-pin the llm runs usage line in each is the one WI-0083 prints.",
+        "requestedChange": "Not pursued: a re-pin changes expected values only, and the comment changes no result.",
+        "criterionRefs": [
+          "#criterion/CRIT-004"
+        ],
+        "affectedRefs": [
+          "WI-0083-20000000#result/implementation"
+        ],
+        "evidenceRefs": [
+          "WI-0083-20000000#result/implementation"
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EVID-001",
+        "kind": "diff",
+        "ref": "WI-0083-20000000#result/implementation",
+        "claim": "git diff master...HEAD at f259388 was read for source, tests and records, with parseRunsArguments, parseRunsOptions and parseRunsSummaryArguments of src/cli/arguments.ts, printRunsHelp, src/run-summary.ts and src/cli/runs-summary-command.ts.",
+        "tier": "inspection",
+        "source": "repository"
+      },
+      {
+        "id": "EVID-002",
+        "kind": "test",
+        "ref": "WI-0083-20000000#result/implementation",
+        "claim": "The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at f259388 on Node 24.21.0; a further full run with the tap reporter through STATE gate-run reports 654 tests, 654 passed, 0 failed, 0 skipped (.claude/.scratch/WI-0083/reviewer-gate-npm-ci.txt, reviewer-gate-typecheck.txt, reviewer-gate-build.txt, reviewer-gate-test.txt, reviewer-suite.tap).",
+        "tier": "integration",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-003",
+        "kind": "test",
+        "ref": "WI-0083-20000000#result/implementation",
+        "claim": "On copies below the scratch directory: with src/cli/arguments.ts and src/cli/help.ts of the merge base, TC-HELP-SUMMARY, TC-BY-GROUPINGS, TC-RUNS-USAGE-OPTIONS and WI-0043-10000000_TC-HELP fail and TC-SUMMARY-REFUSED passes; removing the summary line from either help, dropping provider from the paragraph, adding an unlisted option to RUNS_OPTIONS, making llm runs summary -h a help and inserting --operation into the cache-reuse line each fail the matching case; appending it to the cache-reuse line fails none (.claude/.scratch/WI-0083/reviewer-mutations.txt, reviewer-mutation-m7.txt).",
+        "tier": "unit",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-004",
+        "kind": "command",
+        "ref": "WI-0083-20000000#result/implementation",
+        "claim": "Fifteen llm invocations on the merge-base and tip sources, stdout, stderr and exit status, compared with diff: exit statuses agree and only the usage and help lines named under CRIT-003 differ (.claude/.scratch/WI-0083/reviewer-outputs.sh, reviewer-outputs-base.txt, reviewer-outputs-head.txt).",
+        "tier": "cli-audit",
+        "source": "agent"
+      },
+      {
+        "id": "EVID-005",
+        "kind": "validation",
+        "ref": "WI-0083-20000000#result/implementation",
+        "claim": "sdlc work-item validate reports valid, sdlc work-item trace exits 0 with 0 gaps and 0 unresolved references, paths-check and evidence-check report no finding, and STATE validate exits 0.",
+        "tier": "static",
+        "source": "agent"
+      }
+    ],
+    "limitations": [
+      "All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.",
+      "All evidence is local and provider-free; no real provider was run.",
+      "work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this repository's tests.",
+      "master advanced to 540c597 during the review (WI-0082, WI-0087, WI-0091 and new requests), with no change to a path of this work item; git merge-tree reports no conflict, and the gates were not run on a rebased tip.",
+      "WI-0084, in review, also changes src/cli/help.ts, in another paragraph; git merge-tree of the two branch tips read during this review reports no conflict.",
+      "The review judges what the help says against the code; it does not judge how the text reads to a person."
+    ],
+    "nonClaims": [
+      "This decision does not merge the branch or claim anything about a release, a tag, a hosted remote, a real provider or production readiness."
+    ],
+    "executionReceipt": {
+      "executionId": "WI-0083-30000000_EXEC-REVIEW-001",
+      "status": "succeeded"
+    }
+  }

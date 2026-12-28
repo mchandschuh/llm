@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { discoverAgents, resolveAgentDirectories } from '../agent-definition.js';
 import { boundedMessage } from '../errors.js';
-import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_CACHE_REUSE_USAGE, RUNS_EXPORT_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
+import { AGENT_SESSION_USAGE, AGENT_USAGE, EVAL_USAGE, FEEDBACK_USAGE, RUNS_CACHE_REUSE_USAGE, RUNS_EXPORT_USAGE, RUNS_PRUNE_USAGE, RUNS_SHOW_USAGE, RUNS_SUMMARY_USAGE, RUNS_USAGE, VARIANT_PROMOTE_USAGE } from './arguments.js';
 import { dirname, join } from 'node:path';
 import { packagePath, requestSchemaPath, responseSchemaPath } from './paths.js';
 
@@ -31,6 +31,7 @@ export function printHelp(): number {
   console.log(`       ${VARIANT_PROMOTE_USAGE}  # make a variant the default and reset a split policy to fixed`);
   console.log(`       ${EVAL_USAGE}`);
   console.log(`       ${RUNS_USAGE}`);
+  console.log(`       ${RUNS_SUMMARY_USAGE}`);
   console.log(`       ${RUNS_SHOW_USAGE}`);
   console.log(`       ${RUNS_PRUNE_USAGE}  # remove run records and signals older than a duration`);
   console.log(`       ${RUNS_EXPORT_USAGE}  # write runs and their signals as JSON lines`);
@@ -164,6 +165,7 @@ export function printRunsHelp(): number {
   console.log(`       ${RUNS_PRUNE_USAGE}`);
   console.log(`       ${RUNS_EXPORT_USAGE}`);
   console.log(`       ${RUNS_CACHE_REUSE_USAGE}`);
+  console.log(`       ${RUNS_SUMMARY_USAGE}`);
   console.log('\nList the runs of the configured run store, newest first, or print one run record. Both commands only read the store:');
   console.log('they never write to it, and a store root that does not exist holds no runs. Without a filter every run is listed.');
   console.log('\nOptions of llm runs (each takes its value as the next argument or after =; every one may be given once except --tag):');
@@ -191,6 +193,9 @@ export function printRunsHelp(): number {
   console.log('                            record as one JSON object per line.');
   console.log('\nTimes: an ISO 8601 date or timestamp (UTC when it has no offset), for example 2026-06-01 or 2026-06-01T10:00:00+02:00,');
   console.log('or a duration back from now: a positive integer and one unit of s, m, h, d or w, for example 24h or 7d.');
+  console.log('\nllm runs summary groups the runs that its filter options select by the value of --by (request, variant, model, provider,');
+  console.log('operation or tag:<key>); the runs without that value form one group. It takes the filter options of llm runs except --metric');
+  console.log('and --parent, and --format=table|json (table by default).');
   console.log('\nllm runs show <run-id> prints the record with that run ID as one line of JSON and then each signal recorded for it, one');
   console.log('JSON line each, in recorded order. An ID that no record has exits 1 with a JSON error envelope on stderr (input_invalid,');
   console.log('REQUEST_INVALID).');

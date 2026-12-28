@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -135,4 +135,100 @@ task:
       - "Re-pin. In tests/data-policies.test.ts change only the two literal usage values: the `llm runs` entry of PREVIOUS_USAGE_LINES, and the first entry of PREVIOUS_RUNS_HELP_LINES, which carries the `Usage: ` prefix, to the new RUNS_USAGE text. Add no test, no marker and no other change to that file."
       - Gates. After the final edit run `npm run typecheck`, `npm run build`, `npm test` and `sdlc work-item validate --work-item WI-0083 --json`, and record each exit status as the verification of WI-0083-10000000_TC-GATES. Run `sdlc work-item proof-check --work-item WI-0083 --json` and record its report as the fail-before evidence of the executable cases. At the merge base the three cases that this change makes pass (WI-0083-10000000_TC-HELP-SUMMARY, WI-0083-10000000_TC-BY-GROUPINGS and WI-0083-10000000_TC-RUNS-USAGE-OPTIONS) are expected to report `fails`; WI-0083-10000000_TC-SUMMARY-REFUSED is expected to report `passes-without-change`, because the behavior it guards is not altered by this change.
       - Ordering. WI-0084 (planned on the primary branch, not yet complete) changes the statement about the cache-reuse quotient that `llm runs -h` prints (src/cli/help.ts, printRunsHelp), and its ownedPaths include src/cli/help.ts. If it has landed first, rebase the context branch onto the primary branch, keep its wording of that statement, and add this change beside it; do not reword its lines.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "The usage line of llm runs summary appears in llm --help (after the usage line of llm runs) and in llm runs -h (after the cache-reuse usage line), and llm runs -h has one new paragraph on the --by groupings. RUNS_USAGE names --operation <id> and --parent <run-id>, and RUNS_OPTIONS is exported so that the test reads the names the parser accepts. The two literal usage lines of tests/data-policies.test.ts are re-pinned; four marked tests are added in tests/runs-help.test.ts. No parsing, default, exit status or other output changes."
+      changes:
+      - id: "WI-0083-20000000_CHANGE-001"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0083-20000000_OBJ-002"
+        summary: "src/cli/arguments.ts: RUNS_USAGE names [--operation <id>] after [--status <s>] and [--parent <run-id>] after [--metric <name>[<op><value>]]; RUNS_OPTIONS is exported with its members unchanged. RUNS_SUMMARY_USAGE and RUNS_CACHE_REUSE_USAGE are not changed."
+        paths:
+        - "src/cli/arguments.ts"
+      - id: "WI-0083-20000000_CHANGE-002"
+        type: "production-code"
+        objectiveRefs:
+        - "WI-0083-20000000_OBJ-001"
+        - "WI-0083-20000000_OBJ-003"
+        summary: "src/cli/help.ts: printHelp prints RUNS_SUMMARY_USAGE after the usage line of llm runs; printRunsHelp prints it in the usage block after RUNS_CACHE_REUSE_USAGE and adds one paragraph on the --by groupings after the Times paragraph. No existing line is reworded."
+        paths:
+        - "src/cli/help.ts"
+      - id: "WI-0083-20000000_CHANGE-003"
+        type: "test-code"
+        objectiveRefs:
+        - "WI-0083-20000000_OBJ-001"
+        - "WI-0083-20000000_OBJ-002"
+        - "WI-0083-20000000_OBJ-003"
+        summary: "tests/runs-help.test.ts (new): four marked tests, one for each executable case of the strategy, that call the CLI entry point in process and capture its output. The option names come from a namespace import of RUNS_OPTIONS."
+        paths:
+        - "tests/runs-help.test.ts"
+      - id: "WI-0083-20000000_CHANGE-004"
+        type: "test-code"
+        objectiveRefs:
+        - "WI-0083-20000000_OBJ-002"
+        summary: "tests/data-policies.test.ts: the llm runs entry of PREVIOUS_USAGE_LINES and the first entry of PREVIOUS_RUNS_HELP_LINES are re-pinned to the new RUNS_USAGE text. No other change."
+        paths:
+        - "tests/data-policies.test.ts"
+      testImplementations:
+      - testCaseRef: "WI-0083-10000000#test-case/WI-0083-10000000_TC-HELP-SUMMARY"
+        path: "tests/runs-help.test.ts"
+        selector: "WI-0083-10000000_TC-HELP-SUMMARY llm --help and llm runs -h each print the usage line of llm runs summary"
+        traceMarker: "WI-0083-10000000_TC-HELP-SUMMARY"
+      - testCaseRef: "WI-0083-10000000#test-case/WI-0083-10000000_TC-BY-GROUPINGS"
+        path: "tests/runs-help.test.ts"
+        selector: "WI-0083-10000000_TC-BY-GROUPINGS llm runs -h describes the --by groupings of llm runs summary outside its usage lines"
+        traceMarker: "WI-0083-10000000_TC-BY-GROUPINGS"
+      - testCaseRef: "WI-0083-10000000#test-case/WI-0083-10000000_TC-RUNS-USAGE-OPTIONS"
+        path: "tests/runs-help.test.ts"
+        selector: "WI-0083-10000000_TC-RUNS-USAGE-OPTIONS the usage line of llm runs names every option the parser accepts, in llm runs -h and in its usage error"
+        traceMarker: "WI-0083-10000000_TC-RUNS-USAGE-OPTIONS"
+      - testCaseRef: "WI-0083-10000000#test-case/WI-0083-10000000_TC-SUMMARY-REFUSED"
+        path: "tests/runs-help.test.ts"
+        selector: "WI-0083-10000000_TC-SUMMARY-REFUSED llm runs summary -h stays a usage error, and the cache-reuse usage line is unchanged"
+        traceMarker: "WI-0083-10000000_TC-SUMMARY-REFUSED"
+    verification:
+      status: "passed"
+      objectiveRefs:
+      - "WI-0083-20000000_OBJ-001"
+      - "WI-0083-20000000_OBJ-002"
+      - "WI-0083-20000000_OBJ-003"
+      tests:
+      - id: "WI-0083-20000000_EXEC-RED"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-HELP-SUMMARY"
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-BY-GROUPINGS"
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-RUNS-USAGE-OPTIONS"
+        command: "git checkout e46de49 -- src/cli/arguments.ts src/cli/help.ts; npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-help.test.ts; git checkout HEAD -- src/cli/arguments.ts src/cli/help.ts, through STATE gate-run, with the production files of the merge base e46de49 in place of the branch's"
+        status: "passed"
+        result: "Fail-without-change proof, output in .claude/.scratch/WI-0083/implementer-fail-before.txt: 4 tests, 1 passed, 3 failed. The first failing assertion of each case at the merge base is: TC-HELP-SUMMARY, the first iteration (llm --help) finds no line that starts with RUNS_SUMMARY_USAGE, so the case stops there and the runs -h call is not reached; TC-BY-GROUPINGS, the paragraph outside the usage block that names --by is missing (runs -h is reached); TC-RUNS-USAGE-OPTIONS, RUNS_OPTIONS is not exported from src/cli/arguments.ts, so the case stops before the usage-line loop. TC-SUMMARY-REFUSED passes without the change, because the summary stays a usage error and the cache-reuse line is unchanged at the merge base too. The restore of the two files was checked: git status is clean afterwards. sdlc work-item proof-check was run first (.claude/.scratch/WI-0083/implementer-proof-check.json) and reported not-run for all four cases, because the proof check of this sdlc build runs only a repository whose dependencies are a vitest installation (src/core/work-item-proof-check.ts), and this repository runs node:test through tsx; the fail-without-change run above replaces it."
+      - id: "WI-0083-20000000_EXEC-MUTATION"
+        type: "cli-audit"
+        testCaseRefs:
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-RUNS-USAGE-OPTIONS"
+        command: "sed -i on the RUNS_USAGE line of src/cli/arguments.ts, first removing [--operation <id>] and [--parent <run-id>] (the usage line of the merge base), then removing only [--parent <run-id>]; each followed by npx tsx --test tests/runs-help.test.ts and git checkout HEAD -- src/cli/arguments.ts, through STATE gate-run, with RUNS_OPTIONS still exported"
+        status: "passed"
+        result: "The test is not vacuous with RUNS_OPTIONS exported. With the old RUNS_USAGE text, output in .claude/.scratch/WI-0083/implementer-mutation-a-old-usage.txt: TC-RUNS-USAGE-OPTIONS fails with llm runs -h names --operation in its usage line, the other three pass, and exit 1. With only [--parent <run-id>] removed, output in .claude/.scratch/WI-0083/implementer-mutation-b-no-parent.txt: it fails with llm runs -h names --parent in its usage line, and exit 1. Both runs restored src/cli/arguments.ts, and git status is clean afterwards."
+      - id: "WI-0083-20000000_EXEC-NEW-TESTS"
+        type: "integration"
+        testCaseRefs:
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-HELP-SUMMARY"
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-BY-GROUPINGS"
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-RUNS-USAGE-OPTIONS"
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-SUMMARY-REFUSED"
+        command: "npx tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/runs-help.test.ts tests/data-policies.test.ts, through STATE gate-run, after the final source, document and test edit"
+        status: "passed"
+        result: "Output in .claude/.scratch/WI-0083/implementer-targeted-1.txt: 18 tests, 18 passed, 0 failed, 0 skipped; the four marked tests of tests/runs-help.test.ts pass, and so do the re-pinned usage lines of tests/data-policies.test.ts."
+      - id: "WI-0083-20000000_EXEC-GATES"
+        type: "operational"
+        testCaseRefs:
+        - "WI-0083-10000000#test-case/WI-0083-10000000_TC-GATES"
+        command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test, and sdlc work-item validate --work-item WI-0083 --json, each through STATE gate-run after the final edit; STATE validate --work-item WI-0083 and git diff --name-only master...HEAD run directly, as read-only checks"
+        status: "passed"
+        result: "Outputs in .claude/.scratch/WI-0083/: npm ci exit 0 (implementer-npm-ci-2.txt); npm run typecheck exit 0 (implementer-final-npm-run-typecheck.txt); npm run build exit 0 (implementer-final-npm-run-build.txt); npm test exit 0 with 654 tests, 654 passed, 0 failed, 0 skipped (implementer-final-npm-test.txt); STATE validate exit 0 (implementer-state-validate.txt); sdlc work-item validate --json exit 0 (implementer-wi-validate.json). The paths changed against master are the owned ones: .docs/work-items/WI-0083/steps/WI-0083-20000000-implementation.yaml, src/cli/arguments.ts, src/cli/help.ts, tests/data-policies.test.ts and tests/runs-help.test.ts (added). sdlc hook precommit testCase exits 0 with no staged marker change."
+    limitations:
+    - "sdlc work-item proof-check cannot run the tests of this repository (node:test through tsx; it requires node_modules/vitest), so every case reports not-run there; the fail-without-change proof was produced by hand, as recorded in EXEC-RED."
+    - "The ordering note about WI-0084 was checked: WI-0084 has not landed on master (sdlc work-item plan-currency reports no landing that touches src/cli/help.ts since the plan), so no rebase was needed."
+    - "Provider-free and local only: the tests call the CLI entry point in process and read no run store, configuration or HOME."
