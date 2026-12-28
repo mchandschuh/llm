@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -152,4 +152,95 @@ task:
       - "In src/cli/request-command.ts, count the attempts of the call from the `attempt-ended` events that `completeRequest` delivers to its `observer` option: an event with the result `answered` is an iteration, one with `failed` or `unknown` is a failed attempt. Print `iterations` as at most 10. `completeRequest`, its result type and the run record need no change. `llm summarize` runs through the same function."
       - In the "Retry and correction" section of docs/requests.md, state each point of WI-0087_REQ_002_AC_001.
       - Record fail-before evidence for WI-0087-10000000_TC-COUNTS-MATCH-RECORD, WI-0087-10000000_TC-BOTH-REJECTION-KINDS and WI-0087-10000000_TC-ITERATIONS-MAXIMUM against the source of master. WI-0087-10000000_TC-UNCHANGED-OUTPUT passes on master by design. Run the gates after the final edit and record verification.tests entries for WI-0087-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0087-10000000_TC-DOCUMENTATION.
-  result: null
+  result:
+    status: "implemented"
+    implementation:
+      summary: "runRequestCommand counts the attempt-ended events of its completeRequest call and prints them as failedAttempts (results failed and unknown) and iterations (result answered, at most 10) instead of the constants 0 and 1. docs/requests.md says what the two members mean for llm req. llm summarize prints through the same function. completeRequest, its result type, the run record, the schemas and the options are unchanged. Plan currency: `sdlc work-item plan-currency` reported no landing on master that touches the plan (no finding), before the first change and again after the gates, so nothing needed applying. Strategy corrections listed by the task: none. Strategy test cases added: none."
+      changes:
+        - id: "WI-0087-20000000_CHANGE-001"
+          type: "production-code"
+          summary: "src/cli/request-command.ts passes an observer to completeRequest, counts answered and rejected attempts and builds the response/v3 envelope from them, with iterations capped at the response/v3 maximum of 10."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-001"
+          paths:
+            - "src/cli/request-command.ts"
+        - id: "WI-0087-20000000_CHANGE-002"
+          type: "documentation"
+          summary: "The \"Retry and correction\" section of docs/requests.md states what failedAttempts and iterations of the --format=full response of llm req mean, and the maximum of 10."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-002"
+          paths:
+            - "docs/requests.md"
+        - id: "WI-0087-20000000_CHANGE-003"
+          type: "test-code"
+          summary: "New test file with the four marked tests of the strategy; its helpers are private to it and no existing test file changed."
+          objectiveRefs:
+            - "WI-0087-20000000_OBJ-001"
+          paths:
+            - "tests/request-response-counts.test.ts"
+      testImplementations:
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-COUNTS-MATCH-RECORD llm req --format=full prints the failed attempts and iterations of a retried and corrected call"
+          traceMarker: "WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-BOTH-REJECTION-KINDS an attempt that rejected counts, whether its outcome is failed or unknown"
+          traceMarker: "WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-ITERATIONS-MAXIMUM a call with eleven answers prints iterations 10 and stays a response/v3 document"
+          traceMarker: "WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+        - testCaseRef: "WI-0087-10000000#test-case/WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+          path: "tests/request-response-counts.test.ts"
+          selector: "WI-0087-10000000_TC-UNCHANGED-OUTPUT a single call and a rejected call print what they printed before"
+          traceMarker: "WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+    verification:
+      status: "passed"
+      objectiveRefs:
+        - "WI-0087-20000000_OBJ-001"
+        - "WI-0087-20000000_OBJ-002"
+        - "WI-0087-20000000_OBJ-003"
+      tests:
+        - id: "WI-0087-20000000_EXEC-001"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+          target: "Fail without the change: the new test file as committed, with src/cli/request-command.ts as on master (f8a4bd7), before the source was edited."
+          command: "npx --no-install tsx --import ./tests/support/claude-guard.ts --import ./tests/support/run-store-guard.ts --import ./tests/support/budget-guard.ts --test tests/request-response-counts.test.ts (through STATE gate-run)"
+          status: "passed"
+          result: "Exit status 1, tests 4, pass 1, fail 3. TC-COUNTS-MATCH-RECORD failed with failedAttempts actual 0, expected 3; TC-BOTH-REJECTION-KINDS with failedAttempts actual 0, expected 2; TC-ITERATIONS-MAXIMUM with iterations actual 1, expected 10. TC-UNCHANGED-OUTPUT passed, by design: it pins behavior this work item does not change. Output in .claude/.scratch/WI-0087/implementer-before-change.log of the worktree. `sdlc work-item proof-check` reported all four not-run (see limitations)."
+        - id: "WI-0087-20000000_EXEC-002"
+          type: "unit"
+          testCaseRefs:
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-COUNTS-MATCH-RECORD"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-BOTH-REJECTION-KINDS"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-ITERATIONS-MAXIMUM"
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-UNCHANGED-OUTPUT"
+          target: "The four marked tests on the changed source, in the full suite run of the gates at commit 4e6aad7."
+          command: "npm test (through STATE gate-run)"
+          status: "passed"
+          result: "Exit status 0; tests 651, pass 651, fail 0, cancelled 0, skipped 0, todo 0. The four WI-0087 tests ran and passed (lines 527 to 530 of .claude/.scratch/WI-0087/implementer-gate-4.log)."
+        - id: "WI-0087-20000000_EXEC-003"
+          type: "inspection"
+          testCaseRefs:
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-DOCUMENTATION"
+          target: "The \"Retry and correction\" section of docs/requests.md at commit 4e6aad7, checked against src/cli/request-command.ts."
+          status: "passed"
+          result: "Each point is stated in the paragraph that begins \"In the response that `llm req <request-name> --format=full` prints\". (1) failedAttempts: \"`failedAttempts` is the number of provider requests of the call that rejected\". (2) iterations: \"and `iterations` is the number that were answered: `attempts` minus `failedAttempts` of the run record.\" (3) maximum: \"`iterations` is at most 10, the maximum that response/v3 allows\". (4) 11 answers: \"a call with 11 answers, which `maxCorrectionRounds` 10 permits, prints 10, while its run record counts all of them.\" The code honors each: the observer counts attempt-ended results failed and unknown as rejected and answered as answered, and prints Math.min(answered, 10); EXEC-002 proves the counts against the run record."
+        - id: "WI-0087-20000000_EXEC-004"
+          type: "operational"
+          testCaseRefs:
+            - "WI-0087-10000000#test-case/WI-0087-10000000_TC-SCOPE-AND-GATES"
+          target: "The changed paths of the context branch and the configured gates after the final edit of source, test and documentation (commit 4e6aad7)."
+          command: "git diff --name-status master...HEAD; git diff --check master...HEAD; then each gate of STATE gates through STATE gate-run"
+          status: "passed"
+          result: "Changed paths: M .docs/work-items/WI-0087/steps/WI-0087-20000000-implementation.yaml, M docs/requests.md, M src/cli/request-command.ts, A tests/request-response-counts.test.ts (the record commit after it changes only files under .docs/work-items/WI-0087/). No path under schemas/, none of src/cli/arguments.ts, src/run-record.ts and src/run-store.ts, and no existing test file. git diff --check exit 0. Gates: \"[ -L node_modules ] || npm ci\" exit 0; \"npm run typecheck\" exit 0; \"npm run build\" exit 0; \"npm test\" exit 0 (651 tests, 651 pass)."
+    limitations:
+      - "`sdlc work-item proof-check` reported the four tests not-run (\"the dependencies are not installed: neither the repository nor its main checkout has node_modules with vitest\"), because this repository runs node:test through tsx. The fail-without-change evidence is the direct run of EXEC-001. The draft WI-0081-implementer-proof-check-node-test-runner already queues this for sdlc."
+      - "All evidence is local and provider-free: the fake claude CLI and scripted providers, no real provider."
+      - "What docs/requests.md says is checked by inspection (EXEC-003), not by a test."
+      - "`llm summarize` prints through the same function, so its --format=full response states the counts of the call too; no test of this work item runs llm summarize."

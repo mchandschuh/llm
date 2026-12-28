@@ -158,6 +158,14 @@ With a limit, one call makes up to 1 + `maxProviderRetries` +
 signal stops further attempts. Budgets are checked once, before the first
 attempt, and every attempt carries the whole allowance of that check.
 
+In the response that `llm req <request-name> --format=full` prints,
+`failedAttempts` is the number of provider requests of the call that rejected,
+and `iterations` is the number that were answered: `attempts` minus
+`failedAttempts` of the run record. An answer that was sent back for correction
+is counted in `iterations`. `iterations` is at most 10, the maximum that
+response/v3 allows: a call with 11 answers, which `maxCorrectionRounds` 10
+permits, prints 10, while its run record counts all of them.
+
 ## Variant digest and `--dry-run`
 
 A variant is one concrete configuration of a request: what it asks and how it
