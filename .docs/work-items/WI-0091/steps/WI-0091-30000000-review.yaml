@@ -53,7 +53,7 @@ governance:
     expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -102,4 +102,163 @@ task:
       ref: .docs/work-items/WI-0091/steps/WI-0091-10000000-test-strategy.yaml
       purpose: Check each test case against its implementation and evidence.
       required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1, branch tip f6d7359, merge base 80e3cc0, master d7d188b. Accepted. All five WI-0091 acceptance criteria
+      hold and there is no high finding. The four gates pass through STATE gate-run (npm test 650 tests, 650 pass, 0
+      fail, 0 skipped). Trace: 7 rows, 0 gaps, 0 unresolved references. Three lesser findings, none pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0091_REQ_001_AC_001, WI-0091_REQ_001_AC_002 and WI-0091_REQ_001_AC_003 hold: their five tests pass at f6d7359
+        and all five fail with the refusal removed. parseSchema throws inside its existing try when the compiled
+        validator carries $async, so each caller reports its existing unusable-schema code. Every compile site of a
+        caller schema goes through parseSchema (normalize.ts, complete.ts, request.ts, request-directory.ts,
+        agent-definition.ts and eval.ts); the other Ajv instances compile the schemas llm ships. The parameters schema of
+        a bundle reaches schema-validate only after request-directory.ts has passed it through parseSchema, and
+        constructRequestParameters is not exported from src/index.ts. The case with toolOptions does reach the tool-capable
+        path: a throw placed in completeToolInternalImpl fails it. No indirect form bypasses the refusal: of the probed
+        forms (nested, $ref, $defs, $anchor, $id, pointer into an unknown keyword, $dynamicRef, $recursiveRef), each was
+        refused or gave a synchronous validator that returned no promise and passed no probed invalid value.
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0091-30000000_FIND-001'
+      - '#finding/WI-0091-30000000_FIND-002'
+      - '#finding/WI-0091-30000000_FIND-003'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0091_REQ_002_AC_001 and WI-0091_REQ_002_AC_002 hold. TC-SYNC-SCHEMAS-UNCHANGED passes and fails when every
+        schema that names $async is refused. $async of 0, null or the empty string still gives a synchronous validator
+        and is accepted, which is the truthy rule of REQ_001. npm run typecheck, npm run build and npm test exit 0; the
+        diff against master holds src/schema.ts, tests/async-schema.test.ts and two records of this work item; no
+        existing test file and no path under schemas/ changes; the Ajv options, error codes and statuses are unchanged.
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+      findingRefs: []
+    findings:
+    - id: WI-0091-30000000_FIND-001
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. Neither the refusal message nor the documents name $async. A refused schema is reported as one that
+        could not be compiled, not usable, or (for a tool) not valid JSON Schema text, and docs/ does not say that a
+        schema with a truthy $async is refused.
+      requestedChange: >-
+        Not pursued: the refusal is loud, has the code the request asks for and happens before any provider call, so the
+        risk of leaving it is low; caller schemas with $async are not a supported feature, and no requirement asks for a
+        message or a document change.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0091-20000000#result/implementation
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+    - id: WI-0091-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. The new comment in src/schema.ts says every caller would read the promise as valid, and the header of
+        tests/async-schema.test.ts says it reads as valid. That holds for assertMatchesSchema only:
+        contentSatisfiesSchema (src/schema.ts) and gradeContent (src/eval.ts) compare the result with true, so they read
+        a promise as not satisfied.
+      requestedChange: >-
+        Not pursued: comment wording with no effect on behavior; the next change to these lines can narrow it.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0091-20000000#result/implementation
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+    - id: WI-0091-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, predates this work item and is unrelated to $async. An output schema that is a root $dynamicRef to a
+        $dynamicAnchor in $defs, without $async, is accepted by parseSchema, but its validator throws RangeError for a
+        valid and an invalid value alike; complete reports output_invalid with OUTPUT_INVALID for an answer of the wrong
+        type.
+      requestedChange: >-
+        Not pursued: it never treats a value as satisfied, the schema form is contrived, and it lies in the Ajv
+        compilation this work item must not change.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      affectedRefs:
+      - WI-0091-20000000#result/implementation
+      evidenceRefs:
+      - WI-0091-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0091-20000000#result/implementation
+      claim: >-
+        Read git diff master...f6d7359 (source, new test file, two records), the implementation result and its
+        fail-before log (.claude/.scratch/WI-0091/implementer-proof-by-selector.log, the end of which was read: the
+        eval grader case exits 0 where 1 is expected and the synchronous case passes).
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0091-20000000#result/implementation
+      claim: >-
+        At f6d7359, through STATE gate-run: the npm ci check, npm run typecheck, npm run build and npm test each exit 0;
+        npm test 650 tests, 650 pass, 0 fail, 0 skipped, the six WI-0091 tests among them by name. A second full run with
+        a JUnit reporter has 650 test cases, no failure and no skip. TC-GATES was reproduced by these runs and git diff
+        --name-status (.claude/.scratch/WI-0091/reviewer-r1b-gate-1.log to reviewer-r1b-gate-4.log,
+        reviewer-r1b-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0091-20000000#result/implementation
+      claim: >-
+        Mutations of a copy of the tree outside the worktree, over tests/async-schema.test.ts: with the refusal removed
+        the five negative cases fail and the synchronous case passes; refusing only $async true fails
+        TC-ASYNC-OUTPUT-AND-TASK; refusing every schema that names $async fails TC-SYNC-SCHEMAS-UNCHANGED; a throw at the
+        start of the tool-capable path fails TC-ASYNC-OUTPUT-AND-TASK and TC-ASYNC-TOOL-INPUT
+        (.claude/.scratch/WI-0091/reviewer-r1b-mutations.log).
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: test
+      ref: WI-0091-20000000#result/implementation
+      claim: >-
+        Probes of the built parseSchema and complete with indirect and falsy forms of $async
+        (.claude/.scratch/WI-0091/reviewer-r1b-probe.log, reviewer-r1b-probe2.log, reviewer-r1b-probe3.log).
+      tier: component
+      source: agent
+    - id: EVID-005
+      kind: command
+      ref: WI-0091-20000000#result/implementation
+      claim: >-
+        sdlc work-item trace: 7 rows, 0 gaps, 0 unresolved references; 6 markers. paths-check: 4 changed paths, no
+        finding. evidence-check before this record: no finding. plan-currency: no landing touches the plan. amendments:
+        the requirements of WI-0091 are in force; WI-0001, WI-0015, WI-0038, WI-0040, WI-0052 and WI-0071 have entries
+        that later complete work items supersede, and no superseding requirement names a schema refusal. Of the
+        requirements found that name one, those of WI-0072 are in force and agree with this change. STATE validate and sdlc work-item validate pass. proof-check: six cases not-run, because it runs vitest
+        only. The repository guidelines declare no escalation area. git merge-tree of master and the branch is clean.
+        merge-check is not a command of the bound sdlc 0.20.0 build.
+      tier: cli-audit
+      source: agent
+    limitations:
+    - 'No live provider was called; the tests and probes use scripted providers and the fake claude CLI.'
+    - >-
+      sdlc work-item proof-check cannot run node:test cases; the proof rests on the recorded run and on the mutations of
+      this review. A draft for that already exists (WI-0081-implementer-proof-check-node-test-runner).
+    - 'sdlc work-item merge-check is not a command of the bound sdlc 0.20.0 build, so no merge result is recorded.'
+    - 'The gates ran on the branch, not on a merge with master; master holds no change under src/ since the merge base.'
+    - 'The indirect forms of $async probed are a sample, not a proof over every JSON Schema keyword.'
+    nonClaims:
+    - This review does not claim production readiness, a release or behavior against a real provider.
+    - This decision does not authorize integration or deployment.
+    executionReceipt:
+      executionId: WI-0091-30000000_EXEC-REVIEW-001
+      status: succeeded
