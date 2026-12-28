@@ -44,6 +44,7 @@ const PINNED_ROOT_EXPORTS: readonly string[] = [
   'CallEvent',
   'CallObserver',
   'ChatFactoryCreateSessionOptions',
+  'ChatSessionConflictError',
   'ChatSessionStore',
   'ChatSessionStoreConfig',
   'ChatSessionStoreConfigResolutionOptions',

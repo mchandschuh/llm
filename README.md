@@ -237,6 +237,7 @@ carry.
 - Chat sessions: `chatFactory`, `LlmChatProvider`, `LlmChatSession`,
   `LlmChatTurn`, `ChatFactoryCreateSessionOptions`
 - Chat-session stores: `ChatSessionStoreFactory`, `resolveChatSessionStore`,
+  `ChatSessionConflictError`,
   `DEFAULT_CHAT_SESSION_ROOT`,
   `DEFAULT_CHAT_SESSION_STORE_TYPE`, `ChatSessionStore`,
   `ChatSessionStoreConfig`, `ChatSessionStoreFactoryFunction`,

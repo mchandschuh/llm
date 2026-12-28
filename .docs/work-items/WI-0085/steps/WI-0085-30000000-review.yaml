@@ -55,7 +55,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -126,4 +126,196 @@ task:
         ref: .docs/work-items/WI-0085/steps/WI-0085-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1, branch tip fe1d800, merge base 22ed86f, master f381c0d. Accepted. All ten WI-0085 acceptance criteria
+      hold and there is no high finding. The four gates pass through STATE gate-run (npm test 660 tests, 660 pass, 0
+      fail, 0 skipped). Trace: 25 rows, 0 gaps, 0 unresolved references. Three lesser findings: two queued as drafts for
+      the user, one not pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0085_REQ_001_AC_001 and WI-0085_REQ_001_AC_002 hold. The file-backed stores and the in-memory store compare the
+        whole stored JSON document with a copy of the loaded one, taken before anything is awaited, so an equal updatedAt
+        does not pass. The in-memory store awaits nothing between that comparison and the replacement. The error holds the
+        chat ID and the reason and no path. Their tests pass for the three stores, chat and agent sessions, with a
+        conditional save and a plain save in between.
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0085_REQ_002_AC_001 holds. With undefined the save rejects as exists whenever the store holds any text under
+        the chat ID, a file that load cannot parse included, and a loaded session over an unused chat ID rejects as
+        changed.
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        WI-0085_REQ_003_AC_001, WI-0085_REQ_003_AC_002 and WI-0085_REQ_003_AC_003 hold, read in replaceSessionFile and
+        meetsWriter. A writer commits only by renaming its own temporary file. Suppose another writer commits between the
+        check and the rename of a conditional writer C. If C's listing held the other file, C yielded or had removed it,
+        and a removed file cannot be renamed; if the listing did not hold it, it was written after C's file, so its
+        writer lists C's .if file and yields or, after watching it for 5 s, removes it, and C's rename fails. Every
+        restart after a missing file writes, lists and checks again; a removed root directory ends in the writeFile,
+        outside the inner catch; the session file is only ever renamed into place, so none appears incomplete. Probed with
+        a leftover named after a live process: saveIfUnchanged resolved after about 5.0 s and removed it, save did the
+        same beside a conditional leftover and resolved at once beside a plain one, and three leftovers expired together.
+        Four writers in separate PID namespaces over one root stored 200 of 200 turns. With 32 conditional and one plain
+        writer process over 200 KiB sessions, and 8 and one over 1.5 MB sessions, every writer kept completing saves;
+        the slowest call took 2.6 s.
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0085-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-004'
+      status: satisfied
+      summary: >-
+        WI-0085_REQ_004_AC_001 and WI-0085_REQ_004_AC_002 hold. S6 and S7 make the two calls in turn and at once, judge
+        the error by name, chatId and reason, load after the refusal, and return early for a store without the method. The
+        five broken stores fail the rule they break. The diff of src/store-conformance.ts only adds the helper, the two
+        rules and a comment, so S1 to S5 are unchanged. save takes no condition, so a store without the method cannot be
+        handed one.
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+      findingRefs: []
+    - criterionRef: '#criterion/CRIT-005'
+      status: satisfied
+      summary: >-
+        WI-0085_REQ_005_AC_001 and WI-0085_REQ_005_AC_002 hold. The diff holds twelve owned paths and two records of this
+        work item, nothing under schemas/ or src/cli/ and neither src/run-agent.ts, src/chat.ts, package.json nor
+        package-lock.json; each pinned export list gains one line. A plain save stores the same bytes with mode 0600; it
+        now takes part in the exclusion and can wait for a conditional writer. The documents hold the named sentences,
+        and the example of docs/library.md, run against the build, stored the turns of three concurrent callers.
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0085-30000000_FIND-002'
+      - '#finding/WI-0085-30000000_FIND-003'
+    findings:
+    - id: WI-0085-30000000_FIND-001
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. No test covers a leftover whose process ID is in use again: with LEFTOVER_AFTER_MS set to 1e12 in a copy
+        of the tree all ten new tests pass. The code is correct at fe1d800 (probed), and the strategy states the gap as a
+        limitation of TC-KILLED-WRITER and gives the check to this review.
+      requestedChange: >-
+        Not fixed in this work item. Queued as the draft WI-0085-reviewer-reused-pid-leftover-test.
+      criterionRefs:
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0085-20000000#result/implementation
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+    - id: WI-0085-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser. SKILL.md, which .docs/vision.md names among the contracts of what is implemented, does not mention
+        saveIfUnchanged or ChatSessionConflictError. It was not an owned path and no criterion names it.
+      requestedChange: >-
+        Not fixed in this work item. Queued as the draft WI-0085-reviewer-skill-conditional-save.
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0085-20000000#result/implementation
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+    - id: WI-0085-30000000_FIND-003
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, records only. The intent summaries of the strategy and implementation tasks say nine marked tests where
+        there are ten. The first limitation of the implementation result says a plain save waits about 5 s for each paused
+        or reused-ID writer; writers already present at the first listing are watched together, so three leftovers cost
+        about 5 s in all.
+      requestedChange: >-
+        Not pursued: neither affects the product, a requirement or a trace; the coverage, the result summary and this
+        finding give the right figures.
+      criterionRefs:
+      - '#criterion/CRIT-005'
+      affectedRefs:
+      - WI-0085-20000000#result/implementation
+      evidenceRefs:
+      - WI-0085-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0085-20000000#result/implementation
+      claim: >-
+        Read git diff master...fe1d800 (sources, documents, both new test files, the pinned lists, two records), the
+        implementation result and its fail-before log, in which the ten tests fail against the merge base.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0085-20000000#result/implementation
+      claim: >-
+        At fe1d800, through STATE gate-run: the npm ci check, npm run typecheck, npm run build and npm test each exit 0;
+        npm test 660 tests, 660 pass, 0 fail, 0 skipped. A second full run with a JUnit reporter has 660 test cases, no
+        failure and no skip, the ten WI-0085 tests among them. TC-GATES was reproduced by these runs, git diff
+        --name-status and the diff of the two pinned lists (.claude/.scratch/WI-0085/reviewer-gate-1.log to
+        reviewer-gate-6.log, reviewer-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0085-20000000#result/implementation
+      claim: >-
+        Mutations of a copy of the tree in the scratch directory, over tests/session-save-conflict.test.ts: a check made
+        only once per call fails TC-HELD-WRITER; a plain save that ignores conditional writers fails TC-HELD-WRITER; a
+        leftover with a live process ID that never expires fails no test (.claude/.scratch/WI-0085/reviewer-mutants.txt).
+      tier: integration
+      source: agent
+    - id: EVID-004
+      kind: test
+      ref: WI-0085-20000000#result/implementation
+      claim: >-
+        Probes of the built store: leftovers of a live process (.claude/.scratch/WI-0085/reviewer-leftover.txt), writer
+        processes under contention and the documented example, through STATE load-run (reviewer-contend.txt), and writers
+        in separate PID namespaces (reviewer-ns.txt).
+      tier: integration
+      source: agent
+    - id: EVID-005
+      kind: command
+      ref: WI-0085-20000000#result/implementation
+      claim: >-
+        sdlc work-item trace: 25 rows, 0 gaps, 0 unresolved references; 10 markers. paths-check: 14 changed paths, no
+        finding. evidence-check before this record: no finding. plan-currency: no landing touches the plan. amendments:
+        every requirement and criterion of WI-0085 is in force. STATE validate and sdlc work-item validate pass.
+        proof-check: ten cases not-run, because it runs vitest only. The repository guidelines declare no escalation area.
+        git merge-tree of master and the branch is clean. merge-check is not a command of the bound sdlc 0.20.0 build.
+      tier: cli-audit
+      source: agent
+    limitations:
+    - 'No live provider was called.'
+    - >-
+      sdlc work-item proof-check cannot run node:test cases; the proof rests on the recorded run and on the mutations of
+      this review. Queued for the sdlc repository as the draft WI-0085-sdlc-reviewer-proof-check-node-test.
+    - 'sdlc work-item merge-check is not a command of the bound sdlc 0.20.0 build, so no merge result is recorded.'
+    - 'The gates ran on the branch, not on a merge with master, which has landed other work items since the merge base.'
+    - >-
+      Nothing is established for a network file system, between hosts, on Node 22, on Windows or macOS, or against a
+      writer of an earlier release. No bound on the wait under contention is proven; the measurements are samples.
+    - >-
+      The cost of listing a root directory with many sessions on every save was not measured.
+    - >-
+      The stored session has no version member (CONSTRAINT-4 asks that data that changes carries a version); the whole
+      document serves as the version, as the plan chose with the request's limit on changes of the stored shape.
+    nonClaims:
+    - This review does not claim production readiness, a release or behavior against a real provider.
+    - This decision does not authorize integration or deployment.
+    executionReceipt:
+      executionId: WI-0085-30000000_EXEC-REVIEW-001
+      status: succeeded

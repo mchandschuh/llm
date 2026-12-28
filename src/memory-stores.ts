@@ -1,4 +1,4 @@
-import { ChatSessionStoreFactory, persistedSession, validateTimeRange, type ChatSessionStore, type PersistedSession } from './chat-session-store.js';
+import { assertUnchanged, ChatSessionStoreFactory, loadedDocument, persistedSession, validateTimeRange, type ChatSessionStore, type PersistedSession } from './chat-session-store.js';
 import { LlmFailure } from './errors.js';
 import type { RunRecord } from './run-record.js';
 import { assertRunRecord, assertSignal, isStoredRecord, RunRecordConflictError, validateRange, type RunStore } from './run-store.js';
@@ -65,6 +65,13 @@ export function createMemoryChatSessionStore(): ChatSessionStore {
     },
     async save(session) {
       const persisted = await persistedSession(session);
+      sessions.set(persisted.chatId, JSON.stringify(persisted));
+    },
+    async saveIfUnchanged(session, loaded) {
+      const expected = loadedDocument(loaded);
+      const persisted = await persistedSession(session);
+      // Nothing is awaited between the check and the replacement.
+      assertUnchanged(persisted.chatId, sessions.get(persisted.chatId), expected);
       sessions.set(persisted.chatId, JSON.stringify(persisted));
     },
     async query(timeRange) {

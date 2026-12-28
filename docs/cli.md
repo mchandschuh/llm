@@ -143,8 +143,9 @@ one, an adapter's included, with `resolveChatSessionStore()` (see
 [Store adapters](run-records.md#store-adapters)). `save` of a chat-session store
 resolves no value.
 The public `ChatSessionStore` interface has `load`, `save`, and inclusive
-time-range `query` methods; persistence is not exposed through module-level
-functions.
+time-range `query` methods, and the optional `saveIfUnchanged` (see
+[Chat-session store API](library.md#chat-session-store-api)); persistence is not
+exposed through module-level functions.
 
 ## Exit statuses
 

@@ -15,6 +15,7 @@ const PINNED_ROOT_VALUES: readonly string[] = [
   'AGENT_EVENT_SCHEMA',
   'CALL_EVENT_SCHEMA',
   'CLAUDE_EXECUTABLE_ENV',
+  'ChatSessionConflictError',
   'ChatSessionStoreFactory',
   'ClaudeProvider',
   'DEFAULT_CHAT_SESSION_ROOT',

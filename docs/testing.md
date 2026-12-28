@@ -85,6 +85,11 @@ The run-store cases cover `append` with `read`, the refusal of an invalid record
 for a store that has them, the signal methods and `prune`. The chat-session cases
 cover `save` with `load` for a chat and an agent session, `save` resolving no
 value, replacement, `query` and that no `credentials` of a request are loaded.
+For a store that has `saveIfUnchanged`, two further cases make two calls, one
+after the other and at the same time: S6 from the same loaded session, of which
+one resolves and the other rejects with the reason `changed`, and S7 with
+`undefined` under one unused chat ID, with the reason `exists`. A store without
+`saveIfUnchanged` passes its cases; it does not support a conditional save.
 
 `createMemoryRunStore()`, which has every method of `RunStore`, and
 `createMemoryChatSessionStore()` keep their data in the process and write no
