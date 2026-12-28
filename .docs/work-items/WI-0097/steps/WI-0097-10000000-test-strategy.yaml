@@ -1,0 +1,340 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0097
+taskUid: WI-0097-10000000
+orderKey: "10000000"
+parentTaskUid: null
+taskType: test-strategy
+processingStatus: unprocessed
+title: Define the filtered test run strategy
+objective: Define evidence that a filtered run runs only the matching tests under the import guards, that docs/development.md documents no unfiltering form, and that the whole-suite commands still run everything.
+references:
+  required:
+    - .docs/work-items/WI-0097/work-item.json
+    - .docs/work-items/WI-0097/work-item-request.md
+    - package.json
+    - docs/development.md
+  informational:
+    - tests/support/claude-guard.ts
+    - tests/support/run-store-guard.ts
+    - tests/support/budget-guard.ts
+    - tests/claude-provider.test.ts
+    - tests/typecheck-gate.test.ts
+dependsOn: []
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0097/steps/WI-0097-10000000-test-strategy.yaml
+  commitSubject: "WI-0097: docs(planning): plan the filtered test run"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0097
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: defined
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-test-strategy/v1#/properties/result
+  intent:
+    summary: Five operational cases, recorded command runs, four of them on a temporary copy of the repository whose tests/ holds only probe tests. No test file of the repository is added or changed, and no case touches the user's HOME or configuration, the network or a provider.
+    inputs:
+      - id: WI-0097-10000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_001
+        purpose: Define evidence for WI-0097_REQ_001.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0097#work-item.json#acceptance-criterion/WI-0097_REQ_001_AC_001
+        purpose: Trace WI-0097_REQ_001_AC_001.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-001-AC-002
+        kind: acceptanceCriterion
+        ref: WI-0097#work-item.json#acceptance-criterion/WI-0097_REQ_001_AC_002
+        purpose: Trace WI-0097_REQ_001_AC_002.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_002
+        purpose: Define evidence for WI-0097_REQ_002.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0097#work-item.json#acceptance-criterion/WI-0097_REQ_002_AC_001
+        purpose: Trace WI-0097_REQ_002_AC_001.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-003
+        kind: requirement
+        ref: WI-0097#work-item.json#requirement/WI-0097_REQ_003
+        purpose: Define evidence for WI-0097_REQ_003.
+        required: true
+      - id: WI-0097-10000000_INPUT-REQ-003-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0097#work-item.json#acceptance-criterion/WI-0097_REQ_003_AC_001
+        purpose: Trace WI-0097_REQ_003_AC_001.
+        required: true
+    requirements:
+      - id: REQ-001
+        kind: requirement
+        statement: The documented command for a filtered run runs the matching tests and no other test.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-001
+        required: true
+      - id: REQ-001-AC-001
+        kind: acceptanceCriterion
+        statement: "`npm run test:pattern -- '<pattern>'` runs every matching test of tests/*.test.ts and no other, takes a quoted pattern with spaces as one regular expression, and exits non-zero when a matching test fails."
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-001-AC-001
+        required: true
+      - id: REQ-001-AC-002
+        kind: acceptanceCriterion
+        statement: docs/development.md documents the test:pattern form and no form that runs the whole suite while it claims to filter.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-001-AC-002
+        required: true
+      - id: REQ-002
+        kind: requirement
+        statement: The `--import` guards of the `test` script stay in force for a filtered run.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-002
+        required: true
+      - id: REQ-002-AC-001
+        kind: acceptanceCriterion
+        statement: In a filtered run the claude, run-store and budget guards override whatever the caller's environment holds.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-002-AC-001
+        required: true
+      - id: REQ-003
+        kind: requirement
+        statement: "`npm test` and the gate commands keep running the whole suite."
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-003
+        required: true
+      - id: REQ-003-AC-001
+        kind: acceptanceCriterion
+        statement: "`npm test` runs every test of tests/*.test.ts and the configured gate commands are unchanged."
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-003-AC-001
+        required: true
+    invariants:
+      - id: WI-0097-10000000_INV-001
+        statement: Probe tests exist only in a temporary copy. No file under tests/ of the repository is added or changed. Each npm process run in the copy gets no inherited npm_config_* variable, a temporary HOME and npm_config_update_notifier=false, and no probe calls a provider.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-001
+          - WI-0097-10000000_INPUT-REQ-001-AC-001
+          - WI-0097-10000000_INPUT-REQ-001-AC-002
+          - WI-0097-10000000_INPUT-REQ-002
+          - WI-0097-10000000_INPUT-REQ-002-AC-001
+          - WI-0097-10000000_INPUT-REQ-003
+          - WI-0097-10000000_INPUT-REQ-003-AC-001
+        required: true
+    objectives:
+      - id: WI-0097-10000000_OBJ-001
+        statement: Verify WI-0097_REQ_001.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-001
+          - WI-0097-10000000_INPUT-REQ-001-AC-001
+          - WI-0097-10000000_INPUT-REQ-001-AC-002
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+      - id: WI-0097-10000000_OBJ-002
+        statement: Verify WI-0097_REQ_002.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-002
+          - WI-0097-10000000_INPUT-REQ-002-AC-001
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+      - id: WI-0097-10000000_OBJ-003
+        statement: Verify WI-0097_REQ_003.
+        inputRefs:
+          - WI-0097-10000000_INPUT-REQ-003
+          - WI-0097-10000000_INPUT-REQ-003-AC-001
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+    nonGoals:
+      - Do not add a test file or change one; the request excludes a change to any test.
+      - Do not specify what test:pattern does without a pattern.
+  result:
+    status: defined
+    testCases:
+      - id: WI-0097-10000000_TC-FILTERED-RUN
+        title: A filtered run runs the matching tests of every file and no other, and npm test runs all
+        type: operational
+        requirementLevel: required
+        purpose: "Positive and boundary: covers WI-0097_REQ_001_AC_001 and WI-0097_REQ_003_AC_001."
+        procedure:
+          executionMode: operational
+          target: "`npm run test:pattern` and `npm test` of package.json, run on a temporary copy whose tests/ holds only probe tests besides the support and fixture files the guards need"
+          steps:
+            - Give the copy two probe test files. Each holds tests that match one regular expression with a space and a metacharacter, and tests that do not, among them one whose name contains the first word of the pattern. Every probe test records its name when its body runs.
+            - Run `npm run test:pattern -- '<that pattern>'`, then `npm test`, and record both runs in the implementation result.
+          command: npm run test:pattern -- '<pattern>'
+        expectedOutcome: The filtered run runs only the matching tests of both files; npm test runs every probe test.
+        passCriteria: The filtered run exits 0 and the bodies that ran are exactly the matching tests of both files. `npm test` exits 0 and every probe body ran. A script that runs every test, covers one file only, splits the pattern at its space or matches it as plain text fails this case.
+        evidenceTier: operational
+        fixtureRefs:
+          - FIX-PROBE-COPY
+        limitations:
+          - Node 24.21.0 was seen to report a file without a matching test as a passing entry named after the file, so the case judges by the bodies that ran, not by the reported test count.
+      - id: WI-0097-10000000_TC-FILTERED-FAILURE
+        title: A filtered run fails when a matching test fails
+        type: operational
+        requirementLevel: required
+        purpose: "Negative: covers the exit status of WI-0097_REQ_001_AC_001."
+        procedure:
+          executionMode: operational
+          target: "`npm run test:pattern` on the temporary copy with a failing probe test that matches the pattern"
+          steps:
+            - Run `npm run test:pattern -- '<pattern of the failing test>'` and record the run in the implementation result.
+          command: npm run test:pattern -- '<pattern>'
+        expectedOutcome: The command fails and names the failing test.
+        passCriteria: Exit status not 0, and the output reports the failing probe test by name.
+        evidenceTier: operational
+        fixtureRefs:
+          - FIX-PROBE-COPY
+        limitations: []
+      - id: WI-0097-10000000_TC-GUARDS
+        title: The three import guards are in force in a filtered run
+        type: operational
+        requirementLevel: required
+        purpose: "Negative: a hostile caller environment does not reach the tests; covers WI-0097_REQ_002_AC_001."
+        procedure:
+          executionMode: operational
+          target: "`npm run test:pattern` on the temporary copy with a matching probe test that records its environment"
+          steps:
+            - Set LLM_CLAUDE_EXECUTABLE, LLM_RUN_STORE, LLM_RUN_STORE_ROOT, LLM_CONFIG and HOME of the caller to values of the case's own.
+            - Run the filtered command for the probe test and record the run and the recorded environment in the implementation result.
+          command: npm run test:pattern -- '<pattern>'
+        expectedOutcome: The test process has the guarded environment.
+        passCriteria: In the test process LLM_CLAUDE_EXECUTABLE is the copy's tests/fixtures/fake-claude.mjs, LLM_RUN_STORE is jsonl, LLM_RUN_STORE_ROOT and HOME are temporary directories other than the caller's, and LLM_CONFIG is unset. Leaving out any one of the three guards fails this case.
+        evidenceTier: operational
+        fixtureRefs:
+          - FIX-PROBE-COPY
+        limitations: []
+      - id: WI-0097-10000000_TC-DOCUMENTED-FORMS
+        title: Every filtered-run command that docs/development.md gives filters
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers WI-0097_REQ_001_AC_002."
+        procedure:
+          executionMode: operational
+          target: docs/development.md, and each of its filtered-run commands run on the temporary copy
+          steps:
+            - Take every command line of a fenced code block of docs/development.md that runs `npm run test:pattern`, passes an argument to `npm test` or names `--test-name-pattern`.
+            - Run each one as written in the copy, whose probe tests include names that match its documented pattern and names that do not.
+            - Read the prose of docs/development.md for any other form of a filtered run, and record the commands, their runs and the reading in the implementation result.
+          command: npm run test:pattern -- 'provider validation fails'
+        expectedOutcome: Each documented command runs only the matching probe tests.
+        passCriteria: At least one of the command lines is `npm run test:pattern -- '<pattern>'`, each of them runs the matching probe tests and no other, and the prose gives no form that runs the whole suite while it claims to filter. Keeping `npm test -- --test-name-pattern=...` as it behaves today fails this case.
+        evidenceTier: operational
+        fixtureRefs:
+          - FIX-PROBE-COPY
+        limitations:
+          - The prose is checked by reading it.
+      - id: WI-0097-10000000_TC-GATES-AND-SCOPE
+        title: Pass the gates and leave tests, CLI and gate commands unchanged
+        type: operational
+        requirementLevel: required
+        purpose: "Positive: covers the gate commands of WI-0097_REQ_003_AC_001."
+        procedure:
+          executionMode: operational
+          target: The repository quality gates and the diff of the context branch
+          steps:
+            - Run npm run typecheck, npm run build, npm test and git diff --check and record the run in the implementation result.
+            - Inspect git diff master...HEAD and record that no file under tests/, src/, bin/ or .sdlc/ changed and that the only script of package.json that changed is test:pattern.
+          command: npm run typecheck && npm run build && npm test && git diff --check
+        expectedOutcome: Every command exits 0 and the diff matches the scope above.
+        passCriteria: Exit status 0 for the whole command, and the diff inspection shows the test, typecheck and build scripts and the gate configuration unchanged and no file under tests/, src/ or bin/ changed.
+        evidenceTier: operational
+        fixtureRefs: []
+        limitations: []
+    fixtures:
+      - id: FIX-PROBE-COPY
+        name: temporary-probe-copy
+        purpose: Run the package scripts on a few probe tests instead of the whole suite.
+        setup: A temporary directory with the change's package.json, the guard modules, the fake claude CLI and any script the test:pattern script runs, the installed node_modules linked in, and probe tests under tests/.
+        teardown: Remove the temporary directory.
+        sourceRefs:
+          - WI-0097#work-item.json#requirement/WI-0097_REQ_001
+    coverage:
+      - id: COV-001
+        requirementRefs:
+          - REQ-001
+          - REQ-001-AC-001
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+        objectiveRefs:
+          - WI-0097-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0097-10000000_TC-FILTERED-RUN
+          - WI-0097-10000000_TC-FILTERED-FAILURE
+        rationale: The probe bodies that ran and the exit statuses show what a filtered run does.
+      - id: COV-002
+        requirementRefs:
+          - REQ-001-AC-002
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+        objectiveRefs:
+          - WI-0097-10000000_OBJ-001
+        testCaseRefs:
+          - WI-0097-10000000_TC-DOCUMENTED-FORMS
+        rationale: Running the documented commands as written shows that each filters.
+      - id: COV-003
+        requirementRefs:
+          - REQ-002
+          - REQ-002-AC-001
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+        objectiveRefs:
+          - WI-0097-10000000_OBJ-002
+        testCaseRefs:
+          - WI-0097-10000000_TC-GUARDS
+        rationale: The environment of a test in a filtered run shows which guards ran.
+      - id: COV-004
+        requirementRefs:
+          - REQ-003
+          - REQ-003-AC-001
+        invariantRefs:
+          - WI-0097-10000000_INV-001
+        objectiveRefs:
+          - WI-0097-10000000_OBJ-003
+        testCaseRefs:
+          - WI-0097-10000000_TC-FILTERED-RUN
+          - WI-0097-10000000_TC-GATES-AND-SCOPE
+        rationale: npm test on the probe copy runs all of it, and the diff shows the gate commands unchanged.
+    minimumRequiredTestCaseRefs:
+      - WI-0097-10000000_TC-FILTERED-RUN
+      - WI-0097-10000000_TC-FILTERED-FAILURE
+      - WI-0097-10000000_TC-GUARDS
+      - WI-0097-10000000_TC-DOCUMENTED-FORMS
+      - WI-0097-10000000_TC-GATES-AND-SCOPE
+    recommendedTestCaseRefs: []
+    evidenceLimitations:
+      - This strategy defines evidence but does not claim execution or pass status.
+      - No automated test guards the filtered run after the merge, because the request excludes a change to any test.

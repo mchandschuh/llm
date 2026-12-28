@@ -1,0 +1,105 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0097
+taskUid: WI-0097-30000000
+orderKey: "30000000"
+parentTaskUid: WI-0097-20000000
+taskType: review
+processingStatus: unprocessed
+title: Review the filtered test run
+objective: Independently review the WI-0097 implementation before merge, against its requirements, non-goals and test strategy.
+references:
+  required:
+    - .docs/work-items/WI-0097/work-item.json
+    - .docs/work-items/WI-0097/steps/WI-0097-10000000-test-strategy.yaml
+    - .docs/work-items/WI-0097/steps/WI-0097-20000000-implementation.yaml
+    - package.json
+    - docs/development.md
+  informational:
+    - tests/claude-provider.test.ts
+dependsOn:
+  - WI-0097-20000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0097/steps/WI-0097-30000000-review.yaml
+  commitSubject: "WI-0097: review(scripts): inspect the filtered test run"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0097
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
+  intent:
+    summary: Review the filtered run, its guards, the documented commands, the recorded command runs and the scope.
+    reviewKind: code
+    target:
+      taskType: implementation
+      taskRef: WI-0097-20000000
+      result:
+        ref: WI-0097-20000000#result/implementation
+        sha256: null
+    gateId: implementation-result
+    policyRef:
+      ref: repository-local-review-policy
+      sha256: null
+    criteria:
+      - id: CRIT-001
+        statement: "WI-0097_REQ_001 holds: the filtered run runs only the matching tests and fails when one of them fails, and docs/development.md gives no form that runs the whole suite while it claims to filter."
+        purpose: Verify the filter and the documentation.
+        required: true
+        evidenceRefs:
+          - WI-0097-20000000#result/implementation
+      - id: CRIT-002
+        statement: "WI-0097_REQ_002 holds: the claude, run-store and budget guards are in force in a filtered run."
+        purpose: Verify that a filtered run reaches no real provider, store or configuration.
+        required: true
+        evidenceRefs:
+          - WI-0097-20000000#result/implementation
+      - id: CRIT-003
+        statement: "WI-0097_REQ_003 holds: npm test and the gate commands run the whole suite, no file under tests/, src/ or bin/ changed, the diff stays in ownedPaths and the gates pass."
+        purpose: Verify unchanged behavior, scope and the gates.
+        required: true
+        evidenceRefs:
+          - WI-0097-20000000#result/implementation
+    evidenceRequirements:
+      - id: EVID-001
+        kind: diff
+        ref: WI-0097-20000000#result/implementation
+        purpose: Inspect the script, the documentation and the recorded command runs.
+        required: true
+        minimumTier: inspection
+    nonGoals:
+      - id: NON-001
+        statement: This review does not approve deployment, remote publication, or production readiness.
+    context:
+      - id: CTX-001
+        kind: other
+        ref: .docs/work-items/WI-0097/steps/WI-0097-10000000-test-strategy.yaml
+        purpose: Check each operational case against its recorded evidence.
+        required: true
+  result: null
