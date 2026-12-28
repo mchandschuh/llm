@@ -52,7 +52,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-review/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-review/v1#/properties/result
@@ -104,4 +104,164 @@ task:
         ref: .docs/work-items/WI-0087/steps/WI-0087-10000000-test-strategy.yaml
         purpose: Check each test case against its implementation and evidence.
         required: true
-  result: null
+  result:
+    status: complete
+    decision: accepted
+    summary: >-
+      Round 1 review of branch tip d961c9f on merge base f8a4bd7. Accepted: WI-0087_REQ_001 and WI-0087_REQ_002 with
+      their five acceptance criteria are met and no high finding was found. The four configured gates exit 0 through
+      STATE gate-run; npm test ran 651 tests, 651 passed, 0 failed, 0 skipped, the four marked tests among them, and a
+      second full run with JUnit results gave the same counts. sdlc work-item trace reports 21 rows, 0 gaps and 0
+      unresolved references, paths-check reports no finding, and STATE validate and sdlc work-item validate pass.
+      plan-currency reports no landing that touches the plan. work-item merge-check is not registered in this sdlc 0.20.0
+      build. The repository guidelines declare no escalation area, so nothing was escalated. Two lesser findings are
+      recorded and neither is pursued.
+    actor:
+      id: sdlc-reviewer
+      role: code-reviewer
+      authorityRef: repository-local-review-policy
+    criteriaEvaluations:
+    - criterionRef: '#criterion/CRIT-001'
+      status: satisfied
+      summary: >-
+        WI-0087_REQ_001_AC_001 holds: TC-COUNTS-MATCH-RECORD runs main with req judge --format=full and gets
+        failedAttempts 3 and iterations 2 in a response/v3 document whose runId is that of the one record, with attempts
+        5 and failedAttempts 3. WI-0087_REQ_001_AC_002 holds: TC-BOTH-REJECTION-KINDS prints 2 and 1 against a record
+        with 3 attempts, and fails when either the results failed or the results unknown are not counted.
+        WI-0087_REQ_001_AC_003 holds: TC-ITERATIONS-MAXIMUM prints iterations 10 against a record with 11 attempts and
+        fails without the cap. WI-0087_REQ_001_AC_004 holds: TC-UNCHANGED-OUTPUT prints 0 and 1 for a call without a
+        limit, and for a call that used up its retry an empty stdout, exit status 1 and an object with status
+        configuration_error and errors only. By reading src/request.ts and src/call-events.ts: in a call that resolves,
+        every attempt-ended event belongs to a request handed to the provider, so the two counts equal those of the
+        record; the two can differ only when the signal aborts during attempt-started, and that call rejects. Such a call
+        rejected at most maxProviderRetries times, at most 10, so failedAttempts stays within response/v3. The raw and
+        dry-run outputs are unchanged.
+      evidenceRefs:
+      - WI-0087-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0087-30000000_FIND-001'
+      - '#finding/WI-0087-30000000_FIND-002'
+    - criterionRef: '#criterion/CRIT-002'
+      status: satisfied
+      summary: >-
+        WI-0087_REQ_002_AC_001 holds: the paragraph added inside the section Retry and correction of docs/requests.md
+        states that failedAttempts is the number of rejected provider requests of the call, iterations the number
+        answered (attempts minus failedAttempts of the run record), that iterations is at most 10, and that a call with
+        11 answers prints 10 while its run record counts all of them. The code does what each sentence says, and the
+        statements agree with the descriptions of the two members in schemas/response/v3/response.schema.json.
+        TC-DOCUMENTATION was checked again by this review.
+      evidenceRefs:
+      - WI-0087-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0087-30000000_FIND-001'
+    - criterionRef: '#criterion/CRIT-003'
+      status: satisfied
+      summary: >-
+        git diff --name-status master...HEAD lists the two task records, docs/requests.md, src/cli/request-command.ts and
+        the new tests/request-response-counts.test.ts: nothing under schemas/, none of src/cli/arguments.ts,
+        src/run-record.ts and src/run-store.ts, and no existing test file. git diff --check master...HEAD exits 0 and
+        paths-check reports no finding. completeRequest, its result type and the run record are unchanged, and no option
+        was added. TC-SCOPE-AND-GATES was reproduced by this review and the four gates exit 0. No requirement found in
+        another work-item.json, by a search for failedAttempts, iterations and Retry and correction, pins the constants
+        that llm req printed; WI-0069_REQ_003 defines the record counts that the response now agrees with, and the
+        forbidden write of src/cli/request-command.ts in a WI-0069 non-goal binds the diff of WI-0069 only.
+      evidenceRefs:
+      - WI-0087-20000000#result/implementation
+      findingRefs:
+      - '#finding/WI-0087-30000000_FIND-002'
+    findings:
+    - id: WI-0087-30000000_FIND-001
+      severity: advisory
+      status: waived
+      message: >-
+        Lesser. llm summarize prints through runRequestCommand, so its --format=full response now states the counts of
+        the call too. The new paragraph of docs/requests.md names only llm req, and no test of this work item runs llm
+        summarize. The implementation result records this as a limitation.
+      requestedChange: >-
+        Not pursued: the request and WI-0087_REQ_001 concern llm req, llm summarize is its compatibility adapter with no
+        counting path of its own, and the counts it prints are now the true ones.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      - '#criterion/CRIT-002'
+      affectedRefs:
+      - WI-0087-20000000#result/implementation
+      evidenceRefs:
+      - WI-0087-20000000#result/implementation
+    - id: WI-0087-30000000_FIND-002
+      severity: informational
+      status: waived
+      message: >-
+        Lesser, sdlc tooling. sdlc work-item proof-check looks for vitest only and reports all four cases not-run for
+        this repository, which uses node:test. The fail-without-change proof was therefore checked with the implementer's
+        direct run and with mutants.
+      requestedChange: >-
+        No new draft: the proposal-only draft WI-0081-implementer-proof-check-node-test-runner in the sdlc home already
+        describes this.
+      criterionRefs:
+      - '#criterion/CRIT-001'
+      - '#criterion/CRIT-003'
+      affectedRefs:
+      - WI-0087-20000000#result/implementation
+      evidenceRefs:
+      - WI-0087-20000000#result/implementation
+    evidence:
+    - id: EVID-001
+      kind: diff
+      ref: WI-0087-20000000#result/implementation
+      claim: >-
+        git diff master...HEAD at d961c9f was read for the source, documentation and test changes, together with
+        src/cli/request-command.ts, src/call-events.ts, the attempt loop and record building of src/request.ts,
+        src/cli/summarize-command.ts, work-item.json, the task records and the two commit messages of the branch.
+      tier: inspection
+      source: repository
+    - id: EVID-002
+      kind: test
+      ref: WI-0087-20000000#result/implementation
+      claim: >-
+        The npm ci check, npm run typecheck, npm run build and npm test exit 0 through STATE gate-run at d961c9f on Node
+        24.21.0; npm test reports 651 tests, 651 pass, 0 fail, 0 skipped
+        (.claude/.scratch/WI-0087/reviewer-r1-gate-1.log to reviewer-r1-gate-4.log). A second run of the same test files
+        with the JUnit reporter reports 651 test cases, 0 failed and 0 skipped, the four marked tests passed
+        (.claude/.scratch/WI-0087/reviewer-r1-junit.xml).
+      tier: integration
+      source: agent
+    - id: EVID-003
+      kind: test
+      ref: WI-0087-20000000#result/implementation
+      claim: >-
+        On a copy of src, tests and schemas below the scratch directory the four tests pass unchanged. With the source of
+        master, TC-COUNTS-MATCH-RECORD, TC-BOTH-REJECTION-KINDS and TC-ITERATIONS-MAXIMUM fail and TC-UNCHANGED-OUTPUT
+        passes, by design. Not counting unknown results fails the first two, not counting failed results fails the
+        second, removing the cap fails the third, counting every attempt as an iteration fails the first two, a wrong
+        count for a single call fails all four, and an extra member on a rejected call fails the fourth
+        (.claude/.scratch/WI-0087/reviewer-r1-mutate.py and reviewer-r1-mutation.log). The implementer's log of the run
+        before the change shows the same three assertion failures as its EXEC-001.
+      tier: unit
+      source: agent
+    - id: EVID-004
+      kind: validation
+      ref: WI-0087-20000000#result/implementation
+      claim: >-
+        STATE validate and sdlc work-item validate pass, sdlc work-item trace reports 0 gaps and 0 unresolved references,
+        and paths-check reports no finding.
+      tier: static
+      source: agent
+    limitations:
+    - All runs were on Linux with Node 24.21.0; Node 22, the lowest version package.json allows, was not exercised.
+    - >-
+      All runs used the fake claude CLI or a scripted provider; no real provider was called.
+    - >-
+      The gates ran on the branch tip, not on a tree combined with master. At 7b59d9f master differs from the merge base
+      in no file under src/, schemas/ or tests/support/ and not in docs/requests.md, and git merge-tree reports no
+      conflict.
+    - llm summarize --format=full was not run; its counts follow from the shared function by reading.
+    - >-
+      work-item merge-check is not registered in the bound sdlc 0.20.0 build, and proof-check cannot run this
+      repository's tests.
+    nonClaims:
+    - >-
+      This decision does not merge the branch or claim anything about a hosted remote, deployment, a real provider or
+      production readiness.
+    executionReceipt:
+      executionId: WI-0087-30000000_EXEC-REVIEW-001
+      status: succeeded
