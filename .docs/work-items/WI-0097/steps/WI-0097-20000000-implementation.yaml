@@ -69,7 +69,7 @@ governance:
       expectedExitCode: 0
   requiredForExecution: true
 task:
-  status: planned
+  status: complete
   taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
   intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
   resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
@@ -131,4 +131,145 @@ task:
       - "In docs/development.md keep `npm run test:pattern -- '<pattern>'` and remove the `npm test -- --test-name-pattern=` form, or replace it with one that filters."
       - "Add no test file and no SDLC-TEST-CASE marker: every case of the strategy is operational. Keep the probe copy under .claude/.scratch/WI-0097/, run the cases there after the final edit, and record each run in the implementation result."
       - "Run the gates after the final edit and record them, with the diff inspection of WI-0097-10000000_TC-GATES-AND-SCOPE, in the implementation result."
-  result: null
+  result:
+    status: implemented
+    implementation:
+      summary: >-
+        The test:pattern script of package.json now runs its command in `sh -c`, so that the pattern npm appends is $1
+        and reaches `--test-name-pattern` before tests/*.test.ts. The three --import guards are unchanged.
+        docs/development.md no longer gives the `npm test -- --test-name-pattern=` form. No runner script was needed
+        (scripts/test_pattern.mjs was not written), and no file under tests/, src/, bin/ or .sdlc/ changed. plan-currency
+        reported no landing on master since the plan, and amendments reports every requirement and criterion in force.
+      changes:
+        - id: WI-0097-20000000_CHANGE-001
+          type: configuration
+          summary: >-
+            test:pattern is `sh -c 'tsx <the three --import guards> --test --test-name-pattern="$1" tests/*.test.ts'
+            test:pattern`. The trailing word is $0, the caller's pattern is $1. No other script changed.
+          objectiveRefs:
+            - WI-0097-20000000_OBJ-001
+          paths:
+            - package.json
+        - id: WI-0097-20000000_CHANGE-002
+          type: documentation
+          summary: >-
+            The comment "Equivalent native Node test-runner form" and the `npm test -- --test-name-pattern=` line are
+            removed. The `npm run test:pattern -- 'provider validation fails'` line and its comment stay.
+          objectiveRefs:
+            - WI-0097-20000000_OBJ-002
+          paths:
+            - docs/development.md
+      testImplementations: []
+    verification:
+      status: passed
+      objectiveRefs:
+        - WI-0097-20000000_OBJ-001
+        - WI-0097-20000000_OBJ-002
+        - WI-0097-20000000_OBJ-003
+      tests:
+        - id: WI-0097-20000000_EXEC-FILTERED-RUN
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-FILTERED-RUN
+          command: >-
+            sh .claude/.scratch/WI-0097/implementer-probe-cases.sh (in the probe copy: `npm run test:pattern -- 'probe
+            (alpha|beta)'`, then `npm test`)
+          status: passed
+          result: >-
+            The probe copy holds the change's package.json, the three guard modules, the fake claude CLI, a link to
+            node_modules, tests/a.test.ts and tests/b.test.ts (each with `probe alpha`, `probe beta`, `probe gamma`,
+            `probe`, `alpha`, `provider validation fails`, `provider only` and `validation fails`, a.test.ts also
+            `environment record`) and tests/live/probe.test.ts, whose one name matches both patterns used here (strategy
+            review finding SR-1). Each npm run had a cleared environment (env -i) with PATH, a temporary HOME and
+            npm_config_update_notifier=false. The filtered run exited 0 and ran exactly `probe alpha` and `probe beta`
+            of both files. npm test exited 0 and ran all 17 bodies. The body in tests/live/ ran in neither
+            (implementer-after-change.txt). Fail-without-change proof: with package.json as before the change,
+            `npm run test:pattern -- 'probe (alpha|beta)'` and `npm run test:pattern -- 'provider validation fails'`
+            each exited 0 and ran all 17 bodies of tests/a.test.ts and tests/b.test.ts, so this case failed then
+            (implementer-before-change.txt).
+        - id: WI-0097-20000000_EXEC-FILTERED-FAILURE
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-FILTERED-FAILURE
+          command: "npm run test:pattern -- 'deliberately failing' (in the probe copy, with a failing tests/c.test.ts added)"
+          status: passed
+          result: >-
+            Exit status 1; the output reports `deliberately failing probe` as failed, and only that body ran.
+        - id: WI-0097-20000000_EXEC-GUARDS
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-GUARDS
+          command: >-
+            HOME, LLM_CLAUDE_EXECUTABLE, LLM_RUN_STORE=caller-store, LLM_RUN_STORE_ROOT and LLM_CONFIG set to values of
+            the case's own; npm run test:pattern -- 'environment record' (in the probe copy)
+          status: passed
+          result: >-
+            Exit status 0. In the test process LLM_CLAUDE_EXECUTABLE was the copy's tests/fixtures/fake-claude.mjs,
+            LLM_RUN_STORE jsonl, LLM_RUN_STORE_ROOT /tmp/llm-run-store-*, HOME /tmp/llm-budget-home-* and LLM_CONFIG
+            unset. With one --import removed from the copy's test:pattern script the same check failed: without
+            claude-guard on LLM_CLAUDE_EXECUTABLE, without run-store-guard on the run store, without budget-guard on
+            HOME and LLM_CONFIG (implementer-after-change.txt).
+        - id: WI-0097-20000000_EXEC-DOCUMENTED-FORMS
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-DOCUMENTED-FORMS
+          command: "npm run test:pattern -- 'provider validation fails' (in the probe copy)"
+          status: passed
+          result: >-
+            This is the one command line in a fenced block of docs/development.md that runs test:pattern, passes an
+            argument to npm test or names --test-name-pattern. It exited 0 and ran exactly `provider validation fails` of
+            both files. Reading the prose of docs/development.md found no other form of a filtered run.
+            Fail-without-change proof: with package.json as before the change, this line and the removed
+            `npm test -- --test-name-pattern='provider validation fails'` each exited 0 and ran all 17 probe bodies, of
+            which 2 match, so this case failed then (implementer-before-change.txt).
+        - id: WI-0097-20000000_EXEC-REAL-SUITE
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-FILTERED-RUN
+          command: >-
+            STATE gate-run: `npm run test:pattern -- 'WI-0078-10000000_TC-SCOPED-FOREIGN-PACKAGE'` and `npm run
+            test:pattern -- 'provider validation fails'` in the worktree
+          status: passed
+          result: >-
+            Additional check on the repository's own suite. Each exited 0 and reported 81 passing entries: the one
+            matching test and 80 passing file entries for the files with no match, of 81 files in tests/*.test.ts
+            (implementer-real-wi0078.txt, implementer-real-documented.txt).
+        - id: WI-0097-20000000_EXEC-GATES
+          type: operational
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-GATES-AND-SCOPE
+          command: "[ -L node_modules ] || npm ci; npm run typecheck; npm run build; npm test; git diff --check"
+          status: passed
+          result: >-
+            After the final edit of package.json and docs/development.md each configured gate ran through STATE gate-run
+            and exited 0; npm test: 673 tests, 673 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo. git diff --check
+            exited 0 (implementer-gate-1.log to implementer-gate-4.log).
+        - id: WI-0097-20000000_EXEC-DIFF-SCOPE
+          type: inspection
+          testCaseRefs:
+            - WI-0097-10000000#test-case/WI-0097-10000000_TC-GATES-AND-SCOPE
+          command: git diff master...HEAD
+          status: passed
+          result: >-
+            Apart from the work item's own records, only package.json and docs/development.md changed. The only script of
+            package.json that changed is test:pattern; test, typecheck, build and .sdlc/ are unchanged, and no file under
+            tests/, src/ or bin/ changed. The text `--import ./tests/support/claude-guard.ts` that
+            tests/claude-provider.test.ts asserts is still in test:pattern.
+    limitations:
+      - >-
+        No automated test guards the filtered run, because the request excludes a change to any test; the proof is the
+        recorded runs. The probe scripts and their output are in .claude/.scratch/WI-0097/ of the worktree, which Git
+        ignores.
+      - >-
+        The script needs a POSIX sh. It was not run on Windows, and only on Node 24.21.0, not on Node 22, which the
+        engines field of package.json allows.
+      - >-
+        Only the first argument is the pattern. Unquoted extra words and options after the pattern are ignored: `npm run
+        test:pattern -- provider validation` ran the tests matching `provider`. docs/development.md says to quote
+        patterns with spaces.
+      - >-
+        Without a pattern (not specified by the strategy) the runner exits 9 with "--test-name-pattern= requires an
+        argument" and runs nothing. A pattern that matches no test exits 0.
+      - >-
+        Node 24.21.0 reports each file without a matching test as a passing entry, so the reported test count of a
+        filtered run includes those files.
