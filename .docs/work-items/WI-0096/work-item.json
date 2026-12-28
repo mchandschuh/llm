@@ -1,0 +1,118 @@
+{
+  "schema": "https://schemas.handschuh.dev/sdlc/work-item/v4",
+  "workItemId": "WI-0096",
+  "status": "planned",
+  "title": "run-record schema descriptions of attempts do not cover a request that was in flight at a cancellation",
+  "type": "documentation",
+  "priority": "nit",
+  "authoredBy": "sdlc-reviewer WI-0064",
+  "fromRepository": "llm",
+  "complexity": {
+    "planning": "routine",
+    "implementation": "routine",
+    "testing": "routine"
+  },
+  "objective": "The `attempts` description of run-record/v1 to v5 reads \"Number of provider calls made: failed attempts plus returned calls.\", which does not hold for a `complete` cancelled while its provider call is in flight: its record has `attempts` 1 and `failedAttempts` 0 although no call returned. Make the five descriptions say that `attempts` counts the requests handed to the provider, one in flight at a cancellation included, as WI-0064 implements it.",
+  "repository": {
+    "root": "~/src/github/llm",
+    "authority": "local"
+  },
+  "context": {
+    "mergeTarget": {
+      "branch": "master"
+    },
+    "branch": {
+      "name": "WI-0096-attempts-descriptions",
+      "created": false,
+      "rationale": "Isolates the schema description change and its test from master until the gates and review pass."
+    }
+  },
+  "request": {
+    "source": "conversation",
+    "text": "\n\n## Observed need\n\nFound in repository llm, work item WI-0064 (branch `WI-0064-budget-unsent-runs`, reviewed at 1e8c3a9).\nWI-0064 makes the `attempts` of a run record of `complete` the number of requests handed to the provider\n(`src/complete.ts`, `RunContext.handedRequests`). Its non-goal `contracts-unchanged` forbids writes under\n`schemas/`, so the description of `attempts` was not changed. It reads, in each of\n`schemas/run-record/v1/run-record.schema.json` to `schemas/run-record/v5/run-record.schema.json`:\n\n> \"Number of provider calls made: failed attempts plus returned calls.\"\n\nThat no longer holds for a `complete` cancelled while its provider call is in flight: the record has\n`attempts` 1 and `failedAttempts` 0 although no call returned (test\n`WI-0064-10000000_TC-CANCELLED-IN-FLIGHT-COUNTED` in `tests/budget-provider-calls.test.ts`). `package.json`\nships `schemas/`.\n\n## Required behavior\n\nThe `attempts` description of the run-record schemas says that it counts the requests handed to the\nprovider, one in flight at a cancellation included, in agreement with what WI-0064 implements.\n\n## Scope limits\n\nChange description strings only: no member, constraint, `$id` or schema version changes, and no change to\nwhat a record holds. This applies once WI-0064 is on master.\n\nThis repository has no guidelines file (`sdlc guidelines show`: `.docs/repository-guidelines.md` does not\nexist), so no scope clause is named.\n",
+    "sha256": "2139170557ae834c43a4b2a1b5617dbc5702366c36ebb6855546715a2851d03b"
+  },
+  "dependsOn": [
+    "WI-0064"
+  ],
+  "scope": [
+    {
+      "name": "attempts-descriptions",
+      "description": "Rewrite the description of `attempts` in the run-record/v1 to v5 schemas.",
+      "reason": "Request: \"The `attempts` description of the run-record schemas says that it counts the requests handed to the provider, one in flight at a cancellation included\"."
+    },
+    {
+      "name": "tests",
+      "description": "Add tests/run-record-attempts-description.test.ts with the marked test of the test strategy.",
+      "reason": "The wording of the five descriptions is pinned by a provider-free test."
+    }
+  ],
+  "nonGoals": [
+    {
+      "name": "contracts-and-behavior-unchanged",
+      "description": "Change no schema member, constraint, `$id` or schema version, and nothing of what a run record holds.",
+      "reason": "Request scope limit: \"Change description strings only: no member, constraint, `$id` or schema version changes, and no change to what a record holds.\"",
+      "forbiddenFileWrites": [
+        "src/",
+        "bin/",
+        "samples/",
+        "requests/",
+        "package.json",
+        "package-lock.json"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "other-documentation",
+      "description": "Do not change README.md, SKILL.md or a file under docs/.",
+      "reason": "The request asks for the description of the run-record schemas, and its scope limit says \"Change description strings only\".",
+      "forbiddenFileWrites": [
+        "README.md",
+        "SKILL.md",
+        "docs/"
+      ],
+      "forbiddenFileReads": []
+    },
+    {
+      "name": "external-publication",
+      "description": "Do not push, tag, publish, or modify remote repositories or provider state.",
+      "reason": "Release and publication are outside this work item.",
+      "forbiddenFileWrites": [],
+      "forbiddenFileReads": []
+    }
+  ],
+  "requirements": {
+    "items": [
+      {
+        "id": "WI-0096_REQ_001",
+        "name": "attempts-counts-handed-requests",
+        "description": "The `attempts` description of each run-record schema, run-record/v1 to v5, must say that it counts the requests handed to the provider, one in flight at a cancellation included.",
+        "reason": "Request: \"The `attempts` description of the run-record schemas says that it counts the requests handed to the provider, one in flight at a cancellation included, in agreement with what WI-0064 implements.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0096_REQ_001_AC_001",
+            "description": "In each of schemas/run-record/v1/run-record.schema.json to schemas/run-record/v5/run-record.schema.json, the `description` of the `attempts` property says that it counts the requests handed to the provider and that one in flight when the call is cancelled is included, and it no longer says that it is failed attempts plus returned calls."
+          }
+        ]
+      },
+      {
+        "id": "WI-0096_REQ_002",
+        "name": "description-strings-only",
+        "description": "Only description text may change: no schema member, constraint, `$id` or schema version, and nothing of what a run record holds.",
+        "reason": "Request scope limit: \"Change description strings only: no member, constraint, `$id` or schema version changes, and no change to what a record holds.\"",
+        "acceptanceCriteria": [
+          {
+            "id": "WI-0096_REQ_002_AC_001",
+            "description": "The diff of the context branch against master (`git diff master...HEAD`) changes under schemas/ only the value of the `attempts` description of the five run-record schema files and changes no file under src/; and the configured gates exit 0 after the final edit."
+          }
+        ]
+      }
+    ]
+  },
+  "stepsPath": ".docs/work-items/WI-0096/steps/",
+  "versionSuggestion": {
+    "impact": "revision",
+    "rationale": "Description text of published schemas and one test. No member, constraint, `$id`, schema version, command or behavior changes.",
+    "disclaimer": "This is an inferred recommendation; increase the impact if the final change alters a consumer-visible command, schema, workflow, or compatibility contract."
+  }
+}

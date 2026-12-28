@@ -1,0 +1,139 @@
+schema: https://schemas.handschuh.dev/sdlc/task-envelope/v1
+workItemId: WI-0096
+taskUid: WI-0096-20000000
+orderKey: "20000000"
+parentTaskUid: null
+taskType: implementation
+processingStatus: unprocessed
+title: Correct the attempts description of the run-record schemas
+objective: Say in run-record/v1 to v5 that attempts counts the requests handed to the provider, one in flight at a cancellation included, and add the marked test of the strategy, changing no source.
+references:
+  required:
+    - .docs/work-items/WI-0096/work-item.json
+    - .docs/work-items/WI-0096/steps/WI-0096-10000000-test-strategy.yaml
+    - schemas/run-record/v1/run-record.schema.json
+    - schemas/run-record/v2/run-record.schema.json
+    - schemas/run-record/v3/run-record.schema.json
+    - schemas/run-record/v4/run-record.schema.json
+    - schemas/run-record/v5/run-record.schema.json
+    - tests/call-outcome.test.ts
+  informational:
+    - src/complete.ts
+    - src/request.ts
+    - src/agent.ts
+    - tests/budget-provider-calls.test.ts
+dependsOn:
+  - WI-0096-10000000
+governance:
+  schema: https://schemas.handschuh.dev/sdlc/task-governance/v1
+  ownedPaths:
+    - .docs/work-items/WI-0096/steps/WI-0096-20000000-implementation.yaml
+    - schemas/run-record/v1/run-record.schema.json
+    - schemas/run-record/v2/run-record.schema.json
+    - schemas/run-record/v3/run-record.schema.json
+    - schemas/run-record/v4/run-record.schema.json
+    - schemas/run-record/v5/run-record.schema.json
+    - tests/run-record-attempts-description.test.ts
+  commitSubject: "WI-0096: docs(schema): count handed requests in the attempts description"
+  commitBody:
+    requiredSections:
+      - Why
+      - What
+      - How
+      - Decisions
+      - Validation
+      - Evidence
+      - Refs
+      - Next
+  validationProcedures:
+    - id: typecheck
+      executable: npm
+      arguments:
+        - run
+        - typecheck
+      expectedExitCode: 0
+    - id: build
+      executable: npm
+      arguments:
+        - run
+        - build
+      expectedExitCode: 0
+    - id: complete-tests
+      executable: npm
+      arguments:
+        - test
+      expectedExitCode: 0
+    - id: work-item-validation
+      executable: sdlc
+      arguments:
+        - work-item
+        - validate
+        - --work-item
+        - WI-0096
+        - --json
+      expectedExitCode: 0
+  requiredForExecution: true
+task:
+  status: planned
+  taskSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1
+  intentSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/intent
+  resultSchema: https://schemas.handschuh.dev/sdlc/task-implementation/v1#/properties/result
+  intent:
+    summary: A new `attempts` description value in the five run-record schema files and one marked test in the new file tests/run-record-attempts-description.test.ts.
+    changeTypes:
+      - documentation
+      - test-code
+    changeIntent: maintenance
+    inputs:
+      - id: WI-0096-20000000_INPUT-REQ-001
+        kind: requirement
+        ref: WI-0096#work-item.json#requirement/WI-0096_REQ_001
+        purpose: "Requirement: attempts-counts-handed-requests."
+        required: true
+      - id: WI-0096-20000000_INPUT-REQ-001-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0096#work-item.json#acceptance-criterion/WI-0096_REQ_001_AC_001
+        purpose: Trace WI-0096_REQ_001_AC_001.
+        required: true
+      - id: WI-0096-20000000_INPUT-REQ-002
+        kind: requirement
+        ref: WI-0096#work-item.json#requirement/WI-0096_REQ_002
+        purpose: "Requirement: description-strings-only."
+        required: true
+      - id: WI-0096-20000000_INPUT-REQ-002-AC-001
+        kind: acceptanceCriterion
+        ref: WI-0096#work-item.json#acceptance-criterion/WI-0096_REQ_002_AC_001
+        purpose: Trace WI-0096_REQ_002_AC_001.
+        required: true
+    objectives:
+      - id: WI-0096-20000000_OBJ-001
+        statement: The five `attempts` descriptions count the requests handed to the provider, one in flight at a cancellation included.
+        inputRefs:
+          - WI-0096-20000000_INPUT-REQ-001
+        testCaseRefs:
+          - WI-0096-10000000#test-case/WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS
+          - WI-0096-10000000#test-case/WI-0096-10000000_TC-DESCRIPTION-REVIEW
+      - id: WI-0096-20000000_OBJ-002
+        statement: Nothing else of the schemas and no source changes, and the gates pass.
+        inputRefs:
+          - WI-0096-20000000_INPUT-REQ-002
+        testCaseRefs:
+          - WI-0096-10000000#test-case/WI-0096-10000000_TC-SCOPE-AND-GATES
+    ownedPaths:
+      - .docs/work-items/WI-0096/steps/WI-0096-20000000-implementation.yaml
+      - schemas/run-record/v1/run-record.schema.json
+      - schemas/run-record/v2/run-record.schema.json
+      - schemas/run-record/v3/run-record.schema.json
+      - schemas/run-record/v4/run-record.schema.json
+      - schemas/run-record/v5/run-record.schema.json
+      - tests/run-record-attempts-description.test.ts
+    nonGoals:
+      - Change no schema member, constraint, `$id` or schema version, and nothing of what a run record holds.
+      - Do not change README.md, SKILL.md or a file under docs/.
+      - Do not push, tag, publish, or modify remote repositories or provider state.
+    steps:
+      - "Ordering. WI-0090 changes other description strings of schemas/run-record/v4 and v5 (the schema's own description and the one of `toolCallDetails`) and adds a test that fails on a description sentence of those two files that names `llm agent` without `runAgent`. If it has landed first, rebase onto master and keep its text; do not name `llm agent` alone in the new sentence."
+      - "Tests first. Add tests/run-record-attempts-description.test.ts with the one executable case, with its `// SDLC-TEST-CASE: <id>` marker and the case id in its title, reading the schema files as TC-SCHEMA-DESCRIPTIONS of tests/call-outcome.test.ts reads call-event/v1."
+      - In each of the five schema files, replace the value of the `attempts` description only, with one sentence that says that it counts the requests handed to the provider, one in flight when the call is cancelled included. Leave the formatting of the rest of each file as it is.
+      - Record fail-before evidence for WI-0096-10000000_TC-ATTEMPTS-DESCRIPTIONS against the schemas of master. Run the gates after the final edit and record verification.tests entries for WI-0096-10000000_TC-SCOPE-AND-GATES and the inspection for WI-0096-10000000_TC-DESCRIPTION-REVIEW.
+  result: null
