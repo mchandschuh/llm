@@ -29,7 +29,7 @@ const VERSION = `${SOURCE_MAJOR + 2}.8.7`;
 /** The release tag of the publishing cases. */
 const TAG = `${SOURCE_MAJOR + 1}.2.3`;
 /** What a build of the package needs from the checkout; the installed dependencies are linked. */
-const BUILD_INPUTS = ['package.json', 'package-lock.json', 'tsconfig.json', 'README.md', 'bin', 'src', 'schemas', 'requests', 'scripts'];
+const BUILD_INPUTS = ['package.json', 'package-lock.json', 'tsconfig.json', 'README.md', 'bin', 'src', 'schemas', 'requests', 'scripts', 'docs', 'samples', 'RELEASE.md', 'SKILL.md'];
 
 interface Execution {
   readonly code: number | null;
